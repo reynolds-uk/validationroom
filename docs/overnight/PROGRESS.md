@@ -7,7 +7,7 @@ STATUS: IN PROGRESS
 
 ## Units
 - [x] U1 M1 review fixes
-- [ ] U2 M2 discover/seed/teardown
+- [ ] U2 M2 discover/seed/teardown (in progress this session)
 - [ ] U3 M3 plugins + judge
 - [ ] U4 M3 gate (fixtures 100% / 0)
 - [ ] U5 W1 website
@@ -50,6 +50,16 @@ Evidence:
 Loose ends:
 - The M1 acceptance mentions `pnpm --filter fixtures/expenses dev VARIANT=<name>`, but `fixtures/expenses` has no `package.json`; the README documents a manual `psql` plus `pnpm dev` route instead. U2 builds seeding and teardown, so it can add the scripted runner.
 - Builds recreate `*.tsbuildinfo` on disk; they stay untracked and ignored.
+
+### U2 M2 discover/seed/teardown
+Plan:
+- Add a loopback guard (`assertLoopbackUrl`) and call it from every entry point that takes a Supabase, database or app URL; unit-test accepts and refusals.
+- Add discovery: introspect public tables, columns, primary keys, foreign keys, RLS and policies; list storage buckets and object policies; read auth settings; parse Next App Router route handlers into paths and methods. Assemble `AppModel` deterministically.
+- Add seeding: create `vr_a`, `vr_b`, `vr_admin` through the local admin API, insert marker rows into each contract table in foreign-key order, upload a marker object per storage rule. Return exactly what was created.
+- Add teardown: delete recorded objects, rows and personas in reverse order, tolerate repeats, and expose a helper that always runs it when the work throws.
+- Add `ProbeContext`: per-persona REST and storage wrappers plus a scoped HTTP client for the app host. Keys stay inside closures.
+- Add a gated integration test that resets each of the 8 fixture variants, runs discover → seed → teardown and checks row counts, plus twin `app-model` comparisons.
+- Run typecheck, lint, test, the integration test and build; tick with evidence.
 
 ## Decisions
 (choices made where the spec was silent)
