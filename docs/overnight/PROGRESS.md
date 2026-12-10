@@ -7,7 +7,7 @@ STATUS: IN PROGRESS
 
 ## Units
 - [x] U1 M1 review fixes
-- [ ] U2 M2 discover/seed/teardown (in progress this session)
+- [x] U2 M2 discover/seed/teardown
 - [ ] U3 M3 plugins + judge
 - [ ] U4 M3 gate (fixtures 100% / 0)
 - [ ] U5 W1 website
@@ -60,6 +60,36 @@ Plan:
 - Add `ProbeContext`: per-persona REST and storage wrappers plus a scoped HTTP client for the app host. Keys stay inside closures.
 - Add a gated integration test that resets each of the 8 fixture variants, runs discover → seed → teardown and checks row counts, plus twin `app-model` comparisons.
 - Run typecheck, lint, test, the integration test and build; tick with evidence.
+
+Done:
+- Added `loopback.ts`: `isLoopbackUrl` and `assertLoopbackUrl` accept `127.0.0.1`, `::1` and `localhost` over http, https, postgres and postgresql; they reject hosted Supabase and Vercel hosts, look-alike subdomains and invalid URLs. Error messages name the host and never include credentials. Wired into `discoverApp` (Supabase and database URLs), `seedApp`, `teardownApp` and `createProbeContext` (Supabase and app URLs).
+- Added discovery under `packages/core/src/discover/`. It reads tables, columns, primary and foreign keys, RLS flags and policies from the Postgres catalogs; storage buckets and `storage.objects` policies; GoTrue settings plus an anon-key check against PostgREST; and Next App Router route handlers, turning `[id]` into `*`. Output is sorted and deterministic. `serialiseAppModel` writes the JSON shape the schema describes.
+- Added `seed/values.ts` with pure row building and foreign-key ordering, and `seed/index.ts` with the admin API, marker rows, marker objects, recorded artefacts, idempotent teardown and `withSeededApp`. `seedApp` tears down its own partial work when it fails.
+- Added `context.ts` with per-persona PostgREST and Storage clients, an anon client, and an HTTP client pinned to the app's origin (protocol-relative and absolute URLs to other hosts are refused). Keys and tokens live in closures, not properties.
+- Added `pipeline.integration.test.ts` (11 tests) covering the 8 fixture variants, the flawed/fixed model comparison, cleanup after a mid-seed failure and cleanup when the work throws. Added `pnpm test:integration` at the root and a short section in `fixtures/README.md`.
+
+Evidence:
+- `pnpm typecheck` — all workspaces pass.
+- `pnpm lint` — clean.
+- `pnpm test` — 6 files, 55 tests pass; the 11 gated integration tests skip without `VR_INTEGRATION=1`.
+- `pnpm build` — all packages and `apps/web` build.
+- `pnpm test:integration` — 11 tests pass against local Supabase (587–1141 ms each). On each of the 8 variants, `profiles`, `expenses`, `storage.objects` and `auth.users` counts return exactly to their starting values, and a second teardown changes nothing.
+- The same integration run validates every `app-model` against `spec/app-model.schema.json` with Ajv, round-trips `serialiseAppModel`, and checks the twin models: identical apart from policies and bucket visibility. `isolation-broken` shows a SELECT policy with `using = "true"`, `anon-read` shows a policy for the `anon` role, `storage-open` shows `public = true`, and `route-unauth` models are equal.
+- `pnpm exec prettier --check` clean for the new and changed files.
+
+Loose ends:
+- Docker Desktop is installed as a cask link but the app itself is missing, so local Supabase could not start at first. `colima start` provided the Docker daemon and `supabase start` then worked. Nothing was installed globally.
+- Storage policies live on `storage.objects`, not per bucket, so each discovered bucket lists the same policy set. A bucket filter in a policy is visible in its `using` text but is not evaluated during discovery.
+- No `supabase/config.toml` is committed; `supabase start` used its defaults. The fixtures runner in U4 may want one.
+- CI does not run `pnpm test:integration` because it has no Docker; that check is local, as the runbook's extra check expects.
+- The integration test drops and recreates `public.profiles` and `public.expenses` in the local database, so it is for a throwaway instance only. This is noted in `fixtures/README.md`.
+
+Decisions:
+- Personas are fixed at `vr_a`, `vr_b` and `vr_admin`, as U2 names them. Claims come from a same-named contract persona; `vr_admin` falls back to the contract's `admin` persona, then to `{ app_role: "admin" }`. `anon` is a client with no user account.
+- The loopback guard also applies to database URLs, which the issue only mentions for Supabase and app URLs. SPEC §12 says any non-loopback target is refused, so the extra check follows the spec.
+- Dynamic Next segments are written as `*` in `api_routes`, matching the contract's `GET /api/expenses/*`.
+- Seeding uses the service role through the admin, PostgREST and Storage APIs. The service key is never passed to `ProbeContext`; plugins receive persona sessions and the anon key only.
+- A single primary key per seeded table is required to record what teardown must delete. A table without one fails with a clear error rather than guessing.
 
 ## Decisions
 (choices made where the spec was silent)
