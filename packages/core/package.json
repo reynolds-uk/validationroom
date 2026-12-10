@@ -20,7 +20,11 @@
     "generate-types": "tsx scripts/generate-types.ts"
   },
   "devDependencies": {
+    "@types/pg": "^8.23.1",
     "json-schema-to-typescript": "^15.0.3",
     "tsx": "^4.19.2"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
   }
 }

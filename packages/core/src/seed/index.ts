@@ -1,0 +1,488 @@
+import { randomUUID } from "node:crypto";
+import { assertLoopbackUrl } from "../loopback.js";
+import type { AppModel, TableModel } from "../types/app-model.js";
+import type { Contract } from "../types/contract.js";
+import {
+  buildSeedRow,
+  markerFor,
+  orderTablesForSeeding,
+  SeedError,
+  type SeedPersona,
+} from "./values.js";
+
+export interface PersonaAccount extends SeedPersona {
+  email: string;
+  accessToken: string;
+  claims: Record<string, string>;
+}
+
+export interface SeededRow {
+  table: string;
+  column: string;
+  value: string;
+}
+
+export interface SeededObject {
+  bucket: string;
+  path: string;
+}
+
+export interface SeedResult {
+  runId: string;
+  personas: PersonaAccount[];
+  rows: SeededRow[];
+  objects: SeededObject[];
+}
+
+export interface SeedOptions {
+  runId: string;
+  supabaseUrl: string;
+  anonKey: string;
+  serviceKey: string;
+  contract: Contract;
+  model: AppModel;
+  fetchImpl?: typeof fetch;
+}
+
+type TeardownOptions = Pick<SeedOptions, "supabaseUrl" | "serviceKey" | "fetchImpl">;
+
+interface PersonaSpec {
+  name: string;
+  tag: string;
+}
+
+const PERSONA_SPECS: PersonaSpec[] = [
+  { name: "vr_a", tag: "A" },
+  { name: "vr_b", tag: "B" },
+  { name: "vr_admin", tag: "ADMIN" },
+];
+
+interface JsonResponse {
+  status: number;
+  body: unknown;
+}
+
+/** A run id becomes part of emails and markers, so keep it to safe characters. */
+export function newRunId(now: number = Date.now()): string {
+  return `vr_${now.toString(36)}${randomUUID().replace(/-/g, "").slice(0, 6)}`;
+}
+
+function qualified(table: TableModel): string {
+  return `${table.schema}.${table.name}`;
+}
+
+function tablePath(table: TableModel): string {
+  if (table.schema !== "public") {
+    throw new SeedError(`Cannot seed ${qualified(table)}: v0.1 seeds the public schema only.`);
+  }
+  return encodeURIComponent(table.name);
+}
+
+function encodePath(path: string): string {
+  return path.split("/").map(encodeURIComponent).join("/");
+}
+
+export function contractTables(contract: Contract): string[] {
+  const tables = new Set<string>();
+
+  for (const rule of contract.rules) {
+    if (rule.type === "isolation" || rule.type === "role_access") {
+      tables.add(rule.table);
+    } else if (rule.type === "private") {
+      for (const table of rule.tables) {
+        tables.add(table);
+      }
+    }
+  }
+
+  return [...tables].sort();
+}
+
+function claimsFor(personaName: string, contract: Contract): Record<string, string> {
+  const exact = contract.personas?.[personaName];
+  if (exact?.claims) {
+    return { ...exact.claims };
+  }
+
+  if (personaName === "vr_admin") {
+    const admin = contract.personas?.["admin"];
+    return admin?.claims ? { ...admin.claims } : { app_role: "admin" };
+  }
+
+  return {};
+}
+
+function serviceHeaders(serviceKey: string): Record<string, string> {
+  return {
+    apikey: serviceKey,
+    Authorization: `Bearer ${serviceKey}`,
+  };
+}
+
+function errorDetail(body: unknown): string {
+  if (typeof body === "object" && body !== null) {
+    const record = body as Record<string, unknown>;
+    for (const key of ["message", "error_description", "error", "msg"]) {
+      const value = record[key];
+      if (typeof value === "string" && value.length > 0) {
+        return `: ${value}`;
+      }
+    }
+  }
+  return "";
+}
+
+async function callLocal(
+  fetchImpl: typeof fetch,
+  url: string,
+  init: RequestInit,
+): Promise<JsonResponse> {
+  let response: Response;
+  try {
+    response = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(10_000) });
+  } catch (error) {
+    const origin = new URL(url).origin;
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new SeedError(`Could not reach the local Supabase instance at ${origin}: ${reason}`);
+  }
+
+  const text = await response.text();
+  let body: unknown = text;
+  if (text.length > 0) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = text;
+    }
+  }
+
+  return { status: response.status, body };
+}
+
+function readField(body: unknown, field: string, description: string): unknown {
+  if (typeof body === "object" && body !== null) {
+    const value = (body as Record<string, unknown>)[field];
+    if (value !== undefined) {
+      return value;
+    }
+  }
+  throw new SeedError(`The local Supabase instance returned no ${description}.`);
+}
+
+async function createPersona(
+  base: string,
+  options: SeedOptions,
+  spec: PersonaSpec,
+  fetchImpl: typeof fetch,
+): Promise<PersonaAccount> {
+  if (!/^[A-Za-z0-9_]+$/.test(options.runId)) {
+    throw new SeedError(
+      `Run id "${options.runId}" may only contain letters, digits and underscores.`,
+    );
+  }
+
+  const marker = markerFor(options.runId, spec);
+  const email = `${spec.name}+${options.runId}@example.test`;
+  const password = randomUUID();
+  const claims = claimsFor(spec.name, options.contract);
+
+  const created = await callLocal(fetchImpl, `${base}/auth/v1/admin/users`, {
+    method: "POST",
+    headers: { ...serviceHeaders(options.serviceKey), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      email,
+      password,
+      email_confirm: true,
+      app_metadata: { ...claims, vr_persona: spec.name, vr_marker: marker },
+    }),
+  });
+
+  if (created.status >= 300) {
+    throw new SeedError(
+      `Could not create persona "${spec.name}" (HTTP ${created.status}${errorDetail(created.body)}).`,
+    );
+  }
+
+  const userId = readField(created.body, "id", `id for persona "${spec.name}"`);
+  if (typeof userId !== "string") {
+    throw new SeedError(`The local Supabase instance returned a non-string id for "${spec.name}".`);
+  }
+
+  const signedIn = await callLocal(fetchImpl, `${base}/auth/v1/token?grant_type=password`, {
+    method: "POST",
+    headers: { apikey: options.anonKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+
+  if (signedIn.status >= 300) {
+    throw new SeedError(
+      `Could not sign in persona "${spec.name}" (HTTP ${signedIn.status}${errorDetail(signedIn.body)}).`,
+    );
+  }
+
+  const accessToken = readField(signedIn.body, "access_token", `session for "${spec.name}"`);
+  if (typeof accessToken !== "string") {
+    throw new SeedError(`The local Supabase instance returned a non-string token for "${spec.name}".`);
+  }
+
+  return { ...spec, email, userId, accessToken, claims };
+}
+
+async function insertRow(
+  base: string,
+  options: SeedOptions,
+  fetchImpl: typeof fetch,
+  table: TableModel,
+  row: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const response = await callLocal(fetchImpl, `${base}/rest/v1/${tablePath(table)}`, {
+    method: "POST",
+    headers: {
+      ...serviceHeaders(options.serviceKey),
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+    },
+    body: JSON.stringify(row),
+  });
+
+  if (response.status >= 300) {
+    throw new SeedError(
+      `Could not seed ${qualified(table)} (HTTP ${response.status}${errorDetail(response.body)}).`,
+    );
+  }
+
+  const first = Array.isArray(response.body) ? response.body[0] : undefined;
+  if (typeof first !== "object" || first === null) {
+    throw new SeedError(`Could not seed ${qualified(table)}: the insert returned no row.`);
+  }
+
+  return first as Record<string, unknown>;
+}
+
+async function uploadMarkerObject(
+  base: string,
+  options: SeedOptions,
+  fetchImpl: typeof fetch,
+  bucket: string,
+  path: string,
+  marker: string,
+): Promise<void> {
+  const response = await callLocal(
+    fetchImpl,
+    `${base}/storage/v1/object/${encodeURIComponent(bucket)}/${encodePath(path)}`,
+    {
+      method: "POST",
+      headers: {
+        ...serviceHeaders(options.serviceKey),
+        "Content-Type": "text/plain; charset=utf-8",
+        "x-upsert": "true",
+      },
+      body: marker,
+    },
+  );
+
+  if (response.status >= 300) {
+    throw new SeedError(
+      `Could not upload a marker object to bucket "${bucket}" (HTTP ${response.status}${errorDetail(response.body)}).`,
+    );
+  }
+}
+
+/**
+ * Creates the three personas and their marker rows and objects. On failure it
+ * tears down whatever it had created, then rethrows the original error.
+ */
+export async function seedApp(options: SeedOptions): Promise<SeedResult> {
+  assertLoopbackUrl(options.supabaseUrl, "Supabase URL");
+  const base = options.supabaseUrl.replace(/\/+$/, "");
+  const fetchImpl = options.fetchImpl ?? fetch;
+
+  const result: SeedResult = {
+    runId: options.runId,
+    personas: [],
+    rows: [],
+    objects: [],
+  };
+
+  try {
+    for (const spec of PERSONA_SPECS) {
+      result.personas.push(await createPersona(base, options, spec, fetchImpl));
+    }
+
+    const modelTables = new Map<string, TableModel>();
+    for (const table of options.model.tables) {
+      modelTables.set(qualified(table), table);
+    }
+
+    const tables = contractTables(options.contract).map((name) => {
+      const table = modelTables.get(name);
+      if (table === undefined) {
+        throw new SeedError(`Contract table "${name}" is not in the app model. Run discover first.`);
+      }
+      return table;
+    });
+
+    const seededIds = new Map<string, Map<string, string>>();
+    for (const persona of result.personas) {
+      seededIds.set(persona.name, new Map<string, string>());
+    }
+
+    for (const table of orderTablesForSeeding(tables)) {
+      for (const persona of result.personas) {
+        const personaIds = seededIds.get(persona.name);
+        if (personaIds === undefined) {
+          throw new SeedError(`No seed state for persona "${persona.name}".`);
+        }
+
+        const row = buildSeedRow(table, {
+          runId: options.runId,
+          persona,
+          seededIds: personaIds,
+        });
+        const inserted = await insertRow(base, options, fetchImpl, table, row);
+
+        const primaryKey = table.columns.find((column) => column.is_primary_key === true);
+        if (primaryKey === undefined) {
+          throw new SeedError(
+            `Cannot seed ${qualified(table)}: it has no single primary key to record.`,
+          );
+        }
+
+        const value = inserted[primaryKey.name];
+        if (typeof value !== "string" && typeof value !== "number") {
+          throw new SeedError(
+            `Cannot seed ${qualified(table)}: the inserted row has no primary key value.`,
+          );
+        }
+
+        personaIds.set(qualified(table), String(value));
+        result.rows.push({ table: qualified(table), column: primaryKey.name, value: String(value) });
+      }
+    }
+
+    const buckets = new Set<string>();
+    for (const rule of options.contract.rules) {
+      if (rule.type === "storage_private") {
+        buckets.add(rule.bucket);
+      }
+    }
+
+    for (const bucket of buckets) {
+      for (const persona of result.personas) {
+        const path = `${persona.userId}/${markerFor(options.runId, persona)}.txt`;
+        await uploadMarkerObject(base, options, fetchImpl, bucket, path, markerFor(options.runId, persona));
+        result.objects.push({ bucket, path });
+      }
+    }
+
+    return result;
+  } catch (error) {
+    try {
+      await teardownApp(options, result);
+    } catch {
+      // Keep the original failure; the seeding error is the useful one.
+    }
+    throw error;
+  }
+}
+
+function isMissing(status: number, body: unknown): boolean {
+  if (status === 404) {
+    return true;
+  }
+  const text = typeof body === "string" ? body : JSON.stringify(body ?? "");
+  return /not.?found|does not exist|could not find the table/i.test(text);
+}
+
+/**
+ * Deletes exactly what a seed run recorded, newest first, then the personas.
+ * Safe to call twice and safe to call after a partial seed.
+ */
+export async function teardownApp(options: TeardownOptions, seed: SeedResult): Promise<void> {
+  assertLoopbackUrl(options.supabaseUrl, "Supabase URL");
+  const base = options.supabaseUrl.replace(/\/+$/, "");
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const failures: string[] = [];
+
+  for (const object of [...seed.objects].reverse()) {
+    const response = await callLocal(
+      fetchImpl,
+      `${base}/storage/v1/object/${encodeURIComponent(object.bucket)}/${encodePath(object.path)}`,
+      {
+        method: "DELETE",
+        headers: serviceHeaders(options.serviceKey),
+      },
+    );
+
+    if (response.status >= 300 && !isMissing(response.status, response.body)) {
+      failures.push(`object ${object.bucket}/${object.path} (HTTP ${response.status})`);
+    }
+  }
+
+  for (const row of [...seed.rows].reverse()) {
+    const [schema, name] = row.table.split(".");
+    if (schema !== "public" || name === undefined) {
+      failures.push(`row ${row.table} (unsupported schema)`);
+      continue;
+    }
+
+    const query = `${encodeURIComponent(row.column)}=eq.${encodeURIComponent(row.value)}`;
+    const response = await callLocal(
+      fetchImpl,
+      `${base}/rest/v1/${encodeURIComponent(name)}?${query}`,
+      {
+        method: "DELETE",
+        headers: serviceHeaders(options.serviceKey),
+      },
+    );
+
+    if (response.status >= 300 && !isMissing(response.status, response.body)) {
+      failures.push(`row ${row.table}.${row.column} (HTTP ${response.status})`);
+    }
+  }
+
+  for (const persona of [...seed.personas].reverse()) {
+    const response = await callLocal(
+      fetchImpl,
+      `${base}/auth/v1/admin/users/${encodeURIComponent(persona.userId)}`,
+      {
+        method: "DELETE",
+        headers: serviceHeaders(options.serviceKey),
+      },
+    );
+
+    if (response.status >= 300 && !isMissing(response.status, response.body)) {
+      failures.push(`persona ${persona.name} (HTTP ${response.status})`);
+    }
+  }
+
+  if (failures.length > 0) {
+    throw new SeedError(`Teardown left ${failures.length} item(s) behind: ${failures.join("; ")}`);
+  }
+}
+
+/**
+ * Seeds, runs the work and always tears down afterwards. A teardown failure is
+ * reported only when the work itself succeeded.
+ */
+export async function withSeededApp<T>(
+  options: SeedOptions,
+  work: (seed: SeedResult) => Promise<T>,
+): Promise<T> {
+  const seed = await seedApp(options);
+
+  let result: T;
+  try {
+    result = await work(seed);
+  } catch (error) {
+    try {
+      await teardownApp(options, seed);
+    } catch {
+      // Keep the error from the work; it is the one that explains the run.
+    }
+    throw error;
+  }
+
+  await teardownApp(options, seed);
+  return result;
+}

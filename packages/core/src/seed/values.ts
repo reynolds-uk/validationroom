@@ -1,0 +1,191 @@
+import { randomUUID } from "node:crypto";
+import type { ColumnModel, TableModel } from "../types/app-model.js";
+
+/** Marker rows are recognisable and can only come from a seed run. */
+export class SeedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SeedError";
+  }
+}
+
+export interface SeedPersona {
+  name: string;
+  tag: string;
+  userId: string;
+}
+
+export interface RowContext {
+  runId: string;
+  persona: SeedPersona;
+  /** Primary key value already seeded for this persona, keyed by `schema.table`. */
+  seededIds: ReadonlyMap<string, string>;
+}
+
+const OMIT = Symbol("omit");
+
+export function markerFor(runId: string, persona: Pick<SeedPersona, "tag">): string {
+  return `VR-${runId}-${persona.tag}`;
+}
+
+function qualified(table: TableModel): string {
+  return `${table.schema}.${table.name}`;
+}
+
+/**
+ * Builds one marker row for a persona. Columns the database can fill itself
+ * (defaults, nullable columns) are left out. Foreign keys are pointed at the
+ * row already seeded for the same persona, or at the persona's auth user.
+ */
+export function buildSeedRow(table: TableModel, context: RowContext): Record<string, unknown> {
+  const row: Record<string, unknown> = {};
+
+  for (const column of table.columns) {
+    const value = valueForColumn(table, column, context);
+    if (value !== OMIT) {
+      row[column.name] = value;
+    }
+  }
+
+  return row;
+}
+
+function valueForColumn(
+  table: TableModel,
+  column: ColumnModel,
+  context: RowContext,
+): unknown | typeof OMIT {
+  if (column.foreign_key) {
+    const target = column.foreign_key.table;
+    if (target === "auth.users") {
+      return context.persona.userId;
+    }
+
+    const seeded = context.seededIds.get(target);
+    if (seeded !== undefined) {
+      return seeded;
+    }
+
+    return omitOrFail(table, column, `no seeded row for ${target}`);
+  }
+
+  if (column.is_primary_key) {
+    if (column.default !== undefined || column.nullable) {
+      return OMIT;
+    }
+    return scalarValue(column, context);
+  }
+
+  if (column.default !== undefined || column.nullable) {
+    return OMIT;
+  }
+
+  return scalarValue(column, context);
+}
+
+function omitOrFail(table: TableModel, column: ColumnModel, reason: string): typeof OMIT {
+  if (column.nullable || column.default !== undefined) {
+    return OMIT;
+  }
+  throw new SeedError(
+    `Cannot seed ${qualified(table)}: column "${column.name}" is required but ${reason}.`,
+  );
+}
+
+function scalarValue(column: ColumnModel, context: RowContext): unknown {
+  const type = column.data_type.toLowerCase();
+  const marker = markerFor(context.runId, context.persona);
+
+  if (type === "boolean") {
+    return true;
+  }
+
+  if (type === "uuid") {
+    return randomUUID();
+  }
+
+  if (type.endsWith("[]")) {
+    return [];
+  }
+
+  if (type === "json" || type === "jsonb") {
+    return {};
+  }
+
+  if (isNumericType(type)) {
+    return 1;
+  }
+
+  if (isTimeType(type)) {
+    return new Date().toISOString();
+  }
+
+  if (isTextType(type)) {
+    return column.name.includes("email") ? `${marker.toLowerCase()}@example.test` : marker;
+  }
+
+  throw new SeedError(
+    `Cannot seed a required "${column.data_type}" column ("${column.name}") without a default.`,
+  );
+}
+
+function isNumericType(type: string): boolean {
+  return /^(smallint|integer|bigint|numeric|decimal|real|double precision)/.test(type);
+}
+
+function isTimeType(type: string): boolean {
+  return /^(timestamp|date|time)\b/.test(type);
+}
+
+function isTextType(type: string): boolean {
+  return /^(text|character varying|character|varchar|citext)\b/.test(type);
+}
+
+/**
+ * Orders tables so a table is seeded after everything it references. Throws on
+ * a cycle, which the generic seeder cannot satisfy.
+ */
+export function orderTablesForSeeding(tables: TableModel[]): TableModel[] {
+  const byName = new Map<string, TableModel>();
+  for (const table of tables) {
+    byName.set(qualified(table), table);
+  }
+
+  const dependencies = new Map<string, string[]>();
+  for (const [name, table] of byName) {
+    const targets = new Set<string>();
+    for (const column of table.columns) {
+      const target = column.foreign_key?.table;
+      if (target !== undefined && target !== "auth.users" && byName.has(target)) {
+        targets.add(target);
+      }
+    }
+    dependencies.set(name, [...targets]);
+  }
+
+  const remaining = new Set(byName.keys());
+  const ordered: TableModel[] = [];
+
+  while (remaining.size > 0) {
+    const ready = [...remaining]
+      .filter((name) => (dependencies.get(name) ?? []).every((dep) => !remaining.has(dep)))
+      .sort();
+
+    if (ready.length === 0) {
+      throw new SeedError(
+        `Cannot seed: foreign key cycle between ${[...remaining].sort().join(", ")}.`,
+      );
+    }
+
+    for (const name of ready) {
+      remaining.delete(name);
+      const table = byName.get(name);
+      if (table === undefined) {
+        throw new SeedError(`Cannot seed: table "${name}" disappeared while ordering.`);
+      }
+      ordered.push(table);
+    }
+  }
+
+  return ordered;
+}
