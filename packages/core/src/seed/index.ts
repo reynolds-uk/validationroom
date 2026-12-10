@@ -62,7 +62,7 @@ interface JsonResponse {
   body: unknown;
 }
 
-/** A run id becomes part of emails and markers, so keep it to safe characters. */
+/** A run id becomes part of emails and markers, so limit it to letters, digits and underscores. */
 export function newRunId(now: number = Date.now()): string {
   return `vr_${now.toString(36)}${randomUUID().replace(/-/g, "").slice(0, 6)}`;
 }
@@ -175,12 +175,6 @@ async function createPersona(
   spec: PersonaSpec,
   fetchImpl: typeof fetch,
 ): Promise<PersonaAccount> {
-  if (!/^[A-Za-z0-9_]+$/.test(options.runId)) {
-    throw new SeedError(
-      `Run id "${options.runId}" may only contain letters, digits and underscores.`,
-    );
-  }
-
   const marker = markerFor(options.runId, spec);
   const email = `${spec.name}+${options.runId}@example.test`;
   const password = randomUUID();
@@ -222,7 +216,9 @@ async function createPersona(
 
   const accessToken = readField(signedIn.body, "access_token", `session for "${spec.name}"`);
   if (typeof accessToken !== "string") {
-    throw new SeedError(`The local Supabase instance returned a non-string token for "${spec.name}".`);
+    throw new SeedError(
+      `The local Supabase instance returned a non-string token for "${spec.name}".`,
+    );
   }
 
   return { ...spec, email, userId, accessToken, claims };
@@ -294,6 +290,13 @@ async function uploadMarkerObject(
  */
 export async function seedApp(options: SeedOptions): Promise<SeedResult> {
   assertLoopbackUrl(options.supabaseUrl, "Supabase URL");
+
+  if (!/^[A-Za-z0-9_]+$/.test(options.runId)) {
+    throw new SeedError(
+      `Run id "${options.runId}" may only contain letters, digits and underscores.`,
+    );
+  }
+
   const base = options.supabaseUrl.replace(/\/+$/, "");
   const fetchImpl = options.fetchImpl ?? fetch;
 
@@ -317,7 +320,9 @@ export async function seedApp(options: SeedOptions): Promise<SeedResult> {
     const tables = contractTables(options.contract).map((name) => {
       const table = modelTables.get(name);
       if (table === undefined) {
-        throw new SeedError(`Contract table "${name}" is not in the app model. Run discover first.`);
+        throw new SeedError(
+          `Contract table "${name}" is not in the app model. Run discover first.`,
+        );
       }
       return table;
     });
@@ -356,7 +361,11 @@ export async function seedApp(options: SeedOptions): Promise<SeedResult> {
         }
 
         personaIds.set(qualified(table), String(value));
-        result.rows.push({ table: qualified(table), column: primaryKey.name, value: String(value) });
+        result.rows.push({
+          table: qualified(table),
+          column: primaryKey.name,
+          value: String(value),
+        });
       }
     }
 
@@ -370,7 +379,14 @@ export async function seedApp(options: SeedOptions): Promise<SeedResult> {
     for (const bucket of buckets) {
       for (const persona of result.personas) {
         const path = `${persona.userId}/${markerFor(options.runId, persona)}.txt`;
-        await uploadMarkerObject(base, options, fetchImpl, bucket, path, markerFor(options.runId, persona));
+        await uploadMarkerObject(
+          base,
+          options,
+          fetchImpl,
+          bucket,
+          path,
+          markerFor(options.runId, persona),
+        );
         result.objects.push({ bucket, path });
       }
     }
@@ -396,7 +412,7 @@ function isMissing(status: number, body: unknown): boolean {
 
 /**
  * Deletes exactly what a seed run recorded, newest first, then the personas.
- * Safe to call twice and safe to call after a partial seed.
+ * Idempotent, and it tolerates a partial seed.
  */
 export async function teardownApp(options: TeardownOptions, seed: SeedResult): Promise<void> {
   assertLoopbackUrl(options.supabaseUrl, "Supabase URL");

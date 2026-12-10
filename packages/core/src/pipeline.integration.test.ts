@@ -11,8 +11,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AppModel } from "./types/app-model.js";
 import type { Contract } from "./types/contract.js";
 import { createProbeContext } from "./context.js";
-import { discoverApp } from "./discover/index.js";
-import { newRunId, seedApp, teardownApp, type SeedResult } from "./seed/index.js";
+import { discoverApp, serialiseAppModel } from "./discover/index.js";
+import { newRunId, seedApp, teardownApp, withSeededApp, type SeedResult } from "./seed/index.js";
 
 // These tests need a local Supabase instance (`supabase start`) and run with
 // VR_INTEGRATION=1. They reset the fixture schema between cases, so never point
@@ -118,6 +118,7 @@ describe.skipIf(!enabled)("discover → seed → teardown on the fixture suite",
 
   async function resetDatabase(): Promise<void> {
     await client.query(`
+      select set_config('storage.allow_delete_query', 'true', true);
       drop table if exists public.expenses cascade;
       drop table if exists public.profiles cascade;
       drop policy if exists "receipts_owner_select" on storage.objects;
@@ -186,10 +187,7 @@ describe.skipIf(!enabled)("discover → seed → teardown on the fixture suite",
   }
 
   function teardownSeed(seed: SeedResult): Promise<void> {
-    return teardownApp(
-      { supabaseUrl: env.apiUrl, serviceKey: env.serviceKey },
-      seed,
-    );
+    return teardownApp({ supabaseUrl: env.apiUrl, serviceKey: env.serviceKey }, seed);
   }
 
   for (const variant of VARIANTS) {
@@ -208,6 +206,7 @@ describe.skipIf(!enabled)("discover → seed → teardown on the fixture suite",
           });
 
           expect(validateModel(model), JSON.stringify(validateModel.errors)).toBe(true);
+          expect(JSON.parse(serialiseAppModel(model))).toEqual(model);
           models.set(`${variant}/${twin}`, model);
 
           const contract = contractFor(variant, twin);
@@ -261,6 +260,83 @@ describe.skipIf(!enabled)("discover → seed → teardown on the fixture suite",
       });
     }
   }
+
+  it("tears down rows and personas when seeding fails partway", async () => {
+    await resetDatabase();
+    await applyFixture("anon-read", "flawed");
+
+    const appDir = prepareAppDir("anon-read", "flawed");
+    try {
+      const model = await discoverApp({
+        supabaseUrl: env.apiUrl,
+        anonKey: env.anonKey,
+        dbUrl: env.dbUrl,
+        appDir: join(appDir, "app"),
+      });
+
+      const contract = contractFor("anon-read", "flawed");
+      const broken: Contract = {
+        ...contract,
+        rules: contract.rules.map((rule) =>
+          rule.type === "storage_private" ? { ...rule, bucket: "vr-missing-bucket" } : rule,
+        ),
+      };
+
+      const before = await counts();
+
+      await expect(
+        seedApp({
+          runId: newRunId(),
+          supabaseUrl: env.apiUrl,
+          anonKey: env.anonKey,
+          serviceKey: env.serviceKey,
+          contract: broken,
+          model,
+        }),
+      ).rejects.toThrow(/vr-missing-bucket/);
+
+      expect(await counts()).toEqual(before);
+    } finally {
+      rmSync(appDir, { recursive: true, force: true });
+    }
+  });
+
+  it("tears down when the work throws", async () => {
+    await resetDatabase();
+    await applyFixture("anon-read", "flawed");
+
+    const appDir = prepareAppDir("anon-read", "flawed");
+    try {
+      const model = await discoverApp({
+        supabaseUrl: env.apiUrl,
+        anonKey: env.anonKey,
+        dbUrl: env.dbUrl,
+        appDir: join(appDir, "app"),
+      });
+      const contract = contractFor("anon-read", "flawed");
+      const before = await counts();
+
+      await expect(
+        withSeededApp(
+          {
+            runId: newRunId(),
+            supabaseUrl: env.apiUrl,
+            anonKey: env.anonKey,
+            serviceKey: env.serviceKey,
+            contract,
+            model,
+          },
+          async () => {
+            throw new Error("probe crashed");
+          },
+        ),
+      ).rejects.toThrow("probe crashed");
+
+      expect(await counts()).toEqual(before);
+    } finally {
+      rmSync(appDir, { recursive: true, force: true });
+    }
+  });
 
   it("gives flawed and fixed twins the same model apart from policy detail", () => {
     for (const variant of VARIANTS) {

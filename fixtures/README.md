@@ -62,6 +62,12 @@ npx validationroom verify --contract fixtures/expenses/variants/isolation-broken
 
 Compare the output against the variant's `expected.json`.
 
+## Checking the pipeline
+
+With local Supabase running, `VR_INTEGRATION=1 pnpm test:integration` from the repo root discovers, seeds and tears down each of the eight variants. It checks that the row counts in `profiles`, `expenses`, `storage.objects` and `auth.users` return to where they started, and that the flawed and fixed twins produce the same app model apart from policy detail.
+
+The test drops and recreates the fixture tables in the local database, so point it only at a throwaway instance.
+
 ## Expected outcomes summary
 
 | Variant                   | expenses-owner-only | profiles-private | receipts-bucket  | api-requires-login |

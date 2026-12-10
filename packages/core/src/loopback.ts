@@ -6,11 +6,13 @@ const ALLOWED_PROTOCOLS = new Set(["http:", "https:", "postgres:", "postgresql:"
 
 export class LoopbackRefusedError extends Error {
   readonly label: string;
+  /** The sanitised target: hostname only, never credentials. */
   readonly target: string;
 
-  constructor(label: string, target: string) {
+  constructor(label: string, value: string) {
+    const target = describeTarget(value);
     super(
-      `Refusing to run: the ${label} target is not loopback (${describeTarget(target)}). ` +
+      `Refusing to run: the ${label} target is not loopback (${target}). ` +
         "v0.1 only tests systems on this machine: 127.0.0.1, ::1 or localhost.",
     );
     this.name = "LoopbackRefusedError";

@@ -17,11 +17,10 @@ export interface DiscoverAuthOptions {
 export async function discoverAuth(options: DiscoverAuthOptions): Promise<AuthSettings> {
   const base = options.supabaseUrl.replace(/\/+$/, "");
   const fetchImpl = options.fetchImpl ?? fetch;
-  const timeout = AbortSignal.timeout(5000);
 
   const settingsResponse = await fetchImpl(`${base}/auth/v1/settings`, {
     headers: { apikey: options.anonKey },
-    signal: timeout,
+    signal: AbortSignal.timeout(5000),
   });
 
   if (!settingsResponse.ok) {
@@ -38,7 +37,7 @@ export async function discoverAuth(options: DiscoverAuthOptions): Promise<AuthSe
 
   const restResponse = await fetchImpl(`${base}/rest/v1/`, {
     headers: { apikey: options.anonKey },
-    signal: timeout,
+    signal: AbortSignal.timeout(5000),
   });
 
   return {

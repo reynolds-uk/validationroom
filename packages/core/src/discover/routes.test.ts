@@ -53,7 +53,11 @@ describe("discoverApiRoutes conventions", () => {
     const routes = discoverApiRoutes(join(scratch, "app"));
 
     expect(routes).toEqual([
-      { path: "/api/items/*", methods: ["GET", "PATCH", "DELETE"], file: "api/items/[id]/route.ts" },
+      {
+        path: "/api/items/*",
+        methods: ["GET", "PATCH", "DELETE"],
+        file: "api/items/[id]/route.ts",
+      },
       { path: "/api/plain", methods: ["HEAD"], file: "api/plain/route.ts" },
       { path: "/pricing", methods: ["GET"], file: "(marketing)/pricing/route.ts" },
     ]);

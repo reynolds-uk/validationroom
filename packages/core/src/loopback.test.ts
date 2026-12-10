@@ -45,7 +45,10 @@ describe("assertLoopbackUrl", () => {
   it("names the host but never the credentials", () => {
     let message = "";
     try {
-      assertLoopbackUrl("postgresql://postgres:hunter2@db.example.com:5432/postgres", "database URL");
+      assertLoopbackUrl(
+        "postgresql://postgres:hunter2@db.example.com:5432/postgres",
+        "database URL",
+      );
     } catch (error) {
       message = (error as Error).message;
     }

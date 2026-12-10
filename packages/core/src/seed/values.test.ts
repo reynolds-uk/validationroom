@@ -9,7 +9,11 @@ import {
   type SeedPersona,
 } from "./values.js";
 
-const persona: SeedPersona = { name: "vr_a", tag: "A", userId: "11111111-1111-1111-1111-111111111111" };
+const persona: SeedPersona = {
+  name: "vr_a",
+  tag: "A",
+  userId: "11111111-1111-1111-1111-111111111111",
+};
 
 const profiles: TableModel = {
   schema: "public",
@@ -25,7 +29,12 @@ const profiles: TableModel = {
       foreign_key: { table: "auth.users", column: "id" },
     },
     { name: "display_name", data_type: "text", nullable: false },
-    { name: "created_at", data_type: "timestamp with time zone", nullable: false, default: "now()" },
+    {
+      name: "created_at",
+      data_type: "timestamp with time zone",
+      nullable: false,
+      default: "now()",
+    },
   ],
 };
 
@@ -71,16 +80,21 @@ describe("buildSeedRow", () => {
   });
 
   it("throws when a required foreign key has no seeded row", () => {
-    expect(() => buildSeedRow(expenses, { runId: "vr_test", persona, seededIds: new Map() })).toThrow(
-      SeedError,
-    );
+    expect(() =>
+      buildSeedRow(expenses, { runId: "vr_test", persona, seededIds: new Map() }),
+    ).toThrow(SeedError);
   });
 
   it("omits a nullable foreign key that has no seeded row", () => {
     const optional: TableModel = {
       ...expenses,
       columns: [
-        { name: "user_id", data_type: "uuid", nullable: true, foreign_key: { table: "public.other", column: "id" } },
+        {
+          name: "user_id",
+          data_type: "uuid",
+          nullable: true,
+          foreign_key: { table: "public.other", column: "id" },
+        },
       ],
     };
 
@@ -122,14 +136,28 @@ describe("orderTablesForSeeding", () => {
       name: "a",
       rls_enabled: true,
       policies: [],
-      columns: [{ name: "b_id", data_type: "uuid", nullable: false, foreign_key: { table: "public.b", column: "id" } }],
+      columns: [
+        {
+          name: "b_id",
+          data_type: "uuid",
+          nullable: false,
+          foreign_key: { table: "public.b", column: "id" },
+        },
+      ],
     };
     const b: TableModel = {
       schema: "public",
       name: "b",
       rls_enabled: true,
       policies: [],
-      columns: [{ name: "a_id", data_type: "uuid", nullable: false, foreign_key: { table: "public.a", column: "id" } }],
+      columns: [
+        {
+          name: "a_id",
+          data_type: "uuid",
+          nullable: false,
+          foreign_key: { table: "public.a", column: "id" },
+        },
+      ],
     };
 
     expect(() => orderTablesForSeeding([a, b])).toThrow(/cycle/);
@@ -142,7 +170,13 @@ describe("contractTables", () => {
       version: "0.1",
       app: { name: "test" },
       rules: [
-        { id: "a", type: "isolation", table: "public.expenses", owner: "user_id", operations: ["select"] },
+        {
+          id: "a",
+          type: "isolation",
+          table: "public.expenses",
+          owner: "user_id",
+          operations: ["select"],
+        },
         { id: "b", type: "private", tables: ["public.expenses", "public.profiles"] },
         { id: "c", type: "route_auth", routes: ["GET /api/expenses"] },
       ],

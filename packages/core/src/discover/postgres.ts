@@ -42,7 +42,7 @@ interface PolicyRow {
   table_name: string;
   name: string;
   command: string;
-  roles: string[] | null;
+  roles: string | null;
   using_expr: string | null;
   with_check: string | null;
 }
@@ -102,7 +102,7 @@ const FOREIGN_KEYS_SQL = `
 
 const POLICIES_SQL = `
   select schemaname as schema, tablename as table_name, policyname as name, cmd as command,
-         roles, qual as using_expr, with_check
+         roles::text as roles, qual as using_expr, with_check
   from pg_policies
   where schemaname = 'public'
   order by tablename, policyname
@@ -114,7 +114,7 @@ const BUCKETS_SQL = `
 
 const STORAGE_POLICIES_SQL = `
   select schemaname as schema, tablename as table_name, policyname as name, cmd as command,
-         roles, qual as using_expr, with_check
+         roles::text as roles, qual as using_expr, with_check
   from pg_policies
   where schemaname = 'storage' and tablename = 'objects'
   order by policyname
@@ -132,6 +132,22 @@ function qualified(schema: string, table: string): string {
   return `${schema}.${table}`;
 }
 
+function parseRoles(raw: string | null): string[] | undefined {
+  if (raw === null) {
+    return undefined;
+  }
+
+  const inner = raw.trim().replace(/^\{/, "").replace(/\}$/, "");
+  if (inner.length === 0) {
+    return [];
+  }
+
+  return inner
+    .split(",")
+    .map((role) => role.trim().replace(/^"(.*)"$/, "$1"))
+    .filter((role) => role.length > 0);
+}
+
 function toPolicy(row: PolicyRow): RlsPolicy {
   const command = row.command.toUpperCase() as RlsPolicy["command"];
   if (!POLICY_COMMANDS.has(command)) {
@@ -141,7 +157,7 @@ function toPolicy(row: PolicyRow): RlsPolicy {
   return {
     name: row.name,
     command,
-    roles: row.roles ?? undefined,
+    roles: parseRoles(row.roles),
     using: row.using_expr ?? undefined,
     with_check: row.with_check ?? undefined,
   };
@@ -160,16 +176,13 @@ export async function introspectDatabase(dbUrl: string): Promise<DatabaseModel> 
   await client.connect();
 
   try {
-    const [tables, columns, primaryKeys, foreignKeys, policies, buckets, storagePolicies] =
-      await Promise.all([
-        client.query<TableRow>(TABLES_SQL),
-        client.query<ColumnRow>(COLUMNS_SQL),
-        client.query<PrimaryKeyRow>(PRIMARY_KEYS_SQL),
-        client.query<ForeignKeyRow>(FOREIGN_KEYS_SQL),
-        client.query<PolicyRow>(POLICIES_SQL),
-        client.query<BucketRow>(BUCKETS_SQL),
-        client.query<PolicyRow>(STORAGE_POLICIES_SQL),
-      ]);
+    const tables = await client.query<TableRow>(TABLES_SQL);
+    const columns = await client.query<ColumnRow>(COLUMNS_SQL);
+    const primaryKeys = await client.query<PrimaryKeyRow>(PRIMARY_KEYS_SQL);
+    const foreignKeys = await client.query<ForeignKeyRow>(FOREIGN_KEYS_SQL);
+    const policies = await client.query<PolicyRow>(POLICIES_SQL);
+    const buckets = await client.query<BucketRow>(BUCKETS_SQL);
+    const storagePolicies = await client.query<PolicyRow>(STORAGE_POLICIES_SQL);
 
     const columnsByTable = new Map<string, ColumnRow[]>();
     for (const column of columns.rows) {

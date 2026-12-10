@@ -51,9 +51,7 @@ function isIgnoredSegment(name: string): boolean {
   // Next.js conventions: `(group)`, `@slot` and `_private` folders do not
   // appear in the URL path.
   return (
-    name.startsWith("_") ||
-    name.startsWith("@") ||
-    (name.startsWith("(") && name.endsWith(")"))
+    name.startsWith("_") || name.startsWith("@") || (name.startsWith("(") && name.endsWith(")"))
   );
 }
 
