@@ -24,6 +24,14 @@ STATUS: IN PROGRESS
 ## Unit notes
 (plans, evidence, loose ends, written per unit)
 
+### U1 M1 review fixes
+Plan:
+- Check the four review points against the tree; commit 4e4b88b already covers most of them.
+- Fix `fixtures/README.md`, which still lists `not_tested` for `receipts-bucket` and says the flawed route uses the service-role key.
+- Add a fixture test that enforces the expected outcomes (receipts-bucket rule, no `not_tested`, valid states, contract/rules match).
+- Delete leftover `*.tsbuildinfo`, confirm one generate-types script and the pinned pnpm version in CI.
+- Run typecheck, lint, test and build; tick the unit with evidence.
+
 ## Decisions
 (choices made where the spec was silent)
 
