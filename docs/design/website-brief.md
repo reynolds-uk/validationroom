@@ -20,17 +20,14 @@ Simple, clean and engineered. It should feel at home next to Vercel's own site: 
 ## Home page (top to bottom)
 1. **Nav:** the wordmark on the left. Docs · Spec · Plugins · GitHub on the right. A theme toggle.
 2. **Hero:**
-   - Headline: **"Verify what your AI built."**
-   - Subhead: "Independent checks that your app does what you meant, and nothing you didn't. Open source. Signed receipts anyone can verify."
+   - Headline: **"Test that your app's access rules actually work."**
+   - Subhead: "ValidationRoom creates test users, tries to read and change each other's data, and records what happened in a signed receipt. Open source."
    - A tabbed code block with a copy button: **CLI** (`npx validationroom init` / `npx validationroom verify`) · **Claude Code** (`claude mcp add validationroom -- npx -y validationroom mcp`) · **GitHub Action** (the YAML snippet).
-   - Buttons: "Read the docs" (filled white) and "Star on GitHub" (outline).
-3. **"Models suggest. Evidence decides."** Three columns:
-   - *Intent*: rules drafted by AI, confirmed by you
-   - *Independence*: at least one model from a vendor that didn't build your app
-   - *Evidence*: nothing fails unless a probe reproduced it
+   - Buttons: "Docs" (filled white) and "GitHub" (outline).
+3. **Why it exists:** two or three short paragraphs, not feature columns. The model that writes an app often reviews it too. ValidationRoom asks more than one vendor's models what to test, but only counts a failure if a test reproduces it. The rules are written down, and you confirm them.
 4. **How it works:** a 4-step horizontal sequence in mono: `discover → confirm rules → probe with test users → signed receipt`.
 5. **A real-looking receipt:** a rendered sample (the same component as `/r/[id]`). It shows outcome pills, the models with their vendors, the commit, and "Valid while unchanged · expires in 30 days". The sample data must be visibly labelled "Example".
-6. **Build a check:** a short plugin code snippet with a link to the plugin guide. The message is that the rail is open.
+6. **Write your own check:** a short plugin code snippet with a link to the plugin guide.
 7. **Footer:** "Open source · Apache-2.0", GitHub, Spec, Docs, "© GIE Capital Ltd".
 
 ## Receipt page `/r/[id]`
@@ -42,6 +39,7 @@ Simple, clean and engineered. It should feel at home next to Vercel's own site: 
 - A fixed scope and limitations note at the bottom (the wording comes from the solicitor before v0.3. Until then: "Records specified automated tests of the identified commit on the stated date. Not a certification. Changes after testing may invalidate results.").
 
 ## Copy rules
+- Follow the writing style section in `AGENTS.md`. Write plainly, with no slogans.
 - Never use "secure", "safe", "certified" or "guaranteed" about an app.
 - Show dates only where needed, with ordinals ("10th December 2026").
 - Never claim anything was checked "by hand".

@@ -26,6 +26,20 @@
 - Supabase (hosted log, M6): smallest compute, no keep-alive crons, no preview branches.
 - Before adding anything that loops or calls a paid API, estimate runs/day × cost/run in the PR description.
 
+## Writing style (all docs, READMEs, PR text, UI copy)
+Write like a person explaining their own project to another developer: plain British English, short sentences, and say what the thing does.
+
+Avoid:
+- taglines and slogans
+- bold-lead bullet lists
+- lists of three for rhythm
+- "it's not X, it's Y" constructions
+- dramatic dashes
+- rhetorical questions
+- words like seamless, robust, powerful, leverage, unlock, empower, elevate, delve and game-changer
+
+Prefer prose to bullets unless the reader is scanning. Don't overclaim. If something isn't built yet, say so.
+
 ## Website copy rules (`apps/web`)
 - Show dates only where needed, written with ordinals ("10th December 2026", "the 5th"), never "10 December".
 - Never claim anything was checked "by hand".
