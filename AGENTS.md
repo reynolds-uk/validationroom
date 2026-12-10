@@ -1,0 +1,32 @@
+# Instructions for coding agents (Copilot, Claude Code, others)
+
+**SPEC.md is the source of truth.** If an issue conflicts with SPEC.md, stop and say so in the PR. Never change scope silently.
+
+## How to work
+- Work on **one milestone issue at a time**. Implement only what that issue asks for.
+- Every PR must state which SPEC.md sections it implements and show the acceptance criteria passing.
+- If something is ambiguous, choose the simplest option that matches SPEC.md §3 (principles), and note it in the PR.
+
+## Non-negotiables (SPEC §3)
+1. **Models suggest, evidence decides.** No model output may ever set a rule outcome. Only `judge()` functions (pure, deterministic) do.
+2. **Local-only in v0.1.** The runner must refuse any Supabase or app URL that isn't loopback (127.0.0.1, ::1, localhost). Add a test for this.
+3. **Synthetic data only.** Never read pre-existing rows. Probes only act on rows created by the seed step (marker `VR-<run>-…`).
+4. **No secrets anywhere** in receipts, reports, logs, fixtures or model prompts. The service-role key is used only in seeding and is never passed to plugins or models.
+5. **No "secure", "safe" or "certified" wording** in any output.
+
+## Stack and conventions
+- TypeScript (strict), Node 20+, pnpm workspaces, Vitest, ESLint + Prettier.
+- Packages are ESM. Public types live in `packages/core`.
+- JSON Schemas in `spec/` are canonical. Generate TS types from them; don't hand-write duplicates.
+- Model access only through `packages/ai` (Vercel AI SDK + AI Gateway, bring your own keys). Default to the cheapest model per vendor. Use prompt caching. Log the token cost of every run to `.validationroom/cost.json`.
+
+## Cost rules (the owner's standing requirements)
+- GitHub Actions: always set `timeout-minutes`, and use `concurrency` with `cancel-in-progress: true`. No scheduled workflows except the single daily log-head job (M6).
+- Vercel (`apps/web`): production builds from `main` only. Disable deployments for other branches in `vercel.json` (`git.deploymentEnabled`). No preview deployments for agent branches. Standard build machine.
+- Supabase (hosted log, M6): smallest compute, no keep-alive crons, no preview branches.
+- Before adding anything that loops or calls a paid API, estimate runs/day × cost/run in the PR description.
+
+## Website copy rules (`apps/web`)
+- Show dates only where needed, written with ordinals ("10th December 2026", "the 5th"), never "10 December".
+- Never claim anything was checked "by hand".
+- Never use Vercel's logo, triangle mark or copied wording. The look is inspired by Vercel, but the brand is ValidationRoom's own.

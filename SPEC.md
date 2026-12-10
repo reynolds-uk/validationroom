@@ -1,0 +1,297 @@
+# ValidationRoom v0.1: Build Specification
+
+**Status:** Draft for sign-off · **Owner:** David Reynolds (GIE Capital Ltd) · **Date:** 10 Dec 2026
+**Purpose:** The single source of truth for what v0.1 does and how it works. Build from this. Every change to scope goes in this file first.
+
+---
+
+## 1. What it is (one sentence)
+
+ValidationRoom is an open-source framework that **independently verifies that an app behaves the way its owner intended**. Models from several AI vendors propose what to test, deterministic probes prove the results, and the output is a **signed receipt bound to that exact version of the app**, which anyone can check.
+
+## 2. Job, problem, gain
+
+| | |
+|---|---|
+| **Job** | "My AI just built or changed my app. Tell me, independently, whether it does what I meant and nothing I didn't, and prove it to anyone who needs to know." |
+| **Problem** | The vendor whose model wrote the code also reviews it. Reviews read code instead of testing behaviour. Results are lists for the builder, not evidence for anyone else. Nothing re-checks automatically when the app changes. |
+| **Gain** | Ship with confidence. Get fixes in a form your agent can act on. Have a portable receipt that a client, IT approver, user or AI agent can verify without trusting you. |
+
+## 3. Non-negotiable principles
+
+1. **Models suggest, evidence decides.** No model output is ever a verdict. A check fails only if a probe reproduced the failure.
+2. **Independence.** At least one model from a vendor *other than* the one that built the app takes part in every run, and the receipt names every model used.
+3. **Honest outcomes.** Every rule ends in one of five states: `proven_fail`, `not_reproduced`, `advisory`, `not_tested`, `not_applicable`. There is no overall "secure" or "safe" verdict, ever.
+4. **Bound and expiring.** A receipt describes one commit, one schema and one contract. Any change makes it stale, and it expires after 30 days regardless.
+5. **Local-first.** v0.1 tests only systems running on the user's own machine or CI. Nothing is ever tested remotely in v0.1.
+6. **Synthetic data only.** Probes create and use their own marked test records. Real data is never read, and no model sees response bodies.
+7. **Open rail, stewarded centre.** Code and spec are Apache-2.0. The spec, the plugin registry and the public receipt log are run by ValidationRoom.
+8. **Lean cost.** Users bring their own model keys and compute. Nothing runs on a schedule. Cost is logged on every run.
+
+## 4. Scope
+
+### In v0.1
+- **Target stack:** Next.js (App Router) + Supabase (Auth, Postgres/RLS, PostgREST, Storage), run **locally** via `supabase start` plus `next build && next start`, either on a laptop or inside GitHub Actions.
+- **Property family:** **data access control**, meaning who can read, write and delete what.
+- **Interfaces:** CLI, MCP server, GitHub Action.
+- **Outputs:** the contract file (`validationroom.yaml`), a receipt (JSON, signed in CI), a human-readable report (Markdown) and fix prompts.
+- **Public pieces:** the public receipt log, a verify page and API, a plugin registry (read-only, first-party plugins listed), and the docs site.
+- **Extensibility:** the plugin SDK, plus 5 first-party plugins (§9).
+- **Multi-vendor AI:** through the Vercel AI SDK and AI Gateway, using the user's own keys (BYOK), with direct provider keys also supported.
+
+### Out of v0.1 (deliberately)
+- Testing remote, preview or production deployments; the hosted runner; domain challenges → **v0.2**
+- Vercel Marketplace integration and Deployment Checks → **v0.2**
+- Badges or embeddable status widgets → **v0.3**
+- Other backends (Firebase, Clerk, Prisma/Neon), Stripe, payments, functional user journeys, MCP servers as test targets → **later**
+- Accounts, billing, dashboards → **not planned**
+
+## 5. User journeys
+
+**J1: Developer (CLI)**
+```bash
+npx validationroom init      # discovers the app, drafts rules with 2+ vendors, asks plain-English questions, writes validationroom.yaml
+npx validationroom verify    # seeds test users, runs probes, writes .validationroom/receipt.json + report.md
+npx validationroom publish   # optional: posts the receipt to the public log (CI-signed receipts only)
+```
+
+**J2: AI agent (MCP)**
+```bash
+claude mcp add validationroom -- npx -y validationroom mcp
+```
+Tools exposed: `vr_init`, `vr_answer_question`, `vr_verify`, `vr_get_report`, `vr_get_fix_prompts`.
+
+The agent drafts, asks the human to confirm the rules, runs a verify, reads the fix prompts, fixes, and re-verifies.
+
+**J3: CI (GitHub Action)**
+```yaml
+- uses: validationroom/action@v0
+  with: { publish: ${{ github.ref == 'refs/heads/main' }} }
+```
+- Runs on every pull request and on main, with `timeout-minutes: 15` and cancel-in-progress concurrency.
+- Comments the report on the PR.
+- Fails the job on any `proven_fail`.
+- Signs with GitHub OIDC (Sigstore).
+- Publishes to the log only from main.
+
+**J4: Reader (anyone)**
+- `validationroom.com/r/<receipt-id>` shows the human view.
+- `npx validationroom check <receipt.json|id>` verifies the signature, the log inclusion and the staleness against the current commit, offline where possible.
+
+## 6. How a run works (the pipeline)
+
+| # | Step | Done by | Output |
+|---|---|---|---|
+| 1 | **Discover** | Deterministic | `app-model.json`: tables, columns, RLS policies, storage buckets, auth settings, Next API routes and their HTTP methods, all introspected from the local DB and the source. No data rows. |
+| 2 | **Propose rules** | 2–3 models from different vendors, in parallel | Candidate rules in contract format. The merge step keeps the rules everyone agreed on and turns conflicts into plain-English questions for the human. |
+| 3 | **Confirm** | Human (CLI prompt or MCP question) | `validationroom.yaml` committed to the repo. Later runs only ask about *new* tables and routes. |
+| 4 | **Hypothesise** | All models, merged | Extra test cases, expressed **only as parameters to registered probe types** (e.g. route + method + persona + target id). Anything that can't map to a probe is dropped or marked `advisory`. |
+| 5 | **Seed** | Deterministic | Synthetic personas (`vr_a`, `vr_b`, `vr_admin`, `anon`) created via the local Supabase admin API. Each owns marked rows (`VR-<run>-A…`). |
+| 6 | **Probe** | Deterministic plugins | For each rule × persona × operation: request, status, a structural fingerprint of the response and a marker match. Bodies are kept locally and redacted. |
+| 7 | **Judge** | Deterministic | An outcome per rule (§3.3), with evidence references. |
+| 8 | **Explain** | 1 cheap model | A plain-English summary plus a fix prompt per `proven_fail`. Explains only, never decides. |
+| 9 | **Sign and write** | Deterministic | Receipt, report and fix prompts. Signed if running in CI. |
+| 10 | **Teardown** | Deterministic | Personas and rows removed. |
+
+**Caching:** rules are cached against a hash of the app model. Hypotheses are regenerated only for changed tables and routes. A verify with no schema or route changes makes **zero** model calls apart from the explain step.
+
+## 7. The contract (`validationroom.yaml`)
+
+```yaml
+version: 0.1
+app: { name: expenses-portal }
+personas:
+  member: { role: authenticated }
+  admin:  { role: authenticated, claims: { app_role: admin } }
+rules:
+  - id: expenses-owner-only
+    type: isolation              # each user only sees/changes their own rows
+    table: public.expenses
+    owner: user_id               # column linking a row to auth.uid()
+    operations: [select, update, delete]
+    plain: "Staff can only see and change their own expenses."
+  - id: expenses-admin-read
+    type: role_access
+    table: public.expenses
+    role: admin
+    operations: [select]
+    plain: "Admins can see everyone's expenses."
+  - id: no-public-data
+    type: private                # anonymous visitors can't read
+    tables: [public.expenses, public.profiles]
+  - id: receipts-bucket
+    type: storage_private
+    bucket: receipts
+    owner_path: "{uid}/*"
+  - id: api-requires-login
+    type: route_auth
+    routes: ["POST /api/expenses", "GET /api/expenses/*"]
+out_of_scope:
+  - "Payment flows"
+```
+
+**v0.1 rule types:** `isolation`, `role_access`, `private`, `storage_private`, `route_auth`. Each one maps to one or more probe plugins.
+
+## 8. The receipt
+
+An in-toto Statement in a DSSE envelope, with predicate type `https://validationroom.com/spec/receipt/v0.1`.
+
+```json
+{
+  "subject": { "repo": "github.com/acme/expenses", "commit": "9f2c…", "schema_hash": "sha256:…", "contract_hash": "sha256:…", "target": "local" },
+  "run": { "id": "vr_01J…", "at": "2026-12-10T19:00:00Z", "runner": "github-actions", "duration_s": 142 },
+  "independence": {
+    "builder_vendor": "anthropic",
+    "builder_vendor_source": "commit-trailers",
+    "models": [
+      { "vendor": "anthropic", "model": "…", "roles": ["rules", "hypotheses"] },
+      { "vendor": "openai",    "model": "…", "roles": ["rules", "hypotheses"] },
+      { "vendor": "google",    "model": "…", "roles": ["explain"] }
+    ],
+    "cross_vendor": true
+  },
+  "plugins": [{ "id": "vr/supabase-isolation", "version": "0.1.0", "digest": "sha256:…" }],
+  "results": [
+    { "rule": "expenses-owner-only", "outcome": "proven_fail",
+      "detail": "Persona B read 3 of A's rows via select.", "evidence": "ev_7" },
+    { "rule": "no-public-data", "outcome": "not_reproduced" },
+    { "rule": "receipts-bucket", "outcome": "not_tested", "reason": "Bucket not found locally." }
+  ],
+  "summary": { "proven_fail": 1, "not_reproduced": 3, "advisory": 1, "not_tested": 1, "not_applicable": 0 },
+  "valid_while": "subject.commit, schema_hash and contract_hash are unchanged",
+  "expires_at": "2027-01-09T19:00:00Z",
+  "spec_version": "0.1"
+}
+```
+
+**Signatures:**
+- In CI: Sigstore keyless, with the GitHub OIDC identity proving the repo and workflow.
+- Local runs: an unsigned receipt marked `"attestation": "local-unsigned"`. It is useful to the developer and can't be published.
+
+## 9. Plugin SDK and first-party plugins
+
+```ts
+export interface ProbePlugin {
+  id: string;                      // "vr/supabase-isolation"
+  version: string;
+  handles: RuleType[];             // which contract rule types it can prove
+  permissions: {                   // enforced by the runner
+    targets: ("supabase-rest" | "supabase-storage" | "app-http")[];
+    needsServiceRole: boolean;     // seeding only, local only
+  };
+  plan(rule: Rule, model: AppModel, hypotheses: Hypothesis[]): ProbeCase[];
+  run(c: ProbeCase, ctx: ProbeContext): Promise<ProbeObservation>; // ctx gives persona clients only
+  judge(rule: Rule, obs: ProbeObservation[]): RuleResult;          // pure, deterministic
+}
+export interface AdvisoryPlugin { id: string; version: string; analyse(model: AppModel): Advisory[]; } // can only produce "advisory"
+```
+
+The runner gives plugins pre-authenticated persona clients and a scoped HTTP client. Plugins never receive raw keys and can't reach hosts outside the declared targets.
+
+| Plugin | Proves |
+|---|---|
+| `vr/supabase-isolation` | `isolation`, `role_access`: cross-persona select, insert, update and delete through PostgREST |
+| `vr/supabase-anon` | `private`: what the anon key can read |
+| `vr/supabase-storage` | `storage_private`: cross-persona and anonymous object access |
+| `vr/next-route-auth` | `route_auth`: API routes called as anon and as each persona |
+| `vr/splinter` (advisory) | Wraps Supabase's open-source splinter lints. Outputs `advisory` only. |
+
+**Registry:** a JSON index in the `validationroom/registry` repo, served at `validationroom.com/api/registry`. Each entry lists the npm package, version, digest and declared permissions. Third-party plugins are listed after review.
+
+## 10. Independence rule
+
+1. **Detect the builder vendor** from commit trailers (e.g. `Co-Authored-By: Claude`), agent files (`CLAUDE.md`, `.cursor/`, `AGENTS.md`, `.lovable`) or an explicit `builder:` field in the contract. If unknown, record it as `unknown`.
+2. **Configured models:** at least 2 vendors. At least 1 must differ from the builder vendor, or the run still completes but is marked `"cross_vendor": false`.
+3. **Every model's role** is recorded in the receipt.
+4. **Models only ever produce:** rules (which a human confirms), hypotheses (which must map to probes) and explanations. Never outcomes.
+
+## 11. Architecture
+
+```
+github.com/validationroom/validationroom   (pnpm monorepo, TypeScript, Apache-2.0)
+├── spec/                 JSON Schemas: contract, app-model, receipt, plugin manifest + docs
+├── packages/core         pipeline (discover → teardown), judge, caching, cost log
+├── packages/ai           AI SDK + AI Gateway wrapper; vendor roles; prompt caching
+├── packages/cli          `validationroom` binary
+├── packages/mcp          MCP server (stdio; streamable HTTP later)
+├── packages/sign         DSSE/in-toto build + Sigstore sign/verify
+├── plugins/*             the 5 first-party plugins
+├── action/               GitHub Action
+├── fixtures/             the test-app suite (§13)
+└── apps/web              Next.js on Vercel: docs, /r/[id], /api/log, /api/verify, /api/registry
+```
+
+**Hosted footprint (Vercel + Supabase, smallest tiers):**
+- `apps/web` on Vercel with production-only builds.
+- A Supabase Postgres table `receipts`: id, subject fields, receipt JSON, `prev_hash`, `entry_hash`, created_at. It is **append-only**: inserts go through one API route, and RLS blocks update and delete.
+- `/api/log` (POST) accepts only Sigstore-signed receipts whose OIDC identity matches the subject repo.
+- `/api/verify` (GET) checks a receipt and its inclusion.
+- The log head hash is published daily. *(This is the one scheduled job, at most once a day.)*
+- No model calls run server-side in v0.1.
+
+## 12. Security model
+
+| Risk | Control |
+|---|---|
+| Testing systems you don't own | v0.1 targets local only. The runner refuses any non-loopback Supabase or app URL. |
+| Real data exposure | Fresh local DB plus seeded synthetic data only. Bodies are redacted, and models get schema and fingerprints only. |
+| Malicious plugin | Manifest permissions are enforced. Persona clients are scoped, there's no raw key access, and digests are pinned. Only first-party plugins are installed by default. |
+| Secret leakage | No secrets in receipts or reports. The local service-role key is used for seeding only and is never passed to plugins or models. |
+| Forged receipts | Sigstore identity is bound to repo + workflow. The log rejects mismatches. The hash chain plus the published head makes tampering evident. |
+| Log spam | Signed receipts only, with rate limits per repo and per IP. |
+| Over-claiming | No "secure" language anywhere. Every receipt shows its scope, its `not_tested` items and its validity condition. |
+
+## 13. Definition of done (acceptance criteria)
+
+1. **Accuracy.** There is a fixture suite of 8 apps: 4 with seeded flaws (isolation broken, anon read, storage open, unauthenticated route) and 4 fixed twins. Required result: **100% of seeded flaws reported as `proven_fail`, and 0 `proven_fail` on the fixed twins.**
+2. **Onboarding.** Going from an existing Next.js + Supabase repo to a first receipt takes **≤ 3 commands and ≤ 10 minutes**, with no ValidationRoom account.
+3. **Agent flow.** Claude Code, using only the MCP server, can init, confirm rules with the human, verify, fix a seeded flaw and re-verify to `not_reproduced`.
+4. **Independence.** A run works with any 2 of Anthropic, OpenAI and Google keys, and the receipt correctly records `cross_vendor`.
+5. **Verification.** `validationroom check` validates a published CI receipt offline (signature) and online (log inclusion), and flags it stale after a new commit.
+6. **Performance and cost.** On the fixtures: a verify finishes in under 5 minutes in GitHub Actions; a cached re-verify makes ≤ 1 model call; model cost per run is logged, with a target of under $0.10.
+7. **Extensibility.** A third-party example plugin, built from the SDK docs alone, can be added to the registry and runs end to end.
+8. **Docs.** The site has a quickstart, the spec, the plugin guide and the threat model.
+
+## 14. Traction metrics (public, from the log)
+
+- Receipts published
+- Distinct repos
+- Repos re-verified across 2 or more commits (retention)
+- **Rules moving from `proven_fail` to `not_reproduced`**, i.e. issues fixed (value delivered)
+- Third-party plugins
+- npm downloads of the CLI and MCP packages
+
+## 15. Build plan
+
+| Milestone | Deliverable |
+|---|---|
+| M1 | Spec schemas (contract, app-model, receipt, manifest) and the fixture suite |
+| M2 | Discover + seed + teardown against local Supabase |
+| M3 | The 4 probe plugins + judge. Fixture accuracy passes **with a hand-written contract** (no AI yet) |
+| M4 | Multi-vendor rules, hypotheses and explain via AI Gateway, with caching and cost logging |
+| M5 | Receipt + Sigstore signing + GitHub Action |
+| M6 | `apps/web`: log, verify page, registry, docs |
+| M7 | MCP server and the agent-flow acceptance test |
+| M8 | Splinter advisory plugin, example third-party plugin, launch |
+
+M3 is the critical gate. If deterministic probes can't hit 100% and 0 on the fixtures with a contract written by hand, nothing else matters.
+
+## 16. Decisions taken (change any before the build starts)
+
+- Name: npm package `validationroom`; GitHub org `validationroom`.
+- Licence: Apache-2.0 for code. The spec is published openly. "ValidationRoom" is held as a trademark by GIE Capital Ltd.
+- Language: TypeScript throughout.
+- First stack: Next.js + Supabase only.
+- v0.1 is local-only. Remote, preview and hosted testing waits until v0.2, after legal review.
+- No accounts. Identity = repo (via the Sigstore OIDC identity).
+- The public log is opt-in (`publish`) and only from main in CI.
+
+## 17. Website (issue W1, runs in parallel)
+
+`apps/web` follows `docs/design/website-brief.md`: a minimal, Vercel-like aesthetic with ValidationRoom's own identity. Pages: home, docs, spec, plugins and receipt view (`/r/[id]`).
+
+## 18. v0.2 and beyond (not in this build)
+
+- **v0.2:** (after solicitor review and insurance) hosted runner (Vercel Sandbox, egress allowlisted), an engine-enforced authorisation flow (identity, authority, scoped consent, withdrawal, audit trail), a provider policy registry (block when uncertain), domain-challenge authorisation, testing Vercel previews (Pro/Enterprise only), Vercel Marketplace integration with blocking Deployment Checks.
+- **v0.3:** live status badge and `/.well-known/validationroom.json`, an agent-facing lookup API ("is this app verified?").
+- **Later:** more backends, functional journey rules, MCP servers and APIs as targets, a foundation for the spec.

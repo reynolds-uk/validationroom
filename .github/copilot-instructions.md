@@ -1,0 +1,1 @@
+Read and follow `AGENTS.md` and `SPEC.md` in the repository root before making any change. SPEC.md is the source of truth; work on one milestone issue at a time; never let model output decide a rule outcome; v0.1 tests loopback targets only.
