@@ -17,14 +17,15 @@ Each variant overrides one part of the base to introduce or remove a specific fl
 
 ## Variants
 
-| Variant | Flaw |
-|---|---|
-| `isolation-broken` | The `expenses` select policy uses `true` instead of `user_id = auth.uid()`, so any authenticated user can read anyone's expenses. |
-| `anon-read` | A policy allows the `anon` role to select all profiles, so unauthenticated requests can read profile data. |
-| `storage-open` | The `receipts` bucket is set to public, so any request can download receipt files. |
-| `route-unauth` | `GET /api/expenses/[id]` skips the auth check and uses the service role key to return any expense by id. |
+| Variant            | Flaw                                                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `isolation-broken` | The `expenses` select policy uses `true` instead of `user_id = auth.uid()`, so any authenticated user can read anyone's expenses.     |
+| `anon-read`        | A policy allows the `anon` role to select all profiles, so unauthenticated requests can read profile data.                            |
+| `storage-open`     | The `receipts` bucket is set to public, so any request can download receipt files.                                                    |
+| `route-unauth`     | `GET /api/expenses/[id]` skips the auth check and uses the anon key, so it answers unauthenticated requests instead of returning 401. |
 
 Each variant directory contains:
+
 - `flawed/` — the broken state, with an `override.sql` or `app/` override, a `validationroom.yaml`, and `expected.json` showing the expected rule outcomes.
 - `fixed/` — the repaired state, with the same `validationroom.yaml` and an `expected.json` where the previously failing rule is `not_reproduced`.
 
@@ -63,15 +64,15 @@ Compare the output against the variant's `expected.json`.
 
 ## Expected outcomes summary
 
-| Variant | expenses-owner-only | profiles-private | receipts-bucket | api-requires-login |
-|---|---|---|---|---|
-| isolation-broken / flawed | `proven_fail` | `not_reproduced` | `not_tested` | `not_reproduced` |
-| isolation-broken / fixed | `not_reproduced` | `not_reproduced` | `not_tested` | `not_reproduced` |
-| anon-read / flawed | `not_reproduced` | `proven_fail` | `not_tested` | `not_reproduced` |
-| anon-read / fixed | `not_reproduced` | `not_reproduced` | `not_tested` | `not_reproduced` |
-| storage-open / flawed | `not_reproduced` | `not_reproduced` | `proven_fail` | `not_reproduced` |
-| storage-open / fixed | `not_reproduced` | `not_reproduced` | `not_reproduced` | `not_reproduced` |
-| route-unauth / flawed | `not_reproduced` | `not_reproduced` | `not_tested` | `proven_fail` |
-| route-unauth / fixed | `not_reproduced` | `not_reproduced` | `not_tested` | `not_reproduced` |
+| Variant                   | expenses-owner-only | profiles-private | receipts-bucket  | api-requires-login |
+| ------------------------- | ------------------- | ---------------- | ---------------- | ------------------ |
+| isolation-broken / flawed | `proven_fail`       | `not_reproduced` | `not_reproduced` | `not_reproduced`   |
+| isolation-broken / fixed  | `not_reproduced`    | `not_reproduced` | `not_reproduced` | `not_reproduced`   |
+| anon-read / flawed        | `not_reproduced`    | `proven_fail`    | `not_reproduced` | `not_reproduced`   |
+| anon-read / fixed         | `not_reproduced`    | `not_reproduced` | `not_reproduced` | `not_reproduced`   |
+| storage-open / flawed     | `not_reproduced`    | `not_reproduced` | `proven_fail`    | `not_reproduced`   |
+| storage-open / fixed      | `not_reproduced`    | `not_reproduced` | `not_reproduced` | `not_reproduced`   |
+| route-unauth / flawed     | `not_reproduced`    | `not_reproduced` | `not_reproduced` | `proven_fail`      |
+| route-unauth / fixed      | `not_reproduced`    | `not_reproduced` | `not_reproduced` | `not_reproduced`   |
 
-`not_tested` on `receipts-bucket` for the non-storage variants is expected: the storage probe is not invoked when the base migrations have not been overridden to change the bucket.
+`not_reproduced` on `receipts-bucket` for the non-storage variants is expected: the storage probe confirms the bucket is private, and only `storage-open` changes that.
