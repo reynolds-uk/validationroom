@@ -36,7 +36,11 @@ export interface RestResult {
 
 export interface StorageClient {
   download(bucket: string, path: string): Promise<{ status: number; body: string }>;
+  /** Downloads through the public object route, with no session and no anon key. */
+  downloadPublic(bucket: string, path: string): Promise<{ status: number; body: string }>;
   list(bucket: string, prefix?: string): Promise<RestResult>;
+  upload(bucket: string, path: string, body: string): Promise<RestResult>;
+  remove(bucket: string, path: string): Promise<RestResult>;
 }
 
 export interface PersonaClient {
@@ -62,6 +66,8 @@ export interface HttpResponse {
 
 export interface ScopedHttpClient {
   readonly baseUrl: string;
+  /** Builds a client that sends the named persona's session. "anon" sends none. */
+  as(persona: string): ScopedHttpClient;
   request(input: HttpRequest): Promise<HttpResponse>;
 }
 
@@ -98,18 +104,28 @@ function createStorageClient(
     headers["Authorization"] = `Bearer ${accessToken}`;
   }
 
+  const objectUrl = (bucket: string, path: string, publicPath: boolean): string =>
+    new URL(
+      `/storage/v1/object/${publicPath ? "public/" : ""}${encodeURIComponent(bucket)}/${path
+        .split("/")
+        .map(encodeURIComponent)
+        .join("/")}`,
+      supabaseUrl,
+    ).toString();
+
   return {
     async download(bucket, path) {
-      const url = new URL(
-        `/storage/v1/object/${encodeURIComponent(bucket)}/${path
-          .split("/")
-          .map(encodeURIComponent)
-          .join("/")}`,
-        supabaseUrl,
-      );
-      const response = await fetchImpl(url.toString(), {
+      const response = await fetchImpl(objectUrl(bucket, path, false), {
         method: "GET",
         headers,
+        signal: AbortSignal.timeout(10_000),
+      });
+      return { status: response.status, body: await response.text() };
+    },
+
+    async downloadPublic(bucket, path) {
+      const response = await fetchImpl(objectUrl(bucket, path, true), {
+        method: "GET",
         signal: AbortSignal.timeout(10_000),
       });
       return { status: response.status, body: await response.text() };
@@ -121,6 +137,25 @@ function createStorageClient(
         method: "POST",
         headers: { ...headers, "Content-Type": "application/json" },
         body: JSON.stringify({ prefix, limit: 100 }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      return { status: response.status, body: await readBody(response) };
+    },
+
+    async upload(bucket, path, body) {
+      const response = await fetchImpl(objectUrl(bucket, path, false), {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "text/plain; charset=utf-8" },
+        body,
+        signal: AbortSignal.timeout(10_000),
+      });
+      return { status: response.status, body: await readBody(response) };
+    },
+
+    async remove(bucket, path) {
+      const response = await fetchImpl(objectUrl(bucket, path, false), {
+        method: "DELETE",
+        headers,
         signal: AbortSignal.timeout(10_000),
       });
       return { status: response.status, body: await readBody(response) };
@@ -176,12 +211,36 @@ function createPersonaClient(
   };
 }
 
-function createHttpClient(baseUrl: string, fetchImpl: typeof fetch): ScopedHttpClient {
+interface HttpScope {
+  authorization?: string;
+}
+
+function createHttpClient(
+  baseUrl: string,
+  fetchImpl: typeof fetch,
+  tokens: ReadonlyMap<string, string>,
+  scope: HttpScope = {},
+): ScopedHttpClient {
   const base = new URL(baseUrl);
   const origin = base.origin;
 
   return {
     baseUrl: base.toString(),
+
+    as(persona) {
+      if (persona === "anon") {
+        return createHttpClient(baseUrl, fetchImpl, tokens);
+      }
+
+      const token = tokens.get(persona);
+      if (token === undefined) {
+        throw new ScopeError(`No persona named "${persona}" can call the app.`);
+      }
+
+      return createHttpClient(baseUrl, fetchImpl, tokens, {
+        authorization: `Bearer ${token}`,
+      });
+    },
 
     async request(input) {
       const target = new URL(input.path, base);
@@ -191,9 +250,14 @@ function createHttpClient(baseUrl: string, fetchImpl: typeof fetch): ScopedHttpC
         );
       }
 
+      const headers: Record<string, string> = { ...input.headers };
+      if (scope.authorization !== undefined) {
+        headers["Authorization"] = scope.authorization;
+      }
+
       const response = await fetchImpl(target.toString(), {
         method: input.method ?? "GET",
-        ...(input.headers === undefined ? {} : { headers: input.headers }),
+        headers,
         ...(input.body === undefined ? {} : { body: input.body }),
         redirect: "manual",
         signal: AbortSignal.timeout(10_000),
@@ -220,11 +284,15 @@ export function createProbeContext(options: ProbeContextOptions): ProbeContext {
   const fetchImpl = options.fetchImpl ?? fetch;
 
   const personas: Record<string, PersonaClient> = {};
+  const tokens = new Map<string, string>();
   for (const session of options.personas) {
     personas[session.name] = createPersonaClient(supabaseUrl, options.anonKey, fetchImpl, {
       ...session,
       role: "authenticated",
     });
+    if (session.accessToken !== undefined) {
+      tokens.set(session.name, session.accessToken);
+    }
   }
 
   const anon = createPersonaClient(supabaseUrl, options.anonKey, fetchImpl, {
@@ -236,6 +304,6 @@ export function createProbeContext(options: ProbeContextOptions): ProbeContext {
   return {
     personas,
     anon,
-    http: createHttpClient(options.appUrl, fetchImpl),
+    http: createHttpClient(options.appUrl, fetchImpl, tokens),
   };
 }

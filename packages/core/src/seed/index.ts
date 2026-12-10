@@ -51,10 +51,13 @@ interface PersonaSpec {
   tag: string;
 }
 
+/** The fixed persona names every run seeds. */
+export const SEED_PERSONA_NAMES = ["vr_a", "vr_b", "vr_admin"] as const;
+
 const PERSONA_SPECS: PersonaSpec[] = [
-  { name: "vr_a", tag: "A" },
-  { name: "vr_b", tag: "B" },
-  { name: "vr_admin", tag: "ADMIN" },
+  { name: SEED_PERSONA_NAMES[0], tag: "A" },
+  { name: SEED_PERSONA_NAMES[1], tag: "B" },
+  { name: SEED_PERSONA_NAMES[2], tag: "ADMIN" },
 ];
 
 interface JsonResponse {

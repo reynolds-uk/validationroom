@@ -7,3 +7,5 @@ export * from "./discover/index.js";
 export * from "./seed/index.js";
 export * from "./seed/values.js";
 export * from "./context.js";
+export * from "./plugin/index.js";
+export * from "./verify/index.js";

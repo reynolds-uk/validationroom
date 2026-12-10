@@ -268,6 +268,30 @@ importers:
 
   packages/sign: {}
 
+  plugins/next-route-auth:
+    dependencies:
+      '@validationroom/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
+  plugins/supabase-anon:
+    dependencies:
+      '@validationroom/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
+  plugins/supabase-isolation:
+    dependencies:
+      '@validationroom/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
+  plugins/supabase-storage:
+    dependencies:
+      '@validationroom/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
 packages:
 
   '@apidevtools/json-schema-ref-parser@11.9.3':

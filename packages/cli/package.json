@@ -16,5 +16,16 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@validationroom/core": "workspace:*",
+    "@validationroom/plugin-next-route-auth": "workspace:*",
+    "@validationroom/plugin-supabase-anon": "workspace:*",
+    "@validationroom/plugin-supabase-isolation": "workspace:*",
+    "@validationroom/plugin-supabase-storage": "workspace:*",
+    "js-yaml": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.9"
   }
 }

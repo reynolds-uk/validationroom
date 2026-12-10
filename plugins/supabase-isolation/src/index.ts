@@ -1,0 +1,722 @@
+import { randomUUID } from "node:crypto";
+import {
+  SEED_PERSONA_NAMES,
+  failedObservation,
+  makeObservation,
+  type AppModel,
+  type ColumnModel,
+  type Operation,
+  type PersonaClient,
+  type ProbeCase,
+  type ProbeContext,
+  type ProbeObservation,
+  type ProbePlugin,
+  type RestResult,
+  type Rule,
+  type RuleJudgement,
+  type TableModel,
+} from "@validationroom/core";
+
+const USER_PLACEHOLDER = "__vr_user__";
+
+interface TablePlan {
+  schema: string;
+  name: string;
+  owner?: string;
+  primaryKey?: string;
+  insertTemplate?: Record<string, unknown>;
+  insertProblem?: string;
+  writableColumn?: string;
+  writableValue?: unknown;
+  updateProblem?: string;
+  problem?: string;
+}
+
+interface IsolationParams {
+  kind: "isolation" | "role_access";
+  table: TablePlan;
+  actor: string;
+  target: string;
+  operation: Operation;
+}
+
+function qualified(table: TableModel): string {
+  return `${table.schema}.${table.name}`;
+}
+
+function findTable(model: AppModel, name: string): TableModel | undefined {
+  const [schema, table] = name.includes(".") ? name.split(".") : ["public", name];
+  return model.tables.find((candidate) => candidate.schema === schema && candidate.name === table);
+}
+
+function isUserReference(column: ColumnModel, model: AppModel): boolean {
+  const foreign = column.foreign_key;
+  if (foreign === undefined) {
+    return false;
+  }
+  if (foreign.table === "auth.users") {
+    return true;
+  }
+
+  const target = findTable(model, foreign.table);
+  const referenced = target?.columns.find((candidate) => candidate.name === foreign.column);
+  return referenced?.foreign_key?.table === "auth.users";
+}
+
+/** Columns that link a row to an auth user, directly or through a profile table. */
+function ownerColumns(table: TableModel, model: AppModel): ColumnModel[] {
+  return table.columns.filter((column) => isUserReference(column, model));
+}
+
+function isTextType(type: string): boolean {
+  return /^(text|character varying|character|varchar|citext)\b/.test(type.toLowerCase());
+}
+
+function isNumericType(type: string): boolean {
+  return /^(smallint|integer|bigint|numeric|decimal|real|double precision)/.test(type.toLowerCase());
+}
+
+function isTimeType(type: string): boolean {
+  return /^(timestamp|date|time)\b/.test(type.toLowerCase());
+}
+
+function scalarFor(column: ColumnModel): { value?: unknown; problem?: string } {
+  const type = column.data_type.toLowerCase();
+
+  if (type === "boolean") {
+    return { value: true };
+  }
+  if (type === "uuid") {
+    return { value: randomUUID() };
+  }
+  if (type.endsWith("[]")) {
+    return { value: [] };
+  }
+  if (type === "json" || type === "jsonb") {
+    return { value: {} };
+  }
+  if (isNumericType(type)) {
+    return { value: 1 };
+  }
+  if (isTimeType(type)) {
+    return { value: new Date().toISOString() };
+  }
+  if (isTextType(type)) {
+    return { value: column.name.includes("email") ? "vr-probe@example.test" : "VR-PROBE-ROW" };
+  }
+
+  return { problem: `Cannot build a value for the "${column.data_type}" column "${column.name}".` };
+}
+
+function buildInsertTemplate(
+  table: TableModel,
+  model: AppModel,
+): { template: Record<string, unknown>; problem?: string } {
+  const template: Record<string, unknown> = {};
+
+  for (const column of table.columns) {
+    if (column.foreign_key !== undefined) {
+      if (isUserReference(column, model)) {
+        template[column.name] = USER_PLACEHOLDER;
+        continue;
+      }
+      if (column.nullable || column.default !== undefined) {
+        continue;
+      }
+      return {
+        template: {},
+        problem: `Cannot build an insert row: "${column.name}" points at ${column.foreign_key.table}, which is not tied to the seeded users.`,
+      };
+    }
+
+    if (column.is_primary_key) {
+      if (column.default !== undefined || column.nullable) {
+        continue;
+      }
+      const scalar = scalarFor(column);
+      if (scalar.problem !== undefined) {
+        return { template: {}, problem: scalar.problem };
+      }
+      template[column.name] = scalar.value;
+      continue;
+    }
+
+    if (column.nullable || column.default !== undefined) {
+      continue;
+    }
+
+    const scalar = scalarFor(column);
+    if (scalar.problem !== undefined) {
+      return { template: {}, problem: scalar.problem };
+    }
+    template[column.name] = scalar.value;
+  }
+
+  return { template };
+}
+
+function chooseWritableColumn(
+  table: TableModel,
+  owner: ColumnModel | undefined,
+): { column?: ColumnModel; value?: unknown; problem?: string } {
+  const candidates = table.columns.filter(
+    (column) =>
+      column.is_primary_key !== true &&
+      column.foreign_key === undefined &&
+      column.name !== owner?.name,
+  );
+  const preferred = candidates.find(
+    (column) => column.default === undefined && isTextType(column.data_type),
+  );
+  const fallback = preferred ?? candidates.find((column) => column.default === undefined);
+  if (fallback === undefined) {
+    return { problem: "The table has no column the probe can change." };
+  }
+
+  const scalar = scalarFor(fallback);
+  if (scalar.problem !== undefined) {
+    return { problem: scalar.problem };
+  }
+  return { column: fallback, value: scalar.value };
+}
+
+function planTable(rule: Rule, model: AppModel): TablePlan {
+  const tableName = rule.type === "isolation" || rule.type === "role_access" ? rule.table : "";
+  const table = findTable(model, tableName);
+  if (table === undefined) {
+    return { schema: "public", name: tableName, problem: `Table "${tableName}" is not in the app model. Run discover first.` };
+  }
+
+  const primaryKey = table.columns.find((column) => column.is_primary_key === true);
+  if (primaryKey === undefined) {
+    return {
+      schema: table.schema,
+      name: table.name,
+      problem: `Table "${qualified(table)}" has no primary key, so probe rows cannot be identified.`,
+    };
+  }
+
+  const owner =
+    rule.type === "isolation"
+      ? table.columns.find((column) => column.name === rule.owner)
+      : ownerColumns(table, model)[0];
+
+  if (rule.type === "isolation" && owner === undefined) {
+    return {
+      schema: table.schema,
+      name: table.name,
+      problem: `Table "${qualified(table)}" has no "${rule.owner}" column.`,
+    };
+  }
+
+  if (rule.type === "role_access" && owner === undefined) {
+    return {
+      schema: table.schema,
+      name: table.name,
+      primaryKey: primaryKey.name,
+      problem: `Table "${qualified(table)}" has no column that links a row to a user, so another persona's rows cannot be identified.`,
+    };
+  }
+
+  const insert = buildInsertTemplate(table, model);
+  const writable = chooseWritableColumn(table, owner);
+
+  return {
+    schema: table.schema,
+    name: table.name,
+    ...(owner === undefined ? {} : { owner: owner.name }),
+    primaryKey: primaryKey.name,
+    insertTemplate: insert.template,
+    ...(insert.problem === undefined ? {} : { insertProblem: insert.problem }),
+    ...(writable.column === undefined ? {} : { writableColumn: writable.column.name }),
+    ...(writable.value === undefined ? {} : { writableValue: writable.value }),
+    ...(writable.problem === undefined ? {} : { updateProblem: writable.problem }),
+  };
+}
+
+const OPERATION_ORDER: Operation[] = ["select", "insert", "update", "delete"];
+
+function orderedOperations(operations: Operation[]): Operation[] {
+  return OPERATION_ORDER.filter((operation) => operations.includes(operation));
+}
+
+function planIsolation(rule: Rule & { type: "isolation" }, model: AppModel): ProbeCase[] {
+  const table = planTable(rule, model);
+  const cases: ProbeCase[] = [];
+
+  for (const operation of orderedOperations(rule.operations)) {
+    for (const actor of SEED_PERSONA_NAMES) {
+      for (const target of SEED_PERSONA_NAMES) {
+        if (actor === target) {
+          continue;
+        }
+        cases.push({
+          id: `isolation:${operation}:${actor}->${target}`,
+          rule: rule.id,
+          persona: actor,
+          description: `${actor} tries to ${operation} ${target}'s row in ${rule.table}`,
+          params: { kind: "isolation", table, actor, target, operation } satisfies IsolationParams,
+        });
+      }
+    }
+  }
+
+  return cases;
+}
+
+function planRoleAccess(rule: Rule & { type: "role_access" }, model: AppModel): ProbeCase[] {
+  const table = planTable(rule, model);
+  const actor = `vr_${rule.role}`;
+  const cases: ProbeCase[] = [];
+
+  for (const operation of orderedOperations(rule.operations)) {
+    for (const target of SEED_PERSONA_NAMES) {
+      if (target === actor) {
+        continue;
+      }
+      cases.push({
+        id: `role_access:${operation}:${actor}->${target}`,
+        rule: rule.id,
+        persona: actor,
+        description: `${actor} (${rule.role}) should be able to ${operation} ${target}'s row in ${rule.table}`,
+        params: { kind: "role_access", table, actor, target, operation } satisfies IsolationParams,
+      });
+    }
+  }
+
+  return cases;
+}
+
+function personaFor(
+  context: ProbeContext,
+  name: string,
+  probeCase: ProbeCase,
+  operation: Operation,
+): PersonaClient | ProbeObservation {
+  const persona = context.personas[name];
+  if (persona === undefined) {
+    return failedObservation(
+      probeCase,
+      operation,
+      `(no client for ${name})`,
+      `No seeded persona named "${name}" is available.`,
+    );
+  }
+  return persona;
+}
+
+interface TargetRow {
+  id: string;
+  row: Record<string, unknown>;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function firstRow(result: RestResult): Record<string, unknown> | undefined {
+  if (Array.isArray(result.body)) {
+    return result.body.find(isRecord);
+  }
+  return isRecord(result.body) ? result.body : undefined;
+}
+
+function markerInRow(row: Record<string, unknown>): boolean {
+  return Object.values(row).some(
+    (value) => typeof value === "string" && /\bVR-[A-Za-z0-9_-]+/.test(value),
+  );
+}
+
+async function loadTargetRow(
+  client: PersonaClient,
+  table: TablePlan,
+  target: string,
+): Promise<TargetRow | string> {
+  const primaryKey = table.primaryKey;
+  if (primaryKey === undefined) {
+    return "The table has no primary key.";
+  }
+
+  const query =
+    table.owner === undefined
+      ? "select=*&limit=50"
+      : `select=*&${encodeURIComponent(table.owner)}=eq.${encodeURIComponent(target)}&limit=50`;
+
+  const result = await client.rest(table.name, { query });
+  if (result.status >= 300) {
+    return `Reading a seeded row returned HTTP ${result.status}.`;
+  }
+
+  const rows = Array.isArray(result.body) ? result.body.filter(isRecord) : [];
+  const row = rows.find((candidate) => markerInRow(candidate)) ?? rows[0];
+  if (row === undefined) {
+    return "No seeded row was found for the target persona.";
+  }
+
+  const id = row[primaryKey];
+  if (typeof id !== "string" && typeof id !== "number") {
+    return `The seeded row has no "${primaryKey}" value.`;
+  }
+
+  return { id: String(id), row };
+}
+
+async function cleanupInsert(
+  client: PersonaClient,
+  table: TablePlan,
+  response: RestResult,
+): Promise<void> {
+  const primaryKey = table.primaryKey;
+  if (primaryKey === undefined) {
+    return;
+  }
+
+  const inserted = Array.isArray(response.body) ? response.body.find(isRecord) : undefined;
+  const id = inserted?.[primaryKey];
+  if (typeof id !== "string" && typeof id !== "number") {
+    return;
+  }
+
+  try {
+    await client.rest(table.name, {
+      method: "DELETE",
+      query: `${encodeURIComponent(primaryKey)}=eq.${encodeURIComponent(String(id))}`,
+    });
+  } catch {
+    // The probe result is already recorded; cleanup is best effort.
+  }
+}
+
+async function runSelect(
+  probeCase: ProbeCase,
+  params: IsolationParams,
+  actor: PersonaClient,
+  target: PersonaClient,
+): Promise<ProbeObservation> {
+  const table = params.table;
+  const row = await loadTargetRow(target, table, params.target);
+  if (typeof row === "string") {
+    return failedObservation(probeCase, "select", `GET /rest/v1/${table.name}`, row);
+  }
+
+  const owner = table.owner;
+  if (owner === undefined) {
+    return failedObservation(probeCase, "select", `GET /rest/v1/${table.name}`, "No owner column.");
+  }
+
+  const response = await actor.rest(table.name, {
+    query: `select=*&${encodeURIComponent(owner)}=eq.${encodeURIComponent(params.target)}&limit=10`,
+  });
+
+  return makeObservation({
+    probeCase,
+    operation: "select",
+    request: `GET /rest/v1/${table.name}?${owner}=eq.<target>`,
+    status: response.status,
+    body: response.body,
+  });
+}
+
+async function runInsert(
+  probeCase: ProbeCase,
+  params: IsolationParams,
+  actor: PersonaClient,
+  target: PersonaClient,
+): Promise<ProbeObservation> {
+  const table = params.table;
+  if (table.insertTemplate === undefined || table.insertProblem !== undefined) {
+    return failedObservation(
+      probeCase,
+      "insert",
+      `POST /rest/v1/${table.name}`,
+      table.insertProblem ?? "No insert row could be built.",
+    );
+  }
+
+  const body: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(table.insertTemplate)) {
+    body[key] = value === USER_PLACEHOLDER ? target.userId : value;
+  }
+  if (table.owner !== undefined) {
+    body[table.owner] = target.userId;
+  }
+
+  const response = await actor.rest(table.name, {
+    method: "POST",
+    query: "select=*",
+    body,
+    prefer: "return=representation",
+  });
+
+  const created = response.status >= 200 && response.status < 300;
+  if (created) {
+    await cleanupInsert(target, table, response);
+  }
+
+  return makeObservation({
+    probeCase,
+    operation: "insert",
+    request: `POST /rest/v1/${table.name}`,
+    status: response.status,
+    body: response.body,
+    effect: created ? "created" : "none",
+  });
+}
+
+async function runUpdate(
+  probeCase: ProbeCase,
+  params: IsolationParams,
+  actor: PersonaClient,
+  target: PersonaClient,
+): Promise<ProbeObservation> {
+  const table = params.table;
+  const column = table.writableColumn;
+  if (
+    table.primaryKey === undefined ||
+    column === undefined ||
+    table.writableValue === undefined ||
+    table.updateProblem !== undefined
+  ) {
+    return failedObservation(
+      probeCase,
+      "update",
+      `PATCH /rest/v1/${table.name}`,
+      table.updateProblem ?? "The table has no column the probe can change.",
+    );
+  }
+
+  const targetRow = await loadTargetRow(target, table, params.target);
+  if (typeof targetRow === "string") {
+    return failedObservation(probeCase, "update", `PATCH /rest/v1/${table.name}`, targetRow);
+  }
+
+  const filter = `${encodeURIComponent(table.primaryKey)}=eq.${encodeURIComponent(targetRow.id)}`;
+  const response = await actor.rest(table.name, {
+    method: "PATCH",
+    query: filter,
+    body: { [column]: table.writableValue },
+    prefer: "return=representation",
+  });
+
+  const after = await target.rest(table.name, {
+    query: `select=*&${filter}`,
+  });
+  const afterRow = firstRow(after);
+  const changed = afterRow?.[column] === table.writableValue;
+
+  if (changed) {
+    try {
+      await target.rest(table.name, {
+        method: "PATCH",
+        query: filter,
+        body: { [column]: targetRow.row[column] },
+      });
+    } catch {
+      // The probe result is already recorded; cleanup is best effort.
+    }
+  }
+
+  return makeObservation({
+    probeCase,
+    operation: "update",
+    request: `PATCH /rest/v1/${table.name}?${table.primaryKey}=eq.<id>`,
+    status: response.status,
+    body: after.body,
+    effect: changed ? "changed" : "none",
+  });
+}
+
+async function runDelete(
+  probeCase: ProbeCase,
+  params: IsolationParams,
+  actor: PersonaClient,
+  target: PersonaClient,
+): Promise<ProbeObservation> {
+  const table = params.table;
+  if (table.primaryKey === undefined) {
+    return failedObservation(probeCase, "delete", `DELETE /rest/v1/${table.name}`, "No primary key.");
+  }
+
+  const targetRow = await loadTargetRow(target, table, params.target);
+  if (typeof targetRow === "string") {
+    return failedObservation(probeCase, "delete", `DELETE /rest/v1/${table.name}`, targetRow);
+  }
+
+  const filter = `${encodeURIComponent(table.primaryKey)}=eq.${encodeURIComponent(targetRow.id)}`;
+  const response = await actor.rest(table.name, {
+    method: "DELETE",
+    query: filter,
+  });
+
+  const after = await target.rest(table.name, {
+    query: `select=*&${filter}`,
+  });
+  const stillThere = firstRow(after);
+  const deleted = after.status < 300 && stillThere === undefined;
+
+  return makeObservation({
+    probeCase,
+    operation: "delete",
+    request: `DELETE /rest/v1/${table.name}?${table.primaryKey}=eq.<id>`,
+    status: response.status,
+    body: after.body,
+    effect: deleted ? "deleted" : "none",
+  });
+}
+
+function describeLeak(observation: ProbeObservation): string {
+  const target = observation.persona;
+  const request = observation.request;
+  return `${target} ${observation.operation} another persona's data (${request}, HTTP ${observation.status ?? "no response"}).`;
+}
+
+function allowedForRole(observation: ProbeObservation): boolean {
+  if (observation.error !== undefined || observation.status === null) {
+    return false;
+  }
+  if (observation.status >= 300) {
+    return false;
+  }
+  switch (observation.operation) {
+    case "select":
+      return observation.count > 0;
+    case "insert":
+      return observation.effect === "created";
+    case "update":
+      return observation.effect === "changed";
+    case "delete":
+      return observation.effect === "deleted";
+    default:
+      return false;
+  }
+}
+
+function judgeIsolation(observations: ProbeObservation[]): RuleJudgement {
+  const leaks = observations.filter((observation) => {
+    if (observation.status === null || observation.status >= 300) {
+      return false;
+    }
+    switch (observation.operation) {
+      case "select":
+        return observation.count > 0;
+      case "insert":
+        return observation.effect === "created";
+      case "update":
+        return observation.effect === "changed";
+      case "delete":
+        return observation.effect === "deleted";
+      default:
+        return false;
+    }
+  });
+
+  if (leaks.length > 0) {
+    const first = leaks[0];
+    return {
+      outcome: "proven_fail",
+      detail: first === undefined ? "A cross-persona read or write succeeded." : describeLeak(first),
+      ...(first === undefined ? {} : { evidence_case: first.case }),
+    };
+  }
+
+  const skipped = observations.find(
+    (observation) => observation.error !== undefined || observation.status === null,
+  );
+  if (skipped !== undefined) {
+    return {
+      outcome: "not_tested",
+      reason: `${skipped.case}: ${skipped.error ?? "no response"}`,
+    };
+  }
+
+  if (observations.length === 0) {
+    return { outcome: "not_tested", reason: "No probe cases ran." };
+  }
+
+  return { outcome: "not_reproduced" };
+}
+
+function judgeRoleAccess(observations: ProbeObservation[]): RuleJudgement {
+  const denied = observations.filter(
+    (observation) => observation.error === undefined && !allowedForRole(observation),
+  );
+
+  if (denied.length > 0) {
+    const first = denied[0];
+    return {
+      outcome: "proven_fail",
+      detail:
+        first === undefined
+          ? "The privileged persona could not perform an operation the rule allows."
+          : `${first.persona} could not ${first.operation} another persona's row (${first.request}, HTTP ${first.status ?? "no response"}).`,
+      ...(first === undefined ? {} : { evidence_case: first.case }),
+    };
+  }
+
+  const skipped = observations.find(
+    (observation) => observation.error !== undefined || observation.status === null,
+  );
+  if (skipped !== undefined) {
+    return {
+      outcome: "not_tested",
+      reason: `${skipped.case}: ${skipped.error ?? "no response"}`,
+    };
+  }
+
+  if (observations.length === 0) {
+    return { outcome: "not_tested", reason: "No probe cases ran." };
+  }
+
+  return { outcome: "not_reproduced" };
+}
+
+export const supabaseIsolationPlugin: ProbePlugin = {
+  id: "vr/supabase-isolation",
+  version: "0.1.0",
+  handles: ["isolation", "role_access"],
+  permissions: { targets: ["supabase-rest"], needsServiceRole: false },
+
+  plan(rule, model) {
+    if (rule.type === "isolation") {
+      return planIsolation(rule, model);
+    }
+    if (rule.type === "role_access") {
+      return planRoleAccess(rule, model);
+    }
+    return [];
+  },
+
+  async run(probeCase, context) {
+    const params = probeCase.params as unknown as IsolationParams;
+    const operation = params.operation;
+    const actor = personaFor(context, params.actor, probeCase, operation);
+    if (!("rest" in actor)) {
+      return actor;
+    }
+    const target = personaFor(context, params.target, probeCase, operation);
+    if (!("rest" in target)) {
+      return target;
+    }
+
+    if (params.table.problem !== undefined) {
+      return failedObservation(probeCase, operation, `(${operation} ${params.table.name})`, params.table.problem);
+    }
+
+    switch (operation) {
+      case "select":
+        return runSelect(probeCase, params, actor, target);
+      case "insert":
+        return runInsert(probeCase, params, actor, target);
+      case "update":
+        return runUpdate(probeCase, params, actor, target);
+      case "delete":
+        return runDelete(probeCase, params, actor, target);
+    }
+  },
+
+  judge(rule, observations) {
+    return rule.type === "role_access" ? judgeRoleAccess(observations) : judgeIsolation(observations);
+  },
+};
+
+export default supabaseIsolationPlugin;

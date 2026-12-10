@@ -1,0 +1,94 @@
+import { createHash } from "node:crypto";
+import type { ProbeRunResult } from "../plugin/types.js";
+import type { AppModel } from "../types/app-model.js";
+import type { Contract } from "../types/contract.js";
+import type { Outcome, Receipt, RuleResult } from "../types/receipt.js";
+
+export interface ReceiptInput {
+  contract: Contract;
+  /** The contract file's text, hashed into the subject. */
+  contractSource: string;
+  model: AppModel;
+  /** The model's JSON as written by `serialiseAppModel`. */
+  modelSource: string;
+  run: { id: string; at: string; runner: string; duration_s: number };
+  probe: ProbeRunResult;
+  repo?: string;
+  commit?: string;
+  target?: "local" | "ci";
+  /** Defaults to 30 days after `run.at`. */
+  expiresAt?: string;
+}
+
+const OUTCOMES: Outcome[] = [
+  "proven_fail",
+  "not_reproduced",
+  "advisory",
+  "not_tested",
+  "not_applicable",
+];
+
+export function sha256(value: string): string {
+  return `sha256:${createHash("sha256").update(value).digest("hex")}`;
+}
+
+export function summarise(results: RuleResult[]): Receipt["summary"] {
+  const summary: Receipt["summary"] = {
+    proven_fail: 0,
+    not_reproduced: 0,
+    advisory: 0,
+    not_tested: 0,
+    not_applicable: 0,
+  };
+
+  for (const result of results) {
+    if (!OUTCOMES.includes(result.outcome)) {
+      throw new Error(`Rule "${result.rule}" has an unknown outcome "${result.outcome}".`);
+    }
+    summary[result.outcome] += 1;
+  }
+
+  return summary;
+}
+
+/** 30 days after the run, to the second. */
+export function expiresAfterThirtyDays(at: string): string {
+  const start = new Date(at);
+  if (Number.isNaN(start.getTime())) {
+    throw new Error(`Cannot set an expiry from "${at}".`);
+  }
+  return new Date(start.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
+}
+
+/**
+ * Builds the unsigned receipt predicate. No model decided any result; the
+ * independence block says so by listing no models.
+ */
+export function buildReceipt(input: ReceiptInput): Receipt {
+  const builder = input.contract.app.builder;
+  const at = input.run.at;
+
+  return {
+    subject: {
+      repo: input.repo ?? "local",
+      commit: input.commit ?? "unknown",
+      schema_hash: sha256(input.modelSource),
+      contract_hash: sha256(input.contractSource),
+      target: input.target ?? "local",
+    },
+    run: input.run,
+    independence: {
+      builder_vendor: builder ?? "unknown",
+      builder_vendor_source: builder === undefined ? "unknown" : "contract",
+      models: [],
+      cross_vendor: false,
+    },
+    plugins: input.probe.plugins,
+    results: input.probe.results,
+    summary: summarise(input.probe.results),
+    valid_while: "subject.commit, schema_hash and contract_hash are unchanged",
+    expires_at: input.expiresAt ?? expiresAfterThirtyDays(at),
+    spec_version: "0.1",
+    attestation: "local-unsigned",
+  };
+}

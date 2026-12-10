@@ -1,2 +1,2 @@
-// CLI package — `validationroom` binary.
-// Not yet implemented; placeholder for M2/M3.
+export { main } from "./main.js";
+export type { CliEnv } from "./main.js";
