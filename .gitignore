@@ -9,5 +9,6 @@ coverage/
 .validationroom/
 .vercel/
 supabase/.temp/
+*.tsbuildinfo
 *.log
 .DS_Store

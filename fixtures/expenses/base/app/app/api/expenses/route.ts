@@ -1,24 +1,32 @@
 import { createServerClient } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
-export async function POST(request: Request) {
-  const cookieStore = await cookies();
-  const supabase = createServerClient(
+function supabaseForRequest(request: Request, cookieStore: Awaited<ReturnType<typeof cookies>>) {
+  const authHeader = request.headers.get("authorization");
+  const bearerToken = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
+
+  if (bearerToken) {
+    return createClient(
+      process.env["NEXT_PUBLIC_SUPABASE_URL"]!,
+      process.env["NEXT_PUBLIC_SUPABASE_ANON_KEY"]!,
+      { global: { headers: { Authorization: `Bearer ${bearerToken}` } } },
+    );
+  }
+
+  return createServerClient(
     process.env["NEXT_PUBLIC_SUPABASE_URL"]!,
     process.env["NEXT_PUBLIC_SUPABASE_ANON_KEY"]!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-      },
-    },
+    { cookies: { getAll() { return cookieStore.getAll(); } } },
   );
+}
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+export async function POST(request: Request) {
+  const cookieStore = await cookies();
+  const supabase = supabaseForRequest(request, cookieStore);
+
+  const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
     return NextResponse.json({ error: "Unauthorised" }, { status: 401 });

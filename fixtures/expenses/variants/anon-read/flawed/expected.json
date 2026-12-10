@@ -2,7 +2,7 @@
   "rules": {
     "expenses-owner-only": "not_reproduced",
     "profiles-private": "proven_fail",
-    "receipts-bucket": "not_tested",
+    "receipts-bucket": "not_reproduced",
     "api-requires-login": "not_reproduced"
   }
 }

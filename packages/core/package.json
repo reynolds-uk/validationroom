@@ -17,10 +17,10 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "generate-types": "node scripts/generate-types.mjs"
+    "generate-types": "tsx scripts/generate-types.ts"
   },
   "devDependencies": {
     "json-schema-to-typescript": "^15.0.3",
-    "ts-node": "^10.9.2"
+    "tsx": "^4.19.2"
   }
 }
