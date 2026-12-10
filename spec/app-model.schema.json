@@ -1,0 +1,131 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://validationroom.com/spec/app-model/v0.1",
+  "title": "AppModel",
+  "description": "The discovered app model: tables, columns, RLS policies, storage buckets, auth settings and Next.js API routes.",
+  "type": "object",
+  "required": ["tables", "storage_buckets", "auth", "api_routes"],
+  "additionalProperties": false,
+  "properties": {
+    "tables": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/TableModel" }
+    },
+    "storage_buckets": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/StorageBucket" }
+    },
+    "auth": { "$ref": "#/definitions/AuthSettings" },
+    "api_routes": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/ApiRoute" }
+    }
+  },
+  "definitions": {
+    "TableModel": {
+      "title": "TableModel",
+      "type": "object",
+      "required": ["schema", "name", "columns", "rls_enabled", "policies"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": { "type": "string" },
+        "name": { "type": "string" },
+        "columns": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/ColumnModel" }
+        },
+        "rls_enabled": { "type": "boolean" },
+        "policies": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/RlsPolicy" }
+        }
+      }
+    },
+    "ColumnModel": {
+      "title": "ColumnModel",
+      "type": "object",
+      "required": ["name", "data_type", "nullable"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "data_type": { "type": "string" },
+        "nullable": { "type": "boolean" },
+        "default": { "type": "string" },
+        "is_primary_key": { "type": "boolean" },
+        "foreign_key": {
+          "type": "object",
+          "required": ["table", "column"],
+          "additionalProperties": false,
+          "properties": {
+            "table": { "type": "string" },
+            "column": { "type": "string" }
+          }
+        }
+      }
+    },
+    "RlsPolicy": {
+      "title": "RlsPolicy",
+      "type": "object",
+      "required": ["name", "command"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "command": {
+          "type": "string",
+          "enum": ["SELECT", "INSERT", "UPDATE", "DELETE", "ALL"]
+        },
+        "roles": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "using": { "type": "string" },
+        "with_check": { "type": "string" }
+      }
+    },
+    "StorageBucket": {
+      "title": "StorageBucket",
+      "type": "object",
+      "required": ["id", "name", "public"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "public": { "type": "boolean" },
+        "policies": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/RlsPolicy" }
+        }
+      }
+    },
+    "AuthSettings": {
+      "title": "AuthSettings",
+      "type": "object",
+      "required": ["anon_key_enabled"],
+      "additionalProperties": false,
+      "properties": {
+        "anon_key_enabled": { "type": "boolean" },
+        "providers": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "ApiRoute": {
+      "title": "ApiRoute",
+      "type": "object",
+      "required": ["path", "methods"],
+      "additionalProperties": false,
+      "properties": {
+        "path": { "type": "string" },
+        "methods": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
+          }
+        },
+        "file": { "type": "string" }
+      }
+    }
+  }
+}

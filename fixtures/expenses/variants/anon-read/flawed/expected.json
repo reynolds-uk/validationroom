@@ -1,0 +1,8 @@
+{
+  "rules": {
+    "expenses-owner-only": "not_reproduced",
+    "profiles-private": "proven_fail",
+    "receipts-bucket": "not_tested",
+    "api-requires-login": "not_reproduced"
+  }
+}

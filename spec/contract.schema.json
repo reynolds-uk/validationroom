@@ -1,0 +1,160 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://validationroom.com/spec/contract/v0.1",
+  "title": "Contract",
+  "description": "Validates a validationroom.yaml contract file.",
+  "type": "object",
+  "required": ["version", "app", "rules"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "0.1",
+      "description": "Schema version."
+    },
+    "app": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "builder": { "type": "string", "description": "Explicit builder vendor, e.g. 'anthropic'." }
+      }
+    },
+    "personas": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Persona"
+      }
+    },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/definitions/Rule" }
+    },
+    "out_of_scope": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  },
+  "definitions": {
+    "Persona": {
+      "title": "Persona",
+      "type": "object",
+      "required": ["role"],
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["authenticated", "anon", "service_role"]
+        },
+        "claims": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "Operation": {
+      "title": "Operation",
+      "type": "string",
+      "enum": ["select", "insert", "update", "delete"]
+    },
+    "Rule": {
+      "title": "Rule",
+      "type": "object",
+      "required": ["id", "type"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "plain": { "type": "string" }
+      },
+      "oneOf": [
+        { "$ref": "#/definitions/IsolationRule" },
+        { "$ref": "#/definitions/RoleAccessRule" },
+        { "$ref": "#/definitions/PrivateRule" },
+        { "$ref": "#/definitions/StoragePrivateRule" },
+        { "$ref": "#/definitions/RouteAuthRule" }
+      ]
+    },
+    "IsolationRule": {
+      "title": "IsolationRule",
+      "type": "object",
+      "required": ["id", "type", "table", "owner", "operations"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "plain": { "type": "string" },
+        "type": { "type": "string", "const": "isolation" },
+        "table": { "type": "string" },
+        "owner": { "type": "string" },
+        "operations": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/Operation" }
+        }
+      }
+    },
+    "RoleAccessRule": {
+      "title": "RoleAccessRule",
+      "type": "object",
+      "required": ["id", "type", "table", "role", "operations"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "plain": { "type": "string" },
+        "type": { "type": "string", "const": "role_access" },
+        "table": { "type": "string" },
+        "role": { "type": "string" },
+        "operations": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/Operation" }
+        }
+      }
+    },
+    "PrivateRule": {
+      "title": "PrivateRule",
+      "type": "object",
+      "required": ["id", "type", "tables"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "plain": { "type": "string" },
+        "type": { "type": "string", "const": "private" },
+        "tables": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "StoragePrivateRule": {
+      "title": "StoragePrivateRule",
+      "type": "object",
+      "required": ["id", "type", "bucket"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "plain": { "type": "string" },
+        "type": { "type": "string", "const": "storage_private" },
+        "bucket": { "type": "string" },
+        "owner_path": { "type": "string" }
+      }
+    },
+    "RouteAuthRule": {
+      "title": "RouteAuthRule",
+      "type": "object",
+      "required": ["id", "type", "routes"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "plain": { "type": "string" },
+        "type": { "type": "string", "const": "route_auth" },
+        "routes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}
