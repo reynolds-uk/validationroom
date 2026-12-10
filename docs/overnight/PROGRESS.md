@@ -91,6 +91,14 @@ Decisions:
 - Seeding uses the service role through the admin, PostgREST and Storage APIs. The service key is never passed to `ProbeContext`; plugins receive persona sessions and the anon key only.
 - A single primary key per seeded table is required to record what teardown must delete. A table without one fails with a clear error rather than guessing.
 
+### U3 M3 plugins + judge
+Plan:
+- Add the plugin contract to core (`ProbePlugin`, probe cases and observations, judgements), a context wrapper that enforces each manifest's targets, evidence redaction and the runner that gives every rule one outcome.
+- Add the four probe plugins as workspace packages under `plugins/` (isolation + role_access, anon/private, storage, route auth) with unit tests using fake persona and HTTP clients, including failure cases.
+- Add the verify orchestration in core (discover, seed, probe, judge, teardown) that writes a report and an unsigned receipt built to `spec/receipt.schema.json`.
+- Add the `validationroom verify --contract` CLI (no AI), with arguments that default to environment variables and never print keys.
+- Run typecheck, lint, test and build, then a local run against one fixture variant to check the wiring; leave the full 8-variant gate to U4.
+
 ## Decisions
 (choices made where the spec was silent)
 
