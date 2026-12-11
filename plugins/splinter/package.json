@@ -2,7 +2,6 @@
   "name": "@validationroom/plugin-splinter",
   "version": "0.1.0",
   "license": "Apache-2.0",
-  "private": true,
   "type": "module",
   "exports": {
     ".": {
@@ -18,5 +17,21 @@
   },
   "dependencies": {
     "@validationroom/core": "workspace:*"
+  },
+  "files": [
+    "dist",
+    "splinter.sql",
+    "LICENSE-splinter",
+    "README.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/reynolds-uk/validationroom.git",
+    "directory": "plugins/splinter"
+  },
+  "homepage": "https://validationroom.com",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

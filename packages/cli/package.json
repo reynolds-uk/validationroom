@@ -1,5 +1,5 @@
 {
-  "name": "@validationroom/cli",
+  "name": "validationroom",
   "version": "0.1.0",
   "license": "Apache-2.0",
   "type": "module",
@@ -32,5 +32,19 @@
   },
   "devDependencies": {
     "@types/js-yaml": "^4.0.9"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/reynolds-uk/validationroom.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://validationroom.com",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

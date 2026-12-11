@@ -2,7 +2,6 @@
   "name": "@validationroom/plugin-supabase-storage",
   "version": "0.1.0",
   "license": "Apache-2.0",
-  "private": true,
   "type": "module",
   "exports": {
     ".": {
@@ -18,5 +17,19 @@
   },
   "dependencies": {
     "@validationroom/core": "workspace:*"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/reynolds-uk/validationroom.git",
+    "directory": "plugins/supabase-storage"
+  },
+  "homepage": "https://validationroom.com",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

@@ -27,5 +27,19 @@
   },
   "dependencies": {
     "pg": "^8.23.1"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/reynolds-uk/validationroom.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://validationroom.com",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

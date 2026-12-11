@@ -23,5 +23,19 @@
     "@validationroom/core": "workspace:*",
     "ai": "^6.0.345",
     "zod": "^4.6.7"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/reynolds-uk/validationroom.git",
+    "directory": "packages/ai"
+  },
+  "homepage": "https://validationroom.com",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

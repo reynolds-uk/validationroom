@@ -1,0 +1,37 @@
+name: Release
+# Publishes every package to npm when a version tag (v0.1.0, v0.1.1, ...) is pushed.
+# Uses npm trusted publishing: GitHub proves which repo and workflow built the
+# packages, npm records that as provenance, and no npm token is stored anywhere.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+          registry-url: "https://registry.npmjs.org"
+      - run: npm install -g npm@latest
+      - run: pnpm i --frozen-lockfile
+      - run: pnpm typecheck && pnpm lint && pnpm test && pnpm build
+      - name: Check the tag matches the package versions
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          bad=$(node -e 'const fs=require("fs");const t=process.argv[1];for(const d of ["packages","plugins"])for(const p of fs.readdirSync(d)){const j=JSON.parse(fs.readFileSync(`${d}/${p}/package.json`));if(j.version!==t)console.log(`${j.name}@${j.version}`)}' "$tag")
+          if [ -n "$bad" ]; then echo "These packages don't match tag $tag:"; echo "$bad"; exit 1; fi
+      - run: pnpm -r publish --access public --no-git-checks
