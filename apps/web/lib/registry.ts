@@ -1,23 +1,28 @@
 import type { PluginManifest } from "@validationroom/core/types";
 
-// Placeholder registry data for the site. M6 serves the live index from /api/registry.
-// Probe entries match the plugin manifest schema. The advisory plugin has no manifest fields
-// beyond id and version, because it cannot set an outcome.
+// The first-party registry. GET /api/registry serves this same list. The hosted
+// index (validationroom/registry) is not deployed in v0.1, so this typed module
+// is the source of truth.
 export type RegistryEntry = {
   kind: "probe" | "advisory";
   id: string;
   version: string;
   description: string;
+  /** False for a plugin from outside the ValidationRoom org. */
+  firstParty: boolean;
+  /** "planned" when the plugin is listed but not built yet. Defaults to available. */
+  status?: "available" | "planned";
   npm?: string;
   handles?: PluginManifest["handles"];
   permissions?: PluginManifest["permissions"];
 };
 
-export const placeholderRegistry: RegistryEntry[] = [
+export const firstPartyRegistry: RegistryEntry[] = [
   {
     kind: "probe",
     id: "vr/supabase-isolation",
     version: "0.1.0",
+    firstParty: true,
     handles: ["isolation", "role_access"],
     permissions: { targets: ["supabase-rest"], needsServiceRole: false },
     description:
@@ -28,6 +33,7 @@ export const placeholderRegistry: RegistryEntry[] = [
     kind: "probe",
     id: "vr/supabase-anon",
     version: "0.1.0",
+    firstParty: true,
     handles: ["private"],
     permissions: { targets: ["supabase-rest"], needsServiceRole: false },
     description: "Checks what the anonymous key can read through PostgREST.",
@@ -37,6 +43,7 @@ export const placeholderRegistry: RegistryEntry[] = [
     kind: "probe",
     id: "vr/supabase-storage",
     version: "0.1.0",
+    firstParty: true,
     handles: ["storage_private"],
     permissions: { targets: ["supabase-storage"], needsServiceRole: false },
     description: "Checks cross-persona and anonymous access to Storage objects.",
@@ -46,6 +53,7 @@ export const placeholderRegistry: RegistryEntry[] = [
     kind: "probe",
     id: "vr/next-route-auth",
     version: "0.1.0",
+    firstParty: true,
     handles: ["route_auth"],
     permissions: { targets: ["app-http", "supabase-rest"], needsServiceRole: false },
     description: "Calls API routes as an anonymous visitor and as each test persona.",
@@ -55,7 +63,14 @@ export const placeholderRegistry: RegistryEntry[] = [
     kind: "advisory",
     id: "vr/splinter",
     version: "0.1.0",
+    firstParty: true,
+    status: "planned",
     description:
       "Wraps Supabase's splinter lints and reports their findings as advisory notes. It cannot set an outcome.",
   },
 ];
+
+/** The JSON shape served by GET /api/registry. */
+export function registryDocument(): { version: string; plugins: RegistryEntry[] } {
+  return { version: "0.1", plugins: firstPartyRegistry };
+}

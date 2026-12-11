@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { placeholderRegistry } from "@/lib/registry";
+import { firstPartyRegistry } from "@/lib/registry";
 
 export const metadata: Metadata = {
   title: "Plugins",
@@ -20,12 +20,14 @@ export default function PluginsPage() {
           service key.
         </p>
         <p className="mt-4 rounded-md border border-[var(--border)] px-4 py-3 text-sm text-[var(--muted)]">
-          Example data. The live registry and its API arrive with M6.
+          The same entries are served as JSON at{" "}
+          <code className="font-mono text-xs">/api/registry</code>. Third-party plugins are listed
+          after review.
         </p>
       </div>
 
       <ul className="mt-8 grid gap-4 md:grid-cols-2">
-        {placeholderRegistry.map((plugin) => (
+        {firstPartyRegistry.map((plugin) => (
           <li key={plugin.id} className="vr-card p-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="font-mono text-sm">{plugin.id}</h2>
@@ -35,6 +37,12 @@ export default function PluginsPage() {
             <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs">
               <dt className="text-[var(--muted)]">Kind</dt>
               <dd className="font-mono">{plugin.kind}</dd>
+              {plugin.status === "planned" ? (
+                <>
+                  <dt className="text-[var(--muted)]">Status</dt>
+                  <dd className="font-mono">planned</dd>
+                </>
+              ) : null}
               {plugin.handles ? (
                 <>
                   <dt className="text-[var(--muted)]">Proves</dt>
