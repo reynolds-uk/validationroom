@@ -616,6 +616,15 @@ Loose ends:
 - `pnpm i` recreated the ignored `*.tsbuildinfo` files during the runs; they stay untracked.
 - The website and log still have no deployment, so the README says nothing is hosted.
 
+### U14 Wrap-up and draft PR
+
+Plan:
+
+- Write the morning summary at the top of this file: what is done, what was not testable tonight, decisions and questions.
+- Set the status line to `STATUS: ALL DONE`.
+- Run the full checks once more, then commit and push `build`.
+- Open a draft pull request from `build` to `main` with the summary as its body. Don't merge it.
+
 ## Decisions
 
 (choices made where the spec was silent)
