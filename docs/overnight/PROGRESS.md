@@ -438,6 +438,17 @@ Loose ends:
 - Init state lives in the server process, so a client restart loses a pending init. Re-running `vr_init` reuses the rules cache and only asks about new targets.
 - `vr_get_fix_prompts` has nothing to show when verify ran without model keys, because the explanation is the only source of fix prompts.
 
+### U10 M8 advisory plugin, SDK docs, threat model
+
+Plan:
+
+- Check splinter's licence. It is the PostgreSQL licence (permissive), so vendor its lint SQL with the notice and attribution instead of rewriting the lints.
+- Add advisory plugin types to core (SPEC §9) and a runner that can only ever emit `advisory` items, with a read-only local database context for SQL-based lints.
+- Build `vr/splinter` on the vendored lints, map each finding to an advisory, wire it into verify and register it as available.
+- Add `examples/plugin-hello` as a workspace package with a test that runs it end to end through the runner.
+- Write the plugin SDK guide, the threat model (with the CMA s.3A posture), the receipt format doc and `docs/launch.md`; link the guide and threat model from the site.
+- Run typecheck, lint, test and build; tick with evidence. Nothing is published or deployed.
+
 ## Decisions
 
 (choices made where the spec was silent)
