@@ -40,9 +40,14 @@ export function shortCommit(commit: string): string {
   return commit.slice(0, 7);
 }
 
-/** Whole days left before a receipt expires. Negative once it has. */
+/**
+ * Whole days left before a receipt expires, rounded up. It is 1 for anything
+ * under a day left, and 0 for up to a day past the expiry; only then negative.
+ */
 export function daysUntil(iso: string, now: Date = new Date()): number {
   const target = new Date(iso).getTime();
   if (Number.isNaN(target)) return 0;
-  return Math.ceil((target - now.getTime()) / 86_400_000);
+  const days = Math.ceil((target - now.getTime()) / 86_400_000);
+  // A small negative difference rounds to -0, so normalise it to 0.
+  return days === 0 ? 0 : days;
 }

@@ -30,4 +30,12 @@ describe("daysUntil", () => {
     expect(daysUntil("2026-12-11T12:00:00Z", now)).toBe(1);
     expect(daysUntil("2026-12-09T12:00:00Z", now)).toBe(-1);
   });
+
+  it("rounds up, so a part-day left is one and a part-day past is zero", () => {
+    const now = new Date("2026-12-10T12:00:00Z");
+    expect(daysUntil("2026-12-11T11:00:00Z", now)).toBe(1);
+    expect(daysUntil("2026-12-10T13:00:00Z", now)).toBe(1);
+    expect(daysUntil("2026-12-10T11:00:00Z", now)).toBe(0);
+    expect(daysUntil("not a date", now)).toBe(0);
+  });
 });
