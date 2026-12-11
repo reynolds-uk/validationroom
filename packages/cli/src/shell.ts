@@ -150,7 +150,11 @@ export async function runShell(options: ShellOptions): Promise<number> {
           }
         }
       } else {
-        write(`Unknown command ${name}. Type /help for the list.`);
+        write(
+          rawName.startsWith("/")
+            ? `Unknown command ${name}. Type /help for the list.`
+            : "That isn't a ValidationRoom command. To run it in your terminal, type /exit first.",
+        );
       }
     } catch (error) {
       write(style.red(error instanceof Error ? error.message : String(error)));

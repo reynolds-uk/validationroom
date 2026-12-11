@@ -1,10 +1,10 @@
-# Threat model (v0.1)
+# Threat model
 
 This covers what ValidationRoom runs, what it touches and what can go wrong. It is a working document, not a legal opinion. Section 12 of `SPEC.md` has the one-page summary.
 
-## What v0.1 does
+## What it does
 
-v0.1 tests a Next.js and Supabase app running on the user's own machine or in CI. It discovers the app's schema, seeds marked synthetic rows, probes data access as a few test personas, judges the results, writes a receipt and tears the rows down. It never tests a remote deployment.
+ValidationRoom tests a Next.js and Supabase app running on the user's own machine or in CI. It discovers the app's schema, seeds marked synthetic rows, probes data access as a few test personas, judges the results, writes a receipt and tears the rows down. It never actively tests a remote deployment. The one exception is passive: the `tls` rule and `validationroom pqc` make ordinary TLS handshakes with a public HTTPS site, the same a browser makes. They send no request and read nothing from the app, and the website's checker only connects to public addresses on port 443.
 
 ## Assets
 
@@ -40,13 +40,13 @@ The service-role key is used for seeding and teardown only. It is not passed to 
 
 ## The CMA section 3A posture
 
-Section 3A of the Computer Misuse Act 1990 covers making, supplying or obtaining articles for use in computer misuse offences. ValidationRoom is built to stay clearly outside that use in v0.1:
+Section 3A of the Computer Misuse Act 1990 covers making, supplying or obtaining articles for use in computer misuse offences. ValidationRoom is built to stay clearly outside that use:
 
 - It only tests a system on loopback, on the machine or CI runner the user controls.
 - It creates its own synthetic users and rows. It does not read or change real accounts or real data.
 - It reproduces access-control failures with ordinary requests. It does not use exploit payloads, malware, privilege-escalation chains, persistence, lateral movement or data exfiltration.
 - It does not try to bypass network controls or attack the host.
-- Testing a remote or third-party system is out of scope for v0.1. Remote testing waits for v0.2 and legal review, as `SPEC.md` §16 says.
+- Actively testing a remote or third-party system is out of scope. It waits for legal review, as `SPEC.md` §16 says. Passive TLS handshakes are the only remote contact.
 
 Nothing in this tool authorises testing a system the user does not own or have permission to test. The loopback check is a technical limit, not a permission.
 
@@ -58,6 +58,6 @@ Nothing in this tool authorises testing a system the user does not own or have p
 - A local receipt is unsigned. It is useful to the developer and cannot be published.
 - Model output is untrusted prose. It is kept out of every outcome, but a reader can still be misled by a confident explanation, so the report shows the judged results next to it.
 
-## Out of scope for v0.1
+## Out of scope
 
 Remote, preview and production testing; multi-tenancy; accounts and billing; other backends; and functional user journeys. See `SPEC.md` §4.

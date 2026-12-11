@@ -6,7 +6,7 @@ It's aimed at apps built with AI coding tools, where the same model often writes
 
 Status: developer preview, version 0.3, [on npm](https://www.npmjs.com/package/validationroom). The design is in [SPEC.md](SPEC.md).
 
-## What v0.1 covers
+## What it covers
 
 - Next.js apps with a Supabase backend
 - Row access between users, server-only tables, anonymous access, storage buckets, API route auth, and whether the app's own routes hand one user another's rows

@@ -86,6 +86,11 @@ describe("runShell", () => {
     expect(text).toContain("Unknown command /frobnicate");
   });
 
+  it("points out terminal commands typed into the session", async () => {
+    const { text } = await session(["gh secret set X", "/exit"]);
+    expect(text).toContain("type /exit first");
+  });
+
   it("shows which models are connected without showing keys", async () => {
     const { text } = await session(["/models", "/exit"], {
       OPENROUTER_API_KEY: "sk-or-1234567890abcd",

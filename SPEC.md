@@ -1,7 +1,7 @@
-# ValidationRoom v0.1: Build Specification
+# ValidationRoom specification
 
-**Status:** Draft for sign-off · **Owner:** David Reynolds · **Date:** 10 Dec 2026
-**Purpose:** The single source of truth for what v0.1 does and how it works. Build from this. Every change to scope goes in this file first.
+**Status:** Developer preview, version 0.3 · **Owner:** David Reynolds · **Started:** 10th December 2026
+**Purpose:** The single source of truth for what ValidationRoom does and how it works. Build from this. Every change to scope goes in this file first. Planned work is in `docs/next/PLAN.md`.
 
 ---
 
@@ -30,19 +30,18 @@ ValidationRoom is an open-source framework that **independently verifies that an
 
 ## 4. Scope
 
-### In v0.1
+### In scope now
 - **Target stack:** Next.js (App Router) + Supabase (Auth, Postgres/RLS, PostgREST, Storage), run **locally** via `supabase start` plus `next build && next start`, either on a laptop or inside GitHub Actions.
-- **Property family:** **data access control**, meaning who can read, write and delete what.
+- **Property family:** **data access control**, meaning who can read, write and delete what, through the database and through the app's own API routes. Plus one passive check of the live site's encryption (the `tls` rule, §3.5).
 - **Interfaces:** CLI, MCP server, GitHub Action.
-- **Outputs:** the contract file (`validationroom.yaml`), a receipt (JSON, signed in CI), a human-readable report (Markdown) and fix prompts.
+- **Outputs:** the contract file (`validationroom.yaml`), a receipt (JSON, signed in CI), a human-readable report (Markdown), fix prompts, and the app's passport (§8a).
 - **Public pieces:** the public receipt log, a verify page and API, a plugin registry (read-only, first-party plugins listed), and the docs site.
-- **Extensibility:** the plugin SDK, plus 5 first-party plugins (§9).
+- **Extensibility:** checks written in YAML (`docs/checks.md`), the plugin SDK, and the first-party plugins (§9).
 - **Multi-vendor AI:** through the Vercel AI SDK and AI Gateway, using the user's own keys (BYOK), with direct provider keys also supported.
 
-### Out of v0.1 (deliberately)
-- Testing remote, preview or production deployments; the hosted runner; domain challenges → **v0.2**
-- Vercel Marketplace integration and Deployment Checks → **v0.2**
-- Badges or embeddable status widgets → **v0.3**
+### Not in scope yet (deliberately)
+- Active testing of remote, preview or production deployments; the hosted runner; domain challenges. These wait for legal review.
+- Vercel Marketplace integration and Deployment Checks (planned: `docs/next/PLAN.md` unit H).
 - Other backends (Firebase, Clerk, Prisma/Neon), Stripe, payments, functional user journeys, MCP servers as test targets → **later**
 - Accounts, billing, dashboards → **not planned**
 
@@ -253,13 +252,13 @@ github.com/reynolds-uk/validationroom   (pnpm monorepo, TypeScript, Apache-2.0)
 - `/api/log` (POST) accepts only Sigstore-signed receipts whose OIDC identity matches the subject repo.
 - `/api/verify` (GET) checks a receipt and its inclusion.
 - The log head hash is published daily. *(This is the one scheduled job, at most once a day.)*
-- No model calls run server-side in v0.1.
+- No model calls run server-side.
 
 ## 12. Security model
 
 | Risk | Control |
 |---|---|
-| Testing systems you don't own | v0.1 targets local only. The runner refuses any non-loopback Supabase or app URL. |
+| Testing systems you don't own | Active probes are local only: the runner refuses any non-loopback Supabase or app URL. The one remote contact is passive TLS handshakes (§3.5), which send no request. The website's checker connects only to public addresses on port 443. |
 | Real data exposure | Fresh local DB plus seeded synthetic data only. Bodies are redacted, and models get schema and fingerprints only. |
 | Malicious plugin | Manifest permissions are enforced. Persona clients are scoped, there's no raw key access, and digests are pinned. Only first-party plugins are installed by default. |
 | Secret leakage | No secrets in receipts or reports. The local service-role key is used for seeding only and is never passed to plugins or models. |
@@ -302,13 +301,13 @@ github.com/reynolds-uk/validationroom   (pnpm monorepo, TypeScript, Apache-2.0)
 
 M3 is the critical gate. If deterministic probes can't hit 100% and 0 on the fixtures with a contract written by hand, nothing else matters.
 
-## 16. Decisions taken (change any before the build starts)
+## 16. Decisions taken
 
-- Name: npm package `validationroom`; GitHub org `validationroom`.
+- Name: npm package `validationroom`; the repo is `reynolds-uk/validationroom`.
 - Licence: Apache-2.0 for code. The spec is published openly. "ValidationRoom" is held as a trademark by GIE Capital Ltd.
 - Language: TypeScript throughout.
 - First stack: Next.js + Supabase only.
-- v0.1 is local-only. Remote, preview and hosted testing waits until v0.2, after legal review.
+- Active testing is local-only. Remote, preview and hosted testing waits for legal review. Passive TLS handshakes are the one exception (§3.5, decided 11th December 2026).
 - No accounts. Identity = repo (via the Sigstore OIDC identity).
 - The public log is opt-in (`publish`) and only from main in CI.
 
@@ -316,8 +315,10 @@ M3 is the critical gate. If deterministic probes can't hit 100% and 0 on the fix
 
 `apps/web` follows `docs/design/website-brief.md`: a minimal, Vercel-like aesthetic with ValidationRoom's own identity. Pages: home, docs, spec, plugins and receipt view (`/r/[id]`).
 
-## 18. v0.2 and beyond (not in this build)
+## 18. Later (not built)
 
-- **v0.2:** (after solicitor review and insurance) hosted runner (Vercel Sandbox, egress allowlisted), an engine-enforced authorisation flow (identity, authority, scoped consent, withdrawal, audit trail), a provider policy registry (block when uncertain), domain-challenge authorisation, testing Vercel previews (Pro/Enterprise only), Vercel Marketplace integration with blocking Deployment Checks.
-- **v0.3:** live status badge and `/.well-known/validationroom.json`, an agent-facing lookup API ("is this app verified?").
+The near-term queue is `docs/next/PLAN.md`. Beyond it:
+
+- **After solicitor review and insurance:** hosted runner (Vercel Sandbox, egress allowlisted), an engine-enforced authorisation flow (identity, authority, scoped consent, withdrawal, audit trail), a provider policy registry (block when uncertain), domain-challenge authorisation, testing Vercel previews (Pro/Enterprise only), Vercel Marketplace integration with blocking Deployment Checks.
+- `/.well-known/validationroom.json` linking a declared domain to its passport, and an agent-facing lookup API. (The live status badge exists: §8a.)
 - **Later:** more backends, functional journey rules, MCP servers and APIs as targets, a foundation for the spec.

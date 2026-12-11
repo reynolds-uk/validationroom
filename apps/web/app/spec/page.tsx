@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Spec",
   description:
-    "The ValidationRoom v0.1 specification: scope, principles, the contract, the receipt and the definition of done.",
+    "The ValidationRoom specification: scope, principles, the contract, the receipt, the passport and the plugin interface.",
 };
 
 export const dynamic = "force-static";

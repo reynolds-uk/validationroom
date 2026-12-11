@@ -9,7 +9,7 @@ type Line =
   | { kind: "output"; text: string; tone?: Tone; mark?: "✓" | "✗" | "!" };
 
 // An example session against the test expenses app in fixtures/, which has one
-// planted flaw. The output follows what the 0.1 CLI prints; timings are shortened.
+// planted flaw. The output follows what the CLI prints; timings are shortened.
 const SCRIPT: Line[] = [
   { kind: "command", text: "npx validationroom doctor" },
   { kind: "output", mark: "✓", tone: "pass", text: "Node.js     version 22.11.0" },

@@ -1,7 +1,7 @@
 import type { PluginManifest } from "@validationroom/core/types";
 
 // The first-party registry. GET /api/registry serves this same list. The hosted
-// index (validationroom/registry) is not deployed in v0.1, so this typed module
+// index (validationroom/registry) isn't deployed yet, so this typed module
 // is the source of truth.
 export type RegistryEntry = {
   kind: "probe" | "advisory";

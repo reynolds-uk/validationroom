@@ -8,7 +8,7 @@ export const metadata = {
 
 This covers what ValidationRoom runs, what it touches and what can go wrong. It is a working document, not a legal opinion. The repository version is `docs/threat-model.md`, and `SPEC.md` §12 has the one-page summary.
 
-v0.1 tests a Next.js and Supabase app running on your machine or in CI. It discovers the schema, seeds marked synthetic rows, probes data access as a few test personas, judges the results, writes a receipt and tears the rows down. It never tests a remote deployment.
+ValidationRoom tests a Next.js and Supabase app running on your machine or in CI. It discovers the schema, seeds marked synthetic rows, probes data access as a few test personas, judges the results, writes a receipt and tears the rows down. It never actively tests a remote deployment. The one exception is passive: the `tls` rule and `validationroom pqc` make ordinary TLS handshakes with a public HTTPS site, the same a browser makes. They send no request and read nothing from the app, and the website's checker only connects to public addresses on port 443.
 
 ## What we protect
 
@@ -39,13 +39,13 @@ Seeding creates `vr_a`, `vr_b` and `vr_admin` through the local admin API and in
 
 ## The CMA section 3A posture
 
-Section 3A of the Computer Misuse Act 1990 covers making, supplying or obtaining articles for use in computer misuse offences. v0.1 is built to stay clearly outside that use:
+Section 3A of the Computer Misuse Act 1990 covers making, supplying or obtaining articles for use in computer misuse offences. ValidationRoom is built to stay clearly outside that use:
 
 - It tests only a system on loopback, on the machine or CI runner you control.
 - It creates its own synthetic users and rows. It does not read or change real accounts or data.
 - It reproduces access-control failures with ordinary requests. It uses no exploit payloads, malware, privilege escalation, persistence, lateral movement or exfiltration.
 - It does not try to bypass network controls or attack the host.
-- Remote and third-party testing is out of scope until v0.2 and legal review.
+- Active remote and third-party testing is out of scope until legal review. Passive TLS handshakes are the only remote contact.
 
 The loopback check is a technical limit, not permission to test a system you do not own.
 
