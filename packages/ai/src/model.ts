@@ -37,7 +37,3 @@ export interface ModelClient {
   readonly spec: ModelSpec;
   generate(request: ModelRequest): Promise<ModelResponse>;
 }
-
-export function zeroUsage(): ModelUsage {
-  return { inputTokens: 0, outputTokens: 0 };
-}

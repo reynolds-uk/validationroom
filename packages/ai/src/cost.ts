@@ -6,7 +6,7 @@ import { isRecord } from "./util.js";
 /**
  * Indicative prices in US dollars per million tokens. They only feed the cost
  * log; they never affect a result. Update them when a vendor changes its
- * prices, or set VR_PRICE_<VENDOR>_INPUT / VR_PRICE_<VENDOR>_OUTPUT.
+ * prices.
  */
 export const PRICES: Record<Vendor, { input: number; output: number }> = {
   anthropic: { input: 0.25, output: 1.25 },
