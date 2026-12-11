@@ -12,10 +12,7 @@ export const metadata: Metadata = {
     "ValidationRoom creates test users, tries to read and change each other's data, and records what happened in a signed receipt. Open source.",
 };
 
-const cliCode = `supabase start
-npx validationroom
-npx validationroom init
-npx validationroom verify`;
+const cliCode = `npx validationroom`;
 
 const claudeCode = `claude mcp add validationroom -- npx -y validationroom mcp`;
 
@@ -41,14 +38,22 @@ const checks = [
     text: "Files in a Supabase storage bucket can't be listed or downloaded by other users.",
   },
   {
+    type: "route_isolation",
+    text: "Your app's own routes only return the caller's rows. Test user B asks for test user A's record by id, which catches server code that reads with the service key.",
+  },
+  {
+    type: "check",
+    text: "Your own checks, written in a few lines of YAML: one request as one test user, and what would count as a failure.",
+  },
+  {
     type: "route_auth",
     text: "Your Next.js API routes refuse requests from people who aren't signed in.",
   },
 ];
 
 const status = [
-  ["Works now", "The CLI on npm, the five checks above, AI-drafted rules with one or more model vendors, reports and local receipts. Tested on eight sample apps with planted flaws in CI."],
-  ["Not tested yet", "The MCP server inside a real Claude Code session, Sigstore signing in a real CI run, and the GitHub Action outside this repo."],
+  ["Works now", "The CLI on npm with an interactive session, the checks above, AI-drafted rules from one or more model vendors (free ones included), reports and local receipts. Tested on ten sample apps with planted flaws in CI."],
+  ["Not tested yet", "Picking a repo from GitHub, free models against their live services, the MCP server inside a real Claude Code session, Sigstore signing in a real CI run, and the GitHub Action outside this repo."],
   ["Not built yet", "The public receipt log, and support for stacks other than Next.js with Supabase."],
 ] as const;
 
@@ -183,7 +188,7 @@ export default function HomePage() {
               What it checks
             </h2>
             <p className="mt-3 text-[17px] leading-7 text-[var(--muted)]">
-              Each rule in your contract has one of five types. A rule fails only when a test user
+              Each rule in your contract has one of seven types. A rule fails only when a test user
               actually gets something they shouldn&rsquo;t.
             </p>
           </div>
@@ -205,12 +210,13 @@ export default function HomePage() {
               Try it on your app
             </h2>
             <p className="mt-3 text-[17px] leading-7 text-[var(--muted)]">
-              Run these from your app&rsquo;s folder. The first command on its own checks your
-              setup and says what to do next. <code className="font-mono text-[15px]">init</code>{" "}
-              reads the app and drafts the rules for you to confirm, and{" "}
-              <code className="font-mono text-[15px]">verify</code> runs the checks. It finds the
-              local Supabase URL and keys itself, and the AI key in your{" "}
-              <code className="font-mono text-[15px]">.env</code>.
+              Run it in your app&rsquo;s folder, or anywhere and pick a repo with{" "}
+              <code className="font-mono text-[15px]">/repos</code>. It checks your setup, then
+              gives you a session with commands: <code className="font-mono text-[15px]">/init</code>{" "}
+              drafts the rules for you to confirm, <code className="font-mono text-[15px]">/verify</code>{" "}
+              runs the checks, <code className="font-mono text-[15px]">/connect</code> adds an AI
+              key and <code className="font-mono text-[15px]">/models</code> shows which models are
+              in use. It finds the local Supabase URL and keys itself.
             </p>
             <p className="mt-4 text-sm leading-6 text-[var(--muted)]">
               In Claude Code, add the MCP server and ask it to check that users can only see their
@@ -218,9 +224,10 @@ export default function HomePage() {
             </p>
             <p className="mt-4 text-sm leading-6 text-[var(--muted)]">
               You need Node 22 or later, Docker (Docker Desktop or OrbStack), the Supabase CLI and
-              one AI key from Anthropic, OpenAI or Google. Keys from two vendors are better, so
-              one model checks the other&rsquo;s rules. A run costs a fraction of a penny in model
-              calls.
+              one AI key. OpenRouter and OpenCode Zen have free models; Anthropic, OpenAI and
+              Google work too. Keys from two vendors are better, so one model checks the
+              other&rsquo;s rules. The models only suggest what to test; a result comes from what
+              the test requests actually returned.
             </p>
           </div>
           <div className="min-w-0">

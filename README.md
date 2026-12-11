@@ -18,9 +18,9 @@ From your app's folder, with local Supabase running (`supabase start`):
 
 ```bash
 npx validationroom
-npx validationroom init
-npx validationroom verify
 ```
+
+That checks your setup and opens a session with slash commands: `/init`, `/verify`, `/report`, `/models`, `/connect` (add an AI key, free OpenRouter and OpenCode Zen models included), `/repos` (pick one of your GitHub repos, clone it and start its Supabase), `/cd` and `/exit`. The same commands work without the session (`npx validationroom verify`), for CI and agents.
 
 The first command checks your setup and tells you what to do next. `init` reads the app and drafts the rules it should follow, asking you about any it isn't sure of, and writes them to `validationroom.yaml`. `verify` runs the checks and prints what got through, with a report and a receipt in `.validationroom/`. You can run the setup check on its own with `npx validationroom doctor`.
 

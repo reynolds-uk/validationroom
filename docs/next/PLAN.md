@@ -10,7 +10,11 @@ loopback only; synthetic data only; no secrets in output; plain British English)
 No new npm dependencies: the lockfile is frozen and some build environments have
 no network. Use node built-ins and the packages already installed.
 
-## A. Interactive shell  [ ]
+Status on the 11th: A to E are built and CI is green. Not yet tried by a person:
+the free providers against live endpoints, /repos on a real GitHub account, and
+the cookie session against a real cookie-based app.
+
+## A. Interactive shell  [x]
 
 `validationroom` on a terminal shows the welcome screen, then a prompt
 (`vr ›`) that takes slash commands, the way OpenCode and Claude Code do:
@@ -32,7 +36,7 @@ file mode 0600, like `gh` and OpenCode do. They are read after the real
 environment and .env files, and are never printed (only the last four
 characters, in `/models`).
 
-## B. Free models  [ ]
+## B. Free models  [x]
 
 Add two OpenAI-compatible providers through `@ai-sdk/openai` with a base URL:
 
@@ -45,7 +49,7 @@ that fails falls back to plain text with the schema in the prompt and the JSON
 read out of the reply. Say in `/models` that free tiers may keep prompts for
 training; our prompts contain table and column names, never data.
 
-## C. GitHub repos  [ ]
+## C. GitHub repos  [x]
 
 `/repos` (and `validationroom repos`) lists the user's GitHub repos using the
 `gh` CLI's login if present, else `GITHUB_TOKEN`. Picking one clones it
@@ -55,7 +59,7 @@ that folder. Nothing is pushed back. Clear messages when Docker or the Supabase
 CLI is missing, when the repo has no migrations, or when another local
 Supabase is using the ports.
 
-## D. App-route isolation  [ ]
+## D. App-route isolation  [x]
 
 New rule type `route_isolation`: as test user B, call an app route with test
 user A's seeded row id and fail if the response contains A's marker. It tests
@@ -69,7 +73,7 @@ the service key and so bypasses RLS. Needs:
 - a flawed and a fixed fixture app in the gate, so CI proves it catches the
   flaw with no false failure
 
-## E. Checks as YAML  [ ]
+## E. Checks as YAML  [x]
 
 A declarative check format a non-developer can write in 20 lines ("as user B,
 request this; fail if the response contains user A's marker"), loaded from a

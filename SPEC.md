@@ -130,7 +130,9 @@ out_of_scope:
   - "Payment flows"
 ```
 
-**v0.1 rule types:** `isolation`, `role_access`, `private`, `storage_private`, `route_auth`. Each one maps to one or more probe plugins.
+**v0.1 rule types:** `isolation`, `role_access`, `private`, `storage_private`, `route_auth`, `route_isolation`, `check`. Each one maps to one or more probe plugins.
+
+`route_isolation` (added in 0.1.4) tests the app's own server code: test user B calls a route that takes a row id with test user A's id, after A has shown the route returns A's own row. `check` (added in 0.1.4) is a check written in YAML: one request as one test user and when it counts as a failure; see docs/checks.md.
 
 A `private` rule may set `signed_in: true`. Then signed-in test users must not read the tables either, which fits apps where only the server (service role) touches the data, such as RLS on with no policies. Added in 0.1.2 after the first run on a real app of that shape.
 
