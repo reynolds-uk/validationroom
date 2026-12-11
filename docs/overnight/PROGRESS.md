@@ -102,4 +102,7 @@ Plan:
 ## Decisions
 (choices made where the spec was silent)
 
+## Note from review (11 Dec, morning)
+Run 3 hit the free model's usage limit partway through U3. Commit `ece54c3` ("wip: autosave after run 3") was saved by the loop script, not by the agent, and has **not** been checked: it may not compile. The next session must treat it as crashed-session work: run the checks, keep what is sound, fix or discard the rest, then carry on with U3. It also started receipt-building code (`verify/receipt.ts`) that belongs to U6. Keep it only if U3 needs it, and leave the rest for U6.
+
 ## Questions for morning
