@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 import { CodeTabs } from "@/components/code-tabs";
+import { TerminalDemo } from "@/components/terminal-demo";
 import { ReceiptView } from "@/components/receipt-view";
 import { sampleReceipt, sampleReceiptId, sampleRuleText } from "@/lib/sample-receipt";
 
@@ -11,14 +12,45 @@ export const metadata: Metadata = {
     "ValidationRoom creates test users, tries to read and change each other's data, and records what happened in a signed receipt. Open source.",
 };
 
-const cliCode = `npx validationroom init
-npx validationroom verify --contract validationroom.yaml`;
+const cliCode = `supabase start
+npx validationroom
+npx validationroom init
+npx validationroom verify`;
 
 const claudeCode = `claude mcp add validationroom -- npx -y validationroom mcp`;
 
 const actionCode = `- uses: reynolds-uk/validationroom/action@v0
   with:
-    publish: \${{ github.ref == 'refs/heads/main' }}`;
+    contract: validationroom.yaml`;
+
+const checks = [
+  {
+    type: "isolation",
+    text: "One user can't read, change or delete another user's rows in a table.",
+  },
+  {
+    type: "role_access",
+    text: "A role such as admin can do what the rule allows, and nobody else can.",
+  },
+  {
+    type: "private",
+    text: "Visitors who aren't signed in can't read the tables you name.",
+  },
+  {
+    type: "storage_private",
+    text: "Files in a Supabase storage bucket can't be listed or downloaded by other users.",
+  },
+  {
+    type: "route_auth",
+    text: "Your Next.js API routes refuse requests from people who aren't signed in.",
+  },
+];
+
+const status = [
+  ["Works now", "The CLI on npm, the five checks above, AI-drafted rules with one or more model vendors, reports and local receipts. Tested on eight sample apps with planted flaws in CI."],
+  ["Not tested yet", "The MCP server inside a real Claude Code session, Sigstore signing in a real CI run, and the GitHub Action outside this repo."],
+  ["Not built yet", "The public receipt log, and support for stacks other than Next.js with Supabase."],
+] as const;
 
 const pluginCode = `import type { ProbePlugin } from "@validationroom/core";
 
@@ -79,7 +111,10 @@ export default function HomePage() {
               Next.js and Supabase apps · runs on your machine or in CI, never against a live site
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
-              <Link href="/docs" className="vr-btn vr-btn-primary">
+              <Link href="#start" className="vr-btn vr-btn-primary">
+                Try it
+              </Link>
+              <Link href="/docs" className="vr-btn vr-btn-outline">
                 Docs
               </Link>
               <a
@@ -93,13 +128,7 @@ export default function HomePage() {
           </div>
 
           <div className="w-full min-w-0">
-            <CodeTabs
-              tabs={[
-                { id: "cli", label: "CLI", code: cliCode },
-                { id: "claude", label: "Claude Code", code: claudeCode },
-                { id: "action", label: "GitHub Action", code: actionCode },
-              ]}
-            />
+            <TerminalDemo />
           </div>
         </div>
       </section>
@@ -144,6 +173,86 @@ export default function HomePage() {
               </li>
             ))}
           </ol>
+        </div>
+      </section>
+
+      <section className="vr-section" aria-labelledby="checks-heading">
+        <div className="vr-container grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
+          <div>
+            <h2 id="checks-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
+              What it checks
+            </h2>
+            <p className="mt-3 text-[17px] leading-7 text-[var(--muted)]">
+              Each rule in your contract has one of five types. A rule fails only when a test user
+              actually gets something they shouldn&rsquo;t.
+            </p>
+          </div>
+          <ul className="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)]">
+            {checks.map((check) => (
+              <li key={check.type} className="grid gap-1 p-4 sm:grid-cols-[10rem_1fr] sm:gap-4">
+                <code className="font-mono text-sm text-[var(--fg)]">{check.type}</code>
+                <span className="text-sm leading-6 text-[var(--muted)]">{check.text}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section id="start" className="vr-section scroll-mt-20" aria-labelledby="start-heading">
+        <div className="vr-container grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
+          <div>
+            <h2 id="start-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
+              Try it on your app
+            </h2>
+            <p className="mt-3 text-[17px] leading-7 text-[var(--muted)]">
+              Run these from your app&rsquo;s folder. The first command on its own checks your
+              setup and says what to do next. <code className="font-mono text-[15px]">init</code>{" "}
+              reads the app and drafts the rules for you to confirm, and{" "}
+              <code className="font-mono text-[15px]">verify</code> runs the checks. It finds the
+              local Supabase URL and keys itself, and the AI key in your{" "}
+              <code className="font-mono text-[15px]">.env</code>.
+            </p>
+            <p className="mt-4 text-sm leading-6 text-[var(--muted)]">
+              In Claude Code, add the MCP server and ask it to check that users can only see their
+              own data. In CI, the GitHub Action runs verify on each push.
+            </p>
+            <p className="mt-4 text-sm leading-6 text-[var(--muted)]">
+              You need Node 22 or later, Docker (Docker Desktop or OrbStack), the Supabase CLI and
+              one AI key from Anthropic, OpenAI or Google. Keys from two vendors are better, so
+              one model checks the other&rsquo;s rules. A run costs a fraction of a penny in model
+              calls.
+            </p>
+          </div>
+          <div className="min-w-0">
+            <CodeTabs
+              tabs={[
+                { id: "cli", label: "Terminal", code: cliCode },
+                { id: "claude", label: "Claude Code", code: claudeCode },
+                { id: "action", label: "GitHub Action", code: actionCode },
+              ]}
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="vr-section" aria-labelledby="status-heading">
+        <div className="vr-container grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
+          <div>
+            <h2 id="status-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
+              Where it is
+            </h2>
+            <p className="mt-3 text-[17px] leading-7 text-[var(--muted)]">
+              This is a developer preview at version 0.1. Here is what you can rely on today.
+            </p>
+          </div>
+          <dl className="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)]">
+            {status.map(([label, text]) => (
+              <div key={label} className="grid gap-1 p-4 sm:grid-cols-[10rem_1fr] sm:gap-4">
+                <dt className="text-sm font-medium text-[var(--fg)]">{label}</dt>
+                <dd className="text-sm leading-6 text-[var(--muted)]">{text}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
 

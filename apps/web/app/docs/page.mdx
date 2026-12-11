@@ -10,7 +10,8 @@ ValidationRoom runs against an app on your machine. It creates test users, probe
 access rules, and writes a report and a receipt.
 
 ValidationRoom 0.1 is a developer preview, installed from npm with `npx validationroom`. The CLI
-has `init`, `verify`, `check`, `publish` and `mcp`. `init` needs a key for at least one model
+has `doctor`, `init`, `verify`, `check`, `publish` and `mcp`. Run `npx validationroom` on its own
+first: it checks your setup and says what to do next. `init` needs a key for at least one model
 vendor (Anthropic, OpenAI or Google); with two, a second vendor checks the first one's rules.
 Signing a receipt needs a GitHub Actions OIDC identity. The hosted log is not live yet, so
 `publish` and `check <id>` need a log you run yourself.
@@ -31,8 +32,9 @@ Supabase or app URL.
 supabase start
 ```
 
-Note the API URL, the anon key, the service-role key and the database URL that `supabase start`
-prints. The service-role key is used for seeding and teardown only. It is never passed to a plugin
+Run it in your app's folder. ValidationRoom reads the API URL, the keys and the database URL from
+`supabase status` itself, so you don't need to copy them. The service-role key is used for seeding
+and teardown only. It is never passed to a plugin
 or a model.
 
 ## 2. Write the contract
@@ -78,20 +80,26 @@ These are the five rule types:
 
 ## 3. Run a verify
 
-```bash
-export SUPABASE_URL=http://127.0.0.1:54321
-export NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon key>
-export SUPABASE_SERVICE_ROLE_KEY=<service-role key>
-export DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres
-export APP_URL=http://127.0.0.1:3000
+Start your app (`npm run dev`), then from its folder:
 
-node packages/cli/dist/cli.js verify --contract validationroom.yaml
+```bash
+npx validationroom verify
 ```
+
+It reads `validationroom.yaml` and finds the local Supabase URL and keys through
+`supabase status`, so there is nothing to export. If your app runs on a port other than 3000, set
+`APP_URL`. You can still pass every setting as a flag or environment variable; `--help` lists them.
+
+Add `--require-complete` in CI to fail the run when a rule couldn't be tested or a table has no
+rule.
 
 The command writes two files:
 
 - `.validationroom/report.md`
 - `.validationroom/receipt.json`, unsigned on a local run
+
+The terminal shows each rule as a sentence with what happened, and how many of the app's tables
+your rules cover.
 
 Exit codes: `0` when no rule is `proven_fail`, `1` when a rule is, and `2` when the run itself
 fails.
@@ -99,8 +107,8 @@ fails.
 ## 4. Check a receipt
 
 ```bash
-node packages/cli/dist/cli.js check .validationroom/receipt.json
-node packages/cli/dist/cli.js check <receipt id> --log-url http://127.0.0.1:3000
+npx validationroom check .validationroom/receipt.json
+npx validationroom check <receipt id> --log-url http://127.0.0.1:3000
 ```
 
 A file check verifies the signature when there is one, the 30-day expiry and the commit the

@@ -328,7 +328,8 @@ export async function runInitCommand(
       ? "Reused the cached proposals for this app model."
       : `Proposed ${result.proposed} rules from ${clients.length} configured model vendors.`,
   );
-  write(`Asked ${result.questions.length} questions.`);
+  const asked = result.questions.length;
+  write(asked === 1 ? "Asked 1 question." : `Asked ${asked} questions.`);
   write(`Contract: ${contractPath} (${result.contract.rules.length} rules)`);
   write("");
   write("Read the rules in that file and change any that are wrong; it's yours to edit.");

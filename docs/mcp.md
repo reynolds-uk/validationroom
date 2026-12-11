@@ -106,7 +106,9 @@ The MCP server reads the same settings as the CLI commands:
 - `SUPABASE_SERVICE_ROLE_KEY`, used for seeding only and never passed to plugins or models
 - `DATABASE_URL`
 - `APP_URL`, defaulting to `http://127.0.0.1:3000`
-- `AI_GATEWAY_API_KEY`, or keys for two of `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and `GOOGLE_GENERATIVE_AI_API_KEY`, for `vr_init` and the explanation. Without them `vr_verify` still runs but has no hypotheses, explanation or fix prompts.
+- `AI_GATEWAY_API_KEY`, or a key for at least one of `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and `GOOGLE_GENERATIVE_AI_API_KEY`, for `vr_init` and the explanation. Two vendors are better. Without any key `vr_verify` still runs but has no hypotheses, explanation or fix prompts.
+
+When the Supabase settings aren't set, the server reads them from `supabase status` in the folder it starts in, and AI keys from `.env.local` or `.env` there. Started from your app's folder with local Supabase running, it usually needs no `-e` settings at all.
 
 Every URL must be loopback. The runner refuses anything else.
 

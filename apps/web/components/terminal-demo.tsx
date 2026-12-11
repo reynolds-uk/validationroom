@@ -1,0 +1,188 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+type Tone = "plain" | "dim" | "pass" | "fail" | "warn" | "bold" | "fail-bold";
+
+type Line =
+  | { kind: "command"; text: string }
+  | { kind: "output"; text: string; tone?: Tone; mark?: "✓" | "✗" | "!" };
+
+// An example session against the test expenses app in fixtures/, which has one
+// planted flaw. The output follows what the 0.1 CLI prints; timings are shortened.
+const SCRIPT: Line[] = [
+  { kind: "command", text: "npx validationroom doctor" },
+  { kind: "output", mark: "✓", tone: "pass", text: "Node.js     version 22.11.0" },
+  { kind: "output", mark: "✓", tone: "pass", text: "Docker      running" },
+  { kind: "output", mark: "✓", tone: "pass", text: "Supabase    running at http://127.0.0.1:54321" },
+  { kind: "output", mark: "✓", tone: "pass", text: "App         expenses: Next.js with Supabase" },
+  { kind: "output", mark: "✓", tone: "pass", text: "AI key      Anthropic and Google" },
+  { kind: "output", mark: "!", tone: "warn", text: "Contract    no validationroom.yaml yet" },
+  { kind: "output", tone: "dim", text: "Next: Draft your rules: npx validationroom init" },
+  { kind: "command", text: "npx validationroom init" },
+  {
+    kind: "output",
+    tone: "plain",
+    text: "Should admins see everyone's expenses? (applies to public.expenses)",
+  },
+  { kind: "output", tone: "dim", text: "  yes / no (default: yes): yes" },
+  { kind: "output", tone: "plain", text: "Proposed 5 rules from 2 configured model vendors." },
+  { kind: "output", tone: "plain", text: "Contract: validationroom.yaml (5 rules)" },
+  { kind: "command", text: "npx validationroom verify" },
+  { kind: "output", tone: "bold", text: "ValidationRoom verify: expenses" },
+  { kind: "output", tone: "fail-bold", text: "1 problem found" },
+  { kind: "output", mark: "✗", tone: "fail", text: "Staff can only see and change their own expenses" },
+  { kind: "output", tone: "dim", text: "    Persona B read 3 of A's rows through select." },
+  { kind: "output", tone: "bold", text: "Held up under test (4)" },
+  { kind: "output", mark: "✓", tone: "pass", text: "Admins can see everyone's expenses" },
+  { kind: "output", mark: "✓", tone: "pass", text: "Anonymous visitors can't read expenses or profiles" },
+  { kind: "output", mark: "✓", tone: "pass", text: "Receipt files are private to the person who uploaded them" },
+  { kind: "output", mark: "✓", tone: "pass", text: "The expenses API requires a signed-in user" },
+  { kind: "output", tone: "dim", text: "Report: .validationroom/report.md" },
+  { kind: "output", tone: "dim", text: "Receipt: .validationroom/receipt.json" },
+];
+
+const TONE_CLASS: Record<Tone, string> = {
+  plain: "text-[var(--fg)]",
+  dim: "text-[var(--subtle)]",
+  pass: "text-[var(--fg)]",
+  fail: "text-[var(--fg)]",
+  warn: "text-[var(--fg)]",
+  bold: "font-semibold text-[var(--fg)]",
+  "fail-bold": "font-semibold text-[var(--proven-fail)]",
+};
+
+const MARK_CLASS = {
+  "✓": "text-[var(--not-reproduced)]",
+  "✗": "text-[var(--proven-fail)]",
+  "!": "text-[var(--advisory)]",
+} as const;
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+export function TerminalDemo() {
+  // shown = lines fully visible; typed = characters of the next command typed so far
+  const [shown, setShown] = useState(0);
+  const [typed, setTyped] = useState(0);
+  const [run, setRun] = useState(0);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (prefersReducedMotion()) {
+      setShown(SCRIPT.length);
+      return;
+    }
+    if (shown >= SCRIPT.length) {
+      return;
+    }
+    const next = SCRIPT[shown];
+    let timer: ReturnType<typeof setTimeout>;
+    if (next?.kind === "command" && typed < next.text.length) {
+      timer = setTimeout(() => setTyped((count) => count + 1), typed === 0 ? 700 : 35);
+    } else {
+      timer = setTimeout(
+        () => {
+          setShown((count) => count + 1);
+          setTyped(0);
+        },
+        next?.kind === "command" ? 350 : 110,
+      );
+    }
+    return () => clearTimeout(timer);
+  }, [shown, typed, run]);
+
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (body !== null) {
+      body.scrollTop = body.scrollHeight;
+    }
+  }, [shown, typed]);
+
+  const pending = SCRIPT[shown];
+  const finished = shown >= SCRIPT.length;
+
+  return (
+    <figure className="m-0">
+      <div className="overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--code-bg)] shadow-[0_0_0_1px_var(--border),0_24px_60px_-30px_rgba(0,0,0,0.6)]">
+        <div className="flex items-center gap-2 border-b border-[var(--border)] px-4 py-2.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-[var(--border-strong)]" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[var(--border-strong)]" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[var(--border-strong)]" />
+          <span className="ml-2 font-mono text-xs text-[var(--subtle)]">~/expenses</span>
+          <button
+            type="button"
+            onClick={() => {
+              setShown(0);
+              setTyped(0);
+              setRun((count) => count + 1);
+            }}
+            className="ml-auto rounded px-2 py-0.5 font-mono text-xs text-[var(--subtle)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+          >
+            {finished ? "Replay" : "Restart"}
+          </button>
+        </div>
+        <div
+          ref={bodyRef}
+          className="h-[25rem] overflow-y-auto px-4 py-3 font-mono text-[12.5px] leading-[1.7] sm:text-[13px]"
+          aria-hidden="true"
+        >
+          {SCRIPT.slice(0, shown).map((line, index) => (
+            <TerminalLine key={`${run}-${index}`} line={line} first={index === 0} />
+          ))}
+          {pending?.kind === "command" ? (
+            <p className={`whitespace-pre ${shown === 0 ? "" : "mt-3"}`}>
+              <span className="text-[var(--not-reproduced)]">$ </span>
+              <span className="text-[var(--fg)]">{pending.text.slice(0, typed)}</span>
+              <span className="vr-caret" />
+            </p>
+          ) : null}
+          {finished ? (
+            <p className="mt-3">
+              <span className="text-[var(--not-reproduced)]">$ </span>
+              <span className="vr-caret" />
+            </p>
+          ) : null}
+        </div>
+        <ol className="sr-only">
+          {SCRIPT.map((line, index) => (
+            <li key={index}>
+              {line.kind === "command" ? `Command: ${line.text}` : `${line.mark ?? ""} ${line.text}`}
+            </li>
+          ))}
+        </ol>
+      </div>
+      <figcaption className="mt-3 text-sm text-[var(--subtle)]">
+        An example run on the test expenses app in the repo, which has one flaw planted on
+        purpose. Timings are shortened.
+      </figcaption>
+    </figure>
+  );
+}
+
+function TerminalLine({ line, first }: { line: Line; first: boolean }) {
+  if (line.kind === "command") {
+    return (
+      <p className={`whitespace-pre ${first ? "" : "mt-3"}`}>
+        <span className="text-[var(--not-reproduced)]">$ </span>
+        <span className="text-[var(--fg)]">{line.text}</span>
+      </p>
+    );
+  }
+  const tone = line.tone ?? "plain";
+  return (
+    <p className={`whitespace-pre-wrap ${TONE_CLASS[tone]}`}>
+      {line.mark === undefined ? (
+        <span className="pl-2">{line.text}</span>
+      ) : (
+        <>
+          <span className={`pl-2 ${MARK_CLASS[line.mark]}`}>{line.mark}</span> {line.text}
+        </>
+      )}
+    </p>
+  );
+}

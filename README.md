@@ -14,10 +14,17 @@ Status: developer preview, version 0.1, [on npm](https://www.npmjs.com/package/v
 
 ## Quick start
 
+From your app's folder, with local Supabase running (`supabase start`):
+
 ```bash
-npx validationroom init                                 # proposes rules, which you confirm
-npx validationroom verify --contract validationroom.yaml # runs the tests, writes a receipt
+npx validationroom
+npx validationroom init
+npx validationroom verify
 ```
+
+The first command checks your setup and tells you what to do next. `init` reads the app and drafts the rules it should follow, asking you about any it isn't sure of, and writes them to `validationroom.yaml`. `verify` runs the checks and prints what got through, with a report and a receipt in `.validationroom/`. You can run the setup check on its own with `npx validationroom doctor`.
+
+You don't have to set any Supabase URLs or keys: they are read from `supabase status`. AI keys are read from `.env.local` or `.env` in the app folder.
 
 It also runs as a GitHub Action, and as an MCP server so coding agents can use it:
 
