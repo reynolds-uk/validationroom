@@ -103,6 +103,13 @@ export interface MergeResult {
   dropped: { vendor: string; reason: string }[];
 }
 
+/** The field names and value types a model sent, for rejection messages. */
+function fieldsSent(value: Record<string, unknown>): string {
+  return Object.entries(value)
+    .map(([key, field]) => `${key}:${Array.isArray(field) ? "list" : typeof field}`)
+    .join(", ");
+}
+
 function operation(value: unknown): Operation | undefined {
   return typeof value === "string" && OPERATIONS.has(value) ? (value as Operation) : undefined;
 }
@@ -161,7 +168,11 @@ export function readCandidate(
         return { reason: "isolation rule without a table" };
       }
       if (typeof owner !== "string" || owner.length === 0) {
-        return { reason: `isolation rule for ${table} without an owner column` };
+        return {
+          reason:
+            `isolation rule for ${table} without an owner column ` +
+            `(fields sent: ${fieldsSent(value)})`,
+        };
       }
       if (operations.length === 0) {
         return { reason: `isolation rule for ${table} without operations` };
@@ -205,11 +216,14 @@ export function readCandidate(
       // Models sometimes give one table as "table"; accept it as a list of one.
       const tables =
         stringList(value["tables"]) ??
+        stringList(value["table"]) ??
         (typeof value["table"] === "string" && value["table"].length > 0
           ? [value["table"]]
-          : undefined);
+          : typeof value["tables"] === "string" && value["tables"].length > 0
+            ? [value["tables"]]
+            : undefined);
       if (tables === undefined) {
-        return { reason: "private rule without tables" };
+        return { reason: `private rule without tables (fields sent: ${fieldsSent(value)})` };
       }
       return {
         rule: {
@@ -243,7 +257,7 @@ export function readCandidate(
           ? [value["route"]]
           : undefined);
       if (routes === undefined) {
-        return { reason: "route_auth rule without routes" };
+        return { reason: `route_auth rule without routes (fields sent: ${fieldsSent(value)})` };
       }
       return { rule: { ...common, type: "route_auth", routes: routes as [string, ...string[]] } };
     }
@@ -281,16 +295,27 @@ export async function proposeRulesDetailed(options: {
   const results = await Promise.allSettled(
     options.clients.map(async (rawClient) => {
       const client = withPromptCache(rawClient, options.cache);
-      const response = await client.generate({
-        role: "rules",
-        system: SYSTEM,
-        prompt,
-        schema: RULES_SCHEMA,
-      });
-      const body = parseJsonObject(response.text);
-      const rules = body?.["rules"];
-      if (!Array.isArray(rules)) {
-        throw new Error("The model did not return a rules array.");
+      const attempt = async (): Promise<unknown[]> => {
+        const response = await client.generate({
+          role: "rules",
+          system: SYSTEM,
+          prompt,
+          schema: RULES_SCHEMA,
+        });
+        const body = parseJsonObject(response.text);
+        const rules = body?.["rules"];
+        if (!Array.isArray(rules)) {
+          throw new Error("The model did not return a rules array.");
+        }
+        return rules;
+      };
+      // One retry: a cut-off or unreadable reply is common and usually
+      // transient. A second failure is reported.
+      let rules: unknown[];
+      try {
+        rules = await attempt();
+      } catch {
+        rules = await attempt();
       }
       return rules.map((candidate) => readCandidate(candidate, options.appModel));
     }),
@@ -478,7 +503,9 @@ export function mergeRules(
         questions.push({
           id: `q_${slug(key)}_keep`,
           ruleKey: key,
-          question: `Only ${only ?? "one vendor"} suggested: ${describe(first)}. Keep this rule?`,
+          question:
+            `Only ${only ?? "one vendor"} suggested: ${describe(first)} ` +
+            `(applies to ${key.slice(key.indexOf(":") + 1)}). Keep this rule?`,
           kind: "keep",
           options: ["yes", "no"],
           default: "no",
