@@ -15,7 +15,7 @@ STATUS: IN PROGRESS
 - [x] U5 W1 website
 - [x] U6 M5 receipts, check, action
 - [x] U7 M4 multi-vendor AI (mock provider)
-- [ ] U8 M6 log, verify, registry, stats
+- [x] U8 M6 log, verify, registry, stats
 - [ ] U9 M7 MCP server
 - [ ] U10 M8 advisory plugin, SDK docs, threat model
 - [ ] U11 Quality pass 1 (SPEC §13)
@@ -357,6 +357,44 @@ Plan:
 - Add the daily log-head workflow (the only scheduled job) with a timeout and concurrency, and keep `vercel.json` production-only.
 - Test: unsigned and forged receipts rejected, identity mismatch rejected, rate limit, hash-chain tamper (edited row, and a recomputed hash that breaks the next link), verify states and stats.
 - Run typecheck, lint, test and build; tick with evidence.
+
+Done:
+
+- Added the local Supabase migration `supabase/migrations/20261211000000_receipts.sql`. `receipts` is append-only with the chain fields, the signed bundle, and a unique `prev_hash` so two concurrent appends cannot share a head. `log_heads` records published heads. RLS allows select only, and a trigger refuses update and delete even for the service role.
+- Added the log core in `apps/web/lib/log`: the canonical entry hash (over the row, its bundle and the row before it), the chain check, the repo-to-identity match, a fixed-window limiter, an append that retries a chain conflict, the publish handler (signature, then identity, then per-IP and per-repo limits), the verify logic (inclusion, signature, expiry, staleness) and the stats.
+- Added the Supabase store with an anon read client and a service-role write client. The environment is read per request, so a build needs no database.
+- Added the routes `POST /api/log`, `GET /api/verify`, `GET /api/registry`, `GET /api/stats` and `GET`/`POST /api/log/head`. `/r/[id]` now reads the log instead of the sample receipt, and `/plugins` serves the registry.
+- Added the daily log-head workflow, the only scheduled job, with a concurrency group and `timeout-minutes`. `vercel.json` already limits deployments to `main` from U5.
+- Added 37 unit tests (9 chain and append, 15 publish/identity/limiter, 9 verify, 4 stats) and one gated Supabase integration test.
+
+Evidence:
+
+- `pnpm typecheck` — all workspaces plus the fixtures config pass.
+- `pnpm lint` — clean.
+- `pnpm test` — 38 files passed, 3 skipped; 315 tests passed, 20 skipped (19 integration/gate, 1 log integration).
+- `pnpm build` — all packages and `apps/web` build; the API routes and `/r/[id]` are dynamic.
+- `supabase migration up` applied the migration to the local instance.
+- `VR_INTEGRATION=1` against local Supabase: concurrent appends both stored, the chain verifies, an identical republish returns its row, the head is recorded once, anon can read but not insert, and update and delete are refused for the service role.
+- `next start` against local Supabase: `/api/registry` 200, `/api/log/head` 200 with `chain_ok: true` and a head equal to the published head, `/api/stats` 200, `/api/verify?id=vr_NOPE` 404, a real `/r/<id>` 200, `/r/vr_NOPE` 404, an unsigned bundle 400, `POST /api/log/head` with the secret idempotent. A real id returned `status: invalid` with "the signature did not verify: invalid bundle" while inclusion passed, because the row holds a test bundle, not a real Sigstore signature.
+
+Decisions:
+
+- No hosted Supabase project was created or changed. The runbook forbids it, so the M6 table is delivered as a local migration and deploying it is left to the owner.
+- The table stores the Sigstore bundle as well as the receipt, because `/api/verify` has to check the signature again. The bundle is part of the entry hash.
+- The entry hash normalises `created_at` to an ISO string, because Postgres returns a timestamptz in another but equal form (`+00:00` instead of `Z`).
+- The log id is the receipt's run id. Republishing the identical receipt is idempotent (200); the same id with different content is 409.
+- Staleness in `/api/verify` means a newer receipt for the same repo at another commit, since the API cannot know the app's current commit. Expired and stale are not "invalid"; only a failed check is.
+- Rate limits use one limiter, 30 an hour per key, keyed by repo and by caller address. The address is counted before the signature check so verification work is bounded; the repo after the identity match.
+- `/r/[id]` shows the receipt, the chain inclusion, the entry hash and the signing identity, and links to `/api/verify` for the live signature check: fetching the Sigstore trust root on every page view would be slow.
+- `npm_downloads` is `null` in `/api/stats` because it comes from the npm registry, not the log. The registry stays a typed module, and `/api/registry` serves it.
+
+Loose ends:
+
+- The rate limiter is in memory, so each server instance counts separately.
+- The daily workflow has not run on GitHub; nothing is deployed. It calls `POST /api/log/head` with `LOG_HEAD_SECRET`, and `LOG_URL` is a repository variable.
+- The published head lives in the same database as the log. That is enough to detect an edited row through the chain, but a rewritten head would need the head copied outside the database, which a real deployment should do.
+- The row-level tamper test is the TS chain test; the database trigger prevents the tampering itself, and the integration test checks that it does.
+- A server needs `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`. Without them the pages say the log is offline and the routes answer 503.
 
 ## Decisions
 
