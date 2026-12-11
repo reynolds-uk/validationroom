@@ -27,4 +27,4 @@ Checks are plugins. The plugin interface is in SPEC.md §9, and the work is trac
 
 ## Licence
 
-Apache-2.0. ValidationRoom is a trademark of GIE Capital Ltd.
+Apache-2.0. Company details are on the [legal page](https://validationroom.com/legal).

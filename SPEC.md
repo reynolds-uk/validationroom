@@ -1,6 +1,6 @@
 # ValidationRoom v0.1: Build Specification
 
-**Status:** Draft for sign-off · **Owner:** David Reynolds (GIE Capital Ltd) · **Date:** 10 Dec 2026
+**Status:** Draft for sign-off · **Owner:** David Reynolds · **Date:** 10 Dec 2026
 **Purpose:** The single source of truth for what v0.1 does and how it works. Build from this. Every change to scope goes in this file first.
 
 ---
