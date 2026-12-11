@@ -1,0 +1,29 @@
+# Weekly dependency updates, grouped so each ecosystem opens at most one pull
+# request a week. A new release has to be a week old before it's proposed, which
+# keeps a freshly hijacked package out. CI runs on each pull request; Vercel
+# only builds main, so these cost no deployments.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
+    groups:
+      npm:
+        patterns: ["*"]
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directories: ["/", "/action"]
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
+    groups:
+      actions:
+        patterns: ["*"]

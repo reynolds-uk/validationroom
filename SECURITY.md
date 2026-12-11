@@ -4,9 +4,13 @@
 
 Please don't open a public issue for a security problem in ValidationRoom.
 
-Use GitHub's private reporting instead: go to the repository's **Security** tab and choose **Report a vulnerability**. Only the maintainers can see the report.
+Report a vulnerability privately through GitHub: https://github.com/reynolds-uk/validationroom/security/advisories/new (the repository's Security tab, then "Report a vulnerability"). Only the maintainers can see the report.
 
-We'll reply within five working days, say whether we can reproduce it, and agree a date for a fix and for disclosure. If you'd like credit in the release notes, say so in the report.
+We'll reply within five working days and say whether we can reproduce it. We aim to release a fix within 30 days of confirming a problem, and agree the disclosure date with you; we publish a GitHub security advisory once the fix is out. If you'd like credit in the advisory and release notes, say so in the report.
+
+## Supported versions
+
+Fixes go into the latest release on npm. The project is a developer preview, so older versions don't get backported fixes: update to the latest with `npx validationroom@latest`.
 
 ## What's in scope
 
