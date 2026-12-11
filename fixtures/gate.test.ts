@@ -1,0 +1,136 @@
+import { join } from "node:path";
+import { describe, expect, it, beforeAll, afterAll } from "vitest";
+import type { Client } from "pg";
+import type { RuleResult } from "@validationroom/core";
+import { verifyContract } from "@validationroom/core";
+import type { ProbePlugin } from "@validationroom/core";
+import { supabaseAnonPlugin } from "../plugins/supabase-anon/src/index.js";
+import { supabaseIsolationPlugin } from "../plugins/supabase-isolation/src/index.js";
+import { supabaseStoragePlugin } from "../plugins/supabase-storage/src/index.js";
+import { nextRouteAuthPlugin } from "../plugins/next-route-auth/src/index.js";
+import {
+  TWINS,
+  VARIANTS,
+  applyFixture,
+  connectDatabase,
+  contractFor,
+  contractSourceFor,
+  expectedFor,
+  outcomeDifferences,
+  prepareAppDir,
+  readLocalSupabase,
+  removeAppDir,
+  resetDatabase,
+  startFixtureServer,
+  waitForAuth,
+  type LocalSupabase,
+} from "./harness.js";
+
+// The M3 gate: runs the whole no-AI pipeline against all eight fixture
+// variants and checks every rule against the variant's expected.json.
+// It needs a local Supabase instance and installed app dependencies, so it
+// only runs with VR_FIXTURES=1 (`pnpm fixtures`).
+
+const enabled = process.env["VR_FIXTURES"] === "1";
+
+const PLUGINS: ProbePlugin[] = [
+  supabaseIsolationPlugin,
+  supabaseAnonPlugin,
+  supabaseStoragePlugin,
+  nextRouteAuthPlugin,
+];
+
+const PER_VARIANT_LIMIT_MS = 60_000;
+
+interface RunRecord {
+  variant: string;
+  twin: string;
+  outcomes: Record<string, RuleResult["outcome"]>;
+  elapsedMs: number;
+}
+
+describe.skipIf(!enabled)("fixture gate: every variant matches expected.json", () => {
+  let supabase: LocalSupabase;
+  let client: Client;
+  const runs: RunRecord[] = [];
+
+  beforeAll(async () => {
+    supabase = readLocalSupabase();
+    client = await connectDatabase(supabase.dbUrl);
+  });
+
+  afterAll(async () => {
+    await client.end();
+
+    const falseFailures = runs
+      .filter((run) => run.twin === "fixed")
+      .flatMap((run) =>
+        Object.entries(run.outcomes)
+          .filter(([, outcome]) => outcome === "proven_fail")
+          .map(([rule]) => `${run.variant}/${run.twin} ${rule}`),
+      );
+    expect(falseFailures, "a fixed twin reported proven_fail").toEqual([]);
+
+    const slowest = runs.reduce<RunRecord | undefined>(
+      (slowestRun, run) => (slowestRun === undefined || run.elapsedMs > slowestRun.elapsedMs ? run : slowestRun),
+      undefined,
+    );
+    if (slowest !== undefined) {
+      expect(
+        slowest.elapsedMs,
+        `slowest variant was ${slowest.variant}/${slowest.twin}`,
+      ).toBeLessThan(PER_VARIANT_LIMIT_MS);
+    }
+  });
+
+  for (const variant of VARIANTS) {
+    for (const twin of TWINS) {
+      it(
+        `${variant}/${twin}: all rules match expected.json`,
+        async () => {
+          const started = Date.now();
+          await resetDatabase(client);
+          await applyFixture(client, supabase, variant, twin);
+          await waitForAuth(supabase);
+
+          const appDir = prepareAppDir(variant, twin);
+          const server = await startFixtureServer(appDir, supabase);
+
+          try {
+            const contract = contractFor(variant, twin);
+            const contractSource = contractSourceFor(variant, twin);
+
+            const result = await verifyContract({
+              appDir: join(appDir, "app"),
+              contractPath: join(variant, twin, "validationroom.yaml"),
+              contract,
+              contractSource,
+              supabaseUrl: supabase.apiUrl,
+              anonKey: supabase.anonKey,
+              serviceKey: supabase.serviceKey,
+              dbUrl: supabase.dbUrl,
+              appUrl: server.url,
+              plugins: PLUGINS,
+            });
+
+            const outcomes = Object.fromEntries(
+              result.receipt.results.map((rule) => [rule.rule, rule.outcome]),
+            );
+            const problems = outcomeDifferences(expectedFor(variant, twin).rules, outcomes);
+            expect(problems, problems.join("\n")).toEqual([]);
+
+            const contractRules = contract.rules.map((rule) => rule.id).sort();
+            expect(Object.keys(outcomes).sort()).toEqual(contractRules);
+            expect(result.receipt.results).toHaveLength(contract.rules.length);
+
+            runs.push({ variant, twin, outcomes, elapsedMs: Date.now() - started });
+          } finally {
+            await server.stop();
+            removeAppDir(appDir);
+          }
+        },
+        120_000,
+      );
+    }
+  }
+});

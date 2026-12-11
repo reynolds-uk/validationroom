@@ -66,7 +66,9 @@ Compare the output against the variant's `expected.json`.
 
 With local Supabase running, `VR_INTEGRATION=1 pnpm test:integration` from the repo root discovers, seeds and tears down each of the eight variants. It checks that the row counts in `profiles`, `expenses`, `storage.objects` and `auth.users` return to where they started, and that the flawed and fixed twins produce the same app model apart from policy detail.
 
-The test drops and recreates the fixture tables in the local database, so point it only at a throwaway instance.
+`pnpm fixtures` runs the whole no-AI pipeline against all eight variants: it resets the database, applies the variant, starts the fixture app on a free port, and compares every rule outcome with that variant's `expected.json`. The gate passes only when every seeded flaw is `proven_fail`, no fixed twin reports `proven_fail`, and each variant finishes in under 60 seconds.
+
+Both checks drop and recreate the fixture tables in the local database, so point them only at a throwaway instance.
 
 ## Expected outcomes summary
 
