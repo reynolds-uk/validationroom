@@ -12,7 +12,7 @@ STATUS: IN PROGRESS
 - [x] U2 M2 discover/seed/teardown
 - [x] U3 M3 plugins + judge
 - [x] U4 M3 gate (fixtures 100% / 0)
-- [ ] U5 W1 website
+- [x] U5 W1 website
 - [ ] U6 M5 receipts, check, action
 - [ ] U7 M4 multi-vendor AI (mock provider)
 - [ ] U8 M6 log, verify, registry, stats
@@ -213,6 +213,45 @@ Plan:
 - Add `/docs` (MDX quickstart), `/spec` (render `SPEC.md`, copied at build time so the repo stays the source of truth), `/plugins` (static placeholder registry data, labelled as example data) and `/r/[id]` (sample receipt shared with the home page; other ids 404).
 - Add `apps/web/vercel.json` limiting deployments to `main`, and keep the build static.
 - Check the sample receipt against `spec/receipt.schema.json` in a small test, run `pnpm --filter web build`, render every page and check the layout rules at 375px and the website copy rules.
+
+Done:
+
+- Kept the structure of the wip autosave `fbfebc5` after review: Tailwind plus the `geist` fonts and MDX, a dark-by-default monochrome theme with a pre-paint theme script, the header/footer/theme toggle, and all five pages.
+- Home (`/`) follows the brief: hero with the exact headline and subhead, the tabbed CLI/Claude Code/GitHub Action block with copy buttons, three paragraphs on why it exists, the four-step run sequence, the sample receipt (shared component, labelled Example), a plugin snippet and the footer. `Docs` is the filled button and `GitHub` the outline one.
+- `/docs` is MDX (quickstart, contract example, the five rule types, a verify walkthrough, outcomes, plugin guide, fixtures). It says plainly that `init`, `check` and `publish` are still being built.
+- `/spec` renders the repository's `SPEC.md`. A build script copies it into a gitignored `apps/web/content/` folder, so the repo file stays the source of truth.
+- `/plugins` lists the five first-party plugins from typed placeholder data, labelled as example data until M6.
+- `/r/[id]` renders the sample receipt with the shared component, the independence panel, the verify-yourself box and the scope note. Only the sample id exists (`dynamicParams = false`); anything else is a 404.
+- `apps/web/vercel.json` sets `git.deploymentEnabled` to `{"*": false, "main": true}`. Nothing was deployed.
+- Fixed a 375px overflow in the code tab bar: the tab list is now `min-w-0 overflow-x-auto`, so it scrolls instead of pushing the copy button out of the card.
+- Fixed a 375px overflow in the receipt panels: the grid is now `grid-cols-1` (`minmax(0,1fr)`), so the long `check` command scrolls inside its `pre` instead of widening the page.
+- Fixed the axe findings: scrollable regions (`pre`, the receipt table wrapper, the prose tables) are keyboard focusable, the receipt headings run h2 then h3, and the empty header row in the SPEC.md §2 table is dropped when rendering the spec page.
+
+Evidence:
+
+- `pnpm typecheck` — all workspaces plus the fixtures config pass.
+- `pnpm lint` — clean.
+- `pnpm test` — 16 files, 160 tests pass (including 4 web format tests and 4 sample-receipt tests); the 11 integration and 8 gate tests skip without their environment variables.
+- `pnpm build` and `pnpm --filter web build` — all packages and the site build; all 9 routes prerender as static or SSG.
+- `next start` plus curl: `/`, `/docs`, `/spec`, `/plugins` and `/r/vr_01JEG9ZK4T7Q2W8N5X3B6C0D1E` return 200; `/r/nope` returns 404.
+- Playwright (chromium) at 375×812: `document.documentElement.scrollWidth` is exactly 375 on all five pages, so no horizontal overflow. CLS measured with a PerformanceObserver is 0.0000 on every page, before and after the theme script.
+- axe-core (via `@axe-core/playwright`) at 375px: 0 violations on all five pages in dark mode and on the home page in light mode.
+- Lighthouse 12 (mobile form factor, the default): home 98/100/100, docs 98/100/100, spec 97/100/100, plugins 98/100/100 and the receipt page 98/100/100 for performance/accessibility/best-practices. All are above the 95 target.
+
+Decisions:
+
+- The 375px, CLS, axe and Lighthouse checks need a browser, which is not a repo dependency. I ran them with Playwright and Lighthouse from the pnpm store plus a throwaway project in the system temp directory. Nothing was added to the workspace and no global tool was installed.
+- Placeholder registry data is a typed TS module (`apps/web/lib/registry.ts`) built on `PluginManifest`, not a JSON file, because the live index arrives in M6. The page labels it as example data.
+- The receipt page only accepts the sample id for now; M6 wires it to the log API.
+- The empty header row in SPEC.md §2 is removed during rendering of the spec page. SPEC.md itself is unchanged.
+
+Loose ends:
+
+- The Lighthouse runs are against `next start` on this machine. Vercel numbers may differ.
+- Vercel Web Analytics is allowed by the issue but not added; there is no analytics on the site.
+- The sample receipt's "expires in N days" line is computed at build time, so it ages with each build.
+- On narrow screens the code tabs scroll horizontally instead of wrapping.
+- `/plugins` and `/r/[id]` stay placeholder data until M6.
 
 ## Decisions
 
