@@ -1,21 +1,32 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import yaml from "js-yaml";
 import { verifyContract, type Contract, type ProbePlugin } from "@validationroom/core";
+import {
+  checkReceipt,
+  createSigstoreVerifier,
+  signReceiptWithSigstore,
+} from "@validationroom/sign";
 import { supabaseIsolationPlugin } from "@validationroom/plugin-supabase-isolation";
 import { supabaseAnonPlugin } from "@validationroom/plugin-supabase-anon";
 import { supabaseStoragePlugin } from "@validationroom/plugin-supabase-storage";
 import { nextRouteAuthPlugin } from "@validationroom/plugin-next-route-auth";
+import { formatCheckOutcome, readReceiptTarget } from "./check-command.js";
+import { publishReceipt } from "./publish-command.js";
 import { gitCommit, gitRepo } from "./git.js";
 
 export interface CliEnv {
   [key: string]: string | undefined;
 }
 
+const DEFAULT_LOG_URL = "https://validationroom.com";
+
 const USAGE = `Usage:
   validationroom verify --contract <file> [options]
+  validationroom check <receipt.json|receipt.dsse.json|id> [options]
+  validationroom publish --receipt <receipt.dsse.json> [options]
 
-Options:
+Verify options:
   --app-dir <dir>       Folder that contains the Next app's app/ directory (default: current folder)
   --supabase-url <url>  Local Supabase API URL (default: $SUPABASE_URL or $NEXT_PUBLIC_SUPABASE_URL)
   --anon-key <key>      Local anon key (default: $NEXT_PUBLIC_SUPABASE_ANON_KEY)
@@ -25,9 +36,22 @@ Options:
   --out <dir>           Where to write the report and receipt (default: .validationroom)
   --repo <name>         Repo name for the receipt (default: from git remote)
   --commit <sha>        Commit for the receipt (default: from git)
+  --sign                Sign the receipt with Sigstore keyless (needs an OIDC identity)
+  --target <local|ci>   Target recorded in the receipt (default: local, or ci in GitHub Actions)
+
+Check options:
+  --commit <sha>        Commit to compare against (default: git HEAD)
+  --now <iso>           Time to check expiry against (default: now)
+  --log-url <url>       Receipt log for id lookups (default: $VALIDATIONROOM_LOG_URL or ${DEFAULT_LOG_URL})
+
+Publish options:
+  --receipt <file>      Signed receipt bundle to publish
+  --url <url>           Receipt log (default: $VALIDATIONROOM_LOG_URL or ${DEFAULT_LOG_URL})
+
   --help                Show this message
 
-Exit codes: 0 when no rule is proven_fail, 1 when a rule is proven_fail, 2 on a run error.
+Exit codes: verify 0 when no rule is proven_fail, 1 when a rule is proven_fail;
+check 0 when valid, 1 when stale, expired or invalid; 2 on a run error.
 `;
 
 const PLUGINS: ProbePlugin[] = [
@@ -141,6 +165,143 @@ function summariseLine(summary: Record<string, number>): string {
   );
 }
 
+async function runVerify(
+  argv: string[],
+  env: CliEnv,
+  write: (line: string) => void,
+): Promise<number> {
+  const contractPath = resolve(readFlag(argv, "contract") ?? "validationroom.yaml");
+  const appDir = resolve(readFlag(argv, "app-dir") ?? process.cwd());
+  const outDir = resolve(readFlag(argv, "out") ?? ".validationroom");
+
+  const supabaseUrl = required(
+    readSetting(argv, "supabase-url", env, ["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]),
+    "--supabase-url",
+    "SUPABASE_URL",
+  );
+  const anonKey = required(
+    readSetting(argv, "anon-key", env, ["NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_ANON_KEY"]),
+    "--anon-key",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+  );
+  const serviceKey = required(
+    readSetting(argv, "service-key", env, ["SUPABASE_SERVICE_ROLE_KEY"]),
+    "--service-key",
+    "SUPABASE_SERVICE_ROLE_KEY",
+  );
+  const dbUrl = required(
+    readSetting(argv, "db-url", env, ["DATABASE_URL"]),
+    "--db-url",
+    "DATABASE_URL",
+  );
+  const appUrl =
+    readSetting(argv, "app-url", env, ["APP_URL", "VR_APP_URL"], "http://127.0.0.1:3000") ??
+    "http://127.0.0.1:3000";
+
+  const sign = argv.includes("--sign");
+  const targetFlag = readFlag(argv, "target");
+  const target = targetFlag ?? (env["GITHUB_ACTIONS"] === "true" ? "ci" : "local");
+  if (target !== "local" && target !== "ci") {
+    throw new UsageError('--target must be "local" or "ci".');
+  }
+
+  const contractSource = readFileSync(contractPath, "utf-8");
+  const contract = readContract(contractSource, contractPath);
+
+  const result = await verifyContract({
+    appDir,
+    contractPath,
+    contract,
+    contractSource,
+    supabaseUrl,
+    anonKey,
+    serviceKey,
+    dbUrl,
+    appUrl,
+    plugins: PLUGINS,
+    repo: readFlag(argv, "repo") ?? gitRepo(appDir) ?? "local",
+    commit: readFlag(argv, "commit") ?? gitCommit(appDir) ?? "unknown",
+    target,
+    runner: target === "ci" ? "github-actions" : "local",
+    attestation: sign ? "sigstore" : "local-unsigned",
+  });
+
+  const bundle = sign ? await signReceiptWithSigstore(result.receipt) : undefined;
+
+  mkdirSync(outDir, { recursive: true });
+  const reportPath = join(outDir, "report.md");
+  const receiptPath = join(outDir, "receipt.json");
+  writeFileSync(reportPath, result.report, "utf-8");
+  writeFileSync(receiptPath, `${JSON.stringify(result.receipt, null, 2)}\n`, "utf-8");
+  if (bundle !== undefined) {
+    writeFileSync(
+      join(outDir, "receipt.dsse.json"),
+      `${JSON.stringify(bundle, null, 2)}\n`,
+      "utf-8",
+    );
+  }
+
+  write(`ValidationRoom verify: ${contract.app.name}`);
+  write(`Run ${result.runId} finished in ${result.receipt.run.duration_s}s.`);
+  write(summariseLine(result.receipt.summary));
+  write(`Report: ${reportPath}`);
+  write(
+    bundle === undefined
+      ? `Receipt: ${receiptPath} (unsigned)`
+      : `Receipt: ${receiptPath} (signed; bundle in receipt.dsse.json)`,
+  );
+
+  return (result.receipt.summary.proven_fail ?? 0) > 0 ? 1 : 0;
+}
+
+async function runCheck(
+  argv: string[],
+  env: CliEnv,
+  write: (line: string) => void,
+): Promise<number> {
+  const target = argv[1];
+  if (target === undefined || target.startsWith("--")) {
+    throw new UsageError("check needs a receipt file or receipt id.");
+  }
+
+  const nowFlag = readFlag(argv, "now");
+  const now = nowFlag === undefined ? undefined : new Date(nowFlag);
+  if (now !== undefined && Number.isNaN(now.getTime())) {
+    throw new UsageError(`--now is not a date: ${nowFlag}`);
+  }
+  const commit = readFlag(argv, "commit") ?? gitCommit(process.cwd()) ?? undefined;
+  const logUrl =
+    readSetting(argv, "log-url", env, ["VALIDATIONROOM_LOG_URL"], DEFAULT_LOG_URL) ??
+    DEFAULT_LOG_URL;
+
+  const file = await readReceiptTarget({ target, logUrl });
+  const result = await checkReceipt({
+    receipt: file.receipt,
+    ...(file.bundle === undefined ? {} : { bundle: file.bundle }),
+    ...(file.bundle === undefined ? {} : { verifier: createSigstoreVerifier() }),
+    ...(commit === undefined ? {} : { commit }),
+    ...(now === undefined ? {} : { now }),
+  });
+
+  for (const line of formatCheckOutcome({ receipt: file.receipt, result })) {
+    write(line);
+  }
+  return result.status === "valid" ? 0 : 1;
+}
+
+async function runPublish(
+  argv: string[],
+  env: CliEnv,
+  write: (line: string) => void,
+): Promise<number> {
+  const receiptPath = required(readFlag(argv, "receipt"), "--receipt", "VALIDATIONROOM_RECEIPT");
+  const logUrl =
+    readSetting(argv, "url", env, ["VALIDATIONROOM_LOG_URL"], DEFAULT_LOG_URL) ?? DEFAULT_LOG_URL;
+  const published = await publishReceipt({ receiptPath: resolve(receiptPath), logUrl });
+  write(`Published receipt ${published.id}.`);
+  return 0;
+}
+
 /** Runs the CLI. Returns the process exit code. */
 export async function main(
   argv: string[],
@@ -154,73 +315,19 @@ export async function main(
   }
 
   const command = argv[0];
-  if (command !== "verify") {
+  try {
+    if (command === "verify") {
+      return await runVerify(argv, env, write);
+    }
+    if (command === "check") {
+      return await runCheck(argv, env, write);
+    }
+    if (command === "publish") {
+      return await runPublish(argv, env, write);
+    }
     writeError(`validationroom: unknown command "${command ?? ""}".`);
     writeError(USAGE.trimEnd());
     return 2;
-  }
-
-  try {
-    const contractPath = resolve(readFlag(argv, "contract") ?? "validationroom.yaml");
-    const appDir = resolve(readFlag(argv, "app-dir") ?? process.cwd());
-    const outDir = resolve(readFlag(argv, "out") ?? ".validationroom");
-
-    const supabaseUrl = required(
-      readSetting(argv, "supabase-url", env, ["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]),
-      "--supabase-url",
-      "SUPABASE_URL",
-    );
-    const anonKey = required(
-      readSetting(argv, "anon-key", env, ["NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_ANON_KEY"]),
-      "--anon-key",
-      "NEXT_PUBLIC_SUPABASE_ANON_KEY",
-    );
-    const serviceKey = required(
-      readSetting(argv, "service-key", env, ["SUPABASE_SERVICE_ROLE_KEY"]),
-      "--service-key",
-      "SUPABASE_SERVICE_ROLE_KEY",
-    );
-    const dbUrl = required(
-      readSetting(argv, "db-url", env, ["DATABASE_URL"]),
-      "--db-url",
-      "DATABASE_URL",
-    );
-    const appUrl =
-      readSetting(argv, "app-url", env, ["APP_URL", "VR_APP_URL"], "http://127.0.0.1:3000") ??
-      "http://127.0.0.1:3000";
-
-    const { readFileSync } = await import("node:fs");
-    const contractSource = readFileSync(contractPath, "utf-8");
-    const contract = readContract(contractSource, contractPath);
-
-    const result = await verifyContract({
-      appDir,
-      contractPath,
-      contract,
-      contractSource,
-      supabaseUrl,
-      anonKey,
-      serviceKey,
-      dbUrl,
-      appUrl,
-      plugins: PLUGINS,
-      repo: readFlag(argv, "repo") ?? gitRepo(appDir) ?? "local",
-      commit: readFlag(argv, "commit") ?? gitCommit(appDir) ?? "unknown",
-    });
-
-    mkdirSync(outDir, { recursive: true });
-    const reportPath = join(outDir, "report.md");
-    const receiptPath = join(outDir, "receipt.json");
-    writeFileSync(reportPath, result.report, "utf-8");
-    writeFileSync(receiptPath, `${JSON.stringify(result.receipt, null, 2)}\n`, "utf-8");
-
-    write(`ValidationRoom verify: ${contract.app.name}`);
-    write(`Run ${result.runId} finished in ${result.receipt.run.duration_s}s.`);
-    write(summariseLine(result.receipt.summary));
-    write(`Report: ${reportPath}`);
-    write(`Receipt: ${receiptPath} (unsigned)`);
-
-    return (result.receipt.summary.proven_fail ?? 0) > 0 ? 1 : 0;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     writeError(`validationroom: ${message}`);
