@@ -233,3 +233,35 @@ describe("startOfWeek", () => {
     expect(startOfWeek(new Date("2026-12-07T00:00:00Z"))).toBe("2026-12-07");
   });
 });
+
+describe("buildSeedRow limits and retries", () => {
+  const companies: TableModel = {
+    schema: "public",
+    name: "companies",
+    rls_enabled: true,
+    policies: [],
+    columns: [
+      { name: "id", data_type: "uuid", nullable: false, default: "gen_random_uuid()", is_primary_key: true },
+      { name: "hq_country", data_type: "character(2)", nullable: false },
+      { name: "code", data_type: "character varying(5)", nullable: false },
+      { name: "number", data_type: "integer", nullable: false },
+    ],
+  };
+
+  it("cuts text to the column's length limit", () => {
+    const row = buildSeedRow(companies, { runId: "run1", persona, seededIds: new Map() });
+    expect(row["hq_country"]).toBe("VR");
+    expect(row["code"]).toBe("VR-ru");
+    expect(row["number"]).toBe(1);
+  });
+
+  it("uses a random number on a retry after a uniqueness clash", () => {
+    const row = buildSeedRow(companies, {
+      runId: "run1",
+      persona,
+      seededIds: new Map(),
+      vary: true,
+    });
+    expect(Number(row["number"])).toBeGreaterThanOrEqual(100_000);
+  });
+});

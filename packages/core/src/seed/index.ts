@@ -416,8 +416,19 @@ async function seedRowFor(
     throw new SeedError(`Cannot seed ${qualified(table)}: it has no single primary key to record.`);
   }
 
-  const row = buildSeedRow(table, { runId: options.runId, persona, seededIds: personaIds });
-  const inserted = await insertRow(base, options, fetchImpl, table, row);
+  const context = { runId: options.runId, persona, seededIds: personaIds };
+  let inserted: Record<string, unknown>;
+  try {
+    inserted = await insertRow(base, options, fetchImpl, table, buildSeedRow(table, context));
+  } catch (error) {
+    // A uniqueness clash (HTTP 409), usually a unique number column that every
+    // persona filled with 1: try once more with random numbers.
+    if (!(error instanceof SeedError) || !error.message.includes("HTTP 409")) {
+      throw error;
+    }
+    const retry = buildSeedRow(table, { ...context, vary: true });
+    inserted = await insertRow(base, options, fetchImpl, table, retry);
+  }
 
   const value = inserted[primaryKey.name];
   if (typeof value !== "string" && typeof value !== "number") {

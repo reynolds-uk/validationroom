@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import type { ColumnModel, TableModel } from "../types/app-model.js";
 
 /** Marker rows are recognisable and can only come from a seed run. */
@@ -20,6 +20,11 @@ export interface RowContext {
   persona: SeedPersona;
   /** Primary key value already seeded for this persona, keyed by `schema.table`. */
   seededIds: ReadonlyMap<string, string>;
+  /**
+   * Set on a retry after a uniqueness clash: numbers become random instead of 1,
+   * so a unique number column (an issue number, say) gets a fresh value.
+   */
+  vary?: boolean;
 }
 
 const OMIT = Symbol("omit");
@@ -119,7 +124,7 @@ function scalarValue(column: ColumnModel, context: RowContext): unknown {
   }
 
   if (isNumericType(type)) {
-    return 1;
+    return context.vary === true ? 100_000 + randomInt(900_000) : 1;
   }
 
   if (type === "date") {
@@ -132,7 +137,10 @@ function scalarValue(column: ColumnModel, context: RowContext): unknown {
   }
 
   if (isTextType(type)) {
-    return column.name.includes("email") ? `${marker.toLowerCase()}@example.test` : marker;
+    const text = column.name.includes("email") ? `${marker.toLowerCase()}@example.test` : marker;
+    // Respect a length limit such as char(2) or varchar(8).
+    const limit = /\((\d+)\)/.exec(type)?.[1];
+    return limit === undefined ? text : text.slice(0, Number(limit));
   }
 
   throw new SeedError(

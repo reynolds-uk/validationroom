@@ -85,6 +85,43 @@ const COLUMNS_SQL = `
   order by c.relname, a.attnum
 `;
 
+// Single-column CHECK constraints, to find "must be one of" lists on text columns.
+const CHECKS_SQL = `
+  select n.nspname as schema, c.relname as table_name, a.attname as column_name,
+         pg_get_constraintdef(p.oid) as definition
+  from pg_constraint p
+  join pg_class c on c.oid = p.conrelid
+  join pg_namespace n on n.oid = c.relnamespace
+  join pg_attribute a on a.attrelid = c.oid and a.attnum = p.conkey[1]
+  where p.contype = 'c' and n.nspname = 'public' and cardinality(p.conkey) = 1
+`;
+
+interface CheckRow {
+  schema: string;
+  table_name: string;
+  column_name: string;
+  definition: string;
+}
+
+/**
+ * The allowed values of a check such as `kind in ('company', 'reader')`, which
+ * Postgres stores as `kind = ANY (ARRAY['company'::text, 'reader'::text])`.
+ * Anything more complex returns undefined.
+ */
+export function allowedValuesFromCheck(definition: string): string[] | undefined {
+  const text = definition.trim();
+  // One comparison only: no AND/OR, one ARRAY list.
+  if (!text.startsWith("CHECK") || /\b(AND|OR)\b/.test(text) || !text.includes("= ANY")) {
+    return undefined;
+  }
+  const list = /ARRAY\[([^\]]*)\]/.exec(text)?.[1];
+  if (list === undefined) {
+    return undefined;
+  }
+  const values = [...list.matchAll(/'((?:[^']|'')*)'/g)].map((m) => (m[1] ?? "").replace(/''/g, "'"));
+  return values.length > 0 ? values : undefined;
+}
+
 const PRIMARY_KEYS_SQL = `
   select n.nspname as schema, c.relname as table_name, a.attname as column_name
   from pg_constraint p
@@ -193,6 +230,26 @@ export async function introspectDatabase(dbUrl: string): Promise<DatabaseModel> 
     const policies = await client.query<PolicyRow>(POLICIES_SQL);
     const buckets = await client.query<BucketRow>(BUCKETS_SQL);
     const storagePolicies = await client.query<PolicyRow>(STORAGE_POLICIES_SQL);
+    const checks = await client.query<CheckRow>(CHECKS_SQL);
+
+    const allowedByColumn = new Map<string, string[]>();
+    for (const check of checks.rows) {
+      const values = allowedValuesFromCheck(check.definition);
+      if (values !== undefined) {
+        allowedByColumn.set(
+          `${qualified(check.schema, check.table_name)}.${check.column_name}`,
+          values,
+        );
+      }
+    }
+    for (const column of columns.rows) {
+      const allowed = allowedByColumn.get(
+        `${qualified(column.schema, column.table_name)}.${column.name}`,
+      );
+      if (allowed !== undefined && (column.enum_values === null || column.enum_values.length === 0)) {
+        column.enum_values = allowed;
+      }
+    }
 
     const columnsByTable = new Map<string, ColumnRow[]>();
     for (const column of columns.rows) {
