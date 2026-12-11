@@ -24,12 +24,18 @@ export function readLogEnv(
   env: Record<string, string | undefined> = process.env,
 ): LogEnv | undefined {
   const url = env["NEXT_PUBLIC_SUPABASE_URL"] ?? env["SUPABASE_URL"];
-  const anonKey = env["NEXT_PUBLIC_SUPABASE_ANON_KEY"] ?? env["SUPABASE_ANON_KEY"];
+  // The Vercel Supabase integration may set the newer publishable and secret
+  // key names instead of (or as well as) the classic anon and service-role ones.
+  const anonKey =
+    env["NEXT_PUBLIC_SUPABASE_ANON_KEY"] ??
+    env["SUPABASE_ANON_KEY"] ??
+    env["NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"] ??
+    env["SUPABASE_PUBLISHABLE_KEY"];
   // An exported but empty variable is as good as unset.
   if (url === undefined || url === "" || anonKey === undefined || anonKey === "") {
     return undefined;
   }
-  const serviceRoleKey = env["SUPABASE_SERVICE_ROLE_KEY"];
+  const serviceRoleKey = env["SUPABASE_SERVICE_ROLE_KEY"] ?? env["SUPABASE_SECRET_KEY"];
   return {
     url,
     anonKey,

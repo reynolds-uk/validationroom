@@ -78,5 +78,10 @@ create policy "log heads are public to read"
   on public.log_heads for select
   using (true);
 
-grant select on public.receipts to anon, authenticated;
-grant select on public.log_heads to anon, authenticated;
+-- Grants are set explicitly, whatever the project's defaults: some projects
+-- grant every privilege to the API roles, others none. Visitors may read; the
+-- server may read and append. Nobody may update, delete or truncate (row
+-- triggers don't stop truncate, so the privilege itself is withheld).
+revoke all on public.receipts, public.log_heads from anon, authenticated, service_role;
+grant select on public.receipts, public.log_heads to anon, authenticated;
+grant select, insert on public.receipts, public.log_heads to service_role;
