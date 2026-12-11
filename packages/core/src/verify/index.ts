@@ -1,6 +1,9 @@
 import type { ProbeContext } from "../context.js";
 import { createProbeContext } from "../context.js";
 import { discoverApp, serialiseAppModel } from "../discover/index.js";
+import type { AdvisoryContext, AdvisoryPlugin } from "../plugin/advisory.js";
+import { runAdvisories } from "../plugin/advisory.js";
+import { createReadOnlyQuery } from "../plugin/query.js";
 import type { Hypothesis, ProbePlugin, ProbeRunResult } from "../plugin/types.js";
 import { runProbes } from "../plugin/runner.js";
 import { newRunId, withSeededApp, type SeedResult } from "../seed/index.js";
@@ -40,6 +43,10 @@ export interface VerifyOptions {
   hypotheses?: Hypothesis[];
   /** Advisory items from the AI step. */
   advisories?: { rule: string; detail: string }[];
+  /** Advisory plugins, e.g. splinter. They can only add advisory notes. */
+  advisoryPlugins?: AdvisoryPlugin[];
+  /** For tests; defaults to a read-only query over `dbUrl`. */
+  advisoryContext?: AdvisoryContext;
   /** The independence block from the AI step. */
   independence?: Receipt["independence"];
   /** Model-written prose for the report. It never changes a result. */
@@ -75,6 +82,16 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
       ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
     }));
 
+  const advisoryRun =
+    options.advisoryPlugins === undefined || options.advisoryPlugins.length === 0
+      ? undefined
+      : await runAdvisories({
+          model,
+          plugins: options.advisoryPlugins,
+          context:
+            options.advisoryContext ?? { query: createReadOnlyQuery(options.dbUrl) },
+        });
+
   const probe = await withSeededApp(
     {
       runId,
@@ -107,6 +124,7 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
   const at = started.toISOString();
   const durationS = Math.max(0, Math.round((Date.now() - startedMs) / 1000));
   const target = options.target ?? "local";
+  const advisories = [...(options.advisories ?? []), ...(advisoryRun?.items ?? [])];
   const receipt = buildReceipt({
     contract: options.contract,
     contractSource: options.contractSource,
@@ -119,7 +137,7 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
     target,
     ...(options.attestation === undefined ? {} : { attestation: options.attestation }),
     ...(options.independence === undefined ? {} : { independence: options.independence }),
-    ...(options.advisories === undefined ? {} : { advisories: options.advisories }),
+    ...(advisories.length === 0 ? {} : { advisories }),
   });
 
   const report = renderReport({
