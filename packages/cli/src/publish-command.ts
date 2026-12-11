@@ -37,7 +37,7 @@ export async function publishReceipt(options: PublishOptions): Promise<PublishRe
     body: JSON.stringify(value),
   });
   if (!response.ok) {
-    throw new Error(`The log answered HTTP ${response.status}.`);
+    throw new Error(`The log answered HTTP ${response.status}${await reasonFrom(response)}.`);
   }
 
   let body: unknown;
@@ -48,4 +48,18 @@ export async function publishReceipt(options: PublishOptions): Promise<PublishRe
   }
   const id = isRecord(body) && typeof body["id"] === "string" ? body["id"] : "unknown";
   return { id };
+}
+
+/** The log's own explanation, when it gives one as {"error": "..."}. */
+async function reasonFrom(response: Response): Promise<string> {
+  try {
+    const text = await response.text();
+    const body: unknown = JSON.parse(text);
+    if (isRecord(body) && typeof body["error"] === "string" && body["error"].length > 0) {
+      return `: ${body["error"].replace(/\.$/, "")}`;
+    }
+  } catch {
+    // Not JSON, or no body: the status is all there is.
+  }
+  return "";
 }

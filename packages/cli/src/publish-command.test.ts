@@ -73,6 +73,19 @@ describe("publishReceipt", () => {
     ).rejects.toThrow(/HTTP 403/);
   });
 
+  it("passes on the log's reason when it gives one", async () => {
+    const path = tempFile("receipt.dsse.json", JSON.stringify(BUNDLE));
+    const fetchImpl = (async () =>
+      Response.json(
+        { error: "The signing identity does not match the receipt's repo." },
+        { status: 403 },
+      )) as typeof fetch;
+
+    await expect(
+      publishReceipt({ receiptPath: path, logUrl: "http://127.0.0.1:3000", fetchImpl }),
+    ).rejects.toThrow("HTTP 403: The signing identity does not match the receipt's repo.");
+  });
+
   it("rejects a receipt file that is not JSON", async () => {
     const path = tempFile("receipt.dsse.json", "not json");
 
