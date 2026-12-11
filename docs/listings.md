@@ -51,5 +51,31 @@ https://www.npmjs.com/package/validationroom
 
 ## Claude and Cursor
 
-After the MCP Registry listing, submit the MCP server to the Claude connector
+The MCP Registry listing went live on the 11th (io.github.reynolds-uk/validationroom 0.6.0). Next, submit the MCP server to the Claude connector
 directory and the Cursor marketplace. Both review submissions; neither is done yet.
+
+## Search engines and AI assistants
+
+The site serves `/robots.txt` (every crawler welcome, AI crawlers included),
+`/sitemap.xml`, `/llms.txt` and `/llms-full.txt`, schema.org data for the
+software and its questions, and a share image. The questions on the homepage
+come from `apps/web/lib/site.ts`, which also feeds `/llms.txt`.
+
+Owner steps, each done once:
+
+1. In Vercel, under the project's Domains, make `validationroom.com` the primary
+   domain and have `www.validationroom.com` redirect to it. Today it is the other
+   way round, while every link, badge and canonical URL uses `validationroom.com`.
+2. In Vercel's Firewall, check that no rule blocks AI crawlers or bots.
+3. Add the site to Google Search Console and Bing Webmaster Tools, verify it with a
+   DNS record, and submit `https://validationroom.com/sitemap.xml` in both. Bing's
+   index is what several AI assistants search.
+4. Add GitHub topics so the repo shows up in GitHub search:
+   `gh repo edit reynolds-uk/validationroom --add-topic supabase,row-level-security,nextjs,access-control,security-testing,mcp-server,vibe-coding,lovable,claude-code,post-quantum`
+5. Republish the CLI at the next release so npm shows the new README, description
+   and keywords.
+
+AI assistants mostly recommend what other sites mention. The listings above
+(Supabase partners, MCP Registry, Claude and Cursor directories) count, and so do
+awesome-lists for Supabase and MCP, a Show HN post, and short write-ups of a real
+run, such as the example repo's pull request with its planted flaw.
