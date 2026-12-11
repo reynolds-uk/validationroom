@@ -72,9 +72,7 @@ function validatePlugins(plugins: AdvisoryPlugin[]): void {
  * becomes one advisory note, so a run never fails and no plugin can turn its
  * output into an outcome.
  */
-export async function runAdvisories(
-  options: RunAdvisoriesOptions,
-): Promise<AdvisoryRunResult> {
+export async function runAdvisories(options: RunAdvisoriesOptions): Promise<AdvisoryRunResult> {
   validatePlugins(options.plugins);
 
   const items: { rule: string; detail: string }[] = [];

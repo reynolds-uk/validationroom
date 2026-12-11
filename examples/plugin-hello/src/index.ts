@@ -53,7 +53,8 @@ export const helloPlugin: ProbePlugin = {
 
   judge(_rule: Rule, observations): RuleJudgement {
     const leak = observations.find(
-      (observation) => observation.status !== null && observation.status < 300 && observation.count > 0,
+      (observation) =>
+        observation.status !== null && observation.status < 300 && observation.count > 0,
     );
     if (leak !== undefined) {
       return {

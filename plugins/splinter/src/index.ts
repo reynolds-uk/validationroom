@@ -1,11 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type {
-  Advisory,
-  AdvisoryContext,
-  AdvisoryPlugin,
-  AppModel,
-} from "@validationroom/core";
+import type { Advisory, AdvisoryContext, AdvisoryPlugin, AppModel } from "@validationroom/core";
 
 /**
  * The vendored splinter lint query. It is read from the package root so the

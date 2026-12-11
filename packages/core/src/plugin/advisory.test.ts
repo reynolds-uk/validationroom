@@ -97,20 +97,20 @@ describe("runAdvisories", () => {
       runAdvisories({ model: MODEL, context: CONTEXT, plugins });
 
     await expect(run([plugin("hello", () => [])])).rejects.toThrow("namespace/name");
-    await expect(run([plugin("vr/hello", () => [])].map((p) => ({ ...p, version: "1" })))).rejects.toThrow(
-      "x.y.z",
-    );
     await expect(
-      run([plugin("vr/hello", () => []), plugin("vr/hello", () => [])]),
-    ).rejects.toThrow("registered twice");
+      run([plugin("vr/hello", () => [])].map((p) => ({ ...p, version: "1" }))),
+    ).rejects.toThrow("x.y.z");
+    await expect(run([plugin("vr/hello", () => []), plugin("vr/hello", () => [])])).rejects.toThrow(
+      "registered twice",
+    );
   });
 });
 
 describe("createReadOnlyQuery", () => {
   it("refuses a database URL that is not loopback before connecting", () => {
-    expect(() => createReadOnlyQuery("postgresql://user:secret@db.example.com:5432/postgres")).toThrow(
-      /loopback/i,
-    );
+    expect(() =>
+      createReadOnlyQuery("postgresql://user:secret@db.example.com:5432/postgres"),
+    ).toThrow(/loopback/i);
   });
 
   it("refuses an empty query", async () => {
