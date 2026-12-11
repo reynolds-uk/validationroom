@@ -4,7 +4,12 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Receipt } from "@validationroom/core/types";
 import type { CheckResult } from "@validationroom/sign";
-import { fetchReceipt, formatCheckOutcome, readReceiptTarget } from "./check-command.js";
+import {
+  checkPassed,
+  fetchReceipt,
+  formatCheckOutcome,
+  readReceiptTarget,
+} from "./check-command.js";
 
 const RECEIPT: Receipt = {
   subject: {
@@ -98,6 +103,17 @@ describe("fetchReceipt", () => {
     expect(file.bundle).toEqual(bundle);
   });
 
+  it("keeps the log inclusion result the API returns", async () => {
+    const inclusion = { ok: true, head: `sha256:${"c".repeat(64)}`, count: 3 };
+    const fetchImpl = (async () =>
+      new Response(JSON.stringify({ receipt: RECEIPT, inclusion }), {
+        status: 200,
+      })) as typeof fetch;
+
+    const file = await fetchReceipt("vr_test", "http://127.0.0.1:3000", fetchImpl);
+    expect(file.inclusion).toEqual(inclusion);
+  });
+
   it("fails with the status when the log does not know the id", async () => {
     const fetchImpl = (async () => new Response("not found", { status: 404 })) as typeof fetch;
 
@@ -156,6 +172,36 @@ describe("formatCheckOutcome", () => {
     expect(lines).toContain("Signature: sigstore (did not verify)");
   });
 
+  it("prints the log inclusion and a problem when it does not verify", () => {
+    const lines = formatCheckOutcome({
+      receipt: RECEIPT,
+      result: OK,
+      inclusion: {
+        ok: false,
+        head: `sha256:${"d".repeat(64)}`,
+        count: 2,
+        reason: "vr_x: the entry hash does not match the entry's content",
+      },
+    });
+
+    expect(lines).toContain("Inclusion: not in the log chain");
+    expect(lines).toContain(
+      "Problem: the log chain does not include this receipt: vr_x: the entry hash does not match the entry's content",
+    );
+  });
+
+  it("prints a verified inclusion with the head and entry count", () => {
+    const lines = formatCheckOutcome({
+      receipt: RECEIPT,
+      result: OK,
+      inclusion: { ok: true, head: `sha256:${"e".repeat(64)}`, count: 4 },
+    });
+
+    expect(lines).toContain(
+      `Inclusion: in the log chain (4 entries, head sha256:${"e".repeat(64)})`,
+    );
+  });
+
   it("prints every problem", () => {
     const lines = formatCheckOutcome({
       receipt: RECEIPT,
@@ -174,5 +220,22 @@ describe("formatCheckOutcome", () => {
     );
     expect(lines).toContain("Problem: the receipt is for commit a, but the current commit is b");
     expect(lines).toContain("Result: stale");
+  });
+});
+
+describe("checkPassed", () => {
+  it("passes a valid receipt with no inclusion or a verified one", () => {
+    expect(checkPassed(OK)).toBe(true);
+    expect(checkPassed(OK, { ok: true, head: "sha256:abc", count: 1 })).toBe(true);
+  });
+
+  it("fails a valid receipt whose log inclusion did not verify", () => {
+    expect(checkPassed(OK, { ok: false, head: "sha256:abc", count: 1 })).toBe(false);
+  });
+
+  it("fails an invalid receipt even when inclusion verified", () => {
+    expect(checkPassed({ ...OK, status: "invalid" }, { ok: true, head: "sha256:abc", count: 1 })).toBe(
+      false,
+    );
   });
 });

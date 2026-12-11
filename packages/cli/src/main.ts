@@ -37,7 +37,7 @@ import { supabaseAnonPlugin } from "@validationroom/plugin-supabase-anon";
 import { supabaseStoragePlugin } from "@validationroom/plugin-supabase-storage";
 import { nextRouteAuthPlugin } from "@validationroom/plugin-next-route-auth";
 import { splinterPlugin } from "@validationroom/plugin-splinter";
-import { formatCheckOutcome, readReceiptTarget } from "./check-command.js";
+import { checkPassed, formatCheckOutcome, readReceiptTarget } from "./check-command.js";
 import { publishReceipt } from "./publish-command.js";
 import { gitCommit, gitRepo } from "./git.js";
 
@@ -479,10 +479,14 @@ async function runCheck(
     ...(now === undefined ? {} : { now }),
   });
 
-  for (const line of formatCheckOutcome({ receipt: file.receipt, result })) {
+  for (const line of formatCheckOutcome({
+    receipt: file.receipt,
+    result,
+    ...(file.inclusion === undefined ? {} : { inclusion: file.inclusion }),
+  })) {
     write(line);
   }
-  return result.status === "valid" ? 0 : 1;
+  return checkPassed(result, file.inclusion) ? 0 : 1;
 }
 
 async function runPublish(
