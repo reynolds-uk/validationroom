@@ -7,9 +7,9 @@ branding:
 
 inputs:
   publish:
-    description: "Publish the signed receipt to the public log. Only runs from main."
+    description: "Publish the signed receipt to the public log, from pushes to main only. \"auto\" publishes for public repos and not for private ones; \"true\" and \"false\" decide for you."
     required: false
-    default: "false"
+    default: "auto"
   contract:
     description: "Path to validationroom.yaml."
     required: false
@@ -139,9 +139,35 @@ runs:
         if-no-files-found: warn
 
     - name: Publish the receipt
-      if: inputs.publish == 'true' && github.ref == 'refs/heads/main' && steps.verify.outcome == 'success'
+      id: publish
+      if: >-
+        steps.verify.outcome == 'success' &&
+        github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+        (inputs.publish == 'true' ||
+          (inputs.publish == 'auto' && github.event.repository.private == false))
       shell: bash
       run: ${{ inputs.cli-command }} publish --receipt .validationroom/receipt.dsse.json --log-url "${{ inputs.log-url }}"
+
+    - name: Show the passport link and badge
+      if: steps.publish.outcome == 'success'
+      shell: bash
+      env:
+        LOG_URL: ${{ inputs.log-url }}
+        REPO: ${{ github.repository }}
+      run: |
+        page="${LOG_URL%/}/p/$REPO"
+        {
+          echo "### ValidationRoom passport"
+          echo
+          echo "Published. The passport is at $page"
+          echo
+          echo "Badge for your README:"
+          echo
+          echo '```markdown'
+          echo "[![ValidationRoom]($page/badge.svg)]($page)"
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
+        echo "Passport: $page"
 
     - name: Fail on a proven failure
       if: steps.verify.outcome == 'failure'

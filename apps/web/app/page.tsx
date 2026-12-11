@@ -72,11 +72,11 @@ const steps = [
 const status = [
   [
     "Works now",
-    "Next.js apps on Supabase. The checks above, the interactive session, AI-drafted rules (free models included), reports, the passport and the post-quantum check. Tested against ten sample apps with planted flaws on every commit.",
+    "Next.js apps on Supabase. The checks above, the interactive session, AI-drafted rules (free models included), reports, the passport and the post-quantum check. Signed receipts from GitHub Actions and the public log: this site's own results are published from every push to main. Tested against ten sample apps with planted flaws on every commit.",
   ],
   [
     "Not tried outside our tests yet",
-    "Signing receipts in a real CI run, the GitHub Action in another repo, and the MCP server inside Claude Code.",
+    "The GitHub Action in someone else's repo, and the MCP server inside Claude Code.",
   ],
   [
     "Not supported",
@@ -168,14 +168,18 @@ export default function HomePage() {
             ))}
           </ol>
           <div className="mt-6 flex flex-wrap items-center gap-4 text-sm text-[var(--muted)]">
-            {/* The badge exactly as a README shows it. */}
-            <img src="/p/example/expenses/badge.svg" alt="ValidationRoom: passing" />
-            <Link
-              href="/p/example/expenses"
-              className="underline underline-offset-4 hover:no-underline"
-            >
-              See an example passport
-            </Link>
+            {/* This repo's own badge, exactly as its README shows it. */}
+            <img src="/p/reynolds-uk/validationroom/badge.svg" alt="ValidationRoom passport badge" />
+            <p>
+              We run ValidationRoom on this site on every push and publish the result.{" "}
+              <Link
+                href="/p/reynolds-uk/validationroom"
+                className="underline underline-offset-4 hover:no-underline"
+              >
+                See its passport
+              </Link>
+              .
+            </p>
           </div>
         </div>
       </section>

@@ -1,5 +1,7 @@
 # ValidationRoom
 
+[![ValidationRoom](https://validationroom.com/p/reynolds-uk/validationroom/badge.svg)](https://validationroom.com/p/reynolds-uk/validationroom) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/reynolds-uk/validationroom/badge)](https://scorecard.dev/viewer/?uri=github.com/reynolds-uk/validationroom)
+
 ValidationRoom checks that an app's data access rules actually work. It reads your app, writes down who should be able to see and change what, then creates test users and tries to break those rules, through the database and through the app's own routes. Each run produces a receipt tied to the commit it tested, signed when it runs in CI, and is added to the app's passport: its record of every run and where it stands now.
 
 It's aimed at apps built with AI coding tools, where the same model often writes the code and then reviews it. ValidationRoom asks AI models what to test, ideally from more than one vendor, but a rule only fails if a test reproduces the failure.
@@ -37,6 +39,14 @@ claude mcp add validationroom -- npx -y validationroom mcp
 ```
 
 You need Node 22, Docker, the Supabase CLI and one AI key: OpenRouter and OpenCode Zen have free models, and Anthropic, OpenAI and Google work too. The [quickstart](https://validationroom.com/docs) has the details.
+
+## How this repository is checked
+
+ValidationRoom runs on itself. [validationroom.yaml](validationroom.yaml) says that the public log can only grow through the server after it has checked a signature, that nobody can change or delete what is already in it, and that validationroom.com offers TLS 1.3 and post-quantum key exchange. Every push runs it with the GitHub Action in [action/](action/), and the signed result from `main` is published: that is the badge at the top, and the [passport](https://validationroom.com/p/reynolds-uk/validationroom) shows every run.
+
+The site has no user accounts or personal data, so its own contract is small. A customer app's passport covers more.
+
+Other checks run on every push without any AI model involved: CodeQL for the code, OSV-Scanner for known vulnerabilities in the dependencies, Gitleaks for secrets in the git history, and OpenSSF Scorecard for how the project is run. Ten sample apps with planted flaws check that ValidationRoom finds what it should. The workflows are in [.github/workflows](.github/workflows), and [SECURITY.md](SECURITY.md) says how to report a problem.
 
 ## Contributing
 

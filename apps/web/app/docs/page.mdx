@@ -15,8 +15,8 @@ has `doctor`, `init`, `verify`, `passport`, `pqc`, `repos`, `check`, `publish` a
 session where the same commands are typed as `/init`, `/verify` and so on. `init` needs a key for
 at least one model vendor (OpenRouter, OpenCode Zen, Anthropic, OpenAI or Google; `/connect`
 saves one); with two, a second vendor checks the first one's rules.
-Signing a receipt needs a GitHub Actions OIDC identity. The hosted log is not live yet, so
-`publish` and `check <id>` need a log you run yourself.
+Signing a receipt needs a GitHub Actions OIDC identity. Signed receipts go to the public log at
+validationroom.com, where `check <id>` can read them back.
 
 ## What you need
 
@@ -168,7 +168,10 @@ app:
 ```
 
 When CI publishes signed receipts to the public log, the passport also has a public page at
-`/p/<owner>/<repo>` and a badge for your README. [See an example](/p/example/expenses).
+`/p/<owner>/<repo>` and a badge for your README. The GitHub Action publishes from pushes to `main`
+for public repos by default (`publish: auto`; set `true` or `false` to choose) and prints both in
+the job summary. [ValidationRoom's own passport](/p/reynolds-uk/validationroom) is published this
+way on every push; there is also [an example with sample data](/p/example/expenses).
 
 Every report, receipt and passport ends with the same statement of what a run shows and what it
 doesn't, tied to a versioned method (`vr-core/0.2`).

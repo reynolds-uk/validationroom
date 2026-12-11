@@ -36,4 +36,3 @@ jobs:
           install-command: pnpm i --frozen-lockfile && pnpm build
           app-start-command: pnpm --filter @validationroom/web start
           cli-command: node packages/cli/dist/cli.js
-          publish: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}

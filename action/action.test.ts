@@ -32,7 +32,7 @@ describe("action.yml", () => {
   });
 
   it("takes the documented inputs", () => {
-    expect(ACTION.inputs["publish"]?.default).toBe("false");
+    expect(ACTION.inputs["publish"]?.default).toBe("auto");
     expect(ACTION.inputs["contract"]?.default).toBe("validationroom.yaml");
     expect(ACTION.inputs["app-start-command"]?.default).toBeDefined();
   });
@@ -57,10 +57,19 @@ describe("action.yml", () => {
     expect(comment.run).toContain("--body-file .validationroom/report.md");
   });
 
-  it("publishes only from main and only when asked", () => {
+  it("publishes only from pushes to main, and by default only for public repos", () => {
     const publish = step("Publish the receipt");
     expect(publish.if).toContain("inputs.publish == 'true'");
+    expect(publish.if).toContain("inputs.publish == 'auto' && github.event.repository.private == false");
     expect(publish.if).toContain("refs/heads/main");
+    expect(publish.if).toContain("github.event_name == 'push'");
+    expect(publish.if).toContain("steps.verify.outcome == 'success'");
+  });
+
+  it("shows the passport link and badge after publishing", () => {
+    const show = step("Show the passport link and badge");
+    expect(show.if).toContain("steps.publish.outcome == 'success'");
+    expect(show.run).toContain("badge.svg");
   });
 
   it("fails the job when verify failed", () => {

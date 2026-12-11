@@ -65,13 +65,13 @@ The agent drafts, asks the human to confirm the rules, runs a verify, reads the 
 **J3: CI (GitHub Action)**
 ```yaml
 - uses: reynolds-uk/validationroom/action@v0
-  with: { publish: ${{ github.ref == 'refs/heads/main' }} }
 ```
 - Runs on every pull request and on main, with `timeout-minutes: 15` and cancel-in-progress concurrency.
 - Comments the report on the PR.
-- Fails the job on any `proven_fail`.
+- Fails the job when the run doesn't meet the contract's policy; a `proven_fail` always fails.
 - Signs with GitHub OIDC (Sigstore).
-- Publishes to the log only from main.
+- Publishes to the log only from pushes to main. `publish: auto` (the default) publishes for public repos only, because a published receipt is public; `true` and `false` override it. The job summary shows the passport link and badge.
+- ValidationRoom's own repo runs it on itself (`.github/workflows/validationroom.yml`).
 
 **J4: Reader (anyone)**
 - `validationroom.com/r/<receipt-id>` shows the human view.

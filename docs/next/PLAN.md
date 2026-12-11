@@ -105,11 +105,15 @@ set `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` on the
 Vercel project. The daily log-head job doubles as the project's keep-alive.
 Publish this repo's own receipt from CI, so the first public passport is ours.
 
-## G. Publish from CI by default  [ ]
+## G. Publish from CI by default  [x]
 
 The GitHub Action signs and publishes on main by default, prints the passport
 URL and badge markdown, and fails the check per the contract's policy. Docs
 show making it a required check.
+
+Done on the 11th: publish defaults to "auto" (public repos only, since a
+published receipt is public), the job summary shows the passport link and
+badge, and this repo runs the action on itself and publishes from main.
 
 ## H. Vercel deployment check  [ ]
 
