@@ -20,6 +20,10 @@ export interface ReceiptInput {
   attestation?: "local-unsigned" | "sigstore";
   /** Defaults to 30 days after `run.at`. */
   expiresAt?: string;
+  /** The independence block from the AI step. Defaults to no models. */
+  independence?: Receipt["independence"];
+  /** Advisory items from the AI step. They never replace a probe outcome. */
+  advisories?: { rule: string; detail: string }[];
 }
 
 const OUTCOMES: Outcome[] = [
@@ -69,6 +73,14 @@ export function expiresAfterThirtyDays(at: string): string {
 export function buildReceipt(input: ReceiptInput): Receipt {
   const builder = input.contract.app.builder;
   const at = input.run.at;
+  const results: RuleResult[] = [
+    ...input.probe.results,
+    ...(input.advisories ?? []).map((advisory) => ({
+      rule: advisory.rule,
+      outcome: "advisory" as const,
+      detail: advisory.detail,
+    })),
+  ];
 
   return {
     subject: {
@@ -79,15 +91,15 @@ export function buildReceipt(input: ReceiptInput): Receipt {
       target: input.target ?? "local",
     },
     run: input.run,
-    independence: {
+    independence: input.independence ?? {
       builder_vendor: builder ?? "unknown",
       builder_vendor_source: builder === undefined ? "unknown" : "contract",
       models: [],
       cross_vendor: false,
     },
     plugins: input.probe.plugins,
-    results: input.probe.results,
-    summary: summarise(input.probe.results),
+    results,
+    summary: summarise(results),
     valid_while: "subject.commit, schema_hash and contract_hash are unchanged",
     expires_at: input.expiresAt ?? expiresAfterThirtyDays(at),
     spec_version: "0.1",

@@ -141,6 +141,50 @@ describe("buildReceipt", () => {
     expect(text).not.toContain("secure");
     expect(text).not.toContain("certified");
   });
+
+  it("records the independence block the AI step computed", () => {
+    const built = buildReceipt({
+      contract: CONTRACT,
+      contractSource: "rules: []\n",
+      model: MODEL,
+      modelSource: '{"tables":[]}',
+      run: RUN,
+      probe: PROBE,
+      independence: {
+        builder_vendor: "anthropic",
+        builder_vendor_source: "commit-trailers",
+        models: [
+          { vendor: "anthropic", model: "cheap", roles: ["rules", "hypotheses"] },
+          { vendor: "openai", model: "cheap", roles: ["explain"] },
+        ],
+        cross_vendor: true,
+      },
+    });
+
+    expect(built.independence.cross_vendor).toBe(true);
+    expect(built.independence.models).toHaveLength(2);
+  });
+
+  it("adds advisory items without replacing a probe outcome", () => {
+    const built = buildReceipt({
+      contract: CONTRACT,
+      contractSource: "rules: []\n",
+      model: MODEL,
+      modelSource: '{"tables":[]}',
+      run: RUN,
+      probe: PROBE,
+      advisories: [{ rule: "advisory-1", detail: "The owner column may be nullable." }],
+    });
+
+    expect(built.results).toHaveLength(PROBE.results.length + 1);
+    expect(built.results.at(-1)).toEqual({
+      rule: "advisory-1",
+      outcome: "advisory",
+      detail: "The owner column may be nullable.",
+    });
+    expect(built.summary.advisory).toBe(1);
+    expect(built.summary.proven_fail).toBe(1);
+  });
 });
 
 describe("renderReport", () => {
@@ -199,5 +243,27 @@ describe("renderReport", () => {
     const text = report().toLowerCase();
     expect(text).not.toContain("secure");
     expect(text).not.toContain("certified");
+  });
+
+  it("includes the model explanation and fix prompts", () => {
+    const text = renderReport({
+      appName: "expenses-portal",
+      contractPath: "/tmp/validationroom.yaml",
+      runId: "vr_test",
+      at: RUN.at,
+      target: "local",
+      durationS: 1,
+      results: PROBE.results,
+      evidence: PROBE.evidence,
+      receipt: receipt(),
+      explanation: "One rule failed; the other could not be tested.",
+      fixPrompts: [{ rule: "expenses-owner-only", prompt: "Scope the select to the owner." }],
+    });
+
+    expect(text).toContain("## Explanation");
+    expect(text).toContain("One rule failed");
+    expect(text).toContain("## Fix prompts");
+    expect(text).toContain("### expenses-owner-only");
+    expect(text).toContain("Scope the select to the owner.");
   });
 });

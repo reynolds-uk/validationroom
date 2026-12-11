@@ -388,4 +388,47 @@ describe("runProbes", () => {
     expect(result.evidence[0]?.case).toBe("case-1");
     expect(result.evidence[0]?.persona).toBe("vr_a");
   });
+
+  it("cannot let a hypothesis change the judge's outcome", async () => {
+    const planned = (rule: Rule, hypotheses: { case?: Record<string, unknown> }[]): ProbeCase[] => [
+      { id: "base", rule: rule.id, persona: "vr_a", description: "base case" },
+      ...(hypotheses.length === 0
+        ? []
+        : [
+            {
+              id: "extra",
+              rule: rule.id,
+              persona: "vr_b",
+              description: "extra case",
+              params: hypotheses[0]?.case,
+            },
+          ]),
+    ];
+    const judge = (): RuleJudgement => ({ outcome: "not_reproduced" });
+    const makePlugin = (): ProbePlugin =>
+      plugin({ plan: (rule, _model, hypotheses) => planned(rule, hypotheses), judge });
+
+    const without = await runProbes({
+      contract: contractWith(ISOLATION),
+      model: MODEL,
+      context: fakeContext(),
+      plugins: [makePlugin()],
+    });
+    const withHypothesis = await runProbes({
+      contract: contractWith(ISOLATION),
+      model: MODEL,
+      context: fakeContext(),
+      plugins: [makePlugin()],
+      hypotheses: [
+        {
+          rule: ISOLATION.id,
+          case: { outcome: "proven_fail", detail: "trust me", persona: "vr_b" },
+        },
+      ],
+    });
+
+    expect(withHypothesis.cases_planned).toBe(without.cases_planned + 1);
+    expect(withHypothesis.results).toEqual(without.results);
+    expect(withHypothesis.results[0]?.outcome).toBe("not_reproduced");
+  });
 });

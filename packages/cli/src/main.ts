@@ -1,7 +1,32 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { createInterface } from "node:readline/promises";
 import yaml from "js-yaml";
-import { verifyContract, type Contract, type ProbePlugin } from "@validationroom/core";
+import {
+  discoverApp,
+  verifyContract,
+  type Contract,
+  type Hypothesis,
+  type ProbePlugin,
+} from "@validationroom/core";
+import {
+  assertTwoVendors,
+  buildIndependence,
+  createAiClients,
+  detectBuilderVendor,
+  explainResults,
+  modelRoles,
+  PromptCache,
+  proposeHypotheses,
+  readAiConfig,
+  renderExplanation,
+  runInit,
+  validateHypotheses,
+  withCostLog,
+  withPromptCache,
+  type Explanation,
+  type RuleQuestion,
+} from "@validationroom/ai";
 import {
   checkReceipt,
   createSigstoreVerifier,
@@ -22,9 +47,18 @@ export interface CliEnv {
 const DEFAULT_LOG_URL = "https://validationroom.com";
 
 const USAGE = `Usage:
+  validationroom init [options]
   validationroom verify --contract <file> [options]
   validationroom check <receipt.json|receipt.dsse.json|id> [options]
   validationroom publish --receipt <receipt.dsse.json> [options]
+
+Init options:
+  --app-dir <dir>       Folder that contains the Next app's app/ directory (default: current folder)
+  --supabase-url <url>  Local Supabase API URL (default: $SUPABASE_URL or $NEXT_PUBLIC_SUPABASE_URL)
+  --anon-key <key>      Local anon key (default: $NEXT_PUBLIC_SUPABASE_ANON_KEY)
+  --db-url <url>        Local Postgres URL (default: $DATABASE_URL)
+  --out <file>          Contract to write (default: validationroom.yaml)
+  --app-name <name>     App name in the contract (default: the folder name)
 
 Verify options:
   --app-dir <dir>       Folder that contains the Next app's app/ directory (default: current folder)
@@ -165,6 +199,108 @@ function summariseLine(summary: Record<string, number>): string {
   );
 }
 
+function aiSetup(
+  env: CliEnv,
+  outDir: string,
+): {
+  config: ReturnType<typeof readAiConfig>;
+  models: ReturnType<typeof modelRoles>;
+  cache: PromptCache;
+  clients: ReturnType<typeof createAiClients>;
+} {
+  const config = readAiConfig(env);
+  const models = modelRoles(config);
+  const cache = PromptCache.load(join(outDir, "ai-cache.json"));
+  const clients = createAiClients(config).map((client) =>
+    withCostLog(withPromptCache(client, cache), join(outDir, "cost.json")),
+  );
+  return { config, models, cache, clients };
+}
+
+async function terminalAsk(question: RuleQuestion): Promise<string> {
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return await rl.question(
+      `${question.question}\n  ${question.options.join(" / ")} (default: ${question.default}): `,
+    );
+  } finally {
+    rl.close();
+  }
+}
+
+async function runInitCommand(
+  argv: string[],
+  env: CliEnv,
+  write: (line: string) => void,
+  ask: (question: RuleQuestion) => Promise<string> = terminalAsk,
+): Promise<number> {
+  const cwd = process.cwd();
+  const appDir = resolve(readFlag(argv, "app-dir") ?? cwd);
+  const contractPath = resolve(readFlag(argv, "out") ?? "validationroom.yaml");
+
+  const supabaseUrl = required(
+    readSetting(argv, "supabase-url", env, ["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]),
+    "--supabase-url",
+    "SUPABASE_URL",
+  );
+  const anonKey = required(
+    readSetting(argv, "anon-key", env, ["NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_ANON_KEY"]),
+    "--anon-key",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+  );
+  const dbUrl = required(
+    readSetting(argv, "db-url", env, ["DATABASE_URL"]),
+    "--db-url",
+    "DATABASE_URL",
+  );
+
+  const costDir = join(cwd, ".validationroom");
+  const config = readAiConfig(env);
+  const models = modelRoles(config);
+  if (models.length === 0) {
+    throw new UsageError(
+      "Set AI_GATEWAY_API_KEY or keys for two of Anthropic, OpenAI and Google before running init.",
+    );
+  }
+  assertTwoVendors(models);
+  const clients = createAiClients(config).map((client) =>
+    withCostLog(client, join(costDir, "cost.json")),
+  );
+
+  const existingContract = existsSync(contractPath)
+    ? readContract(readFileSync(contractPath, "utf-8"), contractPath)
+    : undefined;
+  const appName = readFlag(argv, "app-name");
+
+  const result = await runInit({
+    appDir,
+    supabaseUrl,
+    anonKey,
+    dbUrl,
+    cwd,
+    clients,
+    ask,
+    contractPath,
+    existingContract,
+    ...(appName === undefined ? {} : { appName }),
+  });
+
+  writeFileSync(
+    contractPath,
+    yaml.dump(result.contract, { noRefs: true, lineWidth: 100 }),
+    "utf-8",
+  );
+  write(`ValidationRoom init: ${result.contract.app.name}`);
+  write(
+    result.cached
+      ? "Reused the cached proposals for this app model."
+      : `Proposed ${result.proposed} rules with ${clients.length} models.`,
+  );
+  write(`Asked ${result.questions.length} questions.`);
+  write(`Contract: ${contractPath} (${result.contract.rules.length} rules)`);
+  return 0;
+}
+
 async function runVerify(
   argv: string[],
   env: CliEnv,
@@ -208,8 +344,41 @@ async function runVerify(
   const contractSource = readFileSync(contractPath, "utf-8");
   const contract = readContract(contractSource, contractPath);
 
+  const ai = aiSetup(env, outDir);
+  const independence = buildIndependence(detectBuilderVendor({ cwd: appDir, contract }), ai.models);
+
+  let model: Awaited<ReturnType<typeof discoverApp>> | undefined;
+  let hypotheses: Hypothesis[] = [];
+  let advisories: { rule: string; detail: string }[] = [];
+
+  if (ai.clients.length > 0) {
+    assertTwoVendors(ai.models);
+    model = await discoverApp({ supabaseUrl, anonKey, dbUrl, appDir });
+    const proposed = await proposeHypotheses({
+      contract,
+      appModel: model,
+      clients: ai.clients,
+      cache: ai.cache,
+    });
+    const validated = validateHypotheses({
+      proposals: proposed.hypotheses,
+      concerns: proposed.concerns,
+      contract,
+      model,
+      plugins: PLUGINS,
+    });
+    hypotheses = validated.hypotheses;
+    advisories = validated.advisories.map((advisory) => ({
+      rule: advisory.id,
+      detail: advisory.detail,
+    }));
+  } else {
+    write("No model keys found: skipping hypotheses and the explanation.");
+  }
+
   const result = await verifyContract({
     appDir,
+    ...(model === undefined ? {} : { model }),
     contractPath,
     contract,
     contractSource,
@@ -224,14 +393,34 @@ async function runVerify(
     target,
     runner: target === "ci" ? "github-actions" : "local",
     attestation: sign ? "sigstore" : "local-unsigned",
+    independence,
+    ...(hypotheses.length === 0 ? {} : { hypotheses }),
+    ...(advisories.length === 0 ? {} : { advisories }),
   });
+
+  let explanation: Explanation | undefined;
+  const explainClient =
+    ai.clients.find((client) => client.spec.vendor === ai.config.explainVendor) ?? ai.clients[0];
+  if (explainClient !== undefined) {
+    explanation = await explainResults({
+      appName: contract.app.name,
+      results: result.probe.results,
+      client: explainClient,
+      cache: ai.cache,
+    });
+  }
 
   const bundle = sign ? await signReceiptWithSigstore(result.receipt) : undefined;
 
   mkdirSync(outDir, { recursive: true });
   const reportPath = join(outDir, "report.md");
   const receiptPath = join(outDir, "receipt.json");
-  writeFileSync(reportPath, result.report, "utf-8");
+  const explanationText = explanation === undefined ? "" : renderExplanation(explanation);
+  const report =
+    explanationText.length === 0
+      ? result.report
+      : `${result.report.trimEnd()}\n\n${explanationText}`;
+  writeFileSync(reportPath, report, "utf-8");
   writeFileSync(receiptPath, `${JSON.stringify(result.receipt, null, 2)}\n`, "utf-8");
   if (bundle !== undefined) {
     writeFileSync(
@@ -316,6 +505,9 @@ export async function main(
 
   const command = argv[0];
   try {
+    if (command === "init") {
+      return await runInitCommand(argv, env, write);
+    }
     if (command === "verify") {
       return await runVerify(argv, env, write);
     }

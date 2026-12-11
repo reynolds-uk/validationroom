@@ -12,6 +12,9 @@ export interface ReportInput {
   results: RuleResult[];
   evidence: EvidenceEntry[];
   receipt: Receipt;
+  /** Model-written prose. It explains, and never changes a result. */
+  explanation?: string;
+  fixPrompts?: { rule: string; prompt: string }[];
 }
 
 function code(value: string): string {
@@ -114,6 +117,24 @@ export function renderReport(input: ReportInput): string {
       `It says nothing about routes, tables or behaviour outside the contract, and it does not test a deployed app.`,
   );
   lines.push("");
+
+  if (input.explanation !== undefined && input.explanation.length > 0) {
+    lines.push("## Explanation");
+    lines.push("");
+    lines.push(input.explanation);
+    lines.push("");
+  }
+
+  if (input.fixPrompts !== undefined && input.fixPrompts.length > 0) {
+    lines.push("## Fix prompts");
+    lines.push("");
+    for (const fix of input.fixPrompts) {
+      lines.push(`### ${fix.rule}`);
+      lines.push("");
+      lines.push(fix.prompt);
+      lines.push("");
+    }
+  }
 
   lines.push("## Evidence");
   lines.push("");

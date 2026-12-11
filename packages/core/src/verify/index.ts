@@ -1,7 +1,7 @@
 import type { ProbeContext } from "../context.js";
 import { createProbeContext } from "../context.js";
 import { discoverApp, serialiseAppModel } from "../discover/index.js";
-import type { ProbePlugin, ProbeRunResult } from "../plugin/types.js";
+import type { Hypothesis, ProbePlugin, ProbeRunResult } from "../plugin/types.js";
 import { runProbes } from "../plugin/runner.js";
 import { newRunId, withSeededApp, type SeedResult } from "../seed/index.js";
 import type { AppModel } from "../types/app-model.js";
@@ -13,6 +13,8 @@ import { renderReport } from "./report.js";
 export interface VerifyOptions {
   /** The folder that contains the Next app's `app/` directory. */
   appDir: string;
+  /** A model the caller already discovered, so it is not discovered twice. */
+  model?: AppModel;
   contractPath: string;
   contract: Contract;
   /** The contract file's text, hashed into the receipt. */
@@ -34,6 +36,15 @@ export interface VerifyOptions {
   runner?: string;
   /** Defaults to `local-unsigned`. Signing sets `sigstore`. */
   attestation?: "local-unsigned" | "sigstore";
+  /** Extra probe cases from the AI step. They cannot change a judgement. */
+  hypotheses?: Hypothesis[];
+  /** Advisory items from the AI step. */
+  advisories?: { rule: string; detail: string }[];
+  /** The independence block from the AI step. */
+  independence?: Receipt["independence"];
+  /** Model-written prose for the report. It never changes a result. */
+  explanation?: string;
+  fixPrompts?: { rule: string; prompt: string }[];
   fetchImpl?: typeof fetch;
 }
 
@@ -54,13 +65,15 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
   const startedMs = started.getTime();
   const runId = options.runId ?? newRunId(startedMs);
 
-  const model = await discoverApp({
-    supabaseUrl: options.supabaseUrl,
-    anonKey: options.anonKey,
-    dbUrl: options.dbUrl,
-    appDir: options.appDir,
-    ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
-  });
+  const model =
+    options.model ??
+    (await discoverApp({
+      supabaseUrl: options.supabaseUrl,
+      anonKey: options.anonKey,
+      dbUrl: options.dbUrl,
+      appDir: options.appDir,
+      ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
+    }));
 
   const probe = await withSeededApp(
     {
@@ -86,6 +99,7 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
         model,
         context,
         plugins: options.plugins,
+        ...(options.hypotheses === undefined ? {} : { hypotheses: options.hypotheses }),
       });
     },
   );
@@ -104,6 +118,8 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
     ...(options.commit === undefined ? {} : { commit: options.commit }),
     target,
     ...(options.attestation === undefined ? {} : { attestation: options.attestation }),
+    ...(options.independence === undefined ? {} : { independence: options.independence }),
+    ...(options.advisories === undefined ? {} : { advisories: options.advisories }),
   });
 
   const report = renderReport({
@@ -114,9 +130,11 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
     target,
     ...(options.commit === undefined ? {} : { commit: options.commit }),
     durationS,
-    results: probe.results,
+    results: receipt.results,
     evidence: probe.evidence,
     receipt,
+    ...(options.explanation === undefined ? {} : { explanation: options.explanation }),
+    ...(options.fixPrompts === undefined ? {} : { fixPrompts: options.fixPrompts }),
   });
 
   return { model, probe, receipt, report, runId };
