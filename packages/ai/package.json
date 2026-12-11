@@ -16,7 +16,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^3.0.148",
+    "@ai-sdk/anthropic": "^4.0.114",
     "@ai-sdk/gateway": "^3.0.250",
     "@ai-sdk/google": "^3.0.153",
     "@ai-sdk/openai": "^3.0.148",
