@@ -16,24 +16,62 @@ const OPERATIONS = new Set(["select", "insert", "update", "delete"]);
 const SYSTEM = `You propose data-access rules for a ValidationRoom contract.
 You only see a discovered app model: tables, columns, RLS policies, storage buckets and API routes. You never see rows or secrets.
 Return rules of these types only:
-- isolation: table, owner column, operations. A user may only touch their own rows.
+- isolation: table, owner (the column holding the owning user's id, e.g. user_id), operations. A user may only touch their own rows.
 - role_access: table, role, operations. A role may touch rows beyond its own.
 - private: tables that anonymous visitors must not read.
 - storage_private: bucket (and owner_path when the path is per user).
 - route_auth: routes as "METHOD /path" that require a session.
 Base every rule on the app model. Do not invent tables, buckets or routes. Keep each rule small and give it a short kebab-case id and a plain-English "plain" sentence.`;
 
+// Every field a rule can use is declared, because some providers (Gemini)
+// reject a schema that names fields it does not define, and models fill in
+// undeclared fields with their own guesses at the names.
 const RULES_SCHEMA = {
   type: "object",
-  additionalProperties: false,
   required: ["rules"],
   properties: {
     rules: {
       type: "array",
       items: {
         type: "object",
-        additionalProperties: true,
-        required: ["type"],
+        required: ["type", "id", "plain"],
+        properties: {
+          id: { type: "string", description: "Short kebab-case id." },
+          type: {
+            type: "string",
+            enum: ["isolation", "role_access", "private", "storage_private", "route_auth"],
+          },
+          plain: { type: "string", description: "One plain-English sentence." },
+          table: {
+            type: "string",
+            description: "isolation and role_access: the table, e.g. public.expenses.",
+          },
+          owner: {
+            type: "string",
+            description: "isolation: the column that holds the owning user's id, e.g. user_id.",
+          },
+          role: { type: "string", description: "role_access: the role name, e.g. admin." },
+          operations: {
+            type: "array",
+            items: { type: "string", enum: ["select", "insert", "update", "delete"] },
+            description: "isolation and role_access: the operations covered.",
+          },
+          tables: {
+            type: "array",
+            items: { type: "string" },
+            description: "private: tables anonymous visitors must not read.",
+          },
+          bucket: { type: "string", description: "storage_private: the bucket." },
+          owner_path: {
+            type: "string",
+            description: 'storage_private: per-user path pattern, e.g. "{uid}/*".',
+          },
+          routes: {
+            type: "array",
+            items: { type: "string" },
+            description: 'route_auth: routes as "METHOD /path" that need a session.',
+          },
+        },
       },
     },
   },

@@ -5,9 +5,25 @@ import type { ModelClient, Vendor } from "./model.js";
 import { isRecord, parseJsonObject, stableJson } from "./util.js";
 
 const SYSTEM = `You suggest extra probe cases for a ValidationRoom contract.
-A probe case is a JSON object of extra parameters for one rule's probe, for example a different persona, operation, route or target id.
+A probe case is a JSON object, written as a string, of extra parameters for one rule's probe, for example a different persona, operation, route or target id.
 Only suggest cases that map to an existing rule id and to the probe the plugin already runs. Do not invent rules.
 Also list any concern that cannot be expressed as a probe case as a short sentence. You never decide an outcome.`;
+
+/** Accepts the case as a JSON string (the schema) or an object (older replies). */
+function readCase(value: unknown): Record<string, unknown> | undefined {
+  if (isRecord(value)) {
+    return value;
+  }
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return isRecord(parsed) ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 const SCHEMA = {
   type: "object",
@@ -22,7 +38,13 @@ const SCHEMA = {
         required: ["rule", "case"],
         properties: {
           rule: { type: "string" },
-          case: { type: "object", additionalProperties: true },
+          // A string holding a JSON object. Free-form objects with no declared
+          // properties are rejected by some providers (Gemini), so the case is
+          // passed as text and parsed here.
+          case: {
+            type: "string",
+            description: 'The probe case as a JSON object, e.g. {"persona":"vr_b"}.',
+          },
         },
       },
     },
@@ -87,8 +109,9 @@ export async function proposeHypotheses(options: {
     const rawHypotheses = body?.["hypotheses"];
     if (Array.isArray(rawHypotheses)) {
       for (const item of rawHypotheses) {
-        if (isRecord(item) && typeof item["rule"] === "string" && isRecord(item["case"])) {
-          hypotheses.push({ vendor, rule: item["rule"], case: item["case"] });
+        const probeCase = readCase(isRecord(item) ? item["case"] : undefined);
+        if (isRecord(item) && typeof item["rule"] === "string" && probeCase !== undefined) {
+          hypotheses.push({ vendor, rule: item["rule"], case: probeCase });
         }
       }
     }
