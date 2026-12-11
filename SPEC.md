@@ -65,7 +65,7 @@ The agent drafts, asks the human to confirm the rules, runs a verify, reads the 
 
 **J3: CI (GitHub Action)**
 ```yaml
-- uses: validationroom/action@v0
+- uses: reynolds-uk/validationroom/action@v0
   with: { publish: ${{ github.ref == 'refs/heads/main' }} }
 ```
 - Runs on every pull request and on main, with `timeout-minutes: 15` and cancel-in-progress concurrency.
@@ -208,7 +208,7 @@ The runner gives plugins pre-authenticated persona clients and a scoped HTTP cli
 ## 11. Architecture
 
 ```
-github.com/validationroom/validationroom   (pnpm monorepo, TypeScript, Apache-2.0)
+github.com/reynolds-uk/validationroom   (pnpm monorepo, TypeScript, Apache-2.0)
 ├── spec/                 JSON Schemas: contract, app-model, receipt, plugin manifest + docs
 ├── packages/core         pipeline (discover → teardown), judge, caching, cost log
 ├── packages/ai           AI SDK + AI Gateway wrapper; vendor roles; prompt caching

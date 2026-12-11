@@ -1,0 +1,63 @@
+# Threat model (v0.1)
+
+This covers what ValidationRoom runs, what it touches and what can go wrong. It is a working document, not a legal opinion. Section 12 of `SPEC.md` has the one-page summary.
+
+## What v0.1 does
+
+v0.1 tests a Next.js and Supabase app running on the user's own machine or in CI. It discovers the app's schema, seeds marked synthetic rows, probes data access as a few test personas, judges the results, writes a receipt and tears the rows down. It never tests a remote deployment.
+
+## Assets
+
+- The app's real data. ValidationRoom must not read it.
+- The local Supabase keys, especially the service-role key.
+- The model keys the user brings.
+- The integrity of the receipt log and its published head.
+- The user's machine, where plugin code runs.
+- The honesty of the output. A wrong pass is worse than a missing test.
+
+## Actors and what they might do
+
+| Actor                                | Interest                                                     | Control                                                                                                                                                                                                 |
+| ------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A plugin with a bug or bad intent    | Read real data, escape its scope, leak a key, forge a pass   | Manifest permissions are enforced per call. Persona clients carry sessions in closures. The service role is never passed to a probe plugin. A judge's outcome is checked against the observations.      |
+| A model provider or prompt injection | Make a model propose something harmful or overstate a result | Models only propose rules, hypotheses and explanations. A human confirms rules. Hypotheses must map to a registered probe. Only deterministic judges set outcomes. Response bodies never go to a model. |
+| A forged or replayed receipt         | Get a receipt into the log that the repo did not produce     | The log accepts Sigstore-signed bundles only, checks the identity against the subject repo, rate-limits per repo and per caller, and chains entries by hash.                                            |
+| Log tampering                        | Edit or delete a published receipt                           | The table is append-only with a trigger that refuses update and delete. Each entry hash covers the row and the row before it. The head is published daily.                                              |
+| Log spam                             | Fill the log with signed rubbish                             | Signed receipts only, a fixed-window limit per repo and per address, and a bounded amount of work before the signature check.                                                                           |
+| A malicious app under test           | Attack the runner through the tested app                     | The runner talks to loopback only. Bodies are redacted. The app is not trusted for anything but its responses.                                                                                          |
+
+## Local-only guard
+
+Every entry point that takes a Supabase, app or database URL checks it. `assertLoopbackUrl` accepts `127.0.0.1`, `::1` and `localhost` over http, https, postgres or postgresql. It refuses every other host, including look-alike subdomains, and its error message never includes credentials. The runner refuses a non-loopback target rather than warning about it.
+
+## Synthetic data
+
+Seeding creates `vr_a`, `vr_b` and `vr_admin` through the local admin API and inserts rows whose values contain a `VR-<run>-…` marker. Probes act only on rows created by that run. Teardown removes what the run recorded, in reverse order, and runs even when the work throws. Discovery reads catalog and configuration tables, never application rows.
+
+## Keys and secrets
+
+The service-role key is used for seeding and teardown only. It is not passed to plugin contexts or model prompts. Plugins get persona sessions and the anon key inside closures. Receipts and reports contain rule ids, outcomes, short details and evidence fingerprints, not bodies or keys. The log stores the signed bundle, which is public by design.
+
+## The CMA section 3A posture
+
+Section 3A of the Computer Misuse Act 1990 covers making, supplying or obtaining articles for use in computer misuse offences. ValidationRoom is built to stay clearly outside that use in v0.1:
+
+- It only tests a system on loopback, on the machine or CI runner the user controls.
+- It creates its own synthetic users and rows. It does not read or change real accounts or real data.
+- It reproduces access-control failures with ordinary requests. It does not use exploit payloads, malware, privilege-escalation chains, persistence, lateral movement or data exfiltration.
+- It does not try to bypass network controls or attack the host.
+- Testing a remote or third-party system is out of scope for v0.1. Remote testing waits for v0.2 and legal review, as `SPEC.md` §16 says.
+
+Nothing in this tool authorises testing a system the user does not own or have permission to test. The loopback check is a technical limit, not a permission.
+
+## Residual risks
+
+- Plugin code runs with the user's own operating-system permissions. The sandbox is the manifest and context, not a process boundary.
+- The rate limiter is in memory, so each server instance counts separately.
+- The published log head is stored in the same database as the log. It detects an edited row through the chain, but a rewritten head would need a copy kept elsewhere, which a real deployment should do.
+- A local receipt is unsigned. It is useful to the developer and cannot be published.
+- Model output is untrusted prose. It is kept out of every outcome, but a reader can still be misled by a confident explanation, so the report shows the judged results next to it.
+
+## Out of scope for v0.1
+
+Remote, preview and production testing; multi-tenancy; accounts and billing; other backends; and functional user journeys. See `SPEC.md` §4.

@@ -1,0 +1,116 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://validationroom.com/spec/receipt/v0.1",
+  "title": "Receipt",
+  "description": "The receipt predicate for a ValidationRoom run.",
+  "type": "object",
+  "required": ["subject", "run", "independence", "plugins", "results", "summary", "valid_while", "expires_at", "spec_version"],
+  "additionalProperties": false,
+  "properties": {
+    "subject": {
+      "type": "object",
+      "required": ["repo", "commit", "schema_hash", "contract_hash", "target"],
+      "additionalProperties": false,
+      "properties": {
+        "repo": { "type": "string" },
+        "commit": { "type": "string" },
+        "schema_hash": { "type": "string" },
+        "contract_hash": { "type": "string" },
+        "target": { "type": "string", "enum": ["local", "ci"] }
+      }
+    },
+    "run": {
+      "type": "object",
+      "required": ["id", "at", "runner", "duration_s"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "at": { "type": "string", "format": "date-time" },
+        "runner": { "type": "string" },
+        "duration_s": { "type": "number", "minimum": 0 }
+      }
+    },
+    "independence": {
+      "type": "object",
+      "required": ["builder_vendor", "builder_vendor_source", "models", "cross_vendor"],
+      "additionalProperties": false,
+      "properties": {
+        "builder_vendor": { "type": "string" },
+        "builder_vendor_source": { "type": "string" },
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["vendor", "model", "roles"],
+            "additionalProperties": false,
+            "properties": {
+              "vendor": { "type": "string" },
+              "model": { "type": "string" },
+              "roles": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["rules", "hypotheses", "explain"]
+                }
+              }
+            }
+          }
+        },
+        "cross_vendor": { "type": "boolean" }
+      }
+    },
+    "plugins": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "version", "digest"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "version": { "type": "string" },
+          "digest": { "type": "string" }
+        }
+      }
+    },
+    "results": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/RuleResult" }
+    },
+    "summary": {
+      "type": "object",
+      "required": ["proven_fail", "not_reproduced", "advisory", "not_tested", "not_applicable"],
+      "additionalProperties": false,
+      "properties": {
+        "proven_fail": { "type": "integer", "minimum": 0 },
+        "not_reproduced": { "type": "integer", "minimum": 0 },
+        "advisory": { "type": "integer", "minimum": 0 },
+        "not_tested": { "type": "integer", "minimum": 0 },
+        "not_applicable": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "valid_while": { "type": "string" },
+    "expires_at": { "type": "string", "format": "date-time" },
+    "spec_version": { "type": "string", "const": "0.1" },
+    "attestation": { "type": "string", "enum": ["local-unsigned", "sigstore"] }
+  },
+  "definitions": {
+    "Outcome": {
+      "title": "Outcome",
+      "type": "string",
+      "enum": ["proven_fail", "not_reproduced", "advisory", "not_tested", "not_applicable"]
+    },
+    "RuleResult": {
+      "title": "RuleResult",
+      "type": "object",
+      "required": ["rule", "outcome"],
+      "additionalProperties": false,
+      "properties": {
+        "rule": { "type": "string" },
+        "outcome": { "$ref": "#/definitions/Outcome" },
+        "detail": { "type": "string" },
+        "evidence": { "type": "string" },
+        "reason": { "type": "string" }
+      }
+    }
+  }
+}

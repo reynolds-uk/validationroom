@@ -1,0 +1,228 @@
+import { describe, expect, it } from "vitest";
+import type { AppModel, Rule } from "@validationroom/core";
+import { PromptCache } from "./cache.js";
+import type { ModelClient, Vendor } from "./model.js";
+import {
+  applyAnswers,
+  filterCovered,
+  mergeRules,
+  proposeRules,
+  readCandidate,
+  type RuleProposal,
+} from "./rules.js";
+
+const MODEL: AppModel = {
+  tables: [
+    {
+      schema: "public",
+      name: "profiles",
+      columns: [{ name: "id", data_type: "uuid", nullable: false }],
+      rls_enabled: true,
+      policies: [],
+    },
+    {
+      schema: "public",
+      name: "expenses",
+      columns: [
+        { name: "id", data_type: "uuid", nullable: false },
+        { name: "user_id", data_type: "uuid", nullable: false },
+      ],
+      rls_enabled: true,
+      policies: [],
+    },
+  ],
+  storage_buckets: [{ id: "receipts", name: "receipts", public: false }],
+  auth: { anon_key_enabled: true },
+  api_routes: [{ path: "/api/expenses", methods: ["GET", "POST"] }],
+};
+
+function client(vendor: Vendor, rules: unknown[]): ModelClient {
+  return {
+    spec: { vendor, model: `${vendor}-cheap` },
+    generate: async () => ({
+      text: JSON.stringify({ rules }),
+      usage: { inputTokens: 1, outputTokens: 1 },
+    }),
+  };
+}
+
+const ISOLATION: Rule = {
+  id: "expenses-owner-only",
+  type: "isolation",
+  table: "public.expenses",
+  owner: "user_id",
+  operations: ["select", "update"],
+  plain: "Staff can only see their own expenses.",
+};
+
+describe("mergeRules", () => {
+  it("keeps a rule every vendor agreed on", () => {
+    const proposals: RuleProposal[] = [
+      { vendor: "anthropic", rule: ISOLATION },
+      { vendor: "openai", rule: { ...ISOLATION } },
+    ];
+
+    const merge = mergeRules(proposals, ["anthropic", "openai"], MODEL);
+    expect(merge.rules).toHaveLength(1);
+    expect(merge.questions).toEqual([]);
+  });
+
+  it("turns a disagreement into a field question and applies the answer", () => {
+    const proposals: RuleProposal[] = [
+      { vendor: "anthropic", rule: ISOLATION },
+      { vendor: "openai", rule: { ...ISOLATION, owner: "id" } },
+    ];
+
+    const merge = mergeRules(proposals, ["anthropic", "openai"], MODEL);
+    const question = merge.questions.find((q) => q.field === "owner");
+    expect(question).toBeDefined();
+    expect(question?.options).toEqual(["user_id", "id"]);
+    expect(question?.default).toBe("user_id");
+
+    const rules = applyAnswers(merge, { [question?.id ?? ""]: "id" });
+    expect(rules[0]).toMatchObject({ type: "isolation", owner: "id" });
+  });
+
+  it("asks about a rule only one vendor suggested, defaulting to no", () => {
+    const merge = mergeRules(
+      [{ vendor: "anthropic", rule: ISOLATION }],
+      ["anthropic", "openai"],
+      MODEL,
+    );
+
+    expect(merge.rules).toEqual([]);
+    expect(merge.questions[0]).toMatchObject({ kind: "keep", default: "no" });
+    expect(applyAnswers(merge, {})).toEqual([]);
+    expect(applyAnswers(merge, { [merge.questions[0]?.id ?? ""]: "yes" })).toHaveLength(1);
+  });
+
+  it("splits private rules into one group per table", () => {
+    const priv: Rule = {
+      id: "private-tables",
+      type: "private",
+      tables: ["public.expenses", "public.profiles"],
+    };
+    const proposals: RuleProposal[] = [
+      { vendor: "anthropic", rule: priv },
+      { vendor: "openai", rule: { ...priv } },
+    ];
+
+    const merge = mergeRules(proposals, ["anthropic", "openai"], MODEL);
+    expect(merge.rules).toHaveLength(2);
+    expect(merge.rules.flatMap((rule) => (rule.type === "private" ? rule.tables : []))).toEqual([
+      "public.expenses",
+      "public.profiles",
+    ]);
+  });
+
+  it("asks when one vendor omits an optional field", () => {
+    const without: Rule = { id: "receipts", type: "storage_private", bucket: "receipts" };
+    const withPath: Rule = { ...without, owner_path: "{uid}/*" };
+    const merge = mergeRules(
+      [
+        { vendor: "anthropic", rule: withPath },
+        { vendor: "openai", rule: without },
+      ],
+      ["anthropic", "openai"],
+      MODEL,
+    );
+
+    const question = merge.questions.find((q) => q.field === "owner_path");
+    expect(question?.options).toEqual(["{uid}/*", "(none)"]);
+
+    const rules = applyAnswers(merge, { [question?.id ?? ""]: "(none)" });
+    expect(rules[0]).not.toHaveProperty("owner_path");
+  });
+
+  it("gives every rule a unique id", () => {
+    const second: Rule = {
+      id: "expenses-owner-only",
+      type: "role_access",
+      table: "public.expenses",
+      role: "admin",
+      operations: ["select"],
+    };
+    const merge = mergeRules(
+      [
+        { vendor: "anthropic", rule: ISOLATION },
+        { vendor: "anthropic", rule: second },
+        { vendor: "openai", rule: ISOLATION },
+        { vendor: "openai", rule: second },
+      ],
+      ["anthropic", "openai"],
+      MODEL,
+    );
+
+    const rules = applyAnswers(merge, {});
+    expect(rules).toHaveLength(2);
+    expect(new Set(rules.map((rule) => rule.id)).size).toBe(2);
+  });
+});
+
+describe("readCandidate", () => {
+  it("qualifies a bare table name", () => {
+    const read = readCandidate(
+      { id: "r", type: "isolation", table: "expenses", owner: "user_id", operations: ["select"] },
+      MODEL,
+    );
+    expect(read).toMatchObject({ rule: { table: "public.expenses" } });
+  });
+
+  it("drops an unknown rule type with a reason", () => {
+    const read = readCandidate({ id: "r", type: "made_up" }, MODEL);
+    expect(read).toEqual({ reason: 'unknown rule type "made_up"' });
+  });
+
+  it("drops a rule with no operations", () => {
+    const read = readCandidate(
+      { id: "r", type: "isolation", table: "expenses", owner: "user_id", operations: [] },
+      MODEL,
+    );
+    expect(read).toMatchObject({ reason: expect.stringContaining("without operations") });
+  });
+});
+
+describe("filterCovered", () => {
+  it("removes proposals for targets the contract already covers", () => {
+    const merge = mergeRules(
+      [
+        { vendor: "anthropic", rule: ISOLATION },
+        { vendor: "openai", rule: ISOLATION },
+      ],
+      ["anthropic", "openai"],
+      MODEL,
+    );
+
+    const filtered = filterCovered(merge, [ISOLATION]);
+    expect(filtered.rules).toEqual([]);
+  });
+});
+
+describe("proposeRules", () => {
+  it("collects proposals from every vendor model", async () => {
+    const proposals = await proposeRules({
+      appModel: MODEL,
+      clients: [client("anthropic", [ISOLATION]), client("openai", [ISOLATION])],
+      cache: PromptCache.memory(),
+    });
+
+    expect(proposals).toHaveLength(2);
+    expect(proposals.map((proposal) => proposal.vendor).sort()).toEqual(["anthropic", "openai"]);
+  });
+
+  it("keeps going when one vendor fails", async () => {
+    const failing: ModelClient = {
+      spec: { vendor: "google", model: "google-cheap" },
+      generate: async () => {
+        throw new Error("no key");
+      },
+    };
+
+    const proposals = await proposeRules({
+      appModel: MODEL,
+      clients: [client("anthropic", [ISOLATION]), failing],
+      cache: PromptCache.memory(),
+    });
+    expect(proposals.map((proposal) => proposal.vendor)).toEqual(["anthropic"]);
+  });
+});

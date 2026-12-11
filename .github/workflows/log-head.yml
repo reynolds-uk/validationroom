@@ -1,0 +1,38 @@
+name: Log head
+# The only scheduled job (SPEC §11): records the receipt log's head once a day,
+# so a rewritten log shows up as a difference from a published value.
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Publish the log head
+        if: vars.LOG_URL != ''
+        env:
+          LOG_URL: ${{ vars.LOG_URL }}
+          LOG_HEAD_SECRET: ${{ secrets.LOG_HEAD_SECRET }}
+        run: |
+          if [ -z "$LOG_HEAD_SECRET" ]; then
+            echo "The LOG_HEAD_SECRET secret is not set."
+            exit 1
+          fi
+          curl --fail --silent --show-error \
+            --request POST "$LOG_URL/api/log/head" \
+            --header "x-vr-log-head-secret: $LOG_HEAD_SECRET" \
+            --header "content-type: application/json"
+
+      - name: Note that no log is configured
+        if: vars.LOG_URL == ''
+        run: echo "Set the LOG_URL repository variable and the LOG_HEAD_SECRET secret to publish the log head."

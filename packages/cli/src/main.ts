@@ -1,0 +1,548 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { createInterface } from "node:readline/promises";
+import yaml from "js-yaml";
+import {
+  discoverApp,
+  verifyContract,
+  type Contract,
+  type Hypothesis,
+  type ProbePlugin,
+} from "@validationroom/core";
+import {
+  assertTwoVendors,
+  buildIndependence,
+  createAiClients,
+  detectBuilderVendor,
+  explainResults,
+  modelRoles,
+  PromptCache,
+  proposeHypotheses,
+  readAiConfig,
+  renderExplanation,
+  runInit,
+  validateHypotheses,
+  withCostLog,
+  withPromptCache,
+  type Explanation,
+  type RuleQuestion,
+} from "@validationroom/ai";
+import {
+  checkReceipt,
+  createSigstoreVerifier,
+  signReceiptWithSigstore,
+} from "@validationroom/sign";
+import { supabaseIsolationPlugin } from "@validationroom/plugin-supabase-isolation";
+import { supabaseAnonPlugin } from "@validationroom/plugin-supabase-anon";
+import { supabaseStoragePlugin } from "@validationroom/plugin-supabase-storage";
+import { nextRouteAuthPlugin } from "@validationroom/plugin-next-route-auth";
+import { splinterPlugin } from "@validationroom/plugin-splinter";
+import { checkPassed, formatCheckOutcome, readReceiptTarget } from "./check-command.js";
+import { publishReceipt } from "./publish-command.js";
+import { gitCommit, gitRepo } from "./git.js";
+import { isRecord } from "./util.js";
+
+export interface CliEnv {
+  [key: string]: string | undefined;
+}
+
+const DEFAULT_LOG_URL = "https://validationroom.com";
+
+const USAGE = `Usage:
+  validationroom init [options]
+  validationroom verify --contract <file> [options]
+  validationroom check <receipt.json|receipt.dsse.json|id> [options]
+  validationroom publish --receipt <receipt.dsse.json> [options]
+  validationroom mcp
+
+Init options:
+  --app-dir <dir>       Next app/ directory or the folder that contains it (default: current folder)
+  --supabase-url <url>  Local Supabase API URL (default: $SUPABASE_URL or $NEXT_PUBLIC_SUPABASE_URL)
+  --anon-key <key>      Local anon key (default: $NEXT_PUBLIC_SUPABASE_ANON_KEY)
+  --db-url <url>        Local Postgres URL (default: $DATABASE_URL)
+  --out <file>          Contract to write (default: validationroom.yaml)
+  --app-name <name>     App name in the contract (default: the folder name)
+
+Verify options:
+  --app-dir <dir>       Next app/ directory or the folder that contains it (default: current folder)
+  --supabase-url <url>  Local Supabase API URL (default: $SUPABASE_URL or $NEXT_PUBLIC_SUPABASE_URL)
+  --anon-key <key>      Local anon key (default: $NEXT_PUBLIC_SUPABASE_ANON_KEY)
+  --service-key <key>   Local service-role key, used for seeding only (default: $SUPABASE_SERVICE_ROLE_KEY)
+  --db-url <url>        Local Postgres URL (default: $DATABASE_URL)
+  --app-url <url>       Local app URL (default: $APP_URL or http://127.0.0.1:3000)
+  --out <dir>           Where to write the report and receipt (default: .validationroom)
+  --repo <name>         Repo name for the receipt (default: from git remote)
+  --commit <sha>        Commit for the receipt (default: from git)
+  --sign                Sign the receipt with Sigstore keyless (needs an OIDC identity)
+  --target <local|ci>   Target recorded in the receipt (default: local, or ci in GitHub Actions)
+
+Check options:
+  --commit <sha>        Commit to compare against (default: git HEAD)
+  --now <iso>           Time to check expiry against (default: now)
+  --log-url <url>       Receipt log for id lookups (default: $VALIDATIONROOM_LOG_URL or ${DEFAULT_LOG_URL})
+
+Publish options:
+  --receipt <file>      Signed receipt bundle to publish (default: $VALIDATIONROOM_RECEIPT)
+  --log-url <url>       Receipt log (default: $VALIDATIONROOM_LOG_URL or ${DEFAULT_LOG_URL})
+
+  --help                Show this message
+
+The mcp command starts the stdio MCP server for Claude Code, Cursor and
+OpenCode. It uses the same environment settings as init and verify. See
+docs/mcp.md.
+
+Exit codes: verify 0 when no rule is proven_fail, 1 when a rule is proven_fail;
+check 0 when valid, 1 when stale, expired or invalid; 2 on a run error.
+`;
+
+const PLUGINS: ProbePlugin[] = [
+  supabaseIsolationPlugin,
+  supabaseAnonPlugin,
+  supabaseStoragePlugin,
+  nextRouteAuthPlugin,
+];
+
+class UsageError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "UsageError";
+  }
+}
+
+const RULE_TYPES = new Set([
+  "isolation",
+  "role_access",
+  "private",
+  "storage_private",
+  "route_auth",
+]);
+
+/** Fails early on the shapes the pipeline cannot use, with a plain message. */
+function readContract(source: string, path: string): Contract {
+  let value: unknown;
+  try {
+    value = yaml.load(source);
+  } catch (error) {
+    throw new UsageError(
+      `Could not read ${path} as YAML: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+
+  if (!isRecord(value)) {
+    throw new UsageError(`${path} is not a contract object.`);
+  }
+  if (value["version"] !== "0.1") {
+    throw new UsageError(`${path} must have version: "0.1".`);
+  }
+  const app = value["app"];
+  if (!isRecord(app) || typeof app["name"] !== "string" || app["name"].length === 0) {
+    throw new UsageError(`${path} must name the app under app.name.`);
+  }
+  const rules = value["rules"];
+  if (!Array.isArray(rules) || rules.length === 0) {
+    throw new UsageError(`${path} must list at least one rule under rules.`);
+  }
+
+  for (const rule of rules) {
+    if (!isRecord(rule) || typeof rule["id"] !== "string" || rule["id"].length === 0) {
+      throw new UsageError(`${path} has a rule without an id.`);
+    }
+    if (typeof rule["type"] !== "string" || !RULE_TYPES.has(rule["type"])) {
+      throw new UsageError(`${path} has rule "${rule["id"]}" with an unknown type.`);
+    }
+  }
+
+  return value as unknown as Contract;
+}
+
+function readFlag(argv: string[], name: string): string | undefined {
+  const index = argv.indexOf(`--${name}`);
+  if (index === -1) {
+    return undefined;
+  }
+  const value = argv[index + 1];
+  if (value === undefined || value.startsWith("--")) {
+    throw new UsageError(`--${name} needs a value.`);
+  }
+  return value;
+}
+
+function required(value: string | undefined, flag: string, envName: string): string {
+  if (value === undefined || value.length === 0) {
+    throw new UsageError(`Set ${envName} or pass ${flag}.`);
+  }
+  return value;
+}
+
+function readSetting(
+  argv: string[],
+  flag: string,
+  env: CliEnv,
+  names: string[],
+  fallback?: string,
+): string | undefined {
+  const flagValue = readFlag(argv, flag);
+  if (flagValue !== undefined) {
+    return flagValue;
+  }
+  for (const name of names) {
+    const value = env[name];
+    if (value !== undefined && value.length > 0) {
+      return value;
+    }
+  }
+  return fallback;
+}
+
+function summariseLine(summary: Record<string, number>): string {
+  return (
+    `${summary["proven_fail"] ?? 0} proven_fail, ${summary["not_reproduced"] ?? 0} not_reproduced, ` +
+    `${summary["advisory"] ?? 0} advisory, ${summary["not_tested"] ?? 0} not_tested, ` +
+    `${summary["not_applicable"] ?? 0} not_applicable`
+  );
+}
+
+function aiSetup(
+  env: CliEnv,
+  outDir: string,
+): {
+  config: ReturnType<typeof readAiConfig>;
+  models: ReturnType<typeof modelRoles>;
+  cache: PromptCache;
+  clients: ReturnType<typeof createAiClients>;
+} {
+  const config = readAiConfig(env);
+  const models = modelRoles(config);
+  const cache = PromptCache.load(join(outDir, "ai-cache.json"));
+  const clients = createAiClients(config).map((client) =>
+    withCostLog(withPromptCache(client, cache), join(outDir, "cost.json")),
+  );
+  return { config, models, cache, clients };
+}
+
+async function terminalAsk(question: RuleQuestion): Promise<string> {
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return await rl.question(
+      `${question.question}\n  ${question.options.join(" / ")} (default: ${question.default}): `,
+    );
+  } finally {
+    rl.close();
+  }
+}
+
+export async function runInitCommand(
+  argv: string[],
+  env: CliEnv,
+  write: (line: string) => void,
+  ask: (question: RuleQuestion) => Promise<string> = terminalAsk,
+): Promise<number> {
+  const cwd = process.cwd();
+  const appDir = resolve(readFlag(argv, "app-dir") ?? cwd);
+  const contractPath = resolve(readFlag(argv, "out") ?? "validationroom.yaml");
+
+  const supabaseUrl = required(
+    readSetting(argv, "supabase-url", env, ["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]),
+    "--supabase-url",
+    "SUPABASE_URL",
+  );
+  const anonKey = required(
+    readSetting(argv, "anon-key", env, ["NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_ANON_KEY"]),
+    "--anon-key",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+  );
+  const dbUrl = required(
+    readSetting(argv, "db-url", env, ["DATABASE_URL"]),
+    "--db-url",
+    "DATABASE_URL",
+  );
+
+  const costDir = join(cwd, ".validationroom");
+  const config = readAiConfig(env);
+  const models = modelRoles(config);
+  if (models.length === 0) {
+    throw new UsageError(
+      "Set AI_GATEWAY_API_KEY or keys for two of Anthropic, OpenAI and Google before running init.",
+    );
+  }
+  assertTwoVendors(models);
+  const clients = createAiClients(config).map((client) =>
+    withCostLog(client, join(costDir, "cost.json")),
+  );
+
+  const existingContract = existsSync(contractPath)
+    ? readContract(readFileSync(contractPath, "utf-8"), contractPath)
+    : undefined;
+  const appName = readFlag(argv, "app-name");
+
+  const result = await runInit({
+    appDir,
+    supabaseUrl,
+    anonKey,
+    dbUrl,
+    cwd,
+    clients,
+    ask,
+    contractPath,
+    existingContract,
+    ...(appName === undefined ? {} : { appName }),
+  });
+
+  writeFileSync(
+    contractPath,
+    yaml.dump(result.contract, { noRefs: true, lineWidth: 100 }),
+    "utf-8",
+  );
+  write(`ValidationRoom init: ${result.contract.app.name}`);
+  write(
+    result.cached
+      ? "Reused the cached proposals for this app model."
+      : `Proposed ${result.proposed} rules with ${clients.length} models.`,
+  );
+  write(`Asked ${result.questions.length} questions.`);
+  write(`Contract: ${contractPath} (${result.contract.rules.length} rules)`);
+  return 0;
+}
+
+export async function runVerify(
+  argv: string[],
+  env: CliEnv,
+  write: (line: string) => void,
+): Promise<number> {
+  const contractPath = resolve(readFlag(argv, "contract") ?? "validationroom.yaml");
+  const appDir = resolve(readFlag(argv, "app-dir") ?? process.cwd());
+  const outDir = resolve(readFlag(argv, "out") ?? ".validationroom");
+
+  const supabaseUrl = required(
+    readSetting(argv, "supabase-url", env, ["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]),
+    "--supabase-url",
+    "SUPABASE_URL",
+  );
+  const anonKey = required(
+    readSetting(argv, "anon-key", env, ["NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_ANON_KEY"]),
+    "--anon-key",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+  );
+  const serviceKey = required(
+    readSetting(argv, "service-key", env, ["SUPABASE_SERVICE_ROLE_KEY"]),
+    "--service-key",
+    "SUPABASE_SERVICE_ROLE_KEY",
+  );
+  const dbUrl = required(
+    readSetting(argv, "db-url", env, ["DATABASE_URL"]),
+    "--db-url",
+    "DATABASE_URL",
+  );
+  const appUrl =
+    readSetting(argv, "app-url", env, ["APP_URL", "VR_APP_URL"], "http://127.0.0.1:3000") ??
+    "http://127.0.0.1:3000";
+
+  const sign = argv.includes("--sign");
+  const targetFlag = readFlag(argv, "target");
+  const target = targetFlag ?? (env["GITHUB_ACTIONS"] === "true" ? "ci" : "local");
+  if (target !== "local" && target !== "ci") {
+    throw new UsageError('--target must be "local" or "ci".');
+  }
+
+  const contractSource = readFileSync(contractPath, "utf-8");
+  const contract = readContract(contractSource, contractPath);
+
+  const ai = aiSetup(env, outDir);
+  const independence = buildIndependence(detectBuilderVendor({ cwd: appDir, contract }), ai.models);
+
+  let model: Awaited<ReturnType<typeof discoverApp>> | undefined;
+  let hypotheses: Hypothesis[] = [];
+  let advisories: { rule: string; detail: string }[] = [];
+
+  if (ai.clients.length > 0) {
+    assertTwoVendors(ai.models);
+    model = await discoverApp({ supabaseUrl, anonKey, dbUrl, appDir });
+    const proposed = await proposeHypotheses({
+      contract,
+      appModel: model,
+      clients: ai.clients,
+      cache: ai.cache,
+    });
+    const validated = validateHypotheses({
+      proposals: proposed.hypotheses,
+      concerns: proposed.concerns,
+      contract,
+      model,
+      plugins: PLUGINS,
+    });
+    hypotheses = validated.hypotheses;
+    advisories = validated.advisories.map((advisory) => ({
+      rule: advisory.id,
+      detail: advisory.detail,
+    }));
+  } else {
+    write("No model keys found: skipping hypotheses and the explanation.");
+  }
+
+  const result = await verifyContract({
+    appDir,
+    ...(model === undefined ? {} : { model }),
+    contractPath,
+    contract,
+    contractSource,
+    supabaseUrl,
+    anonKey,
+    serviceKey,
+    dbUrl,
+    appUrl,
+    plugins: PLUGINS,
+    advisoryPlugins: [splinterPlugin],
+    repo: readFlag(argv, "repo") ?? gitRepo(appDir) ?? "local",
+    commit: readFlag(argv, "commit") ?? gitCommit(appDir) ?? "unknown",
+    target,
+    runner: target === "ci" ? "github-actions" : "local",
+    attestation: sign ? "sigstore" : "local-unsigned",
+    independence,
+    ...(hypotheses.length === 0 ? {} : { hypotheses }),
+    ...(advisories.length === 0 ? {} : { advisories }),
+  });
+
+  let explanation: Explanation | undefined;
+  const explainClient =
+    ai.clients.find((client) => client.spec.vendor === ai.config.explainVendor) ?? ai.clients[0];
+  if (explainClient !== undefined) {
+    explanation = await explainResults({
+      appName: contract.app.name,
+      results: result.probe.results,
+      client: explainClient,
+      cache: ai.cache,
+    });
+  }
+
+  const bundle = sign ? await signReceiptWithSigstore(result.receipt) : undefined;
+
+  mkdirSync(outDir, { recursive: true });
+  const reportPath = join(outDir, "report.md");
+  const receiptPath = join(outDir, "receipt.json");
+  const explanationText = explanation === undefined ? "" : renderExplanation(explanation);
+  const report =
+    explanationText.length === 0
+      ? result.report
+      : `${result.report.trimEnd()}\n\n${explanationText}`;
+  writeFileSync(reportPath, report, "utf-8");
+  writeFileSync(receiptPath, `${JSON.stringify(result.receipt, null, 2)}\n`, "utf-8");
+  if (bundle !== undefined) {
+    writeFileSync(
+      join(outDir, "receipt.dsse.json"),
+      `${JSON.stringify(bundle, null, 2)}\n`,
+      "utf-8",
+    );
+  }
+
+  write(`ValidationRoom verify: ${contract.app.name}`);
+  write(`Run ${result.runId} finished in ${result.receipt.run.duration_s}s.`);
+  write(summariseLine(result.receipt.summary));
+  write(`Report: ${reportPath}`);
+  write(
+    bundle === undefined
+      ? `Receipt: ${receiptPath} (unsigned)`
+      : `Receipt: ${receiptPath} (signed; bundle in receipt.dsse.json)`,
+  );
+
+  return (result.receipt.summary.proven_fail ?? 0) > 0 ? 1 : 0;
+}
+
+async function runCheck(
+  argv: string[],
+  env: CliEnv,
+  write: (line: string) => void,
+): Promise<number> {
+  const target = argv[1];
+  if (target === undefined || target.startsWith("--")) {
+    throw new UsageError("check needs a receipt file or receipt id.");
+  }
+
+  const nowFlag = readFlag(argv, "now");
+  const now = nowFlag === undefined ? undefined : new Date(nowFlag);
+  if (now !== undefined && Number.isNaN(now.getTime())) {
+    throw new UsageError(`--now is not a date: ${nowFlag}`);
+  }
+  const commit = readFlag(argv, "commit") ?? gitCommit(process.cwd()) ?? undefined;
+  const logUrl =
+    readSetting(argv, "log-url", env, ["VALIDATIONROOM_LOG_URL"], DEFAULT_LOG_URL) ??
+    DEFAULT_LOG_URL;
+
+  const file = await readReceiptTarget({ target, logUrl });
+  const result = await checkReceipt({
+    receipt: file.receipt,
+    ...(file.bundle === undefined ? {} : { bundle: file.bundle }),
+    ...(file.bundle === undefined ? {} : { verifier: createSigstoreVerifier() }),
+    ...(commit === undefined ? {} : { commit }),
+    ...(now === undefined ? {} : { now }),
+  });
+
+  for (const line of formatCheckOutcome({
+    receipt: file.receipt,
+    result,
+    ...(file.inclusion === undefined ? {} : { inclusion: file.inclusion }),
+  })) {
+    write(line);
+  }
+  return checkPassed(result, file.inclusion) ? 0 : 1;
+}
+
+async function runPublish(
+  argv: string[],
+  env: CliEnv,
+  write: (line: string) => void,
+): Promise<number> {
+  const receiptPath = required(
+    readSetting(argv, "receipt", env, ["VALIDATIONROOM_RECEIPT"]),
+    "--receipt",
+    "VALIDATIONROOM_RECEIPT",
+  );
+  const logUrl =
+    readSetting(argv, "log-url", env, ["VALIDATIONROOM_LOG_URL"], DEFAULT_LOG_URL) ??
+    DEFAULT_LOG_URL;
+  const published = await publishReceipt({ receiptPath: resolve(receiptPath), logUrl });
+  write(`Published receipt ${published.id}.`);
+  return 0;
+}
+
+/** Runs the CLI. Returns the process exit code. */
+export async function main(
+  argv: string[],
+  env: CliEnv,
+  write: (line: string) => void = (line) => process.stdout.write(`${line}\n`),
+  writeError: (line: string) => void = (line) => process.stderr.write(`${line}\n`),
+): Promise<number> {
+  if (argv.length === 0 || argv.includes("--help") || argv[0] === "help") {
+    write(USAGE.trimEnd());
+    return 0;
+  }
+
+  const command = argv[0];
+  try {
+    if (command === "init") {
+      return await runInitCommand(argv, env, write);
+    }
+    if (command === "verify") {
+      return await runVerify(argv, env, write);
+    }
+    if (command === "check") {
+      return await runCheck(argv, env, write);
+    }
+    if (command === "publish") {
+      return await runPublish(argv, env, write);
+    }
+    if (command === "mcp") {
+      const { runMcpCommand } = await import("./mcp-command.js");
+      return await runMcpCommand(env);
+    }
+    writeError(`validationroom: unknown command "${command ?? ""}".`);
+    writeError(USAGE.trimEnd());
+    return 2;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    writeError(`validationroom: ${message}`);
+    if (error instanceof UsageError) {
+      writeError(USAGE.trimEnd());
+    }
+    return 2;
+  }
+}

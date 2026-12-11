@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest";
+import { LoopbackRefusedError } from "./loopback.js";
+import { ScopeError, createProbeContext } from "./context.js";
+
+const ANON_KEY = "anon-key-for-tests";
+const TOKEN = "persona-token-for-tests";
+
+function recordingFetch() {
+  const calls: Array<{ url: string; init: RequestInit | undefined }> = [];
+  const response = new Response(JSON.stringify([{ ok: true }]), {
+    status: 200,
+    headers: { "content-type": "application/json" },
+  });
+
+  const impl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({ url: String(input), init });
+    return response.clone();
+  }) as typeof fetch;
+
+  return { calls, impl };
+}
+
+function contextWith(impl: typeof fetch) {
+  return createProbeContext({
+    supabaseUrl: "http://127.0.0.1:54321",
+    anonKey: ANON_KEY,
+    appUrl: "http://127.0.0.1:3000",
+    personas: [{ name: "vr_a", userId: "user-a", accessToken: TOKEN }],
+    fetchImpl: impl,
+  });
+}
+
+describe("createProbeContext", () => {
+  it("refuses a hosted Supabase URL", () => {
+    expect(() =>
+      createProbeContext({
+        supabaseUrl: "https://xyz.supabase.co",
+        anonKey: ANON_KEY,
+        appUrl: "http://127.0.0.1:3000",
+        personas: [],
+      }),
+    ).toThrow(LoopbackRefusedError);
+  });
+
+  it("refuses a deployed app URL", () => {
+    expect(() =>
+      createProbeContext({
+        supabaseUrl: "http://127.0.0.1:54321",
+        anonKey: ANON_KEY,
+        appUrl: "https://example.vercel.app",
+        personas: [],
+      }),
+    ).toThrow(LoopbackRefusedError);
+  });
+
+  it("refuses an authenticated persona without a session", () => {
+    expect(() =>
+      createProbeContext({
+        supabaseUrl: "http://127.0.0.1:54321",
+        anonKey: ANON_KEY,
+        appUrl: "http://127.0.0.1:3000",
+        personas: [{ name: "vr_a", userId: "user-a" }],
+      }),
+    ).toThrow(/session token/);
+  });
+
+  it("does not expose the keys or tokens as readable properties", () => {
+    const context = contextWith(recordingFetch().impl);
+    const serialised = JSON.stringify(context);
+
+    expect(serialised).not.toContain(ANON_KEY);
+    expect(serialised).not.toContain(TOKEN);
+    expect(Object.keys(context.personas["vr_a"] ?? {})).not.toContain("accessToken");
+  });
+});
+
+describe("persona clients", () => {
+  it("calls PostgREST with the persona session and the anon key", async () => {
+    const { calls, impl } = recordingFetch();
+    const context = contextWith(impl);
+
+    const result = await context.personas["vr_a"]?.rest("expenses", {
+      query: "select=*",
+      method: "GET",
+    });
+
+    expect(result?.status).toBe(200);
+    expect(calls).toHaveLength(1);
+
+    const call = calls[0];
+    expect(call?.url).toBe("http://127.0.0.1:54321/rest/v1/expenses?select=*");
+    expect(call?.init?.headers).toMatchObject({
+      apikey: ANON_KEY,
+      Authorization: `Bearer ${TOKEN}`,
+    });
+  });
+
+  it("sends an anon request without a bearer token", async () => {
+    const { calls, impl } = recordingFetch();
+    const context = contextWith(impl);
+
+    await context.anon.rest("profiles");
+
+    expect(calls[0]?.init?.headers).toEqual({ apikey: ANON_KEY });
+  });
+});
+
+describe("scoped HTTP client", () => {
+  it("calls the app's own origin", async () => {
+    const { calls, impl } = recordingFetch();
+    const context = contextWith(impl);
+
+    await context.http.request({ path: "/api/expenses", method: "GET" });
+
+    expect(calls[0]?.url).toBe("http://127.0.0.1:3000/api/expenses");
+  });
+
+  it("refuses an absolute URL to another host", async () => {
+    const context = contextWith(recordingFetch().impl);
+
+    await expect(
+      context.http.request({ path: "https://example.vercel.app/api/expenses" }),
+    ).rejects.toThrow(ScopeError);
+  });
+
+  it("refuses a protocol-relative URL", async () => {
+    const context = contextWith(recordingFetch().impl);
+
+    await expect(context.http.request({ path: "//example.vercel.app/x" })).rejects.toThrow(
+      ScopeError,
+    );
+  });
+});

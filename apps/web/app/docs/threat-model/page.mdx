@@ -1,0 +1,58 @@
+export const metadata = {
+  title: "Threat model",
+  description:
+    "What ValidationRoom touches, what can go wrong, and the local-only, synthetic-data posture it works under.",
+};
+
+# Threat model
+
+This covers what ValidationRoom runs, what it touches and what can go wrong. It is a working document, not a legal opinion. The repository version is `docs/threat-model.md`, and `SPEC.md` §12 has the one-page summary.
+
+v0.1 tests a Next.js and Supabase app running on your machine or in CI. It discovers the schema, seeds marked synthetic rows, probes data access as a few test personas, judges the results, writes a receipt and tears the rows down. It never tests a remote deployment.
+
+## What we protect
+
+- Your app's real data. ValidationRoom must not read it.
+- The local Supabase keys, especially the service-role key.
+- The model keys you bring.
+- The integrity of the receipt log and its published head.
+- The honesty of the output. A wrong pass is worse than a missing test.
+
+## Controls
+
+| Risk                                      | Control                                                                                                                                                                                                 |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A plugin escapes its scope or leaks a key | Manifest permissions are enforced per call. Persona sessions live in closures. Probe plugins never receive the service role. A judge's outcome is checked against the observations.                     |
+| A model overstates a result               | Models only propose rules, hypotheses and explanations. A human confirms rules. Hypotheses must map to a registered probe. Only deterministic judges set outcomes. Response bodies never go to a model. |
+| A forged receipt enters the log           | The log accepts Sigstore-signed bundles only, binds the identity to the subject repo, rate-limits, and chains entries by hash.                                                                          |
+| Someone edits the log                     | The table is append-only with a trigger that refuses update and delete. Each entry hash covers the row before it. The head is published daily.                                                          |
+| Log spam                                  | Signed receipts only, limits per repo and per address, and bounded work before the signature check.                                                                                                     |
+| Testing a system you do not own           | Every Supabase, app and database URL is checked for loopback. Anything else is refused.                                                                                                                 |
+
+## Local only
+
+`assertLoopbackUrl` accepts `127.0.0.1`, `::1` and `localhost` over http, https, postgres or postgresql. It refuses every other host, including look-alike subdomains, and never puts credentials in an error message. The runner refuses a non-loopback target rather than warning about it.
+
+## Synthetic data
+
+Seeding creates `vr_a`, `vr_b` and `vr_admin` through the local admin API and inserts rows marked `VR-<run>-…`. Probes act only on rows from that run. Teardown removes what the run recorded, in reverse order, even when the work throws. Discovery reads catalogs and configuration, never application rows.
+
+## The CMA section 3A posture
+
+Section 3A of the Computer Misuse Act 1990 covers making, supplying or obtaining articles for use in computer misuse offences. v0.1 is built to stay clearly outside that use:
+
+- It tests only a system on loopback, on the machine or CI runner you control.
+- It creates its own synthetic users and rows. It does not read or change real accounts or data.
+- It reproduces access-control failures with ordinary requests. It uses no exploit payloads, malware, privilege escalation, persistence, lateral movement or exfiltration.
+- It does not try to bypass network controls or attack the host.
+- Remote and third-party testing is out of scope until v0.2 and legal review.
+
+The loopback check is a technical limit, not permission to test a system you do not own.
+
+## Left over
+
+- Plugin code runs with your operating-system permissions. The sandbox is the manifest and context, not a process boundary.
+- The rate limiter is in memory, so each server instance counts separately.
+- The published head sits in the same database as the log. The chain catches an edited row; a rewritten head needs a copy kept elsewhere.
+- A local receipt is unsigned. It is useful to you and cannot be published.
+- Model-written explanations can still sound confident. The report shows them next to the judged results, and they never change one.

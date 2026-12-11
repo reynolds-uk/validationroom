@@ -1,0 +1,259 @@
+import { Client } from "pg";
+import type { RlsPolicy, StorageBucket, TableModel } from "../types/app-model.js";
+
+export interface DatabaseModel {
+  tables: TableModel[];
+  storage_buckets: StorageBucket[];
+}
+
+interface TableRow {
+  schema: string;
+  name: string;
+  rls_enabled: boolean;
+}
+
+interface ColumnRow {
+  schema: string;
+  table_name: string;
+  name: string;
+  data_type: string;
+  nullable: boolean;
+  default_expr: string | null;
+  position: number;
+}
+
+interface PrimaryKeyRow {
+  schema: string;
+  table_name: string;
+  column_name: string;
+}
+
+interface ForeignKeyRow {
+  schema: string;
+  table_name: string;
+  column_name: string;
+  foreign_schema: string;
+  foreign_table: string;
+  foreign_column: string;
+}
+
+interface PolicyRow {
+  schema: string;
+  table_name: string;
+  name: string;
+  command: string;
+  roles: string | null;
+  using_expr: string | null;
+  with_check: string | null;
+}
+
+interface BucketRow {
+  id: string;
+  name: string;
+  public: boolean;
+}
+
+const TABLES_SQL = `
+  select n.nspname as schema, c.relname as name, c.relrowsecurity as rls_enabled
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  where c.relkind = 'r' and n.nspname = 'public'
+  order by c.relname
+`;
+
+const COLUMNS_SQL = `
+  select n.nspname as schema, c.relname as table_name, a.attname as name,
+         format_type(a.atttypid, a.atttypmod) as data_type,
+         not a.attnotnull as nullable,
+         pg_get_expr(d.adbin, d.adrelid) as default_expr,
+         a.attnum as position
+  from pg_attribute a
+  join pg_class c on c.oid = a.attrelid
+  join pg_namespace n on n.oid = c.relnamespace
+  left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
+  where n.nspname = 'public' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped
+  order by c.relname, a.attnum
+`;
+
+const PRIMARY_KEYS_SQL = `
+  select n.nspname as schema, c.relname as table_name, a.attname as column_name
+  from pg_constraint p
+  join pg_class c on c.oid = p.conrelid
+  join pg_namespace n on n.oid = c.relnamespace
+  join unnest(p.conkey) as key(attnum) on true
+  join pg_attribute a on a.attrelid = c.oid and a.attnum = key.attnum
+  where p.contype = 'p' and n.nspname = 'public'
+  order by c.relname, a.attnum
+`;
+
+const FOREIGN_KEYS_SQL = `
+  select n.nspname as schema, c.relname as table_name, a.attname as column_name,
+         fn.nspname as foreign_schema, fc.relname as foreign_table, fa.attname as foreign_column
+  from pg_constraint p
+  join pg_class c on c.oid = p.conrelid
+  join pg_namespace n on n.oid = c.relnamespace
+  join pg_attribute a on a.attrelid = c.oid and a.attnum = p.conkey[1]
+  join pg_class fc on fc.oid = p.confrelid
+  join pg_namespace fn on fn.oid = fc.relnamespace
+  join pg_attribute fa on fa.attrelid = fc.oid and fa.attnum = p.confkey[1]
+  where p.contype = 'f' and n.nspname = 'public'
+  order by c.relname, a.attnum
+`;
+
+const POLICIES_SQL = `
+  select schemaname as schema, tablename as table_name, policyname as name, cmd as command,
+         roles::text as roles, qual as using_expr, with_check
+  from pg_policies
+  where schemaname = 'public'
+  order by tablename, policyname
+`;
+
+const BUCKETS_SQL = `
+  select id, name, public from storage.buckets order by id
+`;
+
+const STORAGE_POLICIES_SQL = `
+  select schemaname as schema, tablename as table_name, policyname as name, cmd as command,
+         roles::text as roles, qual as using_expr, with_check
+  from pg_policies
+  where schemaname = 'storage' and tablename = 'objects'
+  order by policyname
+`;
+
+const POLICY_COMMANDS = new Set<RlsPolicy["command"]>([
+  "SELECT",
+  "INSERT",
+  "UPDATE",
+  "DELETE",
+  "ALL",
+]);
+
+function qualified(schema: string, table: string): string {
+  return `${schema}.${table}`;
+}
+
+function parseRoles(raw: string | null): string[] | undefined {
+  if (raw === null) {
+    return undefined;
+  }
+
+  const inner = raw.trim().replace(/^\{/, "").replace(/\}$/, "");
+  if (inner.length === 0) {
+    return [];
+  }
+
+  return inner
+    .split(",")
+    .map((role) => role.trim().replace(/^"(.*)"$/, "$1"))
+    .filter((role) => role.length > 0);
+}
+
+function toPolicy(row: PolicyRow): RlsPolicy {
+  const command = row.command.toUpperCase() as RlsPolicy["command"];
+  if (!POLICY_COMMANDS.has(command)) {
+    throw new Error(`Unknown policy command "${row.command}" on ${row.schema}.${row.table_name}.`);
+  }
+
+  return {
+    name: row.name,
+    command,
+    roles: parseRoles(row.roles),
+    using: row.using_expr ?? undefined,
+    with_check: row.with_check ?? undefined,
+  };
+}
+
+/**
+ * Reads the shape of the local database: tables, columns, keys, RLS and
+ * policies, plus the storage buckets and their object policies. It never reads
+ * application rows; every query targets catalog or configuration tables.
+ */
+export async function introspectDatabase(dbUrl: string): Promise<DatabaseModel> {
+  const client = new Client({
+    connectionString: dbUrl,
+    application_name: "validationroom-discover",
+  });
+  await client.connect();
+
+  try {
+    const tables = await client.query<TableRow>(TABLES_SQL);
+    const columns = await client.query<ColumnRow>(COLUMNS_SQL);
+    const primaryKeys = await client.query<PrimaryKeyRow>(PRIMARY_KEYS_SQL);
+    const foreignKeys = await client.query<ForeignKeyRow>(FOREIGN_KEYS_SQL);
+    const policies = await client.query<PolicyRow>(POLICIES_SQL);
+    const buckets = await client.query<BucketRow>(BUCKETS_SQL);
+    const storagePolicies = await client.query<PolicyRow>(STORAGE_POLICIES_SQL);
+
+    const columnsByTable = new Map<string, ColumnRow[]>();
+    for (const column of columns.rows) {
+      const key = qualified(column.schema, column.table_name);
+      const existing = columnsByTable.get(key) ?? [];
+      existing.push(column);
+      columnsByTable.set(key, existing);
+    }
+
+    const primaryKeysByTable = new Map<string, Set<string>>();
+    for (const key of primaryKeys.rows) {
+      const table = qualified(key.schema, key.table_name);
+      const existing = primaryKeysByTable.get(table) ?? new Set<string>();
+      existing.add(key.column_name);
+      primaryKeysByTable.set(table, existing);
+    }
+
+    const foreignKeysByColumn = new Map<string, ForeignKeyRow>();
+    for (const key of foreignKeys.rows) {
+      const column = `${qualified(key.schema, key.table_name)}.${key.column_name}`;
+      foreignKeysByColumn.set(column, key);
+    }
+
+    const policiesByTable = new Map<string, RlsPolicy[]>();
+    for (const policy of policies.rows) {
+      const table = qualified(policy.schema, policy.table_name);
+      const existing = policiesByTable.get(table) ?? [];
+      existing.push(toPolicy(policy));
+      policiesByTable.set(table, existing);
+    }
+
+    const tableModels: TableModel[] = tables.rows.map((table) => {
+      const tableName = qualified(table.schema, table.name);
+      const keySet = primaryKeysByTable.get(tableName) ?? new Set<string>();
+
+      return {
+        schema: table.schema,
+        name: table.name,
+        rls_enabled: table.rls_enabled,
+        columns: (columnsByTable.get(tableName) ?? []).map((column) => {
+          const foreignKey = foreignKeysByColumn.get(`${tableName}.${column.name}`);
+          return {
+            name: column.name,
+            data_type: column.data_type,
+            nullable: column.nullable,
+            ...(column.default_expr === null ? {} : { default: column.default_expr }),
+            is_primary_key: keySet.has(column.name),
+            ...(foreignKey === undefined
+              ? {}
+              : {
+                  foreign_key: {
+                    table: qualified(foreignKey.foreign_schema, foreignKey.foreign_table),
+                    column: foreignKey.foreign_column,
+                  },
+                }),
+          };
+        }),
+        policies: policiesByTable.get(tableName) ?? [],
+      };
+    });
+
+    const objectPolicies = storagePolicies.rows.map(toPolicy);
+    const bucketModels: StorageBucket[] = buckets.rows.map((bucket) => ({
+      id: bucket.id,
+      name: bucket.name,
+      public: bucket.public,
+      policies: objectPolicies,
+    }));
+
+    return { tables: tableModels, storage_buckets: bucketModels };
+  } finally {
+    await client.end();
+  }
+}

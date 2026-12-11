@@ -1,0 +1,516 @@
+import type { AppModel, Operation, Rule } from "@validationroom/core";
+import type { PromptCache } from "./cache.js";
+import { withPromptCache } from "./cache.js";
+import type { ModelClient, Vendor } from "./model.js";
+import { isRecord, parseJsonObject, stableJson } from "./util.js";
+
+const RULE_TYPES = new Set([
+  "isolation",
+  "role_access",
+  "private",
+  "storage_private",
+  "route_auth",
+]);
+const OPERATIONS = new Set(["select", "insert", "update", "delete"]);
+
+const SYSTEM = `You propose data-access rules for a ValidationRoom contract.
+You only see a discovered app model: tables, columns, RLS policies, storage buckets and API routes. You never see rows or secrets.
+Return rules of these types only:
+- isolation: table, owner column, operations. A user may only touch their own rows.
+- role_access: table, role, operations. A role may touch rows beyond its own.
+- private: tables that anonymous visitors must not read.
+- storage_private: bucket (and owner_path when the path is per user).
+- route_auth: routes as "METHOD /path" that require a session.
+Base every rule on the app model. Do not invent tables, buckets or routes. Keep each rule small and give it a short kebab-case id and a plain-English "plain" sentence.`;
+
+const RULES_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["rules"],
+  properties: {
+    rules: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: true,
+        required: ["type"],
+      },
+    },
+  },
+};
+
+export interface RuleProposal {
+  vendor: Vendor;
+  rule: Rule;
+}
+
+export interface RuleQuestion {
+  id: string;
+  ruleKey: string;
+  question: string;
+  kind: "keep" | "field";
+  field?: string;
+  /** Labels shown to the person. */
+  options: string[];
+  /** The canonical JSON of each option, in the same order as `options`. */
+  values?: string[];
+  default: string;
+  /** The rule the answer applies to, without a final id. */
+  base: Rule;
+}
+
+export interface MergeResult {
+  rules: Rule[];
+  questions: RuleQuestion[];
+  dropped: { vendor: string; reason: string }[];
+}
+
+function operation(value: unknown): Operation | undefined {
+  return typeof value === "string" && OPERATIONS.has(value) ? (value as Operation) : undefined;
+}
+
+function stringList(value: unknown): string[] | undefined {
+  if (!Array.isArray(value) || value.length === 0) {
+    return undefined;
+  }
+  const items = value.filter((item): item is string => typeof item === "string" && item.length > 0);
+  return items.length === value.length ? items : undefined;
+}
+
+function qualifyTable(name: string, model: AppModel): string {
+  if (name.includes(".")) {
+    return name;
+  }
+  const match = model.tables.find(
+    (table) => table.name === name || `${table.schema}.${table.name}` === name,
+  );
+  return match === undefined ? name : `${match.schema}.${match.name}`;
+}
+
+function qualifyBucket(name: string, model: AppModel): string {
+  const match = model.storage_buckets.find((bucket) => bucket.id === name || bucket.name === name);
+  return match === undefined ? name : match.id;
+}
+
+/** Reads one candidate, returning either a rule or the reason it was dropped. */
+export function readCandidate(
+  value: unknown,
+  model: AppModel,
+): { rule: Rule } | { reason: string } {
+  if (!isRecord(value)) {
+    return { reason: "not an object" };
+  }
+  const type = value["type"];
+  if (typeof type !== "string" || !RULE_TYPES.has(type)) {
+    return { reason: `unknown rule type "${String(type)}"` };
+  }
+
+  const id = typeof value["id"] === "string" ? value["id"].trim() : "";
+  const plain =
+    typeof value["plain"] === "string" && value["plain"].trim().length > 0
+      ? value["plain"].trim()
+      : undefined;
+  const common = { id, ...(plain === undefined ? {} : { plain }) };
+
+  switch (type) {
+    case "isolation": {
+      const table = value["table"];
+      const owner = value["owner"];
+      const operations = Array.isArray(value["operations"])
+        ? value["operations"].map(operation).filter((op): op is Operation => op !== undefined)
+        : [];
+      if (typeof table !== "string" || table.length === 0) {
+        return { reason: "isolation rule without a table" };
+      }
+      if (typeof owner !== "string" || owner.length === 0) {
+        return { reason: `isolation rule for ${table} without an owner column` };
+      }
+      if (operations.length === 0) {
+        return { reason: `isolation rule for ${table} without operations` };
+      }
+      return {
+        rule: {
+          ...common,
+          type: "isolation",
+          table: qualifyTable(table, model),
+          owner,
+          operations: operations as [Operation, ...Operation[]],
+        },
+      };
+    }
+    case "role_access": {
+      const table = value["table"];
+      const role = value["role"];
+      const operations = Array.isArray(value["operations"])
+        ? value["operations"].map(operation).filter((op): op is Operation => op !== undefined)
+        : [];
+      if (typeof table !== "string" || table.length === 0) {
+        return { reason: "role_access rule without a table" };
+      }
+      if (typeof role !== "string" || role.length === 0) {
+        return { reason: `role_access rule for ${table} without a role` };
+      }
+      if (operations.length === 0) {
+        return { reason: `role_access rule for ${table} without operations` };
+      }
+      return {
+        rule: {
+          ...common,
+          type: "role_access",
+          table: qualifyTable(table, model),
+          role,
+          operations: operations as [Operation, ...Operation[]],
+        },
+      };
+    }
+    case "private": {
+      const tables = stringList(value["tables"]);
+      if (tables === undefined) {
+        return { reason: "private rule without tables" };
+      }
+      return {
+        rule: {
+          ...common,
+          type: "private",
+          tables: tables.map((table) => qualifyTable(table, model)) as [string, ...string[]],
+        },
+      };
+    }
+    case "storage_private": {
+      const bucket = value["bucket"];
+      if (typeof bucket !== "string" || bucket.length === 0) {
+        return { reason: "storage_private rule without a bucket" };
+      }
+      const ownerPath = value["owner_path"];
+      return {
+        rule: {
+          ...common,
+          type: "storage_private",
+          bucket: qualifyBucket(bucket, model),
+          ...(typeof ownerPath === "string" && ownerPath.length > 0
+            ? { owner_path: ownerPath }
+            : {}),
+        },
+      };
+    }
+    case "route_auth": {
+      const routes = stringList(value["routes"]);
+      if (routes === undefined) {
+        return { reason: "route_auth rule without routes" };
+      }
+      return { rule: { ...common, type: "route_auth", routes: routes as [string, ...string[]] } };
+    }
+  }
+
+  return { reason: `unsupported rule type "${type}"` };
+}
+
+/** One model call per vendor. Each model sees the app model and nothing else. */
+export async function proposeRules(options: {
+  appModel: AppModel;
+  clients: ModelClient[];
+  cache: PromptCache;
+}): Promise<RuleProposal[]> {
+  const prompt = JSON.stringify(options.appModel, null, 2);
+  const results = await Promise.allSettled(
+    options.clients.map(async (rawClient) => {
+      const client = withPromptCache(rawClient, options.cache);
+      const response = await client.generate({
+        role: "rules",
+        system: SYSTEM,
+        prompt,
+        schema: RULES_SCHEMA,
+      });
+      const body = parseJsonObject(response.text);
+      const rules = body?.["rules"];
+      if (!Array.isArray(rules)) {
+        throw new Error("The model did not return a rules array.");
+      }
+      return rules
+        .map((candidate) => readCandidate(candidate, options.appModel))
+        .filter((read): read is { rule: Rule } => "rule" in read)
+        .map((read) => ({ vendor: rawClient.spec.vendor, rule: read.rule }));
+    }),
+  );
+
+  const proposals: RuleProposal[] = [];
+  for (const result of results) {
+    if (result.status === "fulfilled") {
+      proposals.push(...result.value);
+    }
+  }
+  return proposals;
+}
+
+/** Splits a rule into the smallest unit that can be agreed on separately. */
+function normalise(rule: Rule, model: AppModel): Rule[] {
+  const sorted = (items: string[]): string[] => [...items].sort();
+  switch (rule.type) {
+    case "private":
+      return rule.tables.map((table) => ({
+        ...rule,
+        tables: [qualifyTable(table, model)] as [string, ...string[]],
+      }));
+    case "route_auth":
+      return rule.routes.map((route) => ({ ...rule, routes: [route] as [string, ...string[]] }));
+    case "isolation":
+    case "role_access":
+      return [
+        {
+          ...rule,
+          table: qualifyTable(rule.table, model),
+          operations: sorted(rule.operations) as [Operation, ...Operation[]],
+        },
+      ];
+    case "storage_private":
+      return [{ ...rule, bucket: qualifyBucket(rule.bucket, model) }];
+    default:
+      return [rule];
+  }
+}
+
+export function ruleKey(rule: Rule): string {
+  switch (rule.type) {
+    case "isolation":
+    case "role_access":
+      return `${rule.type}:${rule.table}`;
+    case "private":
+      return `private:${rule.tables[0]}`;
+    case "storage_private":
+      return `storage:${rule.bucket}`;
+    case "route_auth":
+      return `route:${rule.routes[0]}`;
+  }
+}
+
+function shape(rule: Rule): Record<string, unknown> {
+  const copy: Record<string, unknown> = { ...rule };
+  delete copy["id"];
+  delete copy["plain"];
+  return copy;
+}
+
+function describe(rule: Rule): string {
+  if (rule.plain !== undefined) {
+    return rule.plain;
+  }
+  switch (rule.type) {
+    case "isolation":
+      return `only the owner can use ${rule.table}`;
+    case "role_access":
+      return `${rule.role} can use ${rule.table}`;
+    case "private":
+      return `${rule.tables[0]} is not public`;
+    case "storage_private":
+      return `the ${rule.bucket} bucket is private`;
+    case "route_auth":
+      return `${rule.routes[0]} requires a session`;
+  }
+}
+
+function label(value: unknown): string {
+  return typeof value === "string" ? value : stableJson(value);
+}
+
+function slug(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+/**
+ * Merges proposals: a rule every vendor agrees on is kept, and any difference
+ * becomes a plain-English question. A rule only one vendor suggested is a
+ * question too, defaulting to no.
+ */
+export function mergeRules(
+  proposals: RuleProposal[],
+  vendors: Vendor[],
+  model: AppModel,
+): MergeResult {
+  const dropped: MergeResult["dropped"] = [];
+  const groups = new Map<string, Map<Vendor, Rule>>();
+
+  for (const proposal of proposals) {
+    for (const rule of normalise(proposal.rule, model)) {
+      const key = ruleKey(rule);
+      const byVendor = groups.get(key) ?? new Map<Vendor, Rule>();
+      if (byVendor.has(proposal.vendor)) {
+        dropped.push({ vendor: proposal.vendor, reason: `a second rule for ${key} was ignored` });
+      } else {
+        byVendor.set(proposal.vendor, rule);
+      }
+      groups.set(key, byVendor);
+    }
+  }
+
+  const rules: Rule[] = [];
+  const questions: RuleQuestion[] = [];
+  const totalVendors = new Set(vendors).size;
+
+  for (const [key, byVendor] of [...groups.entries()].sort(([left], [right]) =>
+    left.localeCompare(right),
+  )) {
+    const ordered = vendors
+      .map((vendor) => byVendor.get(vendor))
+      .filter((rule): rule is Rule => rule !== undefined);
+    const first = ordered[0];
+    if (first === undefined) {
+      continue;
+    }
+
+    const shapes = new Map<string, Rule>();
+    for (const rule of ordered) {
+      const json = stableJson(shape(rule));
+      if (!shapes.has(json)) {
+        shapes.set(json, rule);
+      }
+    }
+
+    if (shapes.size === 1) {
+      if (byVendor.size === totalVendors) {
+        rules.push(first);
+      } else {
+        const [only] = byVendor.keys();
+        questions.push({
+          id: `q_${slug(key)}_keep`,
+          ruleKey: key,
+          question: `Only ${only ?? "one vendor"} suggested: ${describe(first)}. Keep this rule?`,
+          kind: "keep",
+          options: ["yes", "no"],
+          default: "no",
+          base: first,
+        });
+      }
+      continue;
+    }
+
+    const fields = new Set<string>();
+    for (const rule of ordered) {
+      for (const field of Object.keys(shape(rule))) {
+        if (field !== "type") {
+          fields.add(field);
+        }
+      }
+    }
+
+    for (const field of [...fields].sort()) {
+      const byValue = new Map<string, unknown>();
+      for (const rule of ordered) {
+        const ruleShape = shape(rule);
+        const has = field in ruleShape;
+        const key = has ? stableJson(ruleShape[field]) : "__missing__";
+        byValue.set(key, has ? ruleShape[field] : undefined);
+      }
+      if (byValue.size < 2) {
+        continue;
+      }
+      const options = [...byValue.entries()].map(([key, value]) =>
+        key === "__missing__" ? "(none)" : label(value),
+      );
+      const defaultShape = shape(first);
+      const defaultValue = field in defaultShape ? label(defaultShape[field]) : "(none)";
+      questions.push({
+        id: `q_${slug(key)}_${slug(field)}`,
+        ruleKey: key,
+        question: `${describe(first)}: vendors disagree on "${field}". Which value should the rule use?`,
+        kind: "field",
+        field,
+        options,
+        values: [...byValue.keys()],
+        default: options.includes(defaultValue) ? defaultValue : (options[0] ?? ""),
+        base: first,
+      });
+    }
+  }
+
+  return { rules, questions, dropped };
+}
+
+/** Applies answers (or each question's default) and assigns unique ids. */
+export function applyAnswers(merge: MergeResult, answers: Record<string, string>): Rule[] {
+  const chosen = new Map<string, Rule>();
+  for (const rule of merge.rules) {
+    chosen.set(ruleKey(rule), rule);
+  }
+
+  const byKey = new Map<string, RuleQuestion[]>();
+  for (const question of merge.questions) {
+    byKey.set(question.ruleKey, [...(byKey.get(question.ruleKey) ?? []), question]);
+  }
+
+  for (const [key, questions] of byKey) {
+    const keep = questions.find((question) => question.kind === "keep");
+    if (keep !== undefined) {
+      const answer = (answers[keep.id] ?? keep.default).toLowerCase();
+      if (answer === "yes" || answer === "y") {
+        chosen.set(key, keep.base);
+      }
+      continue;
+    }
+
+    let rule: Rule = { ...(questions[0]?.base as Rule) };
+    for (const question of questions) {
+      const answer = answers[question.id] ?? question.default;
+      const index = question.options.indexOf(answer);
+      if (question.field === undefined || index === -1) {
+        continue;
+      }
+      const raw = question.values?.[index];
+      if (raw === undefined) {
+        continue;
+      }
+      if (raw === "__missing__") {
+        const copy: Record<string, unknown> = { ...rule };
+        delete copy[question.field];
+        rule = copy as unknown as Rule;
+        continue;
+      }
+      const value = JSON.parse(raw) as unknown;
+      rule = { ...rule, [question.field]: value } as Rule;
+    }
+    chosen.set(key, rule);
+  }
+
+  const used = new Set<string>();
+  const output: Rule[] = [];
+  for (const [key, rule] of [...chosen.entries()].sort(([left], [right]) =>
+    left.localeCompare(right),
+  )) {
+    const baseId = rule.id.trim().length > 0 ? slug(rule.id) : slug(key);
+    let id = baseId.length > 0 ? baseId : "rule";
+    let suffix = 2;
+    while (used.has(id)) {
+      id = `${baseId}-${suffix}`;
+      suffix += 1;
+    }
+    used.add(id);
+    output.push({ ...rule, id });
+  }
+  return output;
+}
+
+/** Drops proposals for targets an existing contract already covers. */
+export function filterCovered(merge: MergeResult, covered: Rule[]): MergeResult {
+  const keys = new Set<string>();
+  for (const rule of covered) {
+    if (rule.type === "private") {
+      for (const table of rule.tables) {
+        keys.add(`private:${table}`);
+      }
+    } else if (rule.type === "route_auth") {
+      for (const route of rule.routes) {
+        keys.add(`route:${route}`);
+      }
+    } else {
+      keys.add(ruleKey(rule));
+    }
+  }
+
+  return {
+    rules: merge.rules.filter((rule) => !keys.has(ruleKey(rule))),
+    questions: merge.questions.filter((question) => !keys.has(question.ruleKey)),
+    dropped: merge.dropped,
+  };
+}

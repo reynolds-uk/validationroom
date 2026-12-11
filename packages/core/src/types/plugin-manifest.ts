@@ -1,0 +1,27 @@
+/* eslint-disable */
+// Generated from spec/plugin-manifest.schema.json — do not edit by hand.
+
+/**
+ * Validates a ValidationRoom plugin manifest.
+ */
+export interface PluginManifest {
+  /**
+   * Plugin id in 'namespace/name' format, e.g. 'vr/supabase-isolation'.
+   */
+  id: string;
+  version: string;
+  /**
+   * @minItems 1
+   */
+  handles: [
+    "isolation" | "role_access" | "private" | "storage_private" | "route_auth",
+    ...("isolation" | "role_access" | "private" | "storage_private" | "route_auth")[]
+  ];
+  permissions: {
+    targets: ("supabase-rest" | "supabase-storage" | "app-http")[];
+    needsServiceRole: boolean;
+  };
+  description?: string;
+  npm?: string;
+  digest?: string;
+}

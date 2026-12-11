@@ -4,7 +4,7 @@ ValidationRoom checks that an app's data access rules actually work. It reads yo
 
 It's aimed at apps built with AI coding tools, where the same model often writes the code and then reviews it. ValidationRoom asks models from more than one vendor what to test, but a rule only fails if a test reproduces the failure.
 
-Status: early development. There's nothing to install yet. The design is in [SPEC.md](SPEC.md).
+Status: in development towards v0.1. The pieces are built and tested in this repository: the CLI, the MCP server, the GitHub Action, the five first-party plugins and the website. Nothing is published yet, so there is still nothing to install from npm and no hosted log. The design is in [SPEC.md](SPEC.md), and [docs/overnight/PROGRESS.md](docs/overnight/PROGRESS.md) records what is done and what is still open.
 
 ## What v0.1 covers
 

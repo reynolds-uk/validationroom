@@ -1,0 +1,176 @@
+export const metadata = {
+  title: "Docs",
+  description:
+    "Run ValidationRoom against a Next.js and Supabase app on your machine, read the outcomes and write a probe plugin.",
+};
+
+# Quickstart
+
+ValidationRoom runs against an app on your machine. It creates test users, probes the app's data
+access rules, and writes a report and a receipt.
+
+This site is built alongside v0.1. The CLI in this repository has `init`, `verify`, `check`,
+`publish` and `mcp`. No package is on npm yet, so run it from a built workspace. `init` needs keys
+for two model vendors, and signing a receipt needs a GitHub Actions OIDC identity. The hosted log
+is not deployed, so `publish` and `check <id>` need a log you run yourself.
+
+## What you need
+
+- Node 20 or later and pnpm.
+- Docker, for local Supabase.
+- The Supabase CLI.
+- A Next.js App Router app that uses Supabase Auth, Postgres and Storage.
+
+The target must run on loopback: `127.0.0.1`, `::1` or `localhost`. The runner refuses any other
+Supabase or app URL.
+
+## 1. Start Supabase locally
+
+```bash
+supabase start
+```
+
+Note the API URL, the anon key, the service-role key and the database URL that `supabase start`
+prints. The service-role key is used for seeding and teardown only. It is never passed to a plugin
+or a model.
+
+## 2. Write the contract
+
+The contract lists the access rules you want checked. Commit it to the repo. You can write it by
+hand, or draft it with `validationroom init`, which reads the app, proposes rules with two or more
+model vendors and asks plain-English questions before it writes the file.
+
+```yaml
+version: 0.1
+app: { name: expenses-portal }
+personas:
+  member: { role: authenticated }
+  admin: { role: authenticated, claims: { app_role: admin } }
+rules:
+  - id: expenses-owner-only
+    type: isolation
+    table: public.expenses
+    owner: user_id
+    operations: [select, update, delete]
+    plain: "Staff can only see and change their own expenses."
+  - id: no-public-data
+    type: private
+    tables: [public.expenses, public.profiles]
+  - id: receipts-bucket
+    type: storage_private
+    bucket: receipts
+    owner_path: "{uid}/*"
+  - id: api-requires-login
+    type: route_auth
+    routes: ["POST /api/expenses", "GET /api/expenses/*"]
+```
+
+These are the five rule types:
+
+| Type              | What it checks                                               |
+| ----------------- | ------------------------------------------------------------ |
+| `isolation`       | Each user only sees and changes their own rows.              |
+| `role_access`     | A named role can reach the rows the rule names.              |
+| `private`         | Anonymous visitors cannot read the listed tables.            |
+| `storage_private` | Storage objects are private to the person who owns the path. |
+| `route_auth`      | The listed API routes reject a caller with no session.       |
+
+## 3. Run a verify
+
+```bash
+export SUPABASE_URL=http://127.0.0.1:54321
+export NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon key>
+export SUPABASE_SERVICE_ROLE_KEY=<service-role key>
+export DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+export APP_URL=http://127.0.0.1:3000
+
+node packages/cli/dist/cli.js verify --contract validationroom.yaml
+```
+
+The command writes two files:
+
+- `.validationroom/report.md`
+- `.validationroom/receipt.json`, unsigned on a local run
+
+Exit codes: `0` when no rule is `proven_fail`, `1` when a rule is, and `2` when the run itself
+fails.
+
+## 4. Check a receipt
+
+```bash
+node packages/cli/dist/cli.js check .validationroom/receipt.json
+node packages/cli/dist/cli.js check <receipt id> --log-url http://127.0.0.1:3000
+```
+
+A file check verifies the signature when there is one, the 30-day expiry and the commit the
+receipt is for. An id check reads the receipt from the log and also reports the log's hash-chain
+inclusion. The command exits `1` when the receipt is stale, expired or invalid.
+
+## What happens during a run
+
+1. **Discover.** Read tables, columns, RLS policies, storage buckets and API routes from the local
+   app. No data rows are read.
+2. **Seed.** Create the test personas and marked rows (`VR-<run>-…`) through the local admin API.
+3. **Probe.** Run each rule against each persona with the matching plugin. Bodies stay local and
+   are redacted in evidence.
+4. **Judge.** Turn the observations into one outcome per rule. Only the judge sets an outcome.
+5. **Teardown.** Remove the personas, rows and objects the run created.
+
+## Outcomes
+
+Every rule ends in one of five states:
+
+- `proven_fail`: a probe reproduced the failure.
+- `not_reproduced`: the probes ran and did not reproduce it.
+- `advisory`: advice from an advisory plugin. It is never a verdict.
+- `not_tested`: the probe could not run. The reason is recorded.
+- `not_applicable`: the rule does not apply to this app.
+
+There is no overall pass or fail, and no wording that calls an app secure.
+
+## Write a plugin
+
+A plugin plans probes, runs them with scoped persona clients, and judges what it observed. It never
+receives a raw key, and it cannot reach a host outside the targets its manifest declares.
+
+```ts
+import type { ProbePlugin } from "@validationroom/core";
+
+export const plugin: ProbePlugin = {
+  id: "acme/expenses-isolation",
+  version: "0.1.0",
+  handles: ["isolation"],
+  permissions: { targets: ["supabase-rest"], needsServiceRole: false },
+
+  plan(rule) {
+    // one ProbeCase per persona and operation
+  },
+
+  async run(probe, ctx) {
+    // ctx.personas[probe.persona] has a scoped session, never a raw key
+  },
+
+  judge(rule, observations) {
+    // pure and deterministic: the only place an outcome is set
+  },
+};
+```
+
+The judge is a pure function. No model output reaches it, so a model can propose what to probe but
+cannot change an outcome.
+
+## Run the fixtures
+
+The repository ships eight fixture apps: four with a seeded flaw and four fixed twins.
+
+```bash
+pnpm fixtures
+```
+
+The gate passes when every seeded flaw is `proven_fail` and no fixed twin is.
+
+## More
+
+- [Plugin guide](/docs/plugin-sdk): the full plugin interface, permissions and how to publish one.
+- [Threat model](/docs/threat-model): what the tool touches, the local-only guard and the CMA section 3A posture.
+- [The spec](/spec): the build specification.
