@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -47,6 +47,12 @@ describe.skipIf(!enabled)("real models on the isolation-broken fixture", () => {
     const outDir = join(work, "out");
     const asked: string[] = [];
     let server: Awaited<ReturnType<typeof startFixtureServer>> | undefined;
+
+    // Always ask the models afresh: a cached proposal from an earlier run
+    // would hide what the models say today.
+    for (const file of ["rules-cache.json", "ai-cache.json"]) {
+      rmSync(join(process.cwd(), ".validationroom", file), { force: true });
+    }
 
     try {
       await resetDatabase(client);
