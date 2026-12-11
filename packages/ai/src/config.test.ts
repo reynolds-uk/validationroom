@@ -17,6 +17,17 @@ describe("readAiConfig", () => {
     expect(config.vendors).toEqual(["anthropic", "openai", "google"]);
   });
 
+  it("adds the free OpenAI-compatible routes when their keys are set", () => {
+    const config = readAiConfig({ OPENROUTER_API_KEY: "or", OPENCODE_API_KEY: "oc" });
+    expect(config.vendors).toEqual(["openrouter", "opencode"]);
+    expect(config.models.openrouter).toBe("openrouter/free");
+  });
+
+  it("doesn't route the free providers through the gateway", () => {
+    const config = readAiConfig({ AI_GATEWAY_API_KEY: "gateway", OPENROUTER_API_KEY: "or" });
+    expect(config.vendors).toEqual(["anthropic", "openai", "google", "openrouter"]);
+  });
+
   it("reads model and explain overrides", () => {
     const config = readAiConfig({
       OPENAI_API_KEY: "o",

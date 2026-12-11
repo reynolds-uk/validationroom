@@ -4,6 +4,7 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 import type { LanguageModel } from "ai";
 import type { AiConfig } from "./config.js";
+import { GATEWAY_VENDORS, OPENAI_COMPATIBLE } from "./model.js";
 import type { ModelClient, ModelRequest, ModelResponse, ModelSpec, ModelUsage } from "./model.js";
 
 function readUsage(usage: {
@@ -19,7 +20,18 @@ function readUsage(usage: {
  * wants `vendor/model`.
  */
 export function resolveLanguageModel(spec: ModelSpec, config: AiConfig): LanguageModel {
-  if (config.gatewayApiKey !== undefined) {
+  const compatible = OPENAI_COMPATIBLE[spec.vendor];
+  if (compatible !== undefined) {
+    const apiKey = config.vendorKeys[spec.vendor];
+    if (apiKey === undefined) {
+      throw new Error(`No API key for ${compatible.label}.`);
+    }
+    return createOpenAI({ apiKey, baseURL: compatible.baseURL, name: spec.vendor }).chat(
+      spec.model,
+    );
+  }
+
+  if (config.gatewayApiKey !== undefined && GATEWAY_VENDORS.includes(spec.vendor)) {
     return createGateway({ apiKey: config.gatewayApiKey })(`${spec.vendor}/${spec.model}`);
   }
 
@@ -35,7 +47,17 @@ export function resolveLanguageModel(spec: ModelSpec, config: AiConfig): Languag
       return createOpenAI({ apiKey: key })(spec.model);
     case "google":
       return createGoogleGenerativeAI({ apiKey: key })(spec.model);
+    default:
+      throw new Error(`No provider for ${spec.vendor}.`);
   }
+}
+
+/** The first JSON object in a reply, without code fences or surrounding prose. */
+export function extractJson(text: string): string {
+  const unfenced = text.replace(/```(?:json)?/gi, "");
+  const start = unfenced.indexOf("{");
+  const end = unfenced.lastIndexOf("}");
+  return start >= 0 && end > start ? unfenced.slice(start, end + 1) : unfenced.trim();
 }
 
 /**
@@ -48,14 +70,29 @@ export function aiSdkClientForModel(spec: ModelSpec, model: LanguageModel): Mode
     spec,
     async generate(request: ModelRequest): Promise<ModelResponse> {
       if (request.schema !== undefined) {
-        const result = await generateObject({
-          model,
-          system: request.system,
-          prompt: request.prompt,
-          schema: jsonSchema(request.schema),
-          maxRetries: 1,
-        });
-        return { text: JSON.stringify(result.object), usage: readUsage(result.usage) };
+        try {
+          const result = await generateObject({
+            model,
+            system: request.system,
+            prompt: request.prompt,
+            schema: jsonSchema(request.schema),
+            maxRetries: 1,
+          });
+          return { text: JSON.stringify(result.object), usage: readUsage(result.usage) };
+        } catch (error) {
+          // Many free and open models can't do strict structured output. Ask
+          // for plain JSON instead and read it out of the reply.
+          if (OPENAI_COMPATIBLE[spec.vendor] === undefined) {
+            throw error;
+          }
+          const result = await generateText({
+            model,
+            system: request.system,
+            prompt: `${request.prompt}\n\nReply with one JSON object only, no prose, matching this JSON Schema:\n${JSON.stringify(request.schema)}`,
+            maxRetries: 1,
+          });
+          return { text: extractJson(result.text), usage: readUsage(result.usage) };
+        }
       }
 
       const result = await generateText({

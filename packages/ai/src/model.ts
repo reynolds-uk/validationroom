@@ -1,9 +1,21 @@
 /** What a model is being asked to do. The receipt records these roles. */
 export type ModelRole = "rules" | "hypotheses" | "explain";
 
-export type Vendor = "anthropic" | "openai" | "google";
+export type Vendor = "anthropic" | "openai" | "google" | "openrouter" | "opencode";
 
-export const VENDORS: Vendor[] = ["anthropic", "openai", "google"];
+export const VENDORS: Vendor[] = ["anthropic", "openai", "google", "openrouter", "opencode"];
+
+/** The vendors the Vercel AI Gateway reaches with one key. */
+export const GATEWAY_VENDORS: Vendor[] = ["anthropic", "openai", "google"];
+
+/**
+ * Providers that serve other labs' models, often free, through an
+ * OpenAI-compatible API. Their models are named by the lab that made them.
+ */
+export const OPENAI_COMPATIBLE: Partial<Record<Vendor, { baseURL: string; label: string }>> = {
+  openrouter: { baseURL: "https://openrouter.ai/api/v1", label: "OpenRouter" },
+  opencode: { baseURL: "https://opencode.ai/zen/v1", label: "OpenCode Zen" },
+};
 
 export interface ModelSpec {
   vendor: Vendor;

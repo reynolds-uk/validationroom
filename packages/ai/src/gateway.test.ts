@@ -46,3 +46,11 @@ describe("aiSdkClientForModel", () => {
     });
   });
 });
+
+describe("extractJson", () => {
+  it("reads a JSON object out of a fenced or chatty reply", async () => {
+    const { extractJson } = await import("./gateway.js");
+    expect(extractJson('Sure!\n```json\n{"rules": []}\n```\nHope that helps.')).toBe('{"rules": []}');
+    expect(extractJson('{"a": {"b": 1}}')).toBe('{"a": {"b": 1}}');
+  });
+});

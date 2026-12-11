@@ -1,5 +1,5 @@
 import type { ModelRole, Vendor } from "./model.js";
-import { VENDORS } from "./model.js";
+import { GATEWAY_VENDORS, VENDORS } from "./model.js";
 
 /**
  * Default models. They are the cheapest model we know of for each vendor at
@@ -10,6 +10,10 @@ export const DEFAULT_MODELS: Record<Vendor, string> = {
   anthropic: "claude-haiku-4-5",
   openai: "gpt-5-mini",
   google: "gemini-3.5-flash-lite",
+  // Free routes. Free line-ups change often: override with VR_MODEL_OPENROUTER
+  // or VR_MODEL_OPENCODE when these stop answering.
+  openrouter: "openrouter/free",
+  opencode: "deepseek-v4-flash-free",
 };
 
 export interface AiConfig {
@@ -44,6 +48,10 @@ function vendorKey(env: EnvLike, vendor: Vendor): string | undefined {
       return nonEmpty(env["OPENAI_API_KEY"]);
     case "google":
       return nonEmpty(env["GOOGLE_GENERATIVE_AI_API_KEY"]) ?? nonEmpty(env["GOOGLE_API_KEY"]);
+    case "openrouter":
+      return nonEmpty(env["OPENROUTER_API_KEY"]);
+    case "opencode":
+      return nonEmpty(env["OPENCODE_API_KEY"]);
   }
 }
 
@@ -64,8 +72,11 @@ export function readAiConfig(env: EnvLike): AiConfig {
     }
   }
 
-  const vendors =
-    gatewayApiKey === undefined ? VENDORS.filter((v) => vendorKeys[v] !== undefined) : [...VENDORS];
+  // The gateway covers the three big vendors; free providers need their own key.
+  const vendors = VENDORS.filter(
+    (v) =>
+      vendorKeys[v] !== undefined || (gatewayApiKey !== undefined && GATEWAY_VENDORS.includes(v)),
+  );
   const explainOverride = nonEmpty(env["VR_EXPLAIN_VENDOR"]) as Vendor | undefined;
   const explainVendor =
     explainOverride !== undefined && vendors.includes(explainOverride)

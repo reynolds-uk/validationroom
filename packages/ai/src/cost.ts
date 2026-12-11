@@ -12,6 +12,10 @@ export const PRICES: Record<Vendor, { input: number; output: number }> = {
   anthropic: { input: 0.25, output: 1.25 },
   openai: { input: 0.25, output: 2 },
   google: { input: 0.3, output: 2.5 },
+  // Free models cost nothing; a paid model picked through these routes is
+  // under-counted, which only affects the cost log.
+  openrouter: { input: 0, output: 0 },
+  opencode: { input: 0, output: 0 },
 };
 
 export interface CostEntry {

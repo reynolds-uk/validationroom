@@ -1,0 +1,318 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { createInterface, type Interface } from "node:readline/promises";
+import type { Readable, Writable } from "node:stream";
+import { DEFAULT_MODELS, readAiConfig, type RuleQuestion } from "@validationroom/ai";
+import { maskKey, PROVIDERS, saveCredential, withCredentials, type Env } from "./credentials.js";
+import { withLocalDefaults } from "./local-env.js";
+import { renderResults } from "./results.js";
+import type { Style } from "./style.js";
+import { isRecord } from "./util.js";
+import type { Contract, RuleResult } from "@validationroom/core";
+
+// The interactive session: `validationroom` on a terminal ends up here. Slash
+// commands, as in OpenCode and Claude Code. Every command calls the same code
+// as the plain CLI command, so the shell adds no behaviour of its own.
+
+type Write = (line: string) => void;
+type Ask = (question: RuleQuestion) => Promise<string>;
+
+export interface ShellCommands {
+  doctor: (argv: string[], env: Env, write: Write) => Promise<number>;
+  init: (argv: string[], env: Env, write: Write, ask: Ask) => Promise<number>;
+  verify: (argv: string[], env: Env, write: Write) => Promise<number>;
+  /** Unit C: list and open GitHub repos. Returns the folder to move into. */
+  repos?: (argv: string[], env: Env, write: Write, choose: Choose) => Promise<string | undefined>;
+  /** Reads a contract file the same way the CLI does. */
+  readContract: (path: string) => Contract;
+}
+
+export type Choose = (prompt: string, options: string[]) => Promise<number | undefined>;
+
+export interface ShellOptions {
+  env: Env;
+  commands: ShellCommands;
+  style: Style;
+  input?: Readable;
+  output?: Writable;
+  /** False in tests: no prompt redraws or key hiding. */
+  terminal?: boolean;
+}
+
+export const SHELL_COMMANDS: [string, string][] = [
+  ["/doctor", "check your setup"],
+  ["/init", "read the app and draft its rules"],
+  ["/verify", "run the checks (add --require-complete for CI-style strictness)"],
+  ["/report", "show the last run's results again"],
+  ["/models", "show the AI models in use"],
+  ["/connect", "add an AI key (saved for next time)"],
+  ["/repos", "pick one of your GitHub repos to test"],
+  ["/cd <folder>", "test a different app folder"],
+  ["/help", "show these commands"],
+  ["/exit", "leave"],
+];
+
+const NAMES = SHELL_COMMANDS.map(([name]) => name.split(" ")[0] ?? name);
+
+function settings(env: Env): Env {
+  return withCredentials(withLocalDefaults(env, process.cwd()).env).env;
+}
+
+export async function runShell(options: ShellOptions): Promise<number> {
+  const { env, commands, style } = options;
+  const output = options.output ?? process.stdout;
+  const write: Write = (line) => {
+    output.write(`${line}\n`);
+  };
+  const terminal = options.terminal ?? true;
+  const rl = createInterface({
+    input: options.input ?? process.stdin,
+    output,
+    terminal,
+    completer: (line: string) => {
+      const hits = NAMES.filter((name) => name.startsWith(line));
+      return [hits.length > 0 ? hits : NAMES, line];
+    },
+  });
+
+  const readLine = createLineReader(rl);
+
+  const ask: Ask = async (question) =>
+    (await readLine(
+      `${question.question}\n  ${question.options.join(" / ")} (default: ${question.default}): `,
+    )) ?? "";
+
+  const choose: Choose = async (prompt, choices) => {
+    choices.forEach((choice, index) => write(`  ${String(index + 1).padStart(2)}. ${choice}`));
+    const answer = ((await readLine(`${prompt} `)) ?? "").trim();
+    const number = Number(answer);
+    return Number.isInteger(number) && number >= 1 && number <= choices.length
+      ? number - 1
+      : undefined;
+  };
+
+  write(style.dim("Type a command, or /help. Tab completes."));
+  for (;;) {
+    const read = await readLine(`${style.green("vr")} ${style.dim("›")} `);
+    if (read === undefined) {
+      break;
+    }
+    const line = read.trim();
+    if (line.length === 0) {
+      continue;
+    }
+    const [rawName = "", ...args] = line.split(/\s+/);
+    const name = rawName.startsWith("/") ? rawName : `/${rawName}`;
+
+    try {
+      if (name === "/exit" || name === "/quit" || name === "/q") {
+        break;
+      }
+      if (name === "/help" || name === "/?") {
+        printHelp(write, style);
+      } else if (name === "/doctor") {
+        await commands.doctor(["doctor", ...args], settings(env), write);
+      } else if (name === "/init") {
+        await commands.init(["init", ...args], settings(env), write, ask);
+      } else if (name === "/verify") {
+        await commands.verify(["verify", ...args], settings(env), write);
+      } else if (name === "/report") {
+        printReport(write, style, commands);
+      } else if (name === "/models") {
+        printModels(write, style, settings(env));
+      } else if (name === "/connect") {
+        await connect(write, style, env, rl, readLine, terminal, choose);
+      } else if (name === "/cd") {
+        changeFolder(args.join(" "), write);
+      } else if (name === "/repos") {
+        if (commands.repos === undefined) {
+          write("Repo picking isn't available in this build.");
+        } else {
+          const folder = await commands.repos(["repos", ...args], settings(env), write, choose);
+          if (folder !== undefined) {
+            changeFolder(folder, write);
+          }
+        }
+      } else {
+        write(`Unknown command ${name}. Type /help for the list.`);
+      }
+    } catch (error) {
+      write(style.red(error instanceof Error ? error.message : String(error)));
+    }
+  }
+
+  rl.close();
+  write(style.dim("Bye."));
+  return 0;
+}
+
+function printHelp(write: Write, style: Style): void {
+  const width = Math.max(...SHELL_COMMANDS.map(([name]) => name.length));
+  for (const [name, text] of SHELL_COMMANDS) {
+    write(`  ${name.padEnd(width)}  ${style.dim(text)}`);
+  }
+}
+
+function changeFolder(target: string, write: Write): void {
+  if (target.length === 0) {
+    write(`Testing ${process.cwd()}`);
+    return;
+  }
+  const folder = resolve(target.replace(/^~(?=$|\/)/, process.env["HOME"] ?? "~"));
+  if (!existsSync(folder)) {
+    write(`No folder at ${folder}.`);
+    return;
+  }
+  process.chdir(folder);
+  write(`Now testing ${folder}`);
+}
+
+function printReport(write: Write, style: Style, commands: ShellCommands): void {
+  const receiptPath = join(process.cwd(), ".validationroom", "receipt.json");
+  const contractPath = join(process.cwd(), "validationroom.yaml");
+  if (!existsSync(receiptPath) || !existsSync(contractPath)) {
+    write("No run here yet. Use /verify first.");
+    return;
+  }
+  const receipt: unknown = JSON.parse(readFileSync(receiptPath, "utf-8"));
+  const results =
+    isRecord(receipt) && Array.isArray(receipt["results"])
+      ? (receipt["results"] as RuleResult[])
+      : [];
+  for (const line of renderResults({
+    contract: commands.readContract(contractPath),
+    results,
+    style,
+  })) {
+    write(line);
+  }
+  write("");
+  write(`Full report: ${join(".validationroom", "report.md")}`);
+}
+
+function printModels(write: Write, style: Style, env: Env): void {
+  const config = readAiConfig(env);
+  write(style.bold("  AI models"));
+  for (const provider of PROVIDERS) {
+    const value = env[provider.envName];
+    const status = value ? style.green(`connected (${maskKey(value)})`) : style.dim("not set");
+    const model =
+      provider.id in DEFAULT_MODELS
+        ? config.models[provider.id as keyof typeof DEFAULT_MODELS]
+        : "anthropic, openai and google models";
+    write(`  ${provider.label.padEnd(28)} ${status}  ${style.dim(value ? model : "")}`);
+  }
+  write("");
+  if (config.vendors.length === 0) {
+    write("  No model is connected. Use /connect. OpenRouter and OpenCode Zen have free models.");
+  } else if (config.vendors.length === 1) {
+    write("  One vendor drafts the rules. Connect a second so it checks the first.");
+  } else {
+    write(`  ${config.vendors.length} vendors draft and check each other's rules.`);
+  }
+  write(
+    style.dim(
+      "  Models only suggest what to test; they never decide a result. Free tiers may keep" +
+        " prompts for training. Prompts hold table and column names, never your data.",
+    ),
+  );
+  write(style.dim("  Change a model with VR_MODEL_<VENDOR>, e.g. VR_MODEL_OPENROUTER."));
+}
+
+type ReadLine = (prompt: string) => Promise<string | undefined>;
+
+/**
+ * Lines are queued as they arrive, so typed-ahead or pasted input isn't lost
+ * between prompts (readline's question() drops lines that arrive early).
+ * Resolves undefined once input ends (Ctrl-D).
+ */
+function createLineReader(rl: Interface): ReadLine {
+  const queue: string[] = [];
+  const waiting: ((line: string | undefined) => void)[] = [];
+  let ended = false;
+  rl.on("line", (line: string) => {
+    const next = waiting.shift();
+    if (next === undefined) {
+      queue.push(line);
+    } else {
+      next(line);
+    }
+  });
+  rl.on("close", () => {
+    ended = true;
+    for (const next of waiting.splice(0)) {
+      next(undefined);
+    }
+  });
+  return (prompt) => {
+    const queued = queue.shift();
+    if (queued !== undefined) {
+      return Promise.resolve(queued);
+    }
+    if (ended) {
+      return Promise.resolve(undefined);
+    }
+    rl.setPrompt(prompt);
+    rl.prompt();
+    return new Promise((resolveLine) => waiting.push(resolveLine));
+  };
+}
+
+async function connect(
+  write: Write,
+  style: Style,
+  env: Env,
+  rl: Interface,
+  readLine: ReadLine,
+  terminal: boolean,
+  choose: Choose,
+): Promise<void> {
+  const index = await choose(
+    "Which provider? (number)",
+    PROVIDERS.map((provider) => provider.label),
+  );
+  const provider = index === undefined ? undefined : PROVIDERS[index];
+  if (provider === undefined) {
+    write("Nothing changed.");
+    return;
+  }
+  const key = (
+    (await hiddenQuestion(rl, readLine, `Paste the ${provider.label} key: `, terminal)) ?? ""
+  ).trim();
+  if (key.length === 0) {
+    write("Nothing changed.");
+    return;
+  }
+  const path = saveCredential(env, provider.envName, key);
+  write(style.green(`Saved ${provider.envName} (${maskKey(key)}) in ${path}, readable only by you.`));
+}
+
+/** Asks a question without echoing what is typed, for keys. */
+async function hiddenQuestion(
+  rl: Interface,
+  readLine: ReadLine,
+  prompt: string,
+  terminal: boolean,
+): Promise<string | undefined> {
+  if (!terminal) {
+    return readLine(prompt);
+  }
+  const target = rl as unknown as { _writeToOutput: (text: string) => void; output: Writable };
+  const original = target._writeToOutput;
+  let prompted = false;
+  target._writeToOutput = (text: string) => {
+    if (!prompted) {
+      prompted = true;
+      target.output.write(text);
+      return;
+    }
+    if (text.includes("\n") || text.includes("\r")) {
+      target.output.write("\n");
+    }
+  };
+  try {
+    return await readLine(prompt);
+  } finally {
+    target._writeToOutput = original;
+  }
+}

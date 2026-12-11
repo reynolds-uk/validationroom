@@ -42,6 +42,7 @@ import { gitCommit, gitRepo } from "./git.js";
 import { isRecord } from "./util.js";
 import { logo, makeStyle, useColour, type Style } from "./style.js";
 import { withLocalDefaults } from "./local-env.js";
+import { withCredentials } from "./credentials.js";
 import { nextStep, renderChecks, runChecks } from "./doctor.js";
 import { coverage, renderResults, type Coverage } from "./results.js";
 
@@ -53,7 +54,9 @@ const DEFAULT_LOG_URL = "https://validationroom.com";
 
 const USAGE = `Usage:
   validationroom              Welcome screen and setup check
+  validationroom shell        Interactive session with /commands (the default on a terminal)
   validationroom doctor       Check that everything a run needs is in place
+  validationroom repos        Pick one of your GitHub repos, clone it and start its Supabase
   validationroom init [options]
   validationroom verify [options]
   validationroom check <receipt.json|receipt.dsse.json|id> [options]
@@ -603,6 +606,7 @@ function isInteractive(env: CliEnv): boolean {
 }
 
 const COMMANDS = [
+  ["shell", "the interactive session (what you get with no command)"],
   ["doctor", "check your setup"],
   ["init", "read your app and draft the rules it should follow (needs one AI key)"],
   ["verify", "run the checks against local test users and write a report and receipt"],
@@ -622,7 +626,10 @@ async function runWelcome(env: CliEnv, write: (line: string) => void): Promise<n
 
   if (isInteractive(env)) {
     const cwd = process.cwd();
-    const checks = await runChecks({ cwd, env: withLocalDefaults(env, cwd).env });
+    const checks = await runChecks({
+      cwd,
+      env: withCredentials(withLocalDefaults(env, cwd).env).env,
+    });
     write(style.bold("  Setup"));
     for (const line of renderChecks(checks, style)) {
       write(line);
@@ -643,14 +650,15 @@ async function runWelcome(env: CliEnv, write: (line: string) => void): Promise<n
   return 0;
 }
 
-async function runDoctor(
+export async function runDoctor(
   argv: string[],
   env: CliEnv,
   write: (line: string) => void,
 ): Promise<number> {
   const cwd = resolve(readFlag(argv, "app-dir") ?? process.cwd());
   const filled = withLocalDefaults(env, cwd);
-  const checks = await runChecks({ cwd, env: filled.env });
+  const saved = withCredentials(filled.env);
+  const checks = await runChecks({ cwd, env: saved.env });
   const style = styleFor(env);
   write(style.bold(`ValidationRoom doctor: ${cwd}`));
   for (const line of renderChecks(checks, style)) {
@@ -662,9 +670,28 @@ async function runDoctor(
   if (filled.fromDotEnv.length > 0) {
     write(style.dim(`  Read from .env: ${filled.fromDotEnv.join(", ")}`));
   }
+  if (saved.fromSaved.length > 0) {
+    write(style.dim(`  Saved with /connect: ${saved.fromSaved.join(", ")}`));
+  }
   write("");
   write(`Next: ${nextStep(checks)}`);
   return checks.some((check) => check.level === "fail") ? 1 : 0;
+}
+
+async function startShell(env: CliEnv): Promise<number> {
+  const { runShell } = await import("./shell.js");
+  const { runReposCommand } = await import("./repos.js");
+  return runShell({
+    env,
+    style: styleFor(env),
+    commands: {
+      doctor: runDoctor,
+      init: (argv, settings, write, ask) => runInitCommand(argv, settings, write, ask),
+      verify: runVerify,
+      repos: runReposCommand,
+      readContract: (path) => readContract(readFileSync(path, "utf-8"), path),
+    },
+  });
 }
 
 /** Runs the CLI. Returns the process exit code. */
@@ -683,7 +710,8 @@ export async function main(
     return 0;
   }
   if (argv.length === 0) {
-    return await runWelcome(env, write);
+    const code = await runWelcome(env, write);
+    return isInteractive(env) && process.stdin.isTTY === true ? await startShell(env) : code;
   }
 
   const command = argv[0];
@@ -691,10 +719,18 @@ export async function main(
     if (command === "doctor") {
       return await runDoctor(argv, env, write);
     }
+    if (command === "shell") {
+      return await startShell(env);
+    }
+    if (command === "repos") {
+      const { runReposCommand } = await import("./repos.js");
+      const folder = await runReposCommand(argv, env, write);
+      return argv[1] !== undefined && folder === undefined ? 1 : 0;
+    }
     const appDir = resolve(readFlag(argv, "app-dir") ?? process.cwd());
     const settings =
       command === "init" || command === "verify" || command === "mcp"
-        ? withLocalDefaults(env, appDir).env
+        ? withCredentials(withLocalDefaults(env, appDir).env).env
         : env;
     if (command === "init") {
       return await runInitCommand(argv, settings, write);

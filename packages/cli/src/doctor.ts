@@ -30,6 +30,8 @@ const AI_KEYS: [string, string][] = [
   ["OPENAI_API_KEY", "OpenAI"],
   ["GOOGLE_GENERATIVE_AI_API_KEY", "Google"],
   ["AI_GATEWAY_API_KEY", "AI Gateway"],
+  ["OPENROUTER_API_KEY", "OpenRouter"],
+  ["OPENCODE_API_KEY", "OpenCode Zen"],
 ];
 
 function readPackageJson(cwd: string): Record<string, unknown> | undefined {
@@ -162,8 +164,8 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
           level: "warn",
           detail: "none found",
           fix:
-            "Add ANTHROPIC_API_KEY (or OPENAI_API_KEY / GOOGLE_GENERATIVE_AI_API_KEY) to .env. " +
-            "Needed for init to draft rules; verify works without one.",
+            "Run validationroom and type /connect, or add ANTHROPIC_API_KEY to .env. " +
+            "OpenRouter and OpenCode Zen have free models. Needed for init; verify works without.",
         }
       : vendors.length === 1
         ? {

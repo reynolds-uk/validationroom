@@ -1,0 +1,77 @@
+# Next build loop (from 11th December 2026)
+
+David asked for all of this to be built in a loop. Each unit is built, pushed to
+main, and must pass CI (build-test and the fixture gate) before the next starts.
+Any agent picking this up: work top to bottom, tick the box in this file when CI
+is green, and don't start a unit until the one above it is done.
+
+Rules for every unit: AGENTS.md applies (models suggest, evidence decides;
+loopback only; synthetic data only; no secrets in output; plain British English).
+No new npm dependencies: the lockfile is frozen and some build environments have
+no network. Use node built-ins and the packages already installed.
+
+## A. Interactive shell  [ ]
+
+`validationroom` on a terminal shows the welcome screen, then a prompt
+(`vr ›`) that takes slash commands, the way OpenCode and Claude Code do:
+
+- `/help` lists the commands
+- `/doctor`, `/init`, `/verify` run those commands in the current app folder
+- `/report` prints the last report's summary
+- `/models` shows which model vendors are set up and which model each uses
+- `/connect` asks for a provider and key and saves it for future runs
+- `/repos` lists GitHub repos to test (unit C)
+- `/cd <folder>` changes the app folder
+- `/exit` (also `/quit`, Ctrl-D) leaves
+
+Plain commands (`validationroom verify`) keep working for CI and agents. With
+no terminal (CI, pipes, MCP) nothing interactive happens.
+
+Keys saved by `/connect` go in `~/.config/validationroom/credentials.json` with
+file mode 0600, like `gh` and OpenCode do. They are read after the real
+environment and .env files, and are never printed (only the last four
+characters, in `/models`).
+
+## B. Free models  [ ]
+
+Add two OpenAI-compatible providers through `@ai-sdk/openai` with a base URL:
+
+- OpenRouter (`OPENROUTER_API_KEY`), default model `openrouter/free`
+- OpenCode Zen (`OPENCODE_API_KEY`), default model a current free model
+
+They are vendors like any other, so cross-vendor checking still works.
+Free models often can't do strict structured output, so a structured request
+that fails falls back to plain text with the schema in the prompt and the JSON
+read out of the reply. Say in `/models` that free tiers may keep prompts for
+training; our prompts contain table and column names, never data.
+
+## C. GitHub repos  [ ]
+
+`/repos` (and `validationroom repos`) lists the user's GitHub repos using the
+`gh` CLI's login if present, else `GITHUB_TOKEN`. Picking one clones it
+(shallow) into `~/.validationroom/repos/<owner>/<repo>`, checks it has
+`supabase/migrations`, runs `supabase start` there, and moves the shell into
+that folder. Nothing is pushed back. Clear messages when Docker or the Supabase
+CLI is missing, when the repo has no migrations, or when another local
+Supabase is using the ports.
+
+## D. App-route isolation  [ ]
+
+New rule type `route_isolation`: as test user B, call an app route with test
+user A's seeded row id and fail if the response contains A's marker. It tests
+the app's own server code (API routes, route handlers), which often reads with
+the service key and so bypasses RLS. Needs:
+
+- contract schema, generated types, AI rule drafting
+- requests sent with the persona's Supabase session both as a Bearer token and
+  as the `@supabase/ssr` cookie, so cookie-based apps see a signed-in user
+- a new probe plugin (or an extension of next-route-auth)
+- a flawed and a fixed fixture app in the gate, so CI proves it catches the
+  flaw with no false failure
+
+## E. Checks as YAML  [ ]
+
+A declarative check format a non-developer can write in 20 lines ("as user B,
+request this; fail if the response contains user A's marker"), loaded from a
+`checks/` folder and run by one built-in plugin. TypeScript plugins stay for
+the hard cases.
