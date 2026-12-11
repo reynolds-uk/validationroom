@@ -1,18 +1,136 @@
-name: "ValidationRoom Action"
-description: "Run ValidationRoom verification checks in CI."
+name: "ValidationRoom"
+description: "Run a ValidationRoom verification, comment the report and upload the receipt."
 author: "ValidationRoom"
 branding:
   icon: "shield"
   color: "blue"
+
 inputs:
   publish:
-    description: "Publish the receipt to the public log. Only works from main in CI."
+    description: "Publish the signed receipt to the public log. Only runs from main."
     required: false
     default: "false"
   contract:
     description: "Path to validationroom.yaml."
     required: false
     default: "validationroom.yaml"
+  app-start-command:
+    description: "Command that starts the app on app-url."
+    required: false
+    default: "pnpm dev"
+  app-url:
+    description: "URL the app answers on."
+    required: false
+    default: "http://127.0.0.1:3000"
+  install-command:
+    description: "Command that installs the app's dependencies."
+    required: false
+    default: "npm ci"
+  cli-command:
+    description: "Command that runs the ValidationRoom CLI."
+    required: false
+    default: "npx -y validationroom"
+  log-url:
+    description: "Base URL of the public receipt log."
+    required: false
+    default: "https://validationroom.com"
+  node-version:
+    description: "Node version for the app and the CLI."
+    required: false
+    default: "20"
+
 runs:
-  using: "node20"
-  main: "dist/action.js"
+  using: "composite"
+  steps:
+    - name: Set up Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: Set up the Supabase CLI
+      uses: supabase/setup-cli@v1
+      with:
+        version: latest
+
+    - name: Start Supabase
+      shell: bash
+      env:
+        SUPABASE_TELEMETRY_DISABLED: "true"
+      run: supabase start
+
+    - name: Export the local Supabase URL and anon key
+      shell: bash
+      run: |
+        status="$(supabase status -o env)"
+        api_url="$(printf '%s\n' "$status" | sed -n 's/^API_URL="\(.*\)"$/\1/p')"
+        anon_key="$(printf '%s\n' "$status" | sed -n 's/^ANON_KEY="\(.*\)"$/\1/p')"
+        {
+          echo "SUPABASE_URL=$api_url"
+          echo "NEXT_PUBLIC_SUPABASE_URL=$api_url"
+          echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$anon_key"
+        } >> "$GITHUB_ENV"
+
+    - name: Install dependencies
+      shell: bash
+      run: ${{ inputs.install-command }}
+
+    - name: Start the app
+      shell: bash
+      env:
+        APP_URL: ${{ inputs.app-url }}
+      run: |
+        ${{ inputs.app-start-command }} > "$RUNNER_TEMP/vr-app.log" 2>&1 &
+        for attempt in $(seq 1 120); do
+          if curl -s -o /dev/null "$APP_URL"; then
+            exit 0
+          fi
+          sleep 1
+        done
+        tail -50 "$RUNNER_TEMP/vr-app.log"
+        exit 1
+
+    - name: Verify
+      id: verify
+      shell: bash
+      continue-on-error: true
+      env:
+        APP_URL: ${{ inputs.app-url }}
+      run: |
+        status="$(supabase status -o env)"
+        export SUPABASE_SERVICE_ROLE_KEY="$(printf '%s\n' "$status" | sed -n 's/^SERVICE_ROLE_KEY="\(.*\)"$/\1/p')"
+        export DATABASE_URL="$(printf '%s\n' "$status" | sed -n 's/^DB_URL="\(.*\)"$/\1/p')"
+        ${{ inputs.cli-command }} verify \
+          --contract "${{ inputs.contract }}" \
+          --app-url "$APP_URL" \
+          --target ci \
+          --sign
+
+    - name: Comment the report on the pull request
+      if: github.event_name == 'pull_request'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        if [ -f .validationroom/report.md ]; then
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file .validationroom/report.md
+        fi
+
+    - name: Upload the receipt
+      uses: actions/upload-artifact@v4
+      with:
+        name: validationroom-receipt
+        path: |
+          .validationroom/receipt.json
+          .validationroom/receipt.dsse.json
+          .validationroom/report.md
+        if-no-files-found: warn
+
+    - name: Publish the receipt
+      if: inputs.publish == 'true' && github.ref == 'refs/heads/main' && steps.verify.outcome == 'success'
+      shell: bash
+      run: ${{ inputs.cli-command }} publish --receipt .validationroom/receipt.dsse.json --url "${{ inputs.log-url }}"
+
+    - name: Fail on a proven failure
+      if: steps.verify.outcome == 'failure'
+      shell: bash
+      run: exit 1
