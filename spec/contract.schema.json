@@ -226,6 +226,10 @@
           "type": "string",
           "description": "A table to seed, so {vr_a.id} and {vr_b.id} point at rows."
         },
+        "body": {
+          "type": "object",
+          "description": "The JSON body sent with POST, PATCH or PUT. Defaults to an empty object. A PATCH to Supabase needs one: PostgREST does nothing with an empty body."
+        },
         "as": {
           "type": "string",
           "enum": ["vr_a", "vr_b", "vr_admin", "anon"],

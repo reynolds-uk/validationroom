@@ -95,6 +95,48 @@ describe("YAML checks", () => {
   });
 });
 
+describe("bodies", () => {
+  it("sends the check's body with the request", async () => {
+    const sent: (string | undefined)[] = [];
+    const http: ProbeContext["http"] = {
+      baseUrl: "http://127.0.0.1:3000/",
+      as: () => http,
+      request: vi.fn(async (input) => {
+        sent.push(input.body);
+        return { status: 403, headers: {}, body: "{}" };
+      }),
+    };
+    const ctx = { personas: {}, anon: {}, http, seeded: [] } as unknown as ProbeContext;
+    const rule: Rule = {
+      id: "no-anon-writes",
+      type: "check",
+      as: "anon",
+      request: "POST /api/notes",
+      body: { note: "hello" },
+      fail_if: { status: "2xx" },
+    };
+    const [probeCase] = yamlCheckPlugin.plan(rule, MODEL, []);
+    if (probeCase === undefined) {
+      throw new Error("no case");
+    }
+    await yamlCheckPlugin.run(probeCase, ctx);
+    expect(sent).toEqual(['{"note":"hello"}']);
+  });
+
+  it("won't PATCH Supabase with an empty body, because PostgREST does nothing with one", async () => {
+    const rule: Rule = {
+      ...CHECK,
+      table: undefined,
+      as: "anon",
+      request: "PATCH supabase:/rest/v1/receipts?seq=gt.0",
+      fail_if: { status: "not 401, 403" },
+    };
+    const { judgement } = await judge(rule, 204, {});
+    expect(judgement.outcome).toBe("not_tested");
+    expect(judgement.reason).toContain("PostgREST changes nothing");
+  });
+});
+
 describe("parseStatus", () => {
   it("reads codes, classes, lists and not", () => {
     expect(parseStatus(403)).toEqual({ negate: false, parts: ["403"] });

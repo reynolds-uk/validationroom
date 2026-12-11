@@ -35,6 +35,8 @@ rules:
     plain: Anonymous visitors can't change a receipt that is already in the log.
     as: anon
     request: PATCH supabase:/rest/v1/receipts?seq=gt.0
+    body:
+      repo: changed
     fail_if:
       status: not 401, 403
 

@@ -29,6 +29,7 @@ response is a success and contains `vr_a`'s seed marker.
 | `table` | Optional. A table to seed, so `{vr_a.id}` and `{vr_b.id}` have rows to point at. |
 | `as` | Who makes the request: `vr_a`, `vr_b`, `vr_admin` (signed-in test users) or `anon`. |
 | `request` | `METHOD /path` on your app, or `METHOD supabase:/rest/v1/<table>?<query>` for Supabase's REST API. `{vr_a.id}` and `{vr_b.id}` are replaced with that user's seeded row id. |
+| `body` | Optional. The JSON body sent with `POST`, `PATCH` or `PUT`. Defaults to `{}`. A `PATCH` to Supabase needs one, because PostgREST does nothing with an empty body and replies `204`. |
 | `fail_if.status` | Optional. An exact code such as `200`, a class such as `2xx`, or a list such as `401, 403`. Put `not` in front to fail on every other status: `not 401, 403` fails unless the request was refused. |
 | `fail_if.contains_marker_of` | Optional. Fail if the response contains this test user's seed marker. |
 
@@ -48,8 +49,8 @@ must match for the check to fail.
 A check can only make the one request it names, to your local app or local
 Supabase, as a test user. It never sees a service key, and the same rules
 apply as for every plugin: it can't reach anything that isn't on your machine,
-and a model can't change its outcome. Requests other than GET are sent with an
-empty JSON body.
+and a model can't change its outcome. Requests other than GET are sent with the
+check's `body`, or an empty JSON object.
 
 If the request errors or the app isn't running, the check comes back
 `not_tested`, never as a pass.

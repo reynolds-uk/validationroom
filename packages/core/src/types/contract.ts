@@ -148,6 +148,12 @@ export interface CheckRule {
    */
   table?: string;
   /**
+   * The JSON body sent with POST, PATCH or PUT. Defaults to an empty object. A PATCH to Supabase needs one: PostgREST does nothing with an empty body.
+   */
+  body?: {
+    [k: string]: unknown;
+  };
+  /**
    * The test user who makes the request.
    */
   as: "vr_a" | "vr_b" | "vr_admin" | "anon";

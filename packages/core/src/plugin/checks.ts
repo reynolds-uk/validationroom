@@ -14,6 +14,8 @@ interface CheckPlan {
   target: "app" | "supabase";
   path: string;
   table?: string;
+  /** The JSON body for requests other than GET, HEAD and OPTIONS. */
+  body?: Record<string, unknown>;
   problem?: string;
 }
 
@@ -131,8 +133,13 @@ export const yamlCheckPlugin: ProbePlugin = {
     }
     const plan = planRequest(rule.request);
     const failIf = rule.fail_if as Record<string, unknown> | undefined;
+    const body = rule.body;
+    const emptyBody = body === undefined || Object.keys(body).length === 0;
     const problem =
       plan.problem ??
+      (plan.target === "supabase" && plan.method === "PATCH" && emptyBody
+        ? "A PATCH to Supabase needs a body: with an empty one PostgREST changes nothing and replies 204, so the check would prove nothing."
+        : undefined) ??
       (failIf === undefined ||
       (failIf["status"] === undefined && failIf["contains_marker_of"] === undefined)
         ? "fail_if needs status, contains_marker_of or both."
@@ -149,6 +156,7 @@ export const yamlCheckPlugin: ProbePlugin = {
         params: {
           ...plan,
           ...(rule.table === undefined ? {} : { table: rule.table }),
+          ...(body === undefined ? {} : { body }),
           ...(problem === undefined ? {} : { problem }),
         } satisfies CheckPlan,
       },
@@ -175,7 +183,7 @@ export const yamlCheckPlugin: ProbePlugin = {
           Accept: "application/json",
           ...(hasBody ? { "Content-Type": "application/json" } : {}),
         },
-        ...(hasBody ? { body: "{}" } : {}),
+        ...(hasBody ? { body: JSON.stringify(plan.body ?? {}) } : {}),
       });
       return makeObservation({
         probeCase,
@@ -201,7 +209,7 @@ export const yamlCheckPlugin: ProbePlugin = {
     const response = await client.rest(decodeURIComponent(tablePart), {
       method,
       ...(query === undefined ? {} : { query }),
-      ...(method === "GET" || method === "DELETE" ? {} : { body: {} }),
+      ...(method === "GET" || method === "DELETE" ? {} : { body: plan.body ?? {} }),
     });
     return makeObservation({
       probeCase,
