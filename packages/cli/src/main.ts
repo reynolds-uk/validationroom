@@ -40,6 +40,7 @@ import { splinterPlugin } from "@validationroom/plugin-splinter";
 import { checkPassed, formatCheckOutcome, readReceiptTarget } from "./check-command.js";
 import { publishReceipt } from "./publish-command.js";
 import { gitCommit, gitRepo } from "./git.js";
+import { isRecord } from "./util.js";
 
 export interface CliEnv {
   [key: string]: string | undefined;
@@ -81,8 +82,8 @@ Check options:
   --log-url <url>       Receipt log for id lookups (default: $VALIDATIONROOM_LOG_URL or ${DEFAULT_LOG_URL})
 
 Publish options:
-  --receipt <file>      Signed receipt bundle to publish
-  --url <url>           Receipt log (default: $VALIDATIONROOM_LOG_URL or ${DEFAULT_LOG_URL})
+  --receipt <file>      Signed receipt bundle to publish (default: $VALIDATIONROOM_RECEIPT)
+  --log-url <url>       Receipt log (default: $VALIDATIONROOM_LOG_URL or ${DEFAULT_LOG_URL})
 
   --help                Show this message
 
@@ -106,10 +107,6 @@ class UsageError extends Error {
     super(message);
     this.name = "UsageError";
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 const RULE_TYPES = new Set([
@@ -494,9 +491,14 @@ async function runPublish(
   env: CliEnv,
   write: (line: string) => void,
 ): Promise<number> {
-  const receiptPath = required(readFlag(argv, "receipt"), "--receipt", "VALIDATIONROOM_RECEIPT");
+  const receiptPath = required(
+    readSetting(argv, "receipt", env, ["VALIDATIONROOM_RECEIPT"]),
+    "--receipt",
+    "VALIDATIONROOM_RECEIPT",
+  );
   const logUrl =
-    readSetting(argv, "url", env, ["VALIDATIONROOM_LOG_URL"], DEFAULT_LOG_URL) ?? DEFAULT_LOG_URL;
+    readSetting(argv, "log-url", env, ["VALIDATIONROOM_LOG_URL"], DEFAULT_LOG_URL) ??
+    DEFAULT_LOG_URL;
   const published = await publishReceipt({ receiptPath: resolve(receiptPath), logUrl });
   write(`Published receipt ${published.id}.`);
   return 0;

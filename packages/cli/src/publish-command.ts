@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { isSigstoreBundle } from "@validationroom/sign";
+import { isRecord, trimSlash } from "./util.js";
 
 export interface PublishOptions {
   /** A signed receipt: a Sigstore bundle. */
@@ -10,10 +11,6 @@ export interface PublishOptions {
 
 export interface PublishResult {
   id: string;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -33,7 +30,7 @@ export async function publishReceipt(options: PublishOptions): Promise<PublishRe
   }
 
   const fetchImpl = options.fetchImpl ?? fetch;
-  const url = `${options.logUrl.endsWith("/") ? options.logUrl.slice(0, -1) : options.logUrl}/api/log`;
+  const url = `${trimSlash(options.logUrl)}/api/log`;
   const response = await fetchImpl(url, {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },

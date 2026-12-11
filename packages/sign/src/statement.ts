@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Receipt } from "@validationroom/core/types";
+import { isRecord } from "./util.js";
 
 /** The in-toto statement type used for every receipt. */
 export const INTOTO_STATEMENT_TYPE = "https://in-toto.io/Statement/v1";
@@ -65,10 +66,6 @@ export function buildStatement(receipt: Receipt): InTotoStatement {
 
 export function statementBytes(statement: InTotoStatement): Buffer {
   return Buffer.from(JSON.stringify(statement), "utf-8");
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** Parses an in-toto statement and checks it carries a receipt predicate. */

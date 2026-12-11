@@ -128,7 +128,7 @@ runs:
     - name: Publish the receipt
       if: inputs.publish == 'true' && github.ref == 'refs/heads/main' && steps.verify.outcome == 'success'
       shell: bash
-      run: ${{ inputs.cli-command }} publish --receipt .validationroom/receipt.dsse.json --url "${{ inputs.log-url }}"
+      run: ${{ inputs.cli-command }} publish --receipt .validationroom/receipt.dsse.json --log-url "${{ inputs.log-url }}"
 
     - name: Fail on a proven failure
       if: steps.verify.outcome == 'failure'

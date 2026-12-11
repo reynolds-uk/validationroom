@@ -6,6 +6,7 @@ import {
   type ReceiptFile,
 } from "@validationroom/sign";
 import type { Receipt } from "@validationroom/core/types";
+import { isRecord, trimSlash } from "./util.js";
 
 export interface CheckCommandOptions {
   /** A receipt file, or a receipt id to look up in the log. */
@@ -30,14 +31,6 @@ export interface LogInclusion {
 export interface ReceiptTarget extends ReceiptFile {
   /** Present when the receipt was fetched from the log rather than a file. */
   inclusion?: LogInclusion;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function trimSlash(url: string): string {
-  return url.endsWith("/") ? url.slice(0, -1) : url;
 }
 
 /** Ids are `vr_` followed by the ULID the run made. */

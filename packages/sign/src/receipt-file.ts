@@ -1,15 +1,12 @@
 import type { Receipt } from "@validationroom/core/types";
 import { isSigstoreBundle, type SigstoreBundle } from "./sigstore.js";
 import { readStatement } from "./statement.js";
+import { isRecord } from "./util.js";
 
 export interface ReceiptFile {
   receipt: Receipt;
   /** Present when the file is a Sigstore bundle. */
   bundle?: SigstoreBundle;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** A light shape check for a receipt predicate. The schema check is in spec/. */

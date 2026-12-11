@@ -6,6 +6,7 @@ import {
   statementBytes,
   type InTotoStatement,
 } from "./statement.js";
+import { isRecord } from "./util.js";
 
 /** A Sigstore bundle: the DSSE envelope plus its verification material. */
 export type SigstoreBundle = Bundle;
@@ -33,10 +34,6 @@ export interface BundleIdentity {
 /** Verifies a signed receipt. Injected so tests never need the Sigstore network. */
 export interface BundleVerifier {
   verify(bundle: SigstoreBundle): Promise<BundleIdentity>;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** True when a JSON value looks like a Sigstore bundle with a DSSE envelope. */
