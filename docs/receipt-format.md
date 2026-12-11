@@ -33,6 +33,8 @@ The DSSE envelope holds the base64 payload and one or more signatures. `packages
 | `expires_at`            | 30 days after the run.                                                                          |
 | `spec_version`          | `"0.1"`.                                                                                        |
 | `attestation`           | `local-unsigned` or `sigstore`.                                                                 |
+| `methodology`           | The method the run followed, e.g. `vr-core/0.2`. Its statement of what a result shows is fixed. |
+| `app`                   | The app's name, and the URL, owner and data class its contract declares. Declared, not checked. |
 
 ## Results
 

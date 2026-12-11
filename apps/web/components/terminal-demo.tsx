@@ -40,6 +40,8 @@ const SCRIPT: Line[] = [
   { kind: "output", mark: "✓", tone: "pass", text: "The expenses API requires a signed-in user" },
   { kind: "output", tone: "dim", text: "Report: .validationroom/report.md" },
   { kind: "output", tone: "dim", text: "Receipt: .validationroom/receipt.json" },
+  { kind: "output", tone: "fail-bold", text: "Policy: failed: 1 rule failed." },
+  { kind: "output", tone: "dim", text: "Passport: .validationroom/passport.json (1 run)" },
 ];
 
 const TONE_CLASS: Record<Tone, string> = {

@@ -25,6 +25,18 @@ export interface Contract {
      * Explicit builder vendor, e.g. 'anthropic'.
      */
     builder?: string;
+    /**
+     * The production URL, as you declare it. ValidationRoom never tests it.
+     */
+    url?: string;
+    /**
+     * Who is responsible for the app, e.g. a team name.
+     */
+    owner?: string;
+    /**
+     * The kind of data the app holds.
+     */
+    data?: "none" | "internal" | "personal" | "sensitive";
   };
   personas?: {
     [k: string]: Persona;
@@ -34,6 +46,19 @@ export interface Contract {
    */
   rules: [Rule, ...Rule[]];
   out_of_scope?: string[];
+  /**
+   * When a run counts as a pass for CI. The receipt records the evidence; the policy is your decision about it.
+   */
+  policy?: {
+    /**
+     * Fail when any rule couldn't be tested. Default false.
+     */
+    fail_on_not_tested?: boolean;
+    /**
+     * The share of discovered tables that must have a rule, from 0 to 1. Default 0.
+     */
+    min_coverage?: number;
+  };
 }
 export interface Persona {
   role: "authenticated" | "anon" | "service_role";

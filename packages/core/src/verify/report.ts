@@ -1,3 +1,4 @@
+import { methodologyMarkdown } from "./methodology.js";
 import type { EvidenceEntry } from "../plugin/types.js";
 import type { Receipt, RuleResult } from "../types/receipt.js";
 
@@ -162,5 +163,7 @@ export function renderReport(input: ReportInput): string {
     lines.push("");
   }
 
+  lines.push("");
+  lines.push(...methodologyMarkdown());
   return `${lines.join("\n").trimEnd()}\n`;
 }

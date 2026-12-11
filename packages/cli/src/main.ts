@@ -46,6 +46,7 @@ import { withLocalDefaults } from "./local-env.js";
 import { withCredentials } from "./credentials.js";
 import { nextStep, renderChecks, runChecks } from "./doctor.js";
 import { coverage, renderResults, type Coverage } from "./results.js";
+import { evaluatePolicy, loadPassport, recordRun, renderPassport } from "./passport.js";
 
 export interface CliEnv {
   [key: string]: string | undefined;
@@ -58,6 +59,7 @@ const USAGE = `Usage:
   validationroom shell        Interactive session with /commands (the default on a terminal)
   validationroom doctor       Check that everything a run needs is in place
   validationroom repos        Pick one of your GitHub repos, clone it and start its Supabase
+  validationroom passport     The app's record: identity, current status and every run
   validationroom init [options]
   validationroom verify [options]
   validationroom check <receipt.json|receipt.dsse.json|id> [options]
@@ -77,7 +79,7 @@ they aren't set, and AI keys from .env.local or .env in the app folder.
 
 Verify options:
   --contract <file>     Contract to check (default: validationroom.yaml)
-  --require-complete    Also exit 1 when a rule wasn't tested or a table has no rule
+  --require-complete    Fail when a rule wasn't tested or a table has no rule (overrides policy:)
   --app-dir <dir>       Next app/ directory or the folder that contains it (default: current folder)
   --supabase-url <url>  Local Supabase API URL (default: $SUPABASE_URL or $NEXT_PUBLIC_SUPABASE_URL)
   --anon-key <key>      Local anon key (default: $NEXT_PUBLIC_SUPABASE_ANON_KEY)
@@ -106,8 +108,8 @@ The mcp command starts the stdio MCP server for Claude Code, Cursor and
 OpenCode. It uses the same environment settings as init and verify. See
 docs/mcp.md.
 
-Exit codes: verify 0 when no rule is proven_fail, 1 when a rule is proven_fail
-(or, with --require-complete, when coverage is incomplete); check 0 when valid,
+Exit codes: verify 0 when the run meets the contract's policy (no rule is
+proven_fail, plus any policy: settings), 1 when it doesn't; check 0 when valid,
 1 when stale, expired or invalid; doctor 0 when nothing blocks a run, 1 otherwise;
 2 on a run error.
 `;
@@ -527,7 +529,8 @@ export async function runVerify(
       ? result.report
       : `${result.report.trimEnd()}\n\n${explanationText}`;
   writeFileSync(reportPath, report, "utf-8");
-  writeFileSync(receiptPath, `${JSON.stringify(result.receipt, null, 2)}\n`, "utf-8");
+  const receiptText = `${JSON.stringify(result.receipt, null, 2)}\n`;
+  writeFileSync(receiptPath, receiptText, "utf-8");
   if (bundle !== undefined) {
     writeFileSync(
       join(outDir, "receipt.dsse.json"),
@@ -569,23 +572,45 @@ export async function runVerify(
       : `Receipt: ${receiptPath} (signed; bundle in receipt.dsse.json)`,
   );
 
-  const failed = (result.receipt.summary.proven_fail ?? 0) > 0;
-  if (failed) {
+  // The decision about the evidence, kept out of the signed receipt.
+  const policy = evaluatePolicy(
+    requireComplete
+      ? { ...contract.policy, fail_on_not_tested: true, min_coverage: 1 }
+      : contract.policy,
+    result.probe.results,
+    tableCoverage,
+  );
+  const passport = recordRun(
+    join(outDir, "passport.json"),
+    {
+      name: contract.app.name,
+      repo: result.receipt.subject.repo,
+      ...(contract.app.url === undefined ? {} : { url: contract.app.url }),
+      ...(contract.app.owner === undefined ? {} : { owner: contract.app.owner }),
+      ...(contract.app.data === undefined ? {} : { data: contract.app.data }),
+    },
+    result.receipt,
+    receiptText,
+    policy,
+    tableCoverage,
+    bundle !== undefined,
+  );
+  write(
+    policy.passed
+      ? style.green("Policy: passed.")
+      : style.red(`Policy: failed: ${policy.reasons.join("; ")}.`),
+  );
+  write(
+    style.dim(
+      `Passport: ${join(outDir, "passport.json")} (${passport.entries.length} ` +
+        `${passport.entries.length === 1 ? "run" : "runs"}). See it with: validationroom passport`,
+    ),
+  );
+  if ((result.receipt.summary.proven_fail ?? 0) > 0) {
     write("");
-    write(`The report explains each failure and has a prompt you can give your AI builder.`);
-    return 1;
+    write("The report explains each failure and has a prompt you can give your AI builder.");
   }
-  if (requireComplete) {
-    const untested = result.probe.results.filter((r) => r.outcome === "not_tested").length;
-    const uncovered = tableCoverage?.uncovered.length ?? 0;
-    if (untested > 0 || uncovered > 0) {
-      write(
-        `--require-complete: ${untested} rules not tested, ${uncovered} tables with no rule.`,
-      );
-      return 1;
-    }
-  }
-  return 0;
+  return policy.passed ? 0 : 1;
 }
 
 async function runCheck(
@@ -670,6 +695,7 @@ const COMMANDS = [
   ["doctor", "check your setup"],
   ["init", "read your app and draft the rules it should follow (needs one AI key)"],
   ["verify", "run the checks against local test users and write a report and receipt"],
+  ["passport", "the app's record: who it is, where it stands and every run"],
   ["check <receipt>", "say whether a receipt still matches this commit"],
   ["mcp", "run as an MCP server for Claude Code, Cursor or OpenCode"],
 ] as const;
@@ -749,9 +775,20 @@ async function startShell(env: CliEnv): Promise<number> {
       init: (argv, settings, write, ask) => runInitCommand(argv, settings, write, ask),
       verify: runVerify,
       repos: runReposCommand,
+      passport: runPassport,
       readContract: (path) => readContract(readFileSync(path, "utf-8"), path),
     },
   });
+}
+
+export function runPassport(argv: string[], env: CliEnv, write: (line: string) => void): number {
+  const outDir = resolve(readFlag(argv, "out") ?? ".validationroom");
+  const appDir = resolve(readFlag(argv, "app-dir") ?? process.cwd());
+  const passport = loadPassport(join(outDir, "passport.json"));
+  for (const line of renderPassport(passport, gitCommit(appDir) ?? undefined, styleFor(env))) {
+    write(line);
+  }
+  return 0;
 }
 
 /** Runs the CLI. Returns the process exit code. */
@@ -781,6 +818,9 @@ export async function main(
     }
     if (command === "shell") {
       return await startShell(env);
+    }
+    if (command === "passport") {
+      return runPassport(argv, env, write);
     }
     if (command === "repos") {
       const { runReposCommand } = await import("./repos.js");

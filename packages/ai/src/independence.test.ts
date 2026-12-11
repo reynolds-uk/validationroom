@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { Contract } from "@validationroom/core";
 import type { ModelRoleSpec } from "./config.js";
 import {
-  assertTwoVendors,
   buildIndependence,
   detectBuilderVendor,
   normaliseVendor,
@@ -97,15 +96,6 @@ describe("normaliseVendor", () => {
   });
 });
 
-describe("assertTwoVendors", () => {
-  it("accepts two vendors", () => {
-    expect(() => assertTwoVendors(MODELS)).not.toThrow();
-  });
-
-  it("refuses one vendor", () => {
-    expect(() => assertTwoVendors([MODELS[0] as ModelRoleSpec])).toThrow(/two model vendors/);
-  });
-});
 
 describe("buildIndependence", () => {
   it("marks a cross-vendor run", () => {

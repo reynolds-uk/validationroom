@@ -112,17 +112,6 @@ export function detectBuilderVendor(options: {
   return fromAgentFiles(options.cwd) ?? { vendor: "unknown", source: "unknown" };
 }
 
-/** Two vendors are the minimum the spec allows. */
-export function assertTwoVendors(models: ModelRoleSpec[]): void {
-  const vendors = new Set(models.map((model) => model.vendor));
-  if (vendors.size < 2) {
-    throw new Error(
-      `At least two model vendors are needed, but only ${vendors.size} ${
-        vendors.size === 1 ? "is" : "are"
-      } configured. Set keys for two of Anthropic, OpenAI and Google, or AI_GATEWAY_API_KEY.`,
-    );
-  }
-}
 
 /**
  * Builds the receipt's independence block. `cross_vendor` is only true when

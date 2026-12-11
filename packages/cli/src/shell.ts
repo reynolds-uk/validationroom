@@ -23,6 +23,8 @@ export interface ShellCommands {
   verify: (argv: string[], env: Env, write: Write) => Promise<number>;
   /** Unit C: list and open GitHub repos. Returns the folder to move into. */
   repos?: (argv: string[], env: Env, write: Write, choose: Choose) => Promise<string | undefined>;
+  /** Prints the app's passport. */
+  passport?: (argv: string[], env: Env, write: Write) => number;
   /** Reads a contract file the same way the CLI does. */
   readContract: (path: string) => Contract;
 }
@@ -44,6 +46,7 @@ export const SHELL_COMMANDS: [string, string][] = [
   ["/init", "read the app and draft its rules"],
   ["/verify", "run the checks (add --require-complete for CI-style strictness)"],
   ["/report", "show the last run's results again"],
+  ["/passport", "the app's record: where it stands and every run"],
   ["/models", "show the AI models in use"],
   ["/connect", "add an AI key (saved for next time)"],
   ["/repos", "pick one of your GitHub repos to test"],
@@ -119,6 +122,12 @@ export async function runShell(options: ShellOptions): Promise<number> {
         await commands.init(["init", ...args], settings(env), write, ask);
       } else if (name === "/verify") {
         await commands.verify(["verify", ...args], settings(env), write);
+      } else if (name === "/passport") {
+        if (commands.passport === undefined) {
+          write("The passport isn't available in this build.");
+        } else {
+          commands.passport(["passport", ...args], env, write);
+        }
       } else if (name === "/report") {
         printReport(write, style, commands);
       } else if (name === "/models") {

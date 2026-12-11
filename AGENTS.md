@@ -1,11 +1,12 @@
 # Instructions for coding agents (Copilot, Claude Code, others)
 
-**SPEC.md is the source of truth.** If an issue conflicts with SPEC.md, stop and say so in the PR. Never change scope silently.
+**SPEC.md is the source of truth.** If a task conflicts with SPEC.md, stop and say so. Never change scope silently.
 
 ## How to work
-- Work on **one milestone issue at a time**. Implement only what that issue asks for.
-- Every PR must state which SPEC.md sections it implements and show the acceptance criteria passing.
-- If something is ambiguous, choose the simplest option that matches SPEC.md §3 (principles), and note it in the PR.
+- The work queue is `docs/next/PLAN.md`. Take the first unit not ticked, build only that, with tests, and don't start the next until CI (build-test and the fixture gate) is green. Then tick it.
+- `scripts/agent-loop.sh` runs this unattended with OpenCode, one unit per session.
+- Keep docs in step with the code in the same commit: README, `apps/web/app/docs/page.mdx`, SPEC.md and the homepage's "Where it is" list.
+- If something is ambiguous, choose the simplest option that matches SPEC.md §3 (principles), and say so in the commit message.
 
 ## Non-negotiables (SPEC §3)
 1. **Models suggest, evidence decides.** No model output may ever set a rule outcome. Only `judge()` functions (pure, deterministic) do.
@@ -15,7 +16,8 @@
 5. **No "secure", "safe" or "certified" wording** in any output.
 
 ## Stack and conventions
-- TypeScript (strict), Node 20+, pnpm workspaces, Vitest, ESLint + Prettier.
+- TypeScript (strict), Node 22+, pnpm workspaces, Vitest, ESLint + Prettier.
+- No new npm dependencies without the owner's say-so: the lockfile is frozen in CI.
 - Packages are ESM. Public types live in `packages/core`.
 - JSON Schemas in `spec/` are canonical. Generate TS types from them; don't hand-write duplicates.
 - Model access only through `packages/ai` (Vercel AI SDK + AI Gateway, bring your own keys). Default to the cheapest model per vendor. Use prompt caching. Log the token cost of every run to `.validationroom/cost.json`.

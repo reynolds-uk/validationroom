@@ -47,6 +47,28 @@ export interface Receipt {
   expires_at: string;
   spec_version: "0.1";
   attestation?: "local-unsigned" | "sigstore";
+  /**
+   * The versioned method the run followed, e.g. vr-core/0.2. Its statement of what a result shows and doesn't show is published with it.
+   */
+  methodology?: string;
+  /**
+   * The app's identity as its contract declares it. Declared, not verified.
+   */
+  app?: {
+    name: string;
+    /**
+     * The production URL the owner declares. Not tested.
+     */
+    url?: string;
+    /**
+     * Who is responsible for the app, as declared.
+     */
+    owner?: string;
+    /**
+     * The kind of data the owner says the app holds.
+     */
+    data?: "none" | "internal" | "personal" | "sensitive";
+  };
 }
 export interface RuleResult {
   rule: string;

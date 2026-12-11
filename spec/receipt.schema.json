@@ -91,7 +91,27 @@
     "valid_while": { "type": "string" },
     "expires_at": { "type": "string", "format": "date-time" },
     "spec_version": { "type": "string", "const": "0.1" },
-    "attestation": { "type": "string", "enum": ["local-unsigned", "sigstore"] }
+    "attestation": { "type": "string", "enum": ["local-unsigned", "sigstore"] },
+    "methodology": {
+      "type": "string",
+      "description": "The versioned method the run followed, e.g. vr-core/0.2. Its statement of what a result shows and doesn't show is published with it."
+    },
+    "app": {
+      "type": "object",
+      "description": "The app's identity as its contract declares it. Declared, not verified.",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "url": { "type": "string", "description": "The production URL the owner declares. Not tested." },
+        "owner": { "type": "string", "description": "Who is responsible for the app, as declared." },
+        "data": {
+          "type": "string",
+          "enum": ["none", "internal", "personal", "sensitive"],
+          "description": "The kind of data the owner says the app holds."
+        }
+      }
+    }
   },
   "definitions": {
     "Outcome": {

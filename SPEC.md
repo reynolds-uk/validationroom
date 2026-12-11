@@ -99,7 +99,14 @@ The agent drafts, asks the human to confirm the rules, runs a verify, reads the 
 
 ```yaml
 version: 0.1
-app: { name: expenses-portal }
+app:
+  name: expenses-portal
+  url: https://expenses.acme.example   # declared, never tested
+  owner: Finance operations            # declared
+  data: personal                       # none | internal | personal | sensitive
+policy:
+  fail_on_not_tested: true             # a proven failure always fails
+  min_coverage: 0.8                    # share of tables with a rule
 personas:
   member: { role: authenticated }
   admin:  { role: authenticated, claims: { app_role: admin } }
@@ -136,6 +143,8 @@ out_of_scope:
 
 A `private` rule may set `signed_in: true`. Then signed-in test users must not read the tables either, which fits apps where only the server (service role) touches the data, such as RLS on with no policies. Added in 0.1.2 after the first run on a real app of that shape.
 
+The `app` fields other than `name` are declared by the owner and printed as declared; nothing checks them. `policy` decides whether a run passes for CI. The receipt records the evidence only; the policy result is recorded in the passport (§8a), outside the signed evidence.
+
 ## 8. The receipt
 
 An in-toto Statement in a DSSE envelope, with predicate type `https://validationroom.com/spec/receipt/v0.1`.
@@ -164,13 +173,24 @@ An in-toto Statement in a DSSE envelope, with predicate type `https://validation
   "summary": { "proven_fail": 1, "not_reproduced": 3, "advisory": 1, "not_tested": 1, "not_applicable": 0 },
   "valid_while": "subject.commit, schema_hash and contract_hash are unchanged",
   "expires_at": "2027-01-09T19:00:00Z",
-  "spec_version": "0.1"
+  "spec_version": "0.1",
+  "methodology": "vr-core/0.2",
+  "app": { "name": "expenses-portal", "url": "https://expenses.acme.example", "owner": "Finance operations", "data": "personal" }
 }
 ```
+
+`methodology` names the versioned method the run followed. Each method version has a fixed statement of what a result shows and what it doesn't (`packages/core/src/verify/methodology.ts`), printed in every report, receipt page and passport.
 
 **Signatures:**
 - In CI: Sigstore keyless, with the GitHub OIDC identity proving the repo and workflow.
 - Local runs: an unsigned receipt marked `"attestation": "local-unsigned"`. It is useful to the developer and can't be published.
+
+## 8a. The passport
+
+Every app has a passport: its identity (the repo, plus the declared `app` fields) and every run against it, newest last. Entries are appended and never rewritten, so a retest doesn't change an earlier result. Each entry holds the run id, commit, method, contract hash, the receipt's sha256, the summary, table coverage, whether it was signed, and the policy result.
+
+- Locally: `.validationroom/passport.json`, shown by `validationroom passport` (or `/passport` in the session) with its current status: passing, failing, stale (the commit has changed) or expired (over 30 days).
+- Publicly: `/p/<owner>/<repo>` on the website, built from the signed receipts in the public log, with a README badge at `/p/<owner>/<repo>/badge.svg`. The public page can't say more than the receipts behind it.
 
 ## 9. Plugin SDK and first-party plugins
 

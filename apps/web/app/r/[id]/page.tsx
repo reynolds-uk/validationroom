@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { Limits } from "@/components/limits";
 import { ReceiptView } from "@/components/receipt-view";
 import { formatOrdinalDate } from "@/lib/format";
 import { sampleReceipt, sampleReceiptId, sampleRuleText } from "@/lib/sample-receipt";
@@ -49,6 +50,7 @@ export default async function ReceiptPage({ params }: PageProps) {
           <div className="mt-8">
             <ReceiptView receipt={sampleReceipt} ruleText={sampleRuleText} example />
           </div>
+          <Limits />
         </div>
       </div>
     );
@@ -89,6 +91,8 @@ export default async function ReceiptPage({ params }: PageProps) {
         <div className="mt-8">
           <ReceiptView receipt={entry.receipt} />
         </div>
+
+        <Limits />
 
         <section className="vr-card mt-6 p-5 sm:p-6" aria-label="Log entry">
           <h2 className="text-sm font-semibold">In the log</h2>

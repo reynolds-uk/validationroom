@@ -1,3 +1,4 @@
+import { METHODOLOGY_ID } from "./methodology.js";
 import { createHash } from "node:crypto";
 import type { ProbeRunResult } from "../plugin/types.js";
 import type { AppModel } from "../types/app-model.js";
@@ -113,5 +114,12 @@ export function buildReceipt(input: ReceiptInput): Receipt {
     expires_at: input.expiresAt ?? expiresAfterThirtyDays(at),
     spec_version: "0.1",
     attestation: input.attestation ?? "local-unsigned",
+    methodology: METHODOLOGY_ID,
+    app: {
+      name: input.contract.app.name,
+      ...(input.contract.app.url === undefined ? {} : { url: input.contract.app.url }),
+      ...(input.contract.app.owner === undefined ? {} : { owner: input.contract.app.owner }),
+      ...(input.contract.app.data === undefined ? {} : { data: input.contract.app.data }),
+    },
   };
 }

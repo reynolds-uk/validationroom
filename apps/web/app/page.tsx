@@ -52,9 +52,9 @@ const checks = [
 ];
 
 const status = [
-  ["Works now", "The CLI on npm with an interactive session, the checks above, AI-drafted rules from one or more model vendors (free ones included), reports and local receipts. Tested on ten sample apps with planted flaws in CI."],
+  ["Works now", "The CLI on npm with an interactive session, the checks above, AI-drafted rules from one or more model vendors (free ones included), reports, receipts, policy and the local passport. Tested on ten sample apps with planted flaws in CI."],
   ["Not tested yet", "Picking a repo from GitHub, free models against their live services, the MCP server inside a real Claude Code session, Sigstore signing in a real CI run, and the GitHub Action outside this repo."],
-  ["Not built yet", "The public receipt log, and support for stacks other than Next.js with Supabase."],
+  ["Not live yet", "The public receipt log is built but not switched on, so public passports and badges show the example only. Stacks other than Next.js with Supabase aren't supported."],
 ] as const;
 
 const pluginCode = `import type { ProbePlugin } from "@validationroom/core";
@@ -92,8 +92,8 @@ const steps = [
     text: "Deterministic plugins create test users and marked rows, then try each read, write and delete.",
   },
   {
-    label: "signed receipt",
-    text: "Outcomes and evidence, bound to that commit and expiring after 30 days.",
+    label: "receipt and passport",
+    text: "Outcomes and evidence, signed in CI, bound to that commit and expiring after 30 days. The run is added to the app's passport.",
   },
 ];
 
@@ -105,12 +105,13 @@ export default function HomePage() {
           <div>
             <p className="vr-eyebrow">Developer preview · Open source · Apache-2.0</p>
             <h1 className="vr-heading mt-4 text-[clamp(2.5rem,6vw,4.25rem)] font-semibold leading-[1.05]">
-              Your AI built the app. Check that users only see their own data.
+              Test what your AI built, and keep a record anyone can check.
             </h1>
             <p className="mt-5 max-w-[34rem] text-[17px] leading-7 text-[var(--muted)]">
-              ValidationRoom creates test users, tries to read and change each other&rsquo;s data,
-              and records what happened in a signed receipt. It tests what requests actually
-              return, not what the code looks like.
+              ValidationRoom makes test users in a local copy of your app and tries to reach each
+              other&rsquo;s data, through the database and through your own routes. Every run is
+              signed and added to the app&rsquo;s passport: what was tested, what held, what
+              didn&rsquo;t, and where it stands now.
             </p>
             <p className="mt-4 text-sm text-[var(--subtle)]">
               Next.js and Supabase apps · runs on your machine or in CI, never against a live site
@@ -249,7 +250,7 @@ export default function HomePage() {
               Where it is
             </h2>
             <p className="mt-3 text-[17px] leading-7 text-[var(--muted)]">
-              This is a developer preview at version 0.1. Here is what you can rely on today.
+              This is a developer preview at version 0.2. Here is what you can rely on today.
             </p>
           </div>
           <dl className="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)]">
@@ -260,6 +261,69 @@ export default function HomePage() {
               </div>
             ))}
           </dl>
+        </div>
+      </section>
+
+      <section className="vr-section" aria-labelledby="passport-heading">
+        <div className="vr-container grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
+          <div>
+            <h2 id="passport-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
+              Every app gets a passport
+            </h2>
+            <p className="mt-3 text-[17px] leading-7 text-[var(--muted)]">
+              The passport is the app&rsquo;s record. It names the repo, the owner and the kind of
+              data the app holds, lists every run in order, and says where the app stands at the
+              latest commit. Old runs are never rewritten when the app is tested again.
+            </p>
+            <p className="mt-4 text-[15px] leading-7 text-[var(--muted)]">
+              Locally it&rsquo;s <code className="font-mono text-[14px]">validationroom passport</code>.
+              When CI publishes a signed receipt, the passport gets a public page and a README badge,
+              so a client, a reviewer or your IT team can check it without asking you.
+            </p>
+            <p className="mt-4 text-sm">
+              <Link href="/p/example/expenses" className="underline underline-offset-4 hover:no-underline">
+                See an example passport
+              </Link>
+            </p>
+          </div>
+          <div className="vr-card p-5 sm:p-6">
+            <p className="text-xs text-[var(--subtle)]">Example · github.com/acme/expenses</p>
+            <p className="mt-2 text-lg font-semibold">expenses-portal</p>
+            <p className="mt-1 text-sm font-semibold text-[var(--not-reproduced)]">Passing</p>
+            <ol className="mt-4 space-y-2 font-mono text-[13px] text-[var(--muted)]">
+              <li>11th Dec · c41d9e0 · 0 failed, 5 held</li>
+              <li>10th Dec · 9f2c1e7 · 1 failed, 4 held</li>
+            </ol>
+            <p className="mt-4 text-[13px] leading-6 text-[var(--muted)]">
+              The first run found that one test user could read another&rsquo;s expenses. The next
+              commit fixed it. Both runs stay on the record.
+            </p>
+            {/* The badge as a README would show it. */}
+            <img className="mt-4" src="/p/example/expenses/badge.svg" alt="ValidationRoom: passing" />
+          </div>
+        </div>
+      </section>
+
+      <section className="vr-section" aria-labelledby="decide-heading">
+        <div className="vr-container grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
+          <h2 id="decide-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
+            Evidence, then your decision
+          </h2>
+          <div className="max-w-[46rem] space-y-4 text-[17px] leading-7 text-[var(--muted)]">
+            <p>
+              A receipt only records what happened. Whether that&rsquo;s good enough is up to you,
+              set in the contract&rsquo;s <code className="font-mono text-[15px]">policy:</code>.
+              A proven failure always fails; you can also fail a run when a rule couldn&rsquo;t be
+              tested, or when too few tables have rules. Make the GitHub Action a required check
+              and nothing merges that doesn&rsquo;t meet it.
+            </p>
+            <p>
+              Every result carries the same statement of what it shows and what it doesn&rsquo;t,
+              tied to a versioned method. A passing run means the rules held for that commit. It
+              doesn&rsquo;t mean the app has no other problems, and it says nothing about the live
+              site.
+            </p>
+          </div>
         </div>
       </section>
 

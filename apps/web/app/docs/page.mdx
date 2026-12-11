@@ -9,10 +9,12 @@ export const metadata = {
 ValidationRoom runs against an app on your machine. It creates test users, probes the app's data
 access rules, and writes a report and a receipt.
 
-ValidationRoom 0.1 is a developer preview, installed from npm with `npx validationroom`. The CLI
-has `doctor`, `init`, `verify`, `check`, `publish` and `mcp`. Run `npx validationroom` on its own
-first: it checks your setup and says what to do next. `init` needs a key for at least one model
-vendor (Anthropic, OpenAI or Google); with two, a second vendor checks the first one's rules.
+ValidationRoom 0.2 is a developer preview, installed from npm with `npx validationroom`. The CLI
+has `doctor`, `init`, `verify`, `passport`, `repos`, `check`, `publish` and `mcp`. Run
+`npx validationroom` on its own first: it checks your setup, says what to do next and opens a
+session where the same commands are typed as `/init`, `/verify` and so on. `init` needs a key for
+at least one model vendor (OpenRouter, OpenCode Zen, Anthropic, OpenAI or Google; `/connect`
+saves one); with two, a second vendor checks the first one's rules.
 Signing a receipt needs a GitHub Actions OIDC identity. The hosted log is not live yet, so
 `publish` and `check <id>` need a log you run yourself.
 
@@ -101,8 +103,46 @@ The command writes two files:
 The terminal shows each rule as a sentence with what happened, and how many of the app's tables
 your rules cover.
 
-Exit codes: `0` when no rule is `proven_fail`, `1` when a rule is, and `2` when the run itself
-fails.
+Exit codes: `0` when the run meets the contract's policy, `1` when it doesn't, and `2` when the
+run itself fails. A proven failure always fails the policy. You can add more:
+
+```yaml
+policy:
+  fail_on_not_tested: true
+  min_coverage: 0.8
+```
+
+`fail_on_not_tested` fails a run when any rule couldn't be tested. `min_coverage` is the share of
+the app's tables that must have a rule. `--require-complete` sets both as strictly as possible.
+The receipt records the evidence; the policy is your decision about it, and is recorded in the
+passport rather than in the signed receipt.
+
+## The passport
+
+Each run is added to the app's passport, `.validationroom/passport.json`. See it with:
+
+```bash
+npx validationroom passport
+```
+
+It shows the app's identity, where it stands now (passing, failing, stale when the commit has
+changed, or expired after 30 days) and every run, newest first. Old runs are never rewritten. You
+can declare a production URL, an owner and the kind of data the app holds in the contract; they
+are shown as declared.
+
+```yaml
+app:
+  name: expenses-portal
+  url: https://expenses.acme.example
+  owner: Finance operations
+  data: personal
+```
+
+When CI publishes signed receipts to the public log, the passport also has a public page at
+`/p/<owner>/<repo>` and a badge for your README. [See an example](/p/example/expenses).
+
+Every report, receipt and passport ends with the same statement of what a run shows and what it
+doesn't, tied to a versioned method (`vr-core/0.2`).
 
 ## 4. Check a receipt
 

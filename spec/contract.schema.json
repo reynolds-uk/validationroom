@@ -18,7 +18,34 @@
       "additionalProperties": false,
       "properties": {
         "name": { "type": "string", "minLength": 1 },
-        "builder": { "type": "string", "description": "Explicit builder vendor, e.g. 'anthropic'." }
+        "builder": { "type": "string", "description": "Explicit builder vendor, e.g. 'anthropic'." },
+        "url": {
+          "type": "string",
+          "description": "The production URL, as you declare it. ValidationRoom never tests it."
+        },
+        "owner": { "type": "string", "description": "Who is responsible for the app, e.g. a team name." },
+        "data": {
+          "type": "string",
+          "enum": ["none", "internal", "personal", "sensitive"],
+          "description": "The kind of data the app holds."
+        }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "When a run counts as a pass for CI. The receipt records the evidence; the policy is your decision about it.",
+      "properties": {
+        "fail_on_not_tested": {
+          "type": "boolean",
+          "description": "Fail when any rule couldn't be tested. Default false."
+        },
+        "min_coverage": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "The share of discovered tables that must have a rule, from 0 to 1. Default 0."
+        }
       }
     },
     "personas": {

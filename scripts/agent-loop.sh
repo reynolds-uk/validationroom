@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Runs opencode repeatedly, one work unit per session, until PROGRESS.md says ALL DONE.
+# Runs opencode repeatedly, one unit of docs/next/PLAN.md per session, until no
+# unit is left unticked. Rotates through free models when one runs out.
 # Rotates through free models: when one hits its usage limit, it moves to the next.
 # When every model is exhausted, it waits and tries again.
-# Usage (from the repo root):  caffeinate -i bash docs/overnight/overnight.sh
+# Usage (from the repo root):  caffeinate -i bash scripts/agent-loop.sh
 # Optional: MODELS="opencode/a opencode/b" to set the rotation yourself.
 set -u
 cd "$(git rev-parse --show-toplevel)"
@@ -72,12 +73,12 @@ out=0          # models exhausted in this cycle
 stuck=0        # runs that produced no commit (excluding limit errors)
 run=0
 while [ "$(date +%s)" -lt "$END" ]; do
-  grep -q '^STATUS: ALL DONE' docs/overnight/PROGRESS.md && { echo "$(date) ALL DONE" | tee -a "$LOG"; break; }
+  grep -q '^## .*\[ \]' docs/next/PLAN.md || { echo "$(date) ALL DONE" | tee -a "$LOG"; break; }
   run=$((run+1))
   model=${MODEL_LIST[$idx]}
   before=$(git rev-parse HEAD)
   echo "=== $(date) run $run, model $model ===" | tee -a "$LOG"
-  opencode run -m "$model" "Read docs/overnight/OVERNIGHT.md and follow it exactly. Do one work unit, push, then stop." 2>&1 | tee "$TMP" | tee -a "$LOG"
+  opencode run -m "$model" "Read AGENTS.md and docs/next/PLAN.md. Build the first unit marked [ ] and nothing else, with tests. Push to main, wait for CI to pass (fix it if not), tick the unit in PLAN.md, push again, then stop." 2>&1 | tee "$TMP" | tee -a "$LOG"
 
   # Safety net: save and push anything left uncommitted.
   if [ -n "$(git status --porcelain)" ]; then git add -A && git commit -qm "wip: autosave after run $run ($model)"; fi

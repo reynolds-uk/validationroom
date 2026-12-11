@@ -87,6 +87,13 @@ export const sampleReceipt: Receipt = {
   expires_at: "2027-01-09T19:00:00Z",
   spec_version: "0.1",
   attestation: "sigstore",
+  methodology: "vr-core/0.2",
+  app: {
+    name: "expenses-portal",
+    url: "https://expenses.acme.example",
+    owner: "Finance operations",
+    data: "personal",
+  },
 };
 
 // Receipts carry rule ids. The website shows the plain-English rule alongside them.
