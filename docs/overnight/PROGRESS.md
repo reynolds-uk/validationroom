@@ -14,7 +14,7 @@ STATUS: IN PROGRESS
 - [x] U4 M3 gate (fixtures 100% / 0)
 - [x] U5 W1 website
 - [x] U6 M5 receipts, check, action
-- [ ] U7 M4 multi-vendor AI (mock provider)
+- [x] U7 M4 multi-vendor AI (mock provider)
 - [ ] U8 M6 log, verify, registry, stats
 - [ ] U9 M7 MCP server
 - [ ] U10 M8 advisory plugin, SDK docs, threat model
@@ -311,6 +311,41 @@ Plan:
 - Wire hypotheses, independence, advisories and the explanation into `verifyContract`, the report and the CLI; log token cost to `.validationroom/cost.json`.
 - Tests with mock clients: merge/questions, hypothesis validation, advisory threshold, independence, cache, cost, explain, init, and a test that model output cannot change a judge outcome.
 - Run typecheck, lint, test and build; tick with evidence.
+
+Done:
+
+- Built `packages/ai` around a `ModelClient` interface. The AI SDK adapter uses `generateObject` with a JSON schema for structured answers and `generateText` otherwise; the Gateway key covers every vendor and direct Anthropic, OpenAI or Google keys work without it. Every configured vendor proposes rules and hypotheses, and one cheap vendor (default the first configured) explains.
+- Added the rules step: each model sees only the app model, candidates are validated, rules are merged per target, agreements are kept and disagreements become plain-English field questions. A rule only one vendor suggested is a question that defaults to no.
+- Added `validationroom init`: discover, propose, ask, write `validationroom.yaml`. Proposals are cached by app-model hash, and rules already in the contract are kept, so a re-run only asks about new targets.
+- Added hypotheses: each proposed case is kept only when it changes what the handling plugin plans, then merged across vendors. Cases that cannot map, and concerns shared by two or more vendors, become advisory items.
+- Added explain: one cheap model writes a summary and a fix prompt per `proven_fail`, from the judged results only.
+- Added independence detection (contract builder, commit trailers, agent files) and the receipt block with every model's roles and `cross_vendor`.
+- `verifyContract` now takes hypotheses, advisories, independence and report prose. `verify` wires them in when model keys exist, and model cost goes to `.validationroom/cost.json`.
+
+Evidence:
+
+- `pnpm typecheck` — all workspaces and the fixtures config pass.
+- `pnpm lint` — clean.
+- `pnpm test` — 36 files, 278 tests passed, 19 skipped (the integration and gate tests).
+- `pnpm build` — all packages and `apps/web` build.
+- 59 tests in `packages/ai`: merge and questions, invalid candidates, hypothesis mapping and the two-vendor advisory threshold, independence and the two-vendor minimum, cache hits and persistence, the cost log, explain filtering, init caching and existing-contract filtering, config with any two vendor keys, and the AI SDK adapter against `MockLanguageModelV3`.
+- A core runner test proves that a hypothesis can add a planned probe but cannot change the judge's outcome.
+
+Decisions:
+
+- AI SDK 6 with provider packages 3.x, because AI SDK 7 requires Node 22 and CI uses Node 20.
+- Prompt caching is the file cache in `cache.ts`, keyed by model, role, system, prompt and schema. It works the same for every vendor, and a cached call does not append to the cost log.
+- Both vendors propose rules and hypotheses; the explain vendor is `VR_EXPLAIN_VENDOR` or the first configured.
+- Rule identity is the rule type plus its target (table, bucket or route), so `private` and `route_auth` rules are split per target before merging.
+- Hypotheses are parameters only. The runner passes them to `plan()` and the judge never sees them.
+- Advisory items are receipt results with ids `advisory-1…`, so they never overwrite a contract rule's outcome.
+- `init` keeps the rules in an existing contract and only asks about targets it does not cover.
+
+Loose ends:
+
+- The real-vendor acceptance (init on each flawed fixture with real models) was not run: no API keys exist tonight. The merge, question and init paths are covered by mock clients.
+- Default model ids are the cheapest known at the time of writing and may need updating; `VR_MODEL_<VENDOR>` overrides them.
+- The CLI's AI path (hypotheses, explain and independence in verify) has no end-to-end test against a live model for the same reason; its pieces are tested in `packages/ai`.
 
 ## Decisions
 
