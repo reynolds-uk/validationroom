@@ -396,6 +396,18 @@ Loose ends:
 - The row-level tamper test is the TS chain test; the database trigger prevents the tampering itself, and the integration test checks that it does.
 - A server needs `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`. Without them the pages say the log is offline and the routes answer 503.
 
+### U9 M7 MCP server
+
+Plan:
+
+- `packages/mcp`: a `createServer(workspace)` library on the MCP SDK, with the five tools `vr_init`, `vr_answer_question`, `vr_verify`, `vr_get_report` and `vr_get_fix_prompts`, over stdio or an injected transport.
+- Init is a suspended session: `vr_init` starts the CLI init with an `ask` that parks on a promise; each `vr_answer_question` resolves one question and returns the next, or the finished summary. Answers are required, so a question is never auto-answered.
+- `packages/cli`: a `mcp` subcommand that wires the workspace to the existing `runInitCommand` (with the parking ask) and `runVerify` (with captured output, so nothing writes to the MCP stdout channel). `packages/mcp` never depends on the CLI, so there is no cycle.
+- Report tools read `.validationroom/report.md`; fix prompts are parsed from its Explanation section.
+- Tests: an in-process MCP client over `InMemoryTransport` covering init → questions → answers → verify → report → fix prompts, plus session edge cases, a missing report, and the parser.
+- Docs: `docs/mcp.md` with setup for Claude Code, Cursor and OpenCode, the tools, the environment and an example session labelled as an example.
+- Run typecheck, lint, test and build. The live Claude Code acceptance needs a model key and Claude Code, so record what could not run.
+
 ## Decisions
 
 (choices made where the spec was silent)
