@@ -1,13 +1,31 @@
 #!/usr/bin/env bash
 # Runs opencode repeatedly, one work unit per session, until PROGRESS.md says ALL DONE.
-# Usage: bash docs/overnight/overnight.sh   (from the repo root)
+# Rotates through free models: when one hits its usage limit, it moves to the next.
+# When every model is exhausted, it waits and tries again.
+# Usage (from the repo root):  caffeinate -i bash docs/overnight/overnight.sh
+# Optional: MODELS="opencode/a opencode/b" to set the rotation yourself.
 set -u
 cd "$(git rev-parse --show-toplevel)"
 LOG="$HOME/validationroom-overnight.log"
-MAX_RUNS="${MAX_RUNS:-60}"
-MODEL="${MODEL:-$(opencode models 2>/dev/null | grep -i deepseek | grep -i flash | head -1)}"
-MODEL_FLAG=(); [ -n "$MODEL" ] && MODEL_FLAG=(-m "$MODEL")
-echo "$(date) starting; model=${MODEL:-default}" | tee -a "$LOG"
+MAX_HOURS="${MAX_HOURS:-14}"
+WAIT_WHEN_EXHAUSTED="${WAIT_WHEN_EXHAUSTED:-1800}"   # seconds to wait when every model is out
+END=$(( $(date +%s) + MAX_HOURS * 3600 ))
+TMP=$(mktemp)
+
+# Build the rotation, best first. Names are matched against `opencode models`.
+if [ -z "${MODELS:-}" ]; then
+  ALL=$(opencode models 2>/dev/null)
+  MODELS=""
+  for pat in 'deepseek.*flash' 'subq|savant' 'muse|ember' 'hy4' 'mimo' 'flint'; do
+    m=$(echo "$ALL" | grep -iE "$pat" | grep -i free | head -1)
+    [ -n "$m" ] && MODELS="$MODELS $m"
+  done
+fi
+set -- $MODELS
+[ $# -eq 0 ] && { echo "No free models found. Run: opencode models" | tee -a "$LOG"; exit 1; }
+MODEL_LIST=("$@")
+N=${#MODEL_LIST[@]}
+echo "$(date) starting; rotation: ${MODEL_LIST[*]}" | tee -a "$LOG"
 
 # Unattended permissions for this repo only (local file, never committed).
 if [ ! -f opencode.json ]; then
@@ -36,32 +54,57 @@ JSON
 fi
 grep -qx 'opencode.json' .git/info/exclude || echo 'opencode.json' >> .git/info/exclude
 
-# Get onto the build branch, carrying over any M1 work.
-git add -A && git commit -qm "wip: save local work before overnight run" || true
+# Get onto the build branch, carrying over any local work.
+git add -A && git commit -qm "wip: save local work before run" || true
 git fetch -q origin
 if git show-ref -q --verify refs/remotes/origin/build; then
   git checkout -q build && git pull -q --no-edit origin build
 else
-  git checkout -q -B build m1 2>/dev/null || git checkout -q -B build
-  git merge -q --no-edit origin/m1 2>/dev/null || true
+  git checkout -q -B build
 fi
 git merge -q --no-edit origin/main || { echo "merge conflict with main, stopping" | tee -a "$LOG"; exit 1; }
 git push -q -u origin build
 
-# Local Supabase needs Docker.
-docker info >/dev/null 2>&1 || echo "WARNING: Docker isn't running; Supabase units will be marked BLOCKED" | tee -a "$LOG"
+docker info >/dev/null 2>&1 || echo "WARNING: Docker isn't running; Supabase units may be BLOCKED" | tee -a "$LOG"
 
-stuck=0
-for i in $(seq 1 "$MAX_RUNS"); do
+idx=0          # current model
+out=0          # models exhausted in this cycle
+stuck=0        # runs that produced no commit (excluding limit errors)
+run=0
+while [ "$(date +%s)" -lt "$END" ]; do
   grep -q '^STATUS: ALL DONE' docs/overnight/PROGRESS.md && { echo "$(date) ALL DONE" | tee -a "$LOG"; break; }
+  run=$((run+1))
+  model=${MODEL_LIST[$idx]}
   before=$(git rev-parse HEAD)
-  echo "=== $(date) run $i ===" | tee -a "$LOG"
-  caffeinate -i opencode run "${MODEL_FLAG[@]}" "Read docs/overnight/OVERNIGHT.md and follow it exactly. Do one work unit, push, then stop." 2>&1 | tee -a "$LOG"
+  echo "=== $(date) run $run, model $model ===" | tee -a "$LOG"
+  opencode run -m "$model" "Read docs/overnight/OVERNIGHT.md and follow it exactly. Do one work unit, push, then stop." 2>&1 | tee "$TMP" | tee -a "$LOG"
+
   # Safety net: save and push anything left uncommitted.
-  if [ -n "$(git status --porcelain)" ]; then git add -A && git commit -qm "wip: autosave after run $i"; fi
+  if [ -n "$(git status --porcelain)" ]; then git add -A && git commit -qm "wip: autosave after run $run ($model)"; fi
   git push -q origin build 2>>"$LOG" || true
-  if [ "$(git rev-parse HEAD)" = "$before" ]; then stuck=$((stuck+1)); else stuck=0; fi
-  if [ "$stuck" -ge 3 ]; then echo "$(date) no progress in 3 runs, stopping" | tee -a "$LOG"; break; fi
-  sleep 20
+
+  if grep -qiE 'usage limit|rate limit|quota|too many requests|model (is )?(not available|unavailable)|insufficient' "$TMP" && [ "$(git rev-parse HEAD)" = "$before" ]; then
+    echo "$(date) $model is out; switching" | tee -a "$LOG"
+    out=$((out+1)); idx=$(( (idx+1) % N ))
+    if [ "$out" -ge "$N" ]; then
+      echo "$(date) every model is out; waiting $WAIT_WHEN_EXHAUSTED s" | tee -a "$LOG"
+      sleep "$WAIT_WHEN_EXHAUSTED"; out=0
+    else
+      sleep 5
+    fi
+    continue
+  fi
+  out=0
+
+  if [ "$(git rev-parse HEAD)" = "$before" ]; then
+    stuck=$((stuck+1))
+    echo "$(date) no commit from $model ($stuck in a row); trying the next model" | tee -a "$LOG"
+    idx=$(( (idx+1) % N ))
+    [ "$stuck" -ge $(( N + 2 )) ] && { echo "$(date) no progress from any model, stopping" | tee -a "$LOG"; break; }
+  else
+    stuck=0
+  fi
+  sleep 15
 done
+rm -f "$TMP"
 echo "$(date) finished" | tee -a "$LOG"
