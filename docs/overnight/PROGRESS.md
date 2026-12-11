@@ -99,6 +99,13 @@ Plan:
 - Add the `validationroom verify --contract` CLI (no AI), with arguments that default to environment variables and never print keys.
 - Run typecheck, lint, test and build, then a local run against one fixture variant to check the wiring; leave the full 8-variant gate to U4.
 
+Resume note (11th December, after the run-3 autosave):
+- Review the autosaved code above against the issue. Keep the structure (plugin types, permission wrapper, runner, four plugins, verify orchestration, CLI) and fix what is unsound.
+- Fix: isolation probes filter the owner column by persona name instead of the target persona's user id; storage never probes anon upload; route probes pick the first seeded table instead of the table the route names.
+- Fix: CLI typecheck needs the plugins to expose their source types; remove the unused import and the unused report parameter.
+- Add tests: runner and permissions, redaction, receipt/report, and a unit test per plugin including a leak and a no-leak case.
+- Registry: add the plugin test glob to Vitest, then run the checks and a single-variant local run.
+
 ## Decisions
 (choices made where the spec was silent)
 
