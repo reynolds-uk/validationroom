@@ -1,7 +1,8 @@
 name: Refresh lockfile
 # Run by hand. Updates the dependencies named in `commands`, checks that
-# everything still type-checks, lints, tests and builds, and uploads the changed
-# package.json files and pnpm-lock.yaml as an artifact to commit. It never pushes.
+# everything still type-checks, lints, tests and builds, and prints the change as
+# a patch (base64, between markers) and uploads the changed files as an artifact,
+# for someone to commit. It never pushes.
 on:
   workflow_dispatch:
     inputs:
@@ -42,7 +43,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck && pnpm lint && pnpm test && pnpm build
       - name: Collect the changed files
-        run: git diff --name-only | tee changed.txt
+        run: |
+          git diff --name-only | tee changed.txt
+          echo "----- PATCH BEGIN -----"
+          git diff | gzip -9 | base64 -w 0
+          echo
+          echo "----- PATCH END -----"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: refreshed
