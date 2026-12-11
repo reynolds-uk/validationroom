@@ -112,5 +112,6 @@ export function restrictContext(
     personas,
     anon: guardPersona(context.anon, plugin, restAllowed, storageAllowed),
     http: guardHttp(context.http, plugin, httpAllowed),
+    ...(context.seeded === undefined ? {} : { seeded: context.seeded }),
   };
 }

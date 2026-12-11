@@ -64,6 +64,10 @@ export interface PrivateRule {
    * @minItems 1
    */
   tables: [string, ...string[]];
+  /**
+   * When true, signed-in test users must not read the rows either: only the server (service role) may.
+   */
+  signed_in?: boolean;
 }
 export interface StoragePrivateRule {
   id: string;

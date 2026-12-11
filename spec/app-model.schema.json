@@ -52,6 +52,11 @@
         "nullable": { "type": "boolean" },
         "default": { "type": "string" },
         "is_primary_key": { "type": "boolean" },
+        "enum_values": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "The labels of an enum column's type, in order."
+        },
         "foreign_key": {
           "type": "object",
           "required": ["table", "column"],

@@ -19,6 +19,7 @@ interface ColumnRow {
   data_type: string;
   nullable: boolean;
   default_expr: string | null;
+  enum_values: string[] | null;
   position: number;
 }
 
@@ -71,11 +72,15 @@ const COLUMNS_SQL = `
            pg_get_expr(d.adbin, d.adrelid),
            case when a.attidentity <> '' then 'generated as identity' end
          ) as default_expr,
+         (select array_agg(e.enumlabel::text order by e.enumsortorder)
+            from pg_enum e
+           where e.enumtypid = coalesce(nullif(t.typelem, 0), a.atttypid)) as enum_values,
          a.attnum as position
   from pg_attribute a
   join pg_class c on c.oid = a.attrelid
   join pg_namespace n on n.oid = c.relnamespace
   left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
+  join pg_type t on t.oid = a.atttypid
   where n.nspname = 'public' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped
   order by c.relname, a.attnum
 `;
@@ -235,6 +240,9 @@ export async function introspectDatabase(dbUrl: string): Promise<DatabaseModel> 
             nullable: column.nullable,
             ...(column.default_expr === null ? {} : { default: column.default_expr }),
             is_primary_key: keySet.has(column.name),
+            ...(column.enum_values === null || column.enum_values.length === 0
+              ? {}
+              : { enum_values: column.enum_values }),
             ...(foreignKey === undefined
               ? {}
               : {

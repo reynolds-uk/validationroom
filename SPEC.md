@@ -132,6 +132,8 @@ out_of_scope:
 
 **v0.1 rule types:** `isolation`, `role_access`, `private`, `storage_private`, `route_auth`. Each one maps to one or more probe plugins.
 
+A `private` rule may set `signed_in: true`. Then signed-in test users must not read the tables either, which fits apps where only the server (service role) touches the data, such as RLS on with no policies. Added in 0.1.2 after the first run on a real app of that shape.
+
 ## 8. The receipt
 
 An in-toto Statement in a DSSE envelope, with predicate type `https://validationroom.com/spec/receipt/v0.1`.
@@ -191,7 +193,7 @@ The runner gives plugins pre-authenticated persona clients and a scoped HTTP cli
 | Plugin | Proves |
 |---|---|
 | `vr/supabase-isolation` | `isolation`, `role_access`: cross-persona select, insert, update and delete through PostgREST |
-| `vr/supabase-anon` | `private`: what the anon key can read |
+| `vr/supabase-anon` | `private`: what the anon key can read, and with `signed_in: true` what signed-in test users can read |
 | `vr/supabase-storage` | `storage_private`: cross-persona and anonymous object access |
 | `vr/next-route-auth` | `route_auth`: API routes called as anon and as each persona |
 | `vr/splinter` (advisory) | Wraps Supabase's open-source splinter lints. Outputs `advisory` only. |

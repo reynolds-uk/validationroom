@@ -18,7 +18,7 @@ You only see a discovered app model: tables, columns, RLS policies, storage buck
 Return rules of these types only:
 - isolation: table, owner (the column holding the owning user's id, e.g. user_id), operations. A user may only touch their own rows.
 - role_access: table, role, operations. A role may touch rows beyond its own.
-- private: tables that anonymous visitors must not read.
+- private: tables that anonymous visitors must not read. Set signed_in to true when signed-in users must not read them either, because only the server (service role) touches the table: for example RLS is on and the table has no policies, or it holds data no user should see.
 - storage_private: bucket (and owner_path when the path is per user).
 - route_auth: routes as "METHOD /path" that require a session.
 Base every rule on the app model. Do not invent tables, buckets or routes. Keep each rule small and give it a short kebab-case id and a plain-English "plain" sentence.`;
@@ -60,6 +60,10 @@ const RULES_SCHEMA = {
             type: "array",
             items: { type: "string" },
             description: "private: tables anonymous visitors must not read.",
+          },
+          signed_in: {
+            type: "boolean",
+            description: "private: true when signed-in users must not read the tables either.",
           },
           bucket: { type: "string", description: "storage_private: the bucket." },
           owner_path: {
@@ -230,6 +234,9 @@ export function readCandidate(
           ...common,
           type: "private",
           tables: tables.map((table) => qualifyTable(table, model)) as [string, ...string[]],
+          ...(value["signed_in"] === true || value["signed_in"] === "true"
+            ? { signed_in: true }
+            : {}),
         },
       };
     }
@@ -402,7 +409,7 @@ export function ruleKey(rule: Rule): string {
     case "role_access":
       return `${rule.type}:${rule.table}`;
     case "private":
-      return `private:${rule.tables[0]}`;
+      return `private:${rule.tables[0]}${rule.signed_in === true ? ":server-only" : ""}`;
     case "storage_private":
       return `storage:${rule.bucket}`;
     case "route_auth":
@@ -427,7 +434,9 @@ function describe(rule: Rule): string {
     case "role_access":
       return `${rule.role} can use ${rule.table}`;
     case "private":
-      return `${rule.tables[0]} is not public`;
+      return rule.signed_in === true
+        ? `only the server reads ${rule.tables[0]}`
+        : `${rule.tables[0]} is not public`;
     case "storage_private":
       return `the ${rule.bucket} bucket is private`;
     case "route_auth":

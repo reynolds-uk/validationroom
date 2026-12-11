@@ -23,6 +23,18 @@ export interface RunProbesOptions {
   context: ProbeContext;
   plugins: ProbePlugin[];
   hypotheses?: Hypothesis[];
+  /** Tables the seed step couldn't fill, with the reason. Their rules are not tested. */
+  skippedTables?: Record<string, string>;
+}
+
+function tablesOf(rule: Rule): string[] {
+  if (rule.type === "isolation" || rule.type === "role_access") {
+    return [rule.table];
+  }
+  if (rule.type === "private") {
+    return [...rule.tables];
+  }
+  return [];
 }
 
 interface Judged {
@@ -221,6 +233,17 @@ export async function runProbes(options: RunProbesOptions): Promise<ProbeRunResu
   let casesRun = 0;
 
   for (const rule of options.contract.rules) {
+    const unseeded = tablesOf(rule).find((table) => options.skippedTables?.[table] !== undefined);
+    if (unseeded !== undefined) {
+      results.push(
+        notTested(
+          rule,
+          `Couldn't create test rows in ${unseeded}: ${options.skippedTables?.[unseeded] ?? ""}`,
+        ),
+      );
+      continue;
+    }
+
     const handlers = options.plugins.filter((plugin) => plugin.handles.includes(rule.type));
     if (handlers.length === 0) {
       results.push(notTested(rule, `No probe plugin handles the "${rule.type}" rule type.`));

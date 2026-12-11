@@ -138,6 +138,20 @@ describe("plan", () => {
     expect(JSON.stringify(cases[0]?.params)).toContain("is not in the app model");
   });
 
+  it("adds signed-in readers when the rule sets signed_in", () => {
+    const cases = supabaseAnonPlugin.plan(
+      { ...PRIVATE, tables: ["public.expenses"], signed_in: true },
+      MODEL,
+      [],
+    );
+
+    expect(cases.map((probeCase) => `${probeCase.id} as ${probeCase.persona}`)).toEqual([
+      "private:public.expenses as anon",
+      "private:public.expenses:vr_a as vr_a",
+      "private:public.expenses:vr_b as vr_b",
+    ]);
+  });
+
   it("returns no cases for another rule type", () => {
     expect(
       supabaseAnonPlugin.plan(
@@ -165,7 +179,7 @@ describe("run", () => {
     const result = await supabaseAnonPlugin.run(expensesCase(), context);
 
     const anonCall = calls.find((call) => call.persona === "anon");
-    expect(anonCall?.options?.query).toContain("id=eq.exp-1");
+    expect(anonCall?.options?.query).toContain("id=in.(exp-1)");
     expect(result.count).toBe(0);
   });
 
@@ -236,4 +250,62 @@ describe("judge", () => {
       "not_tested",
     );
   });
+
+  it("targets the run's own seeded ids without reading the table first", async () => {
+    // A server-only table: signed-in users can read nothing, so the old way found no row.
+    const { context, calls } = contextWith([], { status: 200, body: [] });
+    const seeded = {
+      ...context,
+      seeded: [
+        { table: "public.expenses", column: "id", value: "exp-1", persona: "vr_a" },
+        { table: "public.expenses", column: "id", value: "exp-2", persona: "vr_b" },
+        { table: "public.profiles", column: "id", value: "pro-1", persona: "vr_a" },
+      ],
+    };
+
+    const result = await supabaseAnonPlugin.run(expensesCase(), seeded);
+
+    expect(calls.map((call) => call.persona)).toEqual(["anon"]);
+    expect(calls[0]?.options?.query).toContain("id=in.(exp-1,exp-2)");
+    expect(result.error).toBeUndefined();
+    expect(result.count).toBe(0);
+  });
+
+  it("asks as the signed-in test user for a signed_in case", async () => {
+    const { context, calls } = contextWith([], { status: 200, body: [] });
+    const probeCase = supabaseAnonPlugin
+      .plan({ ...PRIVATE, tables: ["public.expenses"], signed_in: true }, MODEL, [])
+      .find((candidate) => candidate.persona === "vr_b");
+    if (probeCase === undefined) {
+      throw new Error("no vr_b case");
+    }
+
+    await supabaseAnonPlugin.run(probeCase, {
+      ...context,
+      seeded: [{ table: "public.expenses", column: "id", value: "exp-1" }],
+    });
+
+    expect(calls.map((call) => call.persona)).toEqual(["vr_b"]);
+  });
 });
+
+describe("judge signed-in reads", () => {
+  it("fails the rule when a signed-in test user reads a seeded row", () => {
+    const judgement = supabaseAnonPlugin.judge(
+      { ...PRIVATE, signed_in: true },
+      [
+        observation(),
+        observation({
+          case: "private:public.expenses:vr_a",
+          persona: "vr_a",
+          count: 2,
+          request: "GET /rest/v1/expenses?id=in.(<seeded>)",
+        }),
+      ],
+    );
+
+    expect(judgement.outcome).toBe("proven_fail");
+    expect(judgement.detail).toContain("A signed-in test user (vr_a) read 2 seeded row(s)");
+  });
+});
+

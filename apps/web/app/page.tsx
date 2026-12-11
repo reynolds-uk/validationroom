@@ -34,7 +34,7 @@ const checks = [
   },
   {
     type: "private",
-    text: "Visitors who aren't signed in can't read the tables you name.",
+    text: "Visitors who aren't signed in can't read the tables you name. It can also check that signed-in users can't either, for tables only your server should touch.",
   },
   {
     type: "storage_private",

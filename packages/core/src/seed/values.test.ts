@@ -185,3 +185,51 @@ describe("contractTables", () => {
     expect(tables).toEqual(["public.expenses", "public.profiles"]);
   });
 });
+
+describe("buildSeedRow for awkward columns", () => {
+  // The shapes in Talent Risk's schema: enums, a non-empty uuid array and a
+  // date that must fall on a Monday.
+  const signals: TableModel = {
+    schema: "public",
+    name: "signals",
+    rls_enabled: true,
+    policies: [],
+    columns: [
+      {
+        name: "id",
+        data_type: "uuid",
+        nullable: false,
+        default: "gen_random_uuid()",
+        is_primary_key: true,
+      },
+      {
+        name: "function",
+        data_type: "job_function",
+        nullable: false,
+        enum_values: ["engineering", "sales"],
+      },
+      { name: "evidence_ids", data_type: "uuid[]", nullable: false },
+      { name: "tags", data_type: "text[]", nullable: false },
+      { name: "week", data_type: "date", nullable: false },
+    ],
+  };
+
+  it("uses the first enum label, one array element and the Monday of this week", () => {
+    const row = buildSeedRow(signals, { runId: "run1", persona, seededIds: new Map() });
+
+    expect(row["function"]).toBe("engineering");
+    expect(row["evidence_ids"]).toHaveLength(1);
+    expect(row["tags"]).toEqual([markerFor("run1", persona)]);
+    expect(String(row["week"])).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(new Date(`${String(row["week"])}T00:00:00Z`).getUTCDay()).toBe(1);
+  });
+});
+
+describe("startOfWeek", () => {
+  it("returns the Monday of the week", async () => {
+    const { startOfWeek } = await import("./values.js");
+    expect(startOfWeek(new Date("2026-12-11T15:00:00Z"))).toBe("2026-12-07");
+    expect(startOfWeek(new Date("2026-12-13T23:00:00Z"))).toBe("2026-12-07");
+    expect(startOfWeek(new Date("2026-12-07T00:00:00Z"))).toBe("2026-12-07");
+  });
+});

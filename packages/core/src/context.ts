@@ -14,11 +14,20 @@ export interface PersonaSession {
   accessToken?: string;
 }
 
+/** A row the seed step created. Ids of synthetic rows only; nothing secret. */
+export interface SeededRowRef {
+  table: string;
+  column: string;
+  value: string;
+  persona?: string;
+}
+
 export interface ProbeContextOptions {
   supabaseUrl: string;
   anonKey: string;
   appUrl: string;
   personas: PersonaSession[];
+  seeded?: SeededRowRef[];
   fetchImpl?: typeof fetch;
 }
 
@@ -79,6 +88,8 @@ export interface ProbeContext {
   readonly personas: Record<string, PersonaClient>;
   readonly anon: PersonaClient;
   readonly http: ScopedHttpClient;
+  /** The rows the seed step created, so a plugin can target one without reading it first. */
+  readonly seeded?: readonly SeededRowRef[];
 }
 
 async function readBody(response: Response): Promise<unknown> {
@@ -305,5 +316,6 @@ export function createProbeContext(options: ProbeContextOptions): ProbeContext {
     personas,
     anon,
     http: createHttpClient(options.appUrl, fetchImpl, tokens),
+    ...(options.seeded === undefined ? {} : { seeded: options.seeded }),
   };
 }

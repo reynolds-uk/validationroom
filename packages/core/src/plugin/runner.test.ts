@@ -96,6 +96,27 @@ function plugin(overrides: PluginOverrides = {}): ProbePlugin {
 }
 
 describe("runProbes", () => {
+  it("reports a rule on a table the seed step skipped as not_tested, without running it", async () => {
+    const run = vi.fn();
+    const result = await runProbes({
+      contract: contractWith(ISOLATION),
+      model: MODEL,
+      context: fakeContext(),
+      plugins: [plugin({ run })],
+      skippedTables: { "public.expenses": "a check constraint rejected the row" },
+    });
+
+    expect(run).not.toHaveBeenCalled();
+    expect(result.results).toEqual([
+      {
+        rule: "no-cross-read",
+        outcome: "not_tested",
+        reason:
+          "Couldn't create test rows in public.expenses: a check constraint rejected the row",
+      },
+    ]);
+  });
+
   it("gives a rule with no handler a not_tested outcome", async () => {
     const result = await runProbes({
       contract: contractWith(ISOLATION),

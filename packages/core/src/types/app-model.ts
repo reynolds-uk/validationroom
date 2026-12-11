@@ -23,6 +23,10 @@ export interface ColumnModel {
   nullable: boolean;
   default?: string;
   is_primary_key?: boolean;
+  /**
+   * The labels of an enum column's type, in order.
+   */
+  enum_values?: string[];
   foreign_key?: {
     table: string;
     column: string;

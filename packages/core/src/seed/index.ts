@@ -20,6 +20,14 @@ export interface SeededRow {
   table: string;
   column: string;
   value: string;
+  /** The persona the row was seeded for. */
+  persona?: string;
+}
+
+/** A table that could not be seeded. Its rules are reported as not tested. */
+export interface SkippedTable {
+  table: string;
+  reason: string;
 }
 
 export interface SeededObject {
@@ -32,6 +40,7 @@ export interface SeedResult {
   personas: PersonaAccount[];
   rows: SeededRow[];
   objects: SeededObject[];
+  skipped: SkippedTable[];
 }
 
 export interface SeedOptions {
@@ -308,6 +317,7 @@ export async function seedApp(options: SeedOptions): Promise<SeedResult> {
     personas: [],
     rows: [],
     objects: [],
+    skipped: [],
   };
 
   try {
@@ -336,39 +346,21 @@ export async function seedApp(options: SeedOptions): Promise<SeedResult> {
     }
 
     for (const table of orderTablesForSeeding(tables)) {
-      for (const persona of result.personas) {
-        const personaIds = seededIds.get(persona.name);
-        if (personaIds === undefined) {
-          throw new SeedError(`No seed state for persona "${persona.name}".`);
+      // A table that can't be seeded is skipped, not fatal: its rules come back
+      // not_tested with the reason, and the rest of the run carries on. Tables
+      // that depend on it fail to build a row and are skipped the same way.
+      try {
+        for (const persona of result.personas) {
+          await seedRowFor(base, options, fetchImpl, table, persona, seededIds, result);
         }
-
-        const row = buildSeedRow(table, {
-          runId: options.runId,
-          persona,
-          seededIds: personaIds,
-        });
-        const inserted = await insertRow(base, options, fetchImpl, table, row);
-
-        const primaryKey = table.columns.find((column) => column.is_primary_key === true);
-        if (primaryKey === undefined) {
-          throw new SeedError(
-            `Cannot seed ${qualified(table)}: it has no single primary key to record.`,
-          );
+      } catch (error) {
+        if (!(error instanceof SeedError) || /Could not reach/.test(error.message)) {
+          throw error;
         }
-
-        const value = inserted[primaryKey.name];
-        if (typeof value !== "string" && typeof value !== "number") {
-          throw new SeedError(
-            `Cannot seed ${qualified(table)}: the inserted row has no primary key value.`,
-          );
+        result.skipped.push({ table: qualified(table), reason: error.message });
+        for (const ids of seededIds.values()) {
+          ids.delete(qualified(table));
         }
-
-        personaIds.set(qualified(table), String(value));
-        result.rows.push({
-          table: qualified(table),
-          column: primaryKey.name,
-          value: String(value),
-        });
       }
     }
 
@@ -403,6 +395,44 @@ export async function seedApp(options: SeedOptions): Promise<SeedResult> {
     }
     throw error;
   }
+}
+
+async function seedRowFor(
+  base: string,
+  options: SeedOptions,
+  fetchImpl: typeof fetch,
+  table: TableModel,
+  persona: PersonaAccount,
+  seededIds: Map<string, Map<string, string>>,
+  result: SeedResult,
+): Promise<void> {
+  const personaIds = seededIds.get(persona.name);
+  if (personaIds === undefined) {
+    throw new SeedError(`No seed state for persona "${persona.name}".`);
+  }
+
+  const primaryKey = table.columns.find((column) => column.is_primary_key === true);
+  if (primaryKey === undefined) {
+    throw new SeedError(`Cannot seed ${qualified(table)}: it has no single primary key to record.`);
+  }
+
+  const row = buildSeedRow(table, { runId: options.runId, persona, seededIds: personaIds });
+  const inserted = await insertRow(base, options, fetchImpl, table, row);
+
+  const value = inserted[primaryKey.name];
+  if (typeof value !== "string" && typeof value !== "number") {
+    throw new SeedError(
+      `Cannot seed ${qualified(table)}: the inserted row has no primary key value.`,
+    );
+  }
+
+  personaIds.set(qualified(table), String(value));
+  result.rows.push({
+    table: qualified(table),
+    column: primaryKey.name,
+    value: String(value),
+    persona: persona.name,
+  });
 }
 
 function isMissing(status: number, body: unknown): boolean {

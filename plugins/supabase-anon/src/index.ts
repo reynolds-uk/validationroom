@@ -20,7 +20,12 @@ interface TablePlan {
 
 interface PrivateParams {
   table: TablePlan;
+  /** The persona that tries to read: "anon", or a signed-in test user for signed_in rules. */
+  as: string;
 }
+
+/** Signed-in test users who try to read when a rule sets signed_in. */
+const SIGNED_IN_READERS = [SEED_PERSONA_NAMES[0], SEED_PERSONA_NAMES[1]];
 
 function findTable(model: AppModel, name: string): TableModel | undefined {
   const [schema, table] = name.includes(".") ? name.split(".") : ["public", name];
@@ -69,6 +74,40 @@ function reader(context: Parameters<ProbePlugin["run"]>[1]): PersonaClient | und
   return Object.values(context.personas)[0];
 }
 
+/**
+ * The ids of the rows the seed step created in this table. They come from the
+ * run itself when it passes them; otherwise a signed-in test user reads them,
+ * which only works when the app lets signed-in users read the table.
+ */
+async function seededIds(
+  table: TablePlan,
+  context: Parameters<ProbePlugin["run"]>[1],
+): Promise<string[] | string> {
+  const qualifiedName = `${table.schema}.${table.name}`;
+  if (context.seeded !== undefined) {
+    const ids = context.seeded
+      .filter((row) => row.table === qualifiedName && row.column === table.primaryKey)
+      .map((row) => row.value);
+    return ids.length > 0 ? ids : `No rows were seeded in ${qualifiedName}.`;
+  }
+
+  const readerPersona = reader(context);
+  if (readerPersona === undefined) {
+    return "No authenticated persona is available to find a seeded row.";
+  }
+  const seeded = await readerPersona.rest(table.name, { query: "select=*&limit=50" });
+  if (seeded.status >= 300) {
+    return `Reading seeded rows returned HTTP ${seeded.status}.`;
+  }
+  const rows = Array.isArray(seeded.body) ? seeded.body.filter(isRecord) : [];
+  const ids = rows
+    .filter((candidate) => markerInRow(candidate))
+    .map((row) => row[table.primaryKey ?? ""])
+    .filter((id): id is string | number => typeof id === "string" || typeof id === "number")
+    .map(String);
+  return ids.length > 0 ? ids : "No seeded row was found to target.";
+}
+
 export const supabaseAnonPlugin: ProbePlugin = {
   id: "vr/supabase-anon",
   version: "0.1.0",
@@ -87,13 +126,25 @@ export const supabaseAnonPlugin: ProbePlugin = {
         continue;
       }
       seen.add(name);
+      const table = planTable(name, model);
       cases.push({
         id: `private:${name}`,
         rule: rule.id,
         persona: "anon",
         description: `anon tries to read a seeded row from ${name}`,
-        params: { table: planTable(name, model) } satisfies PrivateParams,
+        params: { table, as: "anon" } satisfies PrivateParams,
       });
+      if (rule.signed_in === true) {
+        for (const persona of SIGNED_IN_READERS) {
+          cases.push({
+            id: `private:${name}:${persona}`,
+            rule: rule.id,
+            persona,
+            description: `${persona}, a signed-in test user, tries to read seeded rows from ${name}`,
+            params: { table, as: persona } satisfies PrivateParams,
+          });
+        }
+      }
     }
     return cases;
   },
@@ -111,56 +162,29 @@ export const supabaseAnonPlugin: ProbePlugin = {
       );
     }
 
-    const readerPersona = reader(context);
-    if (readerPersona === undefined) {
+    const ids = await seededIds(table, context);
+    if (typeof ids === "string") {
+      return failedObservation(probeCase, "select", `GET /rest/v1/${table.name}`, ids);
+    }
+
+    const who = params.as === "anon" ? context.anon : context.personas[params.as];
+    if (who === undefined) {
       return failedObservation(
         probeCase,
         "select",
         `GET /rest/v1/${table.name}`,
-        "No authenticated persona is available to find a seeded row.",
+        `The test user "${params.as}" is not available.`,
       );
     }
 
-    const seeded = await readerPersona.rest(table.name, { query: "select=*&limit=50" });
-    if (seeded.status >= 300) {
-      return failedObservation(
-        probeCase,
-        "select",
-        `GET /rest/v1/${table.name}`,
-        `Reading seeded rows returned HTTP ${seeded.status}.`,
-      );
-    }
-
-    const rows = Array.isArray(seeded.body) ? seeded.body.filter(isRecord) : [];
-    const row = rows.find((candidate) => markerInRow(candidate));
-    if (row === undefined) {
-      return failedObservation(
-        probeCase,
-        "select",
-        `GET /rest/v1/${table.name}`,
-        "No seeded row was found to target.",
-      );
-    }
-
-    const id = row[table.primaryKey];
-    if (typeof id !== "string" && typeof id !== "number") {
-      return failedObservation(
-        probeCase,
-        "select",
-        `GET /rest/v1/${table.name}`,
-        `The seeded row has no "${table.primaryKey}" value.`,
-      );
-    }
-
-    const filter = `${encodeURIComponent(table.primaryKey)}=eq.${encodeURIComponent(String(id))}`;
-    const response = await context.anon.rest(table.name, {
-      query: `select=*&${filter}`,
-    });
+    const list = ids.map((id) => encodeURIComponent(id)).join(",");
+    const filter = `${encodeURIComponent(table.primaryKey)}=in.(${list})`;
+    const response = await who.rest(table.name, { query: `select=*&${filter}` });
 
     return makeObservation({
       probeCase,
       operation: "select",
-      request: `GET /rest/v1/${table.name}?${table.primaryKey}=eq.<seeded>`,
+      request: `GET /rest/v1/${table.name}?${table.primaryKey}=in.(<seeded>)`,
       status: response.status,
       body: response.body,
     });
@@ -181,7 +205,10 @@ export const supabaseAnonPlugin: ProbePlugin = {
     if (leaked !== undefined) {
       return {
         outcome: "proven_fail",
-        detail: `The anon key read a seeded row (${leaked.request}, HTTP ${leaked.status ?? "no response"}).`,
+        detail:
+          leaked.persona === "anon"
+            ? `The anon key read ${leaked.count} seeded row(s) (${leaked.request}, HTTP ${leaked.status ?? "no response"}).`
+            : `A signed-in test user (${leaked.persona}) read ${leaked.count} seeded row(s) (${leaked.request}, HTTP ${leaked.status ?? "no response"}).`,
         evidence_case: leaked.case,
       };
     }

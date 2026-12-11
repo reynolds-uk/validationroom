@@ -124,6 +124,10 @@
           "type": "array",
           "minItems": 1,
           "items": { "type": "string" }
+        },
+        "signed_in": {
+          "type": "boolean",
+          "description": "When true, signed-in test users must not read the rows either: only the server (service role) may."
         }
       }
     },

@@ -96,6 +96,10 @@ function scalarValue(column: ColumnModel, context: RowContext): unknown {
   const type = column.data_type.toLowerCase();
   const marker = markerFor(context.runId, context.persona);
 
+  if (column.enum_values !== undefined && column.enum_values.length > 0) {
+    return type.endsWith("[]") ? [column.enum_values[0]] : column.enum_values[0];
+  }
+
   if (type === "boolean") {
     return true;
   }
@@ -105,7 +109,9 @@ function scalarValue(column: ColumnModel, context: RowContext): unknown {
   }
 
   if (type.endsWith("[]")) {
-    return [];
+    // One element, not none: arrays often carry a "not empty" check.
+    const element = scalarValue({ ...column, data_type: type.slice(0, -2) }, context);
+    return [element];
   }
 
   if (type === "json" || type === "jsonb") {
@@ -114,6 +120,11 @@ function scalarValue(column: ColumnModel, context: RowContext): unknown {
 
   if (isNumericType(type)) {
     return 1;
+  }
+
+  if (type === "date") {
+    // The Monday of this week: a plain date that also meets "start of week" checks.
+    return startOfWeek(new Date());
   }
 
   if (isTimeType(type)) {
@@ -127,6 +138,15 @@ function scalarValue(column: ColumnModel, context: RowContext): unknown {
   throw new SeedError(
     `Cannot seed a required "${column.data_type}" column ("${column.name}") without a default.`,
   );
+}
+
+/** The Monday of the week containing `day`, as YYYY-MM-DD in UTC. */
+export function startOfWeek(day: Date): string {
+  const monday = new Date(
+    Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()),
+  );
+  monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+  return monday.toISOString().slice(0, 10);
 }
 
 function isNumericType(type: string): boolean {

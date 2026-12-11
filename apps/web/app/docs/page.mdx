@@ -74,7 +74,7 @@ These are the five rule types:
 | ----------------- | ------------------------------------------------------------ |
 | `isolation`       | Each user only sees and changes their own rows.              |
 | `role_access`     | A named role can reach the rows the rule names.              |
-| `private`         | Anonymous visitors cannot read the listed tables.            |
+| `private`         | Anonymous visitors cannot read the listed tables. With `signed_in: true`, signed-in users cannot either: only the server can. |
 | `storage_private` | Storage objects are private to the person who owns the path. |
 | `route_auth`      | The listed API routes reject a caller with no session.       |
 

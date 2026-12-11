@@ -111,6 +111,7 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
         anonKey: options.anonKey,
         appUrl: options.appUrl,
         personas: seed.personas,
+        seeded: seed.rows,
         ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
       });
 
@@ -120,6 +121,13 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
         context,
         plugins: options.plugins,
         ...(options.hypotheses === undefined ? {} : { hypotheses: options.hypotheses }),
+        ...(seed.skipped.length === 0
+          ? {}
+          : {
+              skippedTables: Object.fromEntries(
+                seed.skipped.map((skip) => [skip.table, skip.reason]),
+              ),
+            }),
       });
     },
     (error) => {
