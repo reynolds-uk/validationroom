@@ -299,6 +299,19 @@ Loose ends:
 - The action's PR comment and fail-on-flaw behaviour have not been observed on GitHub. The YAML is tested, but no workflow uses it yet.
 - `check <id>` and `publish` are client-side until M6 builds the API routes.
 
+### U7 M4 multi-vendor AI (mock provider)
+
+Plan:
+
+- `packages/ai`: a small `ModelClient` interface over the AI SDK and Gateway, vendor/model defaults with env overrides, a file-backed prompt cache, a cost log and independence detection.
+- Rules: every vendor model sees only the app model and returns candidate rules; merge agreement, turn conflicts into plain-English questions, cache by app-model hash and keep rules already in the contract.
+- `validationroom init`: discover, propose, ask the questions, write `validationroom.yaml`; re-runs reuse the cache and only ask about new targets.
+- Hypotheses: validate each proposal by planning it through the plugin that handles the rule; merge across vendors; keep advisory concerns only when at least two vendors raise them.
+- Explain: one cheap model writes a summary and a fix prompt per `proven_fail`, from the judged results only.
+- Wire hypotheses, independence, advisories and the explanation into `verifyContract`, the report and the CLI; log token cost to `.validationroom/cost.json`.
+- Tests with mock clients: merge/questions, hypothesis validation, advisory threshold, independence, cache, cost, explain, init, and a test that model output cannot change a judge outcome.
+- Run typecheck, lint, test and build; tick with evidence.
+
 ## Decisions
 
 (choices made where the spec was silent)
