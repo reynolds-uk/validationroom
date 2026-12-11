@@ -250,6 +250,10 @@ const SUPABASE_SETTINGS = new Set([
   "DATABASE_URL",
 ]);
 
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 function required(value: string | undefined, flag: string, envName: string): string {
   if (value === undefined || value.length === 0) {
     if (SUPABASE_SETTINGS.has(envName)) {
@@ -453,32 +457,46 @@ export async function runVerify(
   const requireComplete = argv.includes("--require-complete");
 
   const ai = aiSetup(env, outDir);
-  const independence = buildIndependence(detectBuilderVendor({ cwd: appDir, contract }), ai.models);
+  const builder = detectBuilderVendor({ cwd: appDir, contract });
+  let independence = buildIndependence(builder, ai.models);
 
   let model: Awaited<ReturnType<typeof discoverApp>> | undefined;
   let hypotheses: Hypothesis[] = [];
   let advisories: { rule: string; detail: string }[] = [];
 
+  // AI only adds suggested test cases and an explanation. If a model fails
+  // (a revoked key, an outage), the checks still run without it.
+  let aiFailed = false;
   if (ai.clients.length > 0) {
     model = await discoverApp({ supabaseUrl, anonKey, dbUrl, appDir });
-    const proposed = await proposeHypotheses({
-      contract,
-      appModel: model,
-      clients: ai.clients,
-      cache: ai.cache,
-    });
-    const validated = validateHypotheses({
-      proposals: proposed.hypotheses,
-      concerns: proposed.concerns,
-      contract,
-      model,
-      plugins: PLUGINS,
-    });
-    hypotheses = validated.hypotheses;
-    advisories = validated.advisories.map((advisory) => ({
-      rule: advisory.id,
-      detail: advisory.detail,
-    }));
+    try {
+      const proposed = await proposeHypotheses({
+        contract,
+        appModel: model,
+        clients: ai.clients,
+        cache: ai.cache,
+      });
+      const validated = validateHypotheses({
+        proposals: proposed.hypotheses,
+        concerns: proposed.concerns,
+        contract,
+        model,
+        plugins: PLUGINS,
+      });
+      hypotheses = validated.hypotheses;
+      advisories = validated.advisories.map((advisory) => ({
+        rule: advisory.id,
+        detail: advisory.detail,
+      }));
+    } catch (error) {
+      aiFailed = true;
+      // The receipt must not name models that took no part.
+      independence = buildIndependence(builder, []);
+      write(
+        `Note: the AI step failed (${errorText(error)}), so the run uses the contract's rules ` +
+          "without extra suggested cases. Use /connect to replace a rejected key.",
+      );
+    }
   } else {
     write("No model keys found: skipping hypotheses and the explanation.");
   }
@@ -509,13 +527,17 @@ export async function runVerify(
   let explanation: Explanation | undefined;
   const explainClient =
     ai.clients.find((client) => client.spec.vendor === ai.config.explainVendor) ?? ai.clients[0];
-  if (explainClient !== undefined) {
-    explanation = await explainResults({
-      appName: contract.app.name,
-      results: result.probe.results,
-      client: explainClient,
-      cache: ai.cache,
-    });
+  if (explainClient !== undefined && !aiFailed) {
+    try {
+      explanation = await explainResults({
+        appName: contract.app.name,
+        results: result.probe.results,
+        client: explainClient,
+        cache: ai.cache,
+      });
+    } catch (error) {
+      write(`Note: no written explanation this time (${errorText(error)}).`);
+    }
   }
 
   const bundle = sign ? await signReceiptWithSigstore(result.receipt) : undefined;
