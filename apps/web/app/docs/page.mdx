@@ -113,7 +113,12 @@ These are the nine rule types:
 
 ## 3. Run a verify
 
-Start your app (`npm run dev`), then from its folder:
+Start your app (`npm run dev`), then from its folder. The app has to use the local Supabase too:
+if its `.env.local` points at your hosted project, put the local URL and keys in
+`.env.development.local`, which the dev server reads first. Otherwise `verify` doesn't run the
+tests that go through the app, so nothing can reach real data, and says why; `doctor` warns
+about it first. If you started the app with local settings another way, add
+`--app-uses-local-supabase`.
 
 ```bash
 npx validationroom verify

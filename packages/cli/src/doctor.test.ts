@@ -114,6 +114,21 @@ describe("runChecks", () => {
     expect(nextStep(checks)).toContain("Other stacks aren't supported yet");
   });
 
+  it("warns when the app's .env files point at a hosted database", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "vr-doctor-"));
+    dirs.push(dir);
+    writeFileSync(
+      join(dir, "package.json"),
+      JSON.stringify({ name: "shop", dependencies: { next: "15", "@supabase/supabase-js": "2.0.0" } }),
+    );
+    writeFileSync(join(dir, ".env.local"), "NEXT_PUBLIC_SUPABASE_URL=https://abcdefgh.supabase.co\n");
+    const checks = await runChecks({ cwd: dir, env: {}, run: allUp, fetchImpl: up });
+    const data = byName(checks, "App data");
+    expect(data?.level).toBe("warn");
+    expect(data?.detail).toBe("NEXT_PUBLIC_SUPABASE_URL in .env.local points at abcdefgh.supabase.co");
+    expect(data?.fix).toContain(".env.development.local");
+  });
+
   it("warns, without stopping, on a Supabase app that isn't Next.js", async () => {
     const dir = mkdtempSync(join(tmpdir(), "vr-doctor-"));
     dirs.push(dir);

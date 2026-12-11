@@ -118,6 +118,9 @@ runs:
       continue-on-error: true
       env:
         APP_URL: ${{ inputs.app-url }}
+        # The app was started after the local Supabase URL and key were exported
+        # above, and those override anything in its .env files.
+        VR_APP_USES_LOCAL_SUPABASE: "1"
         # The receipt will go to the public log: keep failure details out of it.
         WILL_PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && (inputs.publish == 'true' || (inputs.publish == 'auto' && github.event.repository.private == false)) }}
       run: |

@@ -37,7 +37,7 @@ That checks your setup and opens a session with slash commands: `/init`, `/verif
 
 After a run, `validationroom passport` (or `/passport`) shows the app's record. A `policy:` block in the contract decides what counts as a pass in CI; a proven failure always fails. The [docs](https://validationroom.com/docs) cover both.
 
-You don't have to set any Supabase URLs or keys: they are read from `supabase status`. AI keys come from the environment, `.env.local` or `.env` in the app folder, or `/connect`.
+You don't have to set any Supabase URLs or keys: they are read from `supabase status`. The app you start for `verify` must use the local Supabase too. If its `.env.local` points at your hosted project, put the local values in `.env.development.local`; until you do, `verify` skips the tests that go through the app so nothing reaches real data, and says why. AI keys come from the environment, `.env.local` or `.env` in the app folder, or `/connect`.
 
 It also runs as a GitHub Action, and as an MCP server so coding agents can use it:
 

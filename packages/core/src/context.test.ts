@@ -42,6 +42,28 @@ describe("createProbeContext", () => {
     ).toThrow(LoopbackRefusedError);
   });
 
+  it("sends nothing to the app when the app's settings point at real data", async () => {
+    let calls = 0;
+    const context = createProbeContext({
+      supabaseUrl: "http://127.0.0.1:54321",
+      anonKey: ANON_KEY,
+      appUrl: "http://127.0.0.1:3000",
+      personas: [{ name: "vr_a", userId: "user-a", accessToken: TOKEN }],
+      appBlocked: "Not run: the app points at real data.",
+      fetchImpl: (async () => {
+        calls += 1;
+        return new Response("{}");
+      }) as typeof fetch,
+    });
+    await expect(context.http.as("vr_a").request({ path: "/api/follow", method: "POST" })).rejects.toThrow(
+      "Not run: the app points at real data.",
+    );
+    await expect(context.http.as("anon").request({ path: "/api/follow" })).rejects.toThrow(
+      "Not run",
+    );
+    expect(calls).toBe(0);
+  });
+
   it("refuses a deployed app URL", () => {
     expect(() =>
       createProbeContext({

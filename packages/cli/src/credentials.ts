@@ -4,7 +4,8 @@ import { join } from "node:path";
 
 // Keys saved with /connect, so a person sets them once instead of per folder.
 // Stored like gh and OpenCode store theirs: a JSON file only the user can read.
-// They are used after the real environment and .env files, and never printed.
+// The real environment wins, then these, then the app's .env files: an app's own
+// key is for the app, a saved key was chosen for ValidationRoom. Never printed.
 
 export type Env = Record<string, string | undefined>;
 

@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { remoteDataSettings } from "./app-env.js";
 import { readSupabaseStatus, runCommand, type CommandRunner, type Env } from "./local-env.js";
 import { describeProject, SUPPORTED_STACK } from "./project.js";
 import { SYMBOLS, type Style } from "./style.js";
@@ -156,6 +157,22 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
           level: "warn",
           detail: `nothing at ${appUrl}`,
           fix: "Start your app (npm run dev) before verify. Set APP_URL if it uses another port.",
+        },
+  );
+
+  // An app started with its usual settings may talk to its hosted database.
+  // Route tests would then reach real data, so verify skips them.
+  const remote = remoteDataSettings(cwd);
+  checks.push(
+    remote.length === 0
+      ? { name: "App data", level: "ok", detail: "no hosted database in the app's .env files" }
+      : {
+          name: "App data",
+          level: "warn",
+          detail: `${remote[0]?.variable ?? ""} in ${remote[0]?.file ?? ""} points at ${remote[0]?.host ?? ""}`,
+          fix:
+            "Put the local Supabase URL and keys in .env.development.local and restart the app. " +
+            "Until then verify skips the tests that go through the app, so nothing reaches real data.",
         },
   );
 

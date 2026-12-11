@@ -32,7 +32,7 @@ const REAL_COMMANDS: Commands = { init: runInitCommand, verify: runVerify, docto
  */
 function settingsFor(env: CliEnv, appDir: string | undefined): CliEnv {
   const dir = projectDir(resolve(appDir ?? process.cwd()));
-  return withCredentials(withLocalDefaults(env, dir).env).env;
+  return withLocalDefaults(withCredentials(env).env, dir).env;
 }
 
 /**

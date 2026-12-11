@@ -59,7 +59,7 @@ export const SHELL_COMMANDS: [string, string][] = [
 const NAMES = SHELL_COMMANDS.map(([name]) => name.split(" ")[0] ?? name);
 
 function settings(env: Env): Env {
-  return withCredentials(withLocalDefaults(env, process.cwd()).env).env;
+  return withLocalDefaults(withCredentials(env).env, process.cwd()).env;
 }
 
 export async function runShell(options: ShellOptions): Promise<number> {

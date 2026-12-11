@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appBlockedReason, contractCallsApp, remoteDataSettings } from "./app-env.js";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import yaml from "js-yaml";
@@ -101,6 +102,10 @@ Verify options:
   --public-receipt      The receipt will be published: a failed rule keeps its outcome, but which
                         request got through stays in the report, not the receipt
   --target <local|ci>   Target recorded in the receipt (default: local, or ci in GitHub Actions)
+  --app-uses-local-supabase
+                        Say the app was started with local Supabase settings. Without it, tests
+                        that go through the app don't run when its .env files point at a
+                        database that isn't on this machine
 
 Check options:
   --commit <sha>        Commit to compare against (default: git HEAD)
@@ -499,6 +504,22 @@ export async function runVerify(
   }
   const requireComplete = argv.includes("--require-complete");
 
+  // Tests that go through the app only run when the app's own settings keep it
+  // on local data. See app-env.ts.
+  let appBlocked: string | undefined;
+  if (contractCallsApp(contract.rules)) {
+    const remote = remoteDataSettings(appDir);
+    const confirmed =
+      argv.includes("--app-uses-local-supabase") || env["VR_APP_USES_LOCAL_SUPABASE"] === "1";
+    if (remote.length > 0 && !confirmed) {
+      appBlocked = appBlockedReason(remote);
+      write(
+        `Note: the app's settings point it at ${remote.map((item) => `${item.host} (${item.variable} in ${item.file})`).join(", ")}. ` +
+          "The tests that go through the app won't run, so nothing reaches real data. The rest run as normal.",
+      );
+    }
+  }
+
   const ai = aiSetup(env, outDir);
   const builder = detectBuilderVendor({ cwd: appDir, contract });
   let independence = buildIndependence(builder, ai.models);
@@ -555,6 +576,7 @@ export async function runVerify(
     serviceKey,
     dbUrl,
     appUrl,
+    ...(appBlocked === undefined ? {} : { appBlocked }),
     plugins: PLUGINS,
     advisoryPlugins: [splinterPlugin],
     repo: readFlag(argv, "repo") ?? gitRepo(appDir) ?? "local",
@@ -782,7 +804,7 @@ async function runWelcome(env: CliEnv, write: (line: string) => void): Promise<n
     const cwd = process.cwd();
     const checks = await runChecks({
       cwd,
-      env: withCredentials(withLocalDefaults(env, cwd).env).env,
+      env: withLocalDefaults(withCredentials(env).env, cwd).env,
     });
     write(style.bold("  Setup"));
     for (const line of renderChecks(checks, style)) {
@@ -810,9 +832,11 @@ export async function runDoctor(
   write: (line: string) => void,
 ): Promise<number> {
   const cwd = projectDir(resolve(readFlag(argv, "app-dir") ?? process.cwd()));
-  const filled = withLocalDefaults(env, cwd);
-  const saved = withCredentials(filled.env);
-  const checks = await runChecks({ cwd, env: saved.env });
+  // Keys saved with /connect beat an app's own .env files: the app's key is
+  // for the app, the saved one was chosen for ValidationRoom.
+  const saved = withCredentials(env);
+  const filled = withLocalDefaults(saved.env, cwd);
+  const checks = await runChecks({ cwd, env: filled.env });
   const style = styleFor(env);
   write(style.bold(`ValidationRoom doctor: ${cwd}`));
   for (const line of renderChecks(checks, style)) {
@@ -902,7 +926,7 @@ export async function main(
     const appDir = projectDir(resolve(readFlag(argv, "app-dir") ?? process.cwd()));
     const settings =
       command === "init" || command === "verify"
-        ? withCredentials(withLocalDefaults(env, appDir).env).env
+        ? withLocalDefaults(withCredentials(env).env, appDir).env
         : env;
     if (command === "init") {
       return await runInitCommand(argv, settings, write);

@@ -223,7 +223,7 @@ describe("run", () => {
     const { context } = contextWith([], { message: "denied" });
     const result = await supabaseIsolationPlugin.run(seedCase("select"), context);
 
-    expect(result.error).toContain("No seeded row was found");
+    expect(result.error).toContain("couldn't read back its own test row");
   });
 });
 

@@ -149,33 +149,48 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
         outcome.error === undefined && (outcome.usable > 0 || outcome.rejected.length === 0),
     );
     if (answering.length === 0) {
-      throw new Error(
-        "No model gave a readable reply, so nothing was written.\n" +
-          outcomes.map((outcome) => `  ${describeOutcome(outcome)}`).join("\n"),
-      );
-    }
-    for (const outcome of outcomes) {
-      if (!answering.includes(outcome)) {
-        warnings.push(`Left out of this run: ${describeOutcome(outcome)}`);
+      // A refused key or an outage shouldn't stop the person: draft from the
+      // schema instead, and say why.
+      const drafted = draftRulesFromSchema(model);
+      if (drafted.length === 0) {
+        throw new Error(
+          "No model gave a readable reply, and the schema alone didn't point to any rule, so " +
+            "nothing was written.\n" +
+            outcomes.map((outcome) => `  ${describeOutcome(outcome)}`).join("\n"),
+        );
       }
-    }
-    if (answering.length === 1) {
       warnings.push(
-        `Only ${answering[0]?.vendor ?? "one vendor"} answered, so no second vendor ` +
-          "checked these rules. Review the contract before relying on it.",
+        "No AI model answered (" +
+          outcomes.map((outcome) => describeOutcome(outcome)).join("; ") +
+          "). If a key was refused, replace it with /connect.",
       );
-    }
-    proposed = proposals.length;
-    merge = mergeRules(
-      proposals,
-      answering.map((outcome) => outcome.vendor),
-      model,
-    );
-    // Only cache a result that every configured vendor contributed to, so a
-    // transient failure is retried next time rather than remembered.
-    if (answering.length === outcomes.length) {
-      rulesCache[appModelHash] = merge;
-      writeRulesCache(rulesCachePath, rulesCache);
+      warnings.push(SCHEMA_DRAFT_NOTE);
+      proposed = drafted.length;
+      merge = { rules: drafted, questions: [], dropped: [] };
+    } else {
+      for (const outcome of outcomes) {
+        if (!answering.includes(outcome)) {
+          warnings.push(`Left out of this run: ${describeOutcome(outcome)}`);
+        }
+      }
+      if (answering.length === 1) {
+        warnings.push(
+          `Only ${answering[0]?.vendor ?? "one vendor"} answered, so no second vendor ` +
+            "checked these rules. Review the contract before relying on it.",
+        );
+      }
+      proposed = proposals.length;
+      merge = mergeRules(
+        proposals,
+        answering.map((outcome) => outcome.vendor),
+        model,
+      );
+      // Only cache a result that every configured vendor contributed to, so a
+      // transient failure is retried next time rather than remembered.
+      if (answering.length === outcomes.length) {
+        rulesCache[appModelHash] = merge;
+        writeRulesCache(rulesCachePath, rulesCache);
+      }
     }
   }
 

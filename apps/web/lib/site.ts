@@ -47,7 +47,7 @@ export const FAQS: Faq[] = [
   {
     question: "Does it touch my live site or real data?",
     answer:
-      "No. It runs against Supabase on your own machine or in GitHub Actions, refuses any address that isn't local, and only acts on test rows it created itself, which it deletes at the end. The one exception is the encryption check, which makes ordinary TLS handshakes with the public address you give it.",
+      "No. It runs against Supabase on your own machine or in GitHub Actions, refuses any address that isn't local, and only acts on test rows it created itself, which it deletes at the end. Your app has to use the local copy too: if its settings point at your hosted database, the tests that go through the app don't run, and it tells you how to switch. The one exception is the encryption check, which makes ordinary TLS handshakes with the public address you give it.",
   },
   {
     question: "Do I need an AI key?",

@@ -28,6 +28,8 @@ export interface VerifyOptions {
   serviceKey: string;
   dbUrl: string;
   appUrl: string;
+  /** See ProbeContextOptions.appBlocked: no request goes to the app, and why. */
+  appBlocked?: string;
   plugins: ProbePlugin[];
   runId?: string;
   /** For tests; defaults to now. */
@@ -136,6 +138,7 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
           const host = rule.type === "tls" && rule.url !== undefined ? hostOf(rule.url) : undefined;
           return host === undefined ? [] : [host];
         }),
+        ...(options.appBlocked === undefined ? {} : { appBlocked: options.appBlocked }),
         ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
       });
 

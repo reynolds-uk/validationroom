@@ -31,6 +31,12 @@ export interface ProbeContextOptions {
   seeded?: SeededRowRef[];
   /** Public hosts that tls rules name. Passive TLS handshakes may go to these only. */
   tlsHosts?: string[];
+  /**
+   * When set, no request goes to the app, and each probe that tried says this
+   * instead. Used when the app's own settings point it at a database that isn't
+   * local, so a request through the app could change real data.
+   */
+  appBlocked?: string;
   fetchImpl?: typeof fetch;
 }
 
@@ -293,6 +299,7 @@ function createHttpClient(
   fetchImpl: typeof fetch,
   tokens: ReadonlyMap<string, HttpSession>,
   scope: HttpScope = {},
+  blocked?: string,
 ): ScopedHttpClient {
   const base = new URL(baseUrl);
   const origin = base.origin;
@@ -302,7 +309,7 @@ function createHttpClient(
 
     as(persona) {
       if (persona === "anon") {
-        return createHttpClient(baseUrl, fetchImpl, tokens);
+        return createHttpClient(baseUrl, fetchImpl, tokens, {}, blocked);
       }
 
       const session = tokens.get(persona);
@@ -310,13 +317,19 @@ function createHttpClient(
         throw new ScopeError(`No persona named "${persona}" can call the app.`);
       }
 
-      return createHttpClient(baseUrl, fetchImpl, tokens, {
-        authorization: `Bearer ${session.token}`,
-        cookie: session.cookie,
-      });
+      return createHttpClient(
+        baseUrl,
+        fetchImpl,
+        tokens,
+        { authorization: `Bearer ${session.token}`, cookie: session.cookie },
+        blocked,
+      );
     },
 
     async request(input) {
+      if (blocked !== undefined) {
+        throw new Error(blocked);
+      }
       const target = new URL(input.path, base);
       if (target.origin !== origin) {
         throw new ScopeError(
@@ -397,7 +410,7 @@ export function createProbeContext(options: ProbeContextOptions): ProbeContext {
   return {
     personas,
     anon,
-    http: createHttpClient(options.appUrl, fetchImpl, tokens),
+    http: createHttpClient(options.appUrl, fetchImpl, tokens, {}, options.appBlocked),
     ...(options.seeded === undefined ? {} : { seeded: options.seeded }),
     ...(options.tlsHosts === undefined || options.tlsHosts.length === 0
       ? {}

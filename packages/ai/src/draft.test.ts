@@ -186,4 +186,17 @@ describe("init without an AI key", () => {
     const empty: AppModel = { ...MODEL, tables: [], storage_buckets: [] };
     await expect(runInit(options(empty))).rejects.toThrow(/Add an AI key/);
   });
+  it("falls back to the schema draft when every AI vendor fails, and says which key to replace", async () => {
+    const refused = {
+      spec: { vendor: "anthropic" as const, model: "anthropic-cheap" },
+      generate: async () => {
+        throw new Error("invalid x-api-key");
+      },
+    };
+    const result = await runInit({ ...options(MODEL), clients: [refused] });
+    expect(result.contract.rules.map((rule) => rule.id)).toContain("orders-owner-only");
+    expect(result.warnings.join(" ")).toMatch(/invalid x-api-key/);
+    expect(result.warnings.join(" ")).toMatch(/\/connect/);
+    expect(result.warnings).toContain(SCHEMA_DRAFT_NOTE);
+  });
 });
