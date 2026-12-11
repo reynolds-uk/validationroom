@@ -6,7 +6,7 @@ ValidationRoom checks that an app's data access rules actually work. It reads yo
 
 It's aimed at apps built with AI coding tools, where the same model often writes the code and then reviews it. ValidationRoom asks AI models what to test, ideally from more than one vendor, but a rule only fails if a test reproduces the failure.
 
-Status: developer preview, version 0.3, [on npm](https://www.npmjs.com/package/validationroom). The design is in [SPEC.md](SPEC.md).
+Status: developer preview, version 0.4, [on npm](https://www.npmjs.com/package/validationroom). The design is in [SPEC.md](SPEC.md).
 
 ## What it covers
 
@@ -44,7 +44,7 @@ You need Node 22, Docker, the Supabase CLI and one AI key: OpenRouter and OpenCo
 
 ValidationRoom runs on itself. [validationroom.yaml](validationroom.yaml) says that the public log can only grow through the server after it has checked a signature, that nobody can change or delete what is already in it, and that validationroom.com offers TLS 1.3 and post-quantum key exchange. Every push runs it with the GitHub Action in [action/](action/), and the signed result from `main` is published: that is the badge at the top, and the [passport](https://validationroom.com/p/reynolds-uk/validationroom) shows every run.
 
-The site has no user accounts or personal data, so its own contract is small. A customer app's passport covers more.
+The site has no user accounts or personal data, so its own contract is small. [validationroom-example](https://github.com/reynolds-uk/validationroom-example) is a small expenses app with real per-user data, tested the same way from its own repo with the published npm package. It has an open pull request with a planted flaw, where ValidationRoom's comment shows one test user reading another's expense.
 
 Other checks run on every push without any AI model involved: CodeQL for the code, OSV-Scanner for known vulnerabilities in the dependencies, Gitleaks for secrets in the git history, and OpenSSF Scorecard for how the project is run. Ten sample apps with planted flaws check that ValidationRoom finds what it should. The workflows are in [.github/workflows](.github/workflows), and [SECURITY.md](SECURITY.md) says how to report a problem.
 

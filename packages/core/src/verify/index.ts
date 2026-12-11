@@ -175,6 +175,8 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
     receipt,
     ...(options.explanation === undefined ? {} : { explanation: options.explanation }),
     ...(options.fixPrompts === undefined ? {} : { fixPrompts: options.fixPrompts }),
+    plain: Object.fromEntries(options.contract.rules.map((rule) => [rule.id, rule.plain])),
+    checksPublicTls: options.contract.rules.some((rule) => rule.type === "tls"),
   });
 
   return {

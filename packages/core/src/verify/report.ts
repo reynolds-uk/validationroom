@@ -1,3 +1,4 @@
+import { basename } from "node:path";
 import { methodologyMarkdown } from "./methodology.js";
 import type { EvidenceEntry } from "../plugin/types.js";
 import type { Receipt, RuleResult } from "../types/receipt.js";
@@ -16,6 +17,10 @@ export interface ReportInput {
   /** Model-written prose. It explains, and never changes a result. */
   explanation?: string;
   fixPrompts?: { rule: string; prompt: string }[];
+  /** Each rule's one-line plain description from the contract, by rule id. */
+  plain?: Record<string, string | undefined>;
+  /** True when the contract has tls rules, which make passive handshakes with public hosts. */
+  checksPublicTls?: boolean;
 }
 
 function code(value: string): string {
@@ -71,10 +76,17 @@ export function renderReport(input: ReportInput): string {
   const lines: string[] = [];
   const skipped = input.results.filter((result) => result.outcome === "not_tested");
 
+  const ruleResults = input.results.filter((result) => result.outcome !== "advisory");
+  const advisories = input.results.filter((result) => result.outcome === "advisory");
+  const failed = ruleResults.filter((result) => result.outcome === "proven_fail");
+  const held = ruleResults.filter((result) => result.outcome === "not_reproduced");
+  const said = (rule: string) => input.plain?.[rule]?.replace(/\.$/, "") ?? rule;
+  const cell = (text: string) => text.replace(/\|/g, "\\|").replace(/\n/g, " ");
+
   lines.push("# ValidationRoom report");
   lines.push("");
   lines.push(`App: ${input.appName}`);
-  lines.push(`Contract: ${code(input.contractPath)}`);
+  lines.push(`Contract: ${code(basename(input.contractPath))}`);
   lines.push(`Run: ${code(input.runId)}`);
   lines.push(`Started: ${input.at}`);
   lines.push(`Target: ${input.target} (this machine only)`);
@@ -82,13 +94,31 @@ export function renderReport(input: ReportInput): string {
   lines.push(`Duration: ${input.durationS}s`);
   lines.push("");
 
+  if (failed.length > 0) {
+    lines.push(`## What broke (${failed.length})`);
+    lines.push("");
+    for (const result of failed) {
+      const detail = result.detail === undefined ? "" : ` ${result.detail}`;
+      lines.push(`- ${said(result.rule)}.${detail} Rule ${code(result.rule)}.`);
+    }
+    lines.push("");
+  } else {
+    lines.push("## Result");
+    lines.push("");
+    lines.push(
+      `No rule broke. ${held.length} held up under test` +
+        (skipped.length > 0 ? ` and ${skipped.length} couldn't be tested.` : "."),
+    );
+    lines.push("");
+  }
+
   lines.push("## Results");
   lines.push("");
   lines.push("| Rule | Outcome | Detail |");
   lines.push("| --- | --- | --- |");
-  for (const result of input.results) {
+  for (const result of ruleResults) {
     const detail = result.detail ?? result.reason ?? "";
-    lines.push(`| ${result.rule} | ${result.outcome} | ${detail.replace(/\|/g, "\\|")} |`);
+    lines.push(`| ${result.rule} | ${result.outcome} | ${cell(detail)} |`);
   }
   lines.push("");
 
@@ -99,6 +129,21 @@ export function renderReport(input: ReportInput): string {
       `${summary.not_applicable} not_applicable.`,
   );
   lines.push("");
+
+  if (advisories.length > 0) {
+    const noun = advisories.length === 1 ? "note" : "notes";
+    lines.push("<details>");
+    lines.push(
+      `<summary>${advisories.length} advisory ${noun}. These are suggestions, not failures.</summary>`,
+    );
+    lines.push("");
+    for (const result of advisories) {
+      lines.push(`- ${code(result.rule)}: ${result.detail ?? result.reason ?? ""}`);
+    }
+    lines.push("");
+    lines.push("</details>");
+    lines.push("");
+  }
 
   if (skipped.length > 0) {
     lines.push("## Rules that were not tested");
@@ -115,7 +160,10 @@ export function renderReport(input: ReportInput): string {
     `This run tested the rules in the contract against the local app between ` +
       `${input.at} and the report time. Every outcome comes from a deterministic probe, not from a model. ` +
       `The result is bound to one commit, schema and contract, and expires at ${input.receipt.expires_at}. ` +
-      `It says nothing about routes, tables or behaviour outside the contract, and it does not test a deployed app.`,
+      `It says nothing about routes, tables or behaviour outside the contract. ` +
+      (input.checksPublicTls === true
+        ? `Apart from ordinary TLS handshakes with the addresses its tls rules name, it did not contact a deployed app.`
+        : `It does not test a deployed app.`),
   );
   lines.push("");
 

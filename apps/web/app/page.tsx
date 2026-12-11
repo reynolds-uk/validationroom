@@ -72,11 +72,11 @@ const steps = [
 const status = [
   [
     "Works now",
-    "Next.js apps on Supabase. The checks above, the interactive session, AI-drafted rules (free models included), reports, the passport and the post-quantum check. Signed receipts from GitHub Actions and the public log: this site's own results are published from every push to main. Tested against ten sample apps with planted flaws on every commit.",
+    "Next.js apps on Supabase. The checks above, the interactive session, AI-drafted rules (free models included), reports, the passport and the post-quantum check. The GitHub Action, with signed receipts and the public log: this site and a separate example app publish their results from every push to main. Tested against ten sample apps with planted flaws on every commit.",
   ],
   [
     "Not tried outside our tests yet",
-    "The GitHub Action in someone else's repo, and the MCP server inside Claude Code.",
+    "The MCP server inside Claude Code.",
   ],
   [
     "Not supported",
@@ -227,7 +227,7 @@ export default function HomePage() {
               Where it is
             </h2>
             <p className="mt-3 text-[17px] leading-7 text-[var(--muted)]">
-              A developer preview, version 0.3. A passing run means the rules you wrote held at that
+              A developer preview, version 0.4. A passing run means the rules you wrote held at that
               commit. It doesn&rsquo;t mean the app has no other problems.
             </p>
           </div>

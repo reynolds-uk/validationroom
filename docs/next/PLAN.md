@@ -111,9 +111,13 @@ The GitHub Action signs and publishes on main by default, prints the passport
 URL and badge markdown, and fails the check per the contract's policy. Docs
 show making it a required check.
 
-Done on the 11th: publish defaults to "auto" (public repos only, since a
+Done on the 11th (0.4.0): publish defaults to "auto" (public repos only, since a
 published receipt is public), the job summary shows the passport link and
 badge, and this repo runs the action on itself and publishes from main.
+reynolds-uk/validationroom-example runs it from a separate repo with the npm
+package, and has an open pull request with a planted flaw that it fails.
+Alongside: CodeQL, OSV-Scanner, Gitleaks and OpenSSF Scorecard on every
+push, and reports that lead with what broke and fold advisory notes away.
 
 ## H. Vercel deployment check  [ ]
 

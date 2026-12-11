@@ -1,6 +1,6 @@
 # ValidationRoom specification
 
-**Status:** Developer preview, version 0.3 · **Owner:** David Reynolds · **Started:** 10th December 2026
+**Status:** Developer preview, version 0.4 · **Owner:** David Reynolds · **Started:** 10th December 2026
 **Purpose:** The single source of truth for what ValidationRoom does and how it works. Build from this. Every change to scope goes in this file first. Planned work is in `docs/next/PLAN.md`.
 
 ---
@@ -140,7 +140,7 @@ out_of_scope:
 
 `tls` (added in 0.3.0) checks how the app's public HTTPS endpoint negotiates encryption: post-quantum key exchange (X25519MLKEM768, RFC 10024), TLS 1.3, and refusing TLS 1.0 and 1.1. `require:` lists what must hold; the default is TLS 1.3 and no legacy protocols, with post-quantum key exchange opt-in. It uses passive handshakes only (§3.5) and defaults to `app.url`.
 
-`route_isolation` (added in 0.1.4) tests the app's own server code: test user B calls a route that takes a row id with test user A's id, after A has shown the route returns A's own row. `check` (added in 0.1.4) is a check written in YAML: one request as one test user and when it counts as a failure; see docs/checks.md.
+`route_isolation` (added in 0.1.4) tests the app's own server code: test user B calls a route that takes a row id with test user A's id, after A has shown the route returns A's own row. `check` (added in 0.1.4) is a check written in YAML: one request as one test user and when it counts as a failure; see docs/checks.md. Since 0.4.0 a check can send a `body`, and `fail_if.status` takes lists and `not` (`not 401, 403`), so a check can say what a refusal must look like. A `PATCH` to Supabase without a body comes back `not_tested`, because PostgREST does nothing with an empty one.
 
 A `private` rule may set `signed_in: true`. Then signed-in test users must not read the tables either, which fits apps where only the server (service role) touches the data, such as RLS on with no policies. Added in 0.1.2 after the first run on a real app of that shape.
 

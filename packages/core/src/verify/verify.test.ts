@@ -233,6 +233,49 @@ describe("renderReport", () => {
     expect(text).toContain("expenses-owner-only: ev_1");
   });
 
+  it("leads with what broke, in the contract's own words", () => {
+    const text = renderReport({
+      appName: "expenses-portal",
+      contractPath: "/home/runner/work/app/validationroom.yaml",
+      runId: "vr_test",
+      at: RUN.at,
+      target: "ci",
+      durationS: 1,
+      results: [
+        { rule: "route-owner-only", outcome: "proven_fail", detail: "vr_b got vr_a's row." },
+        { rule: "lint-1", outcome: "advisory", detail: "Unindexed foreign key." },
+      ],
+      evidence: [],
+      receipt: receipt(),
+      plain: { "route-owner-only": "The API only returns the caller's own rows." },
+    });
+    expect(text).toContain("## What broke (1)");
+    expect(text).toContain(
+      "- The API only returns the caller's own rows. vr_b got vr_a's row. Rule `route-owner-only`.",
+    );
+    expect(text).toContain("Contract: `validationroom.yaml`");
+    expect(text.indexOf("## What broke")).toBeLessThan(text.indexOf("## Results"));
+    expect(text).not.toContain("| lint-1 |");
+    expect(text).toContain("<summary>1 advisory note. These are suggestions, not failures.</summary>");
+  });
+
+  it("says when no rule broke", () => {
+    const text = renderReport({
+      appName: "expenses-portal",
+      contractPath: "validationroom.yaml",
+      runId: "vr_test",
+      at: RUN.at,
+      target: "local",
+      durationS: 1,
+      results: [{ rule: "a", outcome: "not_reproduced" }],
+      evidence: [],
+      receipt: receipt(),
+      checksPublicTls: true,
+    });
+    expect(text).toContain("No rule broke. 1 held up under test.");
+    expect(text).toContain("Apart from ordinary TLS handshakes");
+  });
+
   it("escapes a pipe in a detail so the table survives", () => {
     const text = renderReport({
       appName: "expenses-portal",

@@ -38,6 +38,6 @@ In a monorepo, set `app-dir` to the folder of the Next.js app, for example `apps
 
 Inputs: `publish`, `contract`, `app-dir`, `app-service-role-key`, `app-start-command`, `app-url`, `install-command`, `cli-command`, `log-url`, `node-version` (default 22; the CLI needs 22 or later).
 
-This repository runs the action on itself: see [.github/workflows/validationroom.yml](../.github/workflows/validationroom.yml).
+[validationroom-example](https://github.com/reynolds-uk/validationroom-example) shows it in a separate repo, including a pull request it fails. This repository also runs the action on itself: see [.github/workflows/validationroom.yml](../.github/workflows/validationroom.yml).
 
 Nothing here tests a deployed app. The action runs against the local Supabase and the local app in the job.
