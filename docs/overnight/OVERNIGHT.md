@@ -2,6 +2,8 @@
 
 You are working unattended. Nobody will answer questions until morning. A shell loop restarts you with a fresh session after every work unit, so **this file and `docs/overnight/PROGRESS.md` are your only memory.** Read both completely at the start of every session.
 
+Sessions rotate between different free models when one runs out, so the previous session may have been a different model that stopped mid-unit. **Never trust a commit titled `wip: autosave…`.** Treat it as unchecked work: run the checks, keep what's sound, fix or discard the rest.
+
 ## Each session, do exactly this
 
 1. Read `SPEC.md`, `AGENTS.md`, this file and `docs/overnight/PROGRESS.md`.
