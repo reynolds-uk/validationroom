@@ -96,6 +96,7 @@ Publish options:
   --log-url <url>       Receipt log (default: $VALIDATIONROOM_LOG_URL or ${DEFAULT_LOG_URL})
 
   --help                Show this message
+  --version             Show the version
 
 The mcp command starts the stdio MCP server for Claude Code, Cursor and
 OpenCode. It uses the same environment settings as init and verify. See
@@ -578,6 +579,18 @@ async function runPublish(
   return 0;
 }
 
+/** The version in this package's package.json. */
+export function cliVersion(): string {
+  try {
+    const pkg: unknown = JSON.parse(
+      readFileSync(new URL("../package.json", import.meta.url), "utf-8"),
+    );
+    return isRecord(pkg) && typeof pkg["version"] === "string" ? pkg["version"] : "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
 function styleFor(env: CliEnv): Style {
   return makeStyle(useColour(env, process.stdout.isTTY === true));
 }
@@ -597,7 +610,7 @@ const COMMANDS = [
 /** `validationroom` with no arguments: what it is, what's ready, what to do next. */
 async function runWelcome(env: CliEnv, write: (line: string) => void): Promise<number> {
   const style = styleFor(env);
-  for (const line of logo(style)) {
+  for (const line of logo(style, cliVersion())) {
     write(line);
   }
   write("  It makes test users in your local Supabase, tries to read and change each");
@@ -658,6 +671,10 @@ export async function main(
   write: (line: string) => void = (line) => process.stdout.write(`${line}\n`),
   writeError: (line: string) => void = (line) => process.stderr.write(`${line}\n`),
 ): Promise<number> {
+  if (argv[0] === "--version" || argv[0] === "-v") {
+    write(cliVersion());
+    return 0;
+  }
   if (argv.includes("--help") || argv[0] === "help") {
     write(USAGE.trimEnd());
     return 0;

@@ -54,11 +54,11 @@ export const SYMBOLS = {
 } as const;
 
 /** The [✓] mark and name, shown at the top of the welcome screen. */
-export function logo(style: Style): string[] {
+export function logo(style: Style, version = "0.1"): string[] {
   return [
     "",
     `  ${style.bold("┌─┐")}`,
-    `  ${style.bold("│")}${style.green("✓")}${style.bold("│")}  ${style.bold("ValidationRoom")}  ${style.grey("0.1 · developer preview")}`,
+    `  ${style.bold("│")}${style.green("✓")}${style.bold("│")}  ${style.bold("ValidationRoom")}  ${style.grey(`${version} · developer preview`)}`,
     `  ${style.bold("└─┘")}  ${style.dim("Check that your app's users only see their own data.")}`,
     "",
   ];

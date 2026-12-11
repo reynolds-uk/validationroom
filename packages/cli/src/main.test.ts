@@ -27,6 +27,12 @@ describe("main", () => {
     expect(text).not.toContain("\u001b[");
   });
 
+  it("prints the package version", async () => {
+    const out = capture();
+    expect(await main(["--version"], {}, out.write)).toBe(0);
+    expect(out.lines[0]).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+
   it("prints every option with --help", async () => {
     const out = capture();
     expect(await main(["--help"], {}, out.write)).toBe(0);
