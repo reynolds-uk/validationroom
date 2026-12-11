@@ -160,6 +160,16 @@ Loose ends:
 - The full gate (100% flaws, 0 false failures, under 60 s per variant) has not been run.
 - Receipt signing and the DSSE envelope stay in U6; this unit writes the unsigned predicate only.
 
+### U4 M3 gate (fixtures 100% / 0)
+
+Plan:
+
+- Add the fixture Next app to the pnpm workspace so its dependencies install with the repo.
+- Add `fixtures/harness.ts`: local Supabase settings, database reset, base plus override SQL, app directory preparation, Next dev server start/stop, and expected-outcome comparison helpers.
+- Add `fixtures/gate.test.ts`, gated by `VR_FIXTURES=1`: one case per variant and twin that runs the full `verifyContract` pipeline against the variant's contract and compares every rule with `expected.json`. Also assert every rule has an outcome and each variant finishes in under 60 seconds.
+- Add `pnpm fixtures` at the root and a CI `fixtures` job with `timeout-minutes: 20`.
+- Fix what the gate exposes, then run the full checks and the gate; tick with evidence.
+
 ## Decisions
 
 (choices made where the spec was silent)
