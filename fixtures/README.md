@@ -8,7 +8,7 @@ This directory contains a test app — a minimal expenses portal built on Next.j
 fixtures/expenses/
 ├── base/           shared SQL migrations, storage setup, and app code
 ├── variants/       four scenarios, each with a flawed and a fixed version
-└── README.md       this file
+└── README.md       the fixture suite's notes, one level up in fixtures/
 ```
 
 The base layer defines the schema (`00001_schema.sql`), RLS policies (`00002_rls.sql`), storage buckets (`00001_buckets.sql`), and two auth-gated API routes (`POST /api/expenses`, `GET /api/expenses/[id]`).

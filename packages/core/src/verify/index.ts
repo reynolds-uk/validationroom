@@ -14,7 +14,7 @@ import { buildReceipt } from "./receipt.js";
 import { renderReport } from "./report.js";
 
 export interface VerifyOptions {
-  /** The folder that contains the Next app's `app/` directory. */
+  /** The Next `app/` directory, or the project folder that contains it. */
   appDir: string;
   /** A model the caller already discovered, so it is not discovered twice. */
   model?: AppModel;
@@ -65,7 +65,8 @@ export interface VerifyResult {
 
 /**
  * Runs the whole no-AI pipeline for one contract: discover, seed, probe, judge
- * and tear down. The receipt is unsigned and marked as such.
+ * and tear down. The receipt is unsigned unless the caller passes a Sigstore
+ * attestation.
  */
 export async function verifyContract(options: VerifyOptions): Promise<VerifyResult> {
   const started = options.startedAt ?? new Date();

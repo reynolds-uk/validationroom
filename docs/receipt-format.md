@@ -14,25 +14,25 @@ The DSSE envelope holds the base64 payload and one or more signatures. `packages
 
 ## Predicate fields
 
-| Field                   | Meaning                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------- |
-| `subject.repo`          | The repository. `local` when git has no remote.                                       |
-| `subject.commit`        | The commit the run describes.                                                         |
-| `subject.schema_hash`   | sha256 of the serialised app model.                                                   |
-| `subject.contract_hash` | sha256 of the contract file's text.                                                   |
-| `subject.target`        | `local` or `ci`.                                                                      |
-| `run.id`                | The run id, also the log id.                                                          |
-| `run.at`                | When the run started, ISO 8601.                                                       |
-| `run.runner`            | `local` or `github-actions`.                                                          |
-| `run.duration_s`        | How long the run took.                                                                |
-| `independence`          | The builder vendor, how it was found, every model with its roles, and `cross_vendor`. |
-| `plugins`               | Each probe plugin's id, version and manifest digest.                                  |
-| `results`               | One entry per rule, and one per advisory note.                                        |
-| `summary`               | Counts for the five outcomes.                                                         |
-| `valid_while`           | The sentence that says what keeps it valid.                                           |
-| `expires_at`            | 30 days after the run.                                                                |
-| `spec_version`          | `"0.1"`.                                                                              |
-| `attestation`           | `local-unsigned` or `sigstore`.                                                       |
+| Field                   | Meaning                                                                                         |
+| ----------------------- | ----------------------------------------------------------------------------------------------- |
+| `subject.repo`          | The repository. `local` when git has no remote.                                                 |
+| `subject.commit`        | The commit the run describes.                                                                   |
+| `subject.schema_hash`   | sha256 of the serialised app model.                                                             |
+| `subject.contract_hash` | sha256 of the contract file's text.                                                             |
+| `subject.target`        | `local` or `ci`.                                                                                |
+| `run.id`                | The run id, also the log id.                                                                    |
+| `run.at`                | When the run started, ISO 8601.                                                                 |
+| `run.runner`            | `local` or `github-actions`.                                                                    |
+| `run.duration_s`        | How long the run took.                                                                          |
+| `independence`          | The builder vendor, how it was found, every model with its roles, and `cross_vendor`.           |
+| `plugins`               | Each probe plugin's id, version and manifest digest, and each advisory plugin's id and version. |
+| `results`               | One entry per rule, and one per advisory note.                                                  |
+| `summary`               | Counts for the five outcomes.                                                                   |
+| `valid_while`           | The sentence that says what keeps it valid.                                                     |
+| `expires_at`            | 30 days after the run.                                                                          |
+| `spec_version`          | `"0.1"`.                                                                                        |
+| `attestation`           | `local-unsigned` or `sigstore`.                                                                 |
 
 ## Results
 

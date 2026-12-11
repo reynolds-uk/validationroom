@@ -84,7 +84,7 @@ export function createServer(workspace: McpWorkspace, options: ServerOptions = {
           .string()
           .optional()
           .describe(
-            "Folder that contains the Next app's app/ directory. Defaults to the server's folder.",
+            "The Next app/ directory or the project folder that contains it. Defaults to the server's folder.",
           ),
         contract: z
           .string()
@@ -144,7 +144,7 @@ export function createServer(workspace: McpWorkspace, options: ServerOptions = {
         app_dir: z
           .string()
           .optional()
-          .describe("Folder that contains the Next app's app/ directory."),
+          .describe("The Next app/ directory or the project folder that contains it."),
         out_dir: z
           .string()
           .optional()

@@ -55,7 +55,7 @@ Docs and legal:
 - [ ] Read the threat model with the CMA section 3A posture and get the legal review §18 of the spec calls for before remote testing.
 - [ ] Confirm the Apache-2.0 notices and the ValidationRoom trademark line.
 - [ ] Check the site copy rules: ordinals for dates, no "by hand" claims, no Vercel marks.
-- [ ] Add the quickstart, spec, plugin guide and threat model to the site. The plugin guide and threat model pages are in `apps/web/app/docs`.
+- [ ] Confirm the quickstart, spec, plugin guide and threat model are on the site. The plugin guide and threat model pages are in `apps/web/app/docs`.
 
 ## Acceptance
 
