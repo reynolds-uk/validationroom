@@ -28,6 +28,12 @@ export interface VerifyOptions {
   startedAt?: Date;
   repo?: string;
   commit?: string;
+  /** `ci` when the run is inside GitHub Actions. Defaults to `local`. */
+  target?: "local" | "ci";
+  /** The runner named in the receipt. Defaults to `local`. */
+  runner?: string;
+  /** Defaults to `local-unsigned`. Signing sets `sigstore`. */
+  attestation?: "local-unsigned" | "sigstore";
   fetchImpl?: typeof fetch;
 }
 
@@ -86,16 +92,18 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
 
   const at = started.toISOString();
   const durationS = Math.max(0, Math.round((Date.now() - startedMs) / 1000));
+  const target = options.target ?? "local";
   const receipt = buildReceipt({
     contract: options.contract,
     contractSource: options.contractSource,
     model,
     modelSource: serialiseAppModel(model),
-    run: { id: runId, at, runner: "local", duration_s: durationS },
+    run: { id: runId, at, runner: options.runner ?? "local", duration_s: durationS },
     probe,
     ...(options.repo === undefined ? {} : { repo: options.repo }),
     ...(options.commit === undefined ? {} : { commit: options.commit }),
-    target: "local",
+    target,
+    ...(options.attestation === undefined ? {} : { attestation: options.attestation }),
   });
 
   const report = renderReport({
@@ -103,7 +111,7 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
     contractPath: options.contractPath,
     runId,
     at,
-    target: "local",
+    target,
     ...(options.commit === undefined ? {} : { commit: options.commit }),
     durationS,
     results: probe.results,

@@ -16,6 +16,8 @@ export interface ReceiptInput {
   repo?: string;
   commit?: string;
   target?: "local" | "ci";
+  /** Defaults to `local-unsigned`. A CI run sets `sigstore` before signing. */
+  attestation?: "local-unsigned" | "sigstore";
   /** Defaults to 30 days after `run.at`. */
   expiresAt?: string;
 }
@@ -89,6 +91,6 @@ export function buildReceipt(input: ReceiptInput): Receipt {
     valid_while: "subject.commit, schema_hash and contract_hash are unchanged",
     expires_at: input.expiresAt ?? expiresAfterThirtyDays(at),
     spec_version: "0.1",
-    attestation: "local-unsigned",
+    attestation: input.attestation ?? "local-unsigned",
   };
 }
