@@ -2,6 +2,7 @@
   "name": "validationroom",
   "private": true,
   "version": "0.0.0",
+  "license": "Apache-2.0",
   "type": "module",
   "packageManager": "pnpm@12.28.0",
   "engines": {
@@ -10,7 +11,7 @@
   "scripts": {
     "build": "pnpm -r build",
     "test": "vitest run",
-    "test:integration": "VR_INTEGRATION=1 vitest run packages/core/src/pipeline.integration.test.ts",
+    "test:integration": "VR_INTEGRATION=1 vitest run integration",
     "fixtures": "VR_FIXTURES=1 vitest run fixtures/gate.test.ts",
     "lint": "eslint . --ext .ts,.tsx",
     "typecheck": "pnpm -r typecheck && tsc -p tsconfig.fixtures.json",
