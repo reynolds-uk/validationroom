@@ -9,7 +9,7 @@ import { VENDORS } from "./model.js";
 export const DEFAULT_MODELS: Record<Vendor, string> = {
   anthropic: "claude-haiku-4-5",
   openai: "gpt-5-mini",
-  google: "gemini-2.5-flash",
+  google: "gemini-3.5-flash-lite",
 };
 
 export interface AiConfig {

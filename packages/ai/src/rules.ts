@@ -202,7 +202,12 @@ export function readCandidate(
       };
     }
     case "private": {
-      const tables = stringList(value["tables"]);
+      // Models sometimes give one table as "table"; accept it as a list of one.
+      const tables =
+        stringList(value["tables"]) ??
+        (typeof value["table"] === "string" && value["table"].length > 0
+          ? [value["table"]]
+          : undefined);
       if (tables === undefined) {
         return { reason: "private rule without tables" };
       }
@@ -232,7 +237,11 @@ export function readCandidate(
       };
     }
     case "route_auth": {
-      const routes = stringList(value["routes"]);
+      const routes =
+        stringList(value["routes"]) ??
+        (typeof value["route"] === "string" && value["route"].length > 0
+          ? [value["route"]]
+          : undefined);
       if (routes === undefined) {
         return { reason: "route_auth rule without routes" };
       }

@@ -248,3 +248,15 @@ describe("proposeRulesDetailed", () => {
     expect(google && describeOutcome(google)).toContain("the call failed (quota exceeded)");
   });
 });
+
+describe("readCandidate leniency", () => {
+  it("accepts a single table for a private rule", () => {
+    const read = readCandidate(
+      { id: "no-anon", type: "private", table: "expenses", plain: "Anonymous visitors can't read." },
+      MODEL,
+    );
+    expect("rule" in read && read.rule.type === "private" ? read.rule.tables : undefined).toEqual([
+      "public.expenses",
+    ]);
+  });
+});
