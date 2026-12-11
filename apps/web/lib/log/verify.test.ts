@@ -1,0 +1,143 @@
+import { describe, expect, it } from "vitest";
+
+import { MemoryEntryStore } from "./store";
+import { append, fakeVerifier, makeBundle, makeReceipt, REPO_IDENTITY } from "./test-support";
+import { verifyLogEntry } from "./verify";
+
+const NOW = new Date("2026-12-11T10:00:00Z");
+
+async function oneEntry() {
+  const store = new MemoryEntryStore();
+  const entry = await append(store, makeReceipt({ id: "vr_A" }), { now: NOW });
+  return { store, entry, entries: await store.list() };
+}
+
+describe("verifyLogEntry", () => {
+  it("returns undefined for an id that is not in the log", async () => {
+    const { entries } = await oneEntry();
+    expect(
+      await verifyLogEntry({
+        id: "vr_missing",
+        entries,
+        verifier: fakeVerifier(REPO_IDENTITY),
+        now: NOW,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("is valid when the chain, signature and expiry all pass", async () => {
+    const { entries, entry } = await oneEntry();
+    const result = await verifyLogEntry({
+      id: entry.id,
+      entries,
+      verifier: fakeVerifier(REPO_IDENTITY),
+      now: NOW,
+    });
+    expect(result?.status).toBe("valid");
+    expect(result?.inclusion.ok).toBe(true);
+    expect(result?.signature).toEqual({ ok: true, identity: REPO_IDENTITY });
+    expect(result?.stale).toBe(false);
+    expect(result?.problems).toEqual([]);
+  });
+
+  it("notes that the signature was not checked without a verifier", async () => {
+    const { entries, entry } = await oneEntry();
+    const result = await verifyLogEntry({ id: entry.id, entries, now: NOW });
+    expect(result?.status).toBe("valid");
+    expect(result?.signature.ok).toBe(false);
+    expect(result?.notes.join(" ")).toMatch(/not re-checked/);
+  });
+
+  it("is stale when a newer receipt for the repo is at another commit", async () => {
+    const store = new MemoryEntryStore();
+    const first = await append(store, makeReceipt({ id: "vr_A", commit: "1111111" }), { now: NOW });
+    await append(store, makeReceipt({ id: "vr_B", commit: "2222222" }), { now: NOW });
+    const entries = await store.list();
+    const result = await verifyLogEntry({
+      id: first.id,
+      entries,
+      verifier: fakeVerifier(REPO_IDENTITY),
+      now: NOW,
+    });
+    expect(result?.status).toBe("stale");
+    expect(result?.stale).toBe(true);
+    expect(result?.notes.join(" ")).toMatch(/newer receipt/);
+  });
+
+  it("is expired at or after expires_at", async () => {
+    const store = new MemoryEntryStore();
+    const entry = await append(
+      store,
+      makeReceipt({ id: "vr_A", expiresAt: "2026-12-10T00:00:00Z" }),
+      { now: NOW },
+    );
+    const result = await verifyLogEntry({
+      id: entry.id,
+      entries: await store.list(),
+      verifier: fakeVerifier(REPO_IDENTITY),
+      now: NOW,
+    });
+    expect(result?.status).toBe("expired");
+    expect(result?.expiry.expired).toBe(true);
+  });
+
+  it("is invalid when the signature does not verify", async () => {
+    const { entries, entry } = await oneEntry();
+    const result = await verifyLogEntry({
+      id: entry.id,
+      entries,
+      verifier: fakeVerifier(REPO_IDENTITY, true),
+      now: NOW,
+    });
+    expect(result?.status).toBe("invalid");
+    expect(result?.problems.join(" ")).toMatch(/signature did not verify/);
+  });
+
+  it("is invalid when the signing identity changed", async () => {
+    const { entries, entry } = await oneEntry();
+    const result = await verifyLogEntry({
+      id: entry.id,
+      entries,
+      verifier: fakeVerifier("https://github.com/acme/expenses/other@refs/heads/main"),
+      now: NOW,
+    });
+    expect(result?.status).toBe("invalid");
+    expect(result?.problems.join(" ")).toMatch(/identity differs/);
+  });
+
+  it("is invalid when the bundle signs a different receipt", async () => {
+    const { entries, entry } = await oneEntry();
+    const other = makeReceipt({ id: "vr_other" });
+    const tampered = entries.map((candidate) =>
+      candidate.id === entry.id ? { ...candidate, bundle: makeBundle(other) } : candidate,
+    );
+    const result = await verifyLogEntry({
+      id: entry.id,
+      entries: tampered,
+      verifier: fakeVerifier(REPO_IDENTITY),
+      now: NOW,
+    });
+    expect(result?.status).toBe("invalid");
+    expect(result?.problems.join(" ")).toMatch(/different receipt/);
+  });
+
+  it("is invalid when an earlier row was edited", async () => {
+    const store = new MemoryEntryStore();
+    await append(store, makeReceipt({ id: "vr_A" }), { now: NOW });
+    const target = await append(store, makeReceipt({ id: "vr_B" }), { now: NOW });
+    const entries = await store.list();
+    const tampered = entries.map((candidate) =>
+      candidate.seq === 1
+        ? { ...candidate, identity: "https://github.com/someone/else/x@refs/heads/main" }
+        : candidate,
+    );
+    const result = await verifyLogEntry({
+      id: target.id,
+      entries: tampered,
+      verifier: fakeVerifier(REPO_IDENTITY),
+      now: NOW,
+    });
+    expect(result?.status).toBe("invalid");
+    expect(result?.inclusion.ok).toBe(false);
+  });
+});
