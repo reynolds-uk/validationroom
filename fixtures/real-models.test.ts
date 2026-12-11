@@ -19,7 +19,7 @@ import {
 // It reads keys from .env in the repo root (never committed), starts the
 // isolation-broken fixture, lets the real models draft the contract, then runs
 // verify and expects the seeded isolation flaw to come back as proven_fail.
-// Questions from init are answered with their defaults and printed, so the run
+// Questions from init are answered as the owner would and printed, so the run
 // shows what a person would have been asked.
 
 function readDotEnv(): Record<string, string> {
@@ -70,10 +70,15 @@ describe.skipIf(!enabled)("real models on the isolation-broken fixture", () => {
         APP_URL: server.url,
       };
       const log = (line: string): void => console.log(line);
+      // Stand in for the app owner: keep every rule a model suggested (the
+      // fixture's intent is that each user only sees their own data), and take
+      // the default where the models disagree on a field. A kept rule still
+      // has to be proven by a probe before anything is reported as failing.
       const ask = async (question: RuleQuestion): Promise<string> => {
-        asked.push(`${question.question} -> ${question.default}`);
-        console.log(`Question: ${question.question} -> answering "${question.default}"`);
-        return question.default;
+        const answer = question.kind === "keep" ? "yes" : question.default;
+        asked.push(`${question.question} -> ${answer}`);
+        console.log(`Question: ${question.question} -> answering "${answer}"`);
+        return answer;
       };
 
       const initArgs = [
@@ -88,7 +93,7 @@ describe.skipIf(!enabled)("real models on the isolation-broken fixture", () => {
       expect(await runInitCommand(initArgs, env, log, ask)).toBe(0);
       const contractText = readFileSync(contractPath, "utf-8");
       console.log("\nContract drafted by the models:\n" + contractText);
-      console.log("Questions (answered with their defaults):\n" + (asked.join("\n") || "none"));
+      console.log("Questions and the answers given:\n" + (asked.join("\n") || "none"));
 
       // The seeded flaw is broken row isolation on public.expenses.
       expect(contractText).toMatch(/type: isolation/);
