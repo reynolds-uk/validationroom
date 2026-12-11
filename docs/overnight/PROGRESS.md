@@ -19,7 +19,7 @@ STATUS: IN PROGRESS
 - [x] U9 M7 MCP server
 - [x] U10 M8 advisory plugin, SDK docs, threat model
 - [x] U11 Quality pass 1 (SPEC §13)
-- [ ] U12 Quality pass 2 (fresh eyes)
+- [x] U12 Quality pass 2 (fresh eyes)
 - [ ] U13 Quality pass 3 (clean build)
 - [ ] U14 Wrap-up and draft PR
 
@@ -546,6 +546,43 @@ Plan:
 - Add the Apache-2.0 licence field to the package manifests, and make `test:integration` run every integration test.
 - Run typecheck, lint, test and build, then self-review the diff.
 
+Done:
+
+- Fresh-eyes pass over the docs, CLI messages, package metadata and tests. Fixed what it found:
+  - The CLI had three copies of `isRecord` and two of `trimSlash`; they now live in `packages/cli/src/util.ts`. `packages/sign` had three copies of `isRecord`; they now live in `packages/sign/src/util.ts`.
+  - `publish` told the user to set `VALIDATIONROOM_RECEIPT` but never read it. It reads it now. Its `--url` flag became `--log-url` to match `check`, and `action/action.yml` passes the new flag.
+  - `daysUntil` returned `-0` for a part-day past the expiry, which is equal to 0 but not the same value. It returns 0 now. The new test found this.
+  - Remote parsing moved out of `gitRepo` into `parseRemoteUrl` and is tested: ssh and http(s), with and without `.git`, an unreadable remote, and a folder that is not a repo.
+  - `clientIp` is tested: the first forwarded address, the `x-real-ip` fallback, an empty forwarded header, and no header at all.
+  - `main` is tested: usage with no command, an unknown command, `publish` without a receipt, and `publish` reading the receipt path from the environment.
+  - Stale docs and comments: the fixtures README no longer places itself inside `fixtures/expenses`, the launch checklist confirms the site pages instead of asking to add existing ones, the receipt format names advisory plugins, and the `app-dir` wording in `verifyContract` and the MCP tools matches what discovery accepts. The verify doc comment no longer says the receipt is always unsigned.
+  - Every workspace manifest now declares `"license": "Apache-2.0"`.
+  - `test:integration` now runs every `*integration.test.ts` file rather than only the pipeline one, so the log integration test is reachable from the documented command.
+
+Evidence:
+
+- `pnpm i --frozen-lockfile` - the lockfile is up to date.
+- `pnpm typecheck` - all workspaces and the fixtures config pass.
+- `pnpm lint` - clean.
+- `pnpm test` - 49 files passed, 3 skipped; 377 tests passed, 20 skipped (up from 364).
+- `pnpm build` - all packages and `apps/web` build.
+- `pnpm fixtures` - 8 of 8 variants pass in 20.0 s.
+- `pnpm test:integration` - 11 pipeline tests pass; the log integration test is now picked up by the script and skips without its Supabase env.
+- `pnpm exec prettier --check` clean on the changed files.
+
+Decisions:
+
+- The three canonical-JSON helpers stay separate for now (core runner `stableJson`, ai `stableJson`, sign `canonicalJson`). Merging them would change every cached prompt key, manifest digest and statement digest, which is too wide a change for an unattended pass.
+- The route judge still counts a 3xx answer to anon as a bypass. A redirect to a login page would then be a false `proven_fail`, but loosening it could also hide a real bypass, so it needs a fixture and a decision rather than a quiet change.
+- Licence fields were added, but files lists, repository fields and publish config are left for the owner, as `docs/launch.md` already lists them.
+
+Loose ends:
+
+- The canonical-JSON duplication above.
+- A 3xx (for example a redirect to a login page) counts as a route bypass in `vr/next-route-auth`.
+- The `receipts-bucket` storage probe uploads a temporary object into a persona's folder and removes it as best effort; a failed removal is not recorded for teardown.
+- This checkout's origin remote is `github.com/reynolds-uk/validationroom`, while the README, site and docs link to `github.com/validationroom/validationroom`. Receipts made here name the personal repo until the remote moves.
+
 ## Decisions
 
 (choices made where the spec was silent)
@@ -555,3 +592,5 @@ Plan:
 Run 3 hit the free model's usage limit partway through U3. Commit `ece54c3` ("wip: autosave after run 3") was saved by the loop script, not by the agent, and has **not** been checked: it may not compile. The next session must treat it as crashed-session work: run the checks, keep what is sound, fix or discard the rest, then carry on with U3. It also started receipt-building code (`verify/receipt.ts`) that belongs to U6. Keep it only if U3 needs it, and leave the rest for U6.
 
 ## Questions for morning
+
+- The origin remote in this checkout is `github.com/reynolds-uk/validationroom`, but the README, the site and the docs link to `github.com/validationroom/validationroom`. Should the remote move to the org before any receipts are made? Receipts from this checkout name the personal repo.
