@@ -13,7 +13,7 @@ STATUS: IN PROGRESS
 - [x] U3 M3 plugins + judge
 - [x] U4 M3 gate (fixtures 100% / 0)
 - [x] U5 W1 website
-- [ ] U6 M5 receipts, check, action
+- [x] U6 M5 receipts, check, action
 - [ ] U7 M4 multi-vendor AI (mock provider)
 - [ ] U8 M6 log, verify, registry, stats
 - [ ] U9 M7 MCP server
@@ -263,6 +263,41 @@ Plan:
 - Action: rewrite `action/action.yml` as a composite that starts Supabase and the app, runs verify, comments the report on PRs, uploads the receipt and fails on `proven_fail`; `publish` only from main.
 - Tests: statement and envelope round trip plus tampering, check valid/stale/expired/invalid with injected time and commit, CLI commands with a stub fetch, and the action YAML inputs.
 - Run typecheck, lint, test and build; tick with evidence.
+
+Done:
+
+- `packages/sign` now builds the receipt envelope. `buildStatement` wraps a receipt in an in-toto Statement v1 with predicate type `https://validationroom.com/spec/receipt/v0.1`; the subject is `<repo>@<commit>` and its sha256 binds the receipt's subject block through canonical JSON. `dsse.ts` implements the DSSE pre-authentication encoding, the envelope, `Signer`/`Verifier` interfaces, `signEnvelope` and `verifyEnvelope`.
+- Sigstore keyless signing and verification sit behind those interfaces in `sigstore.ts`: `signReceiptWithSigstore` calls `attest`, `createSigstoreVerifier` calls `verify`, both import `sigstore` lazily so local runs never load it. `receipt-file.ts` reads either a receipt predicate or a Sigstore bundle around one, and `check.ts` checks the signature, the 30-day expiry and the commit.
+- Core: `buildReceipt` takes an `attestation`; `verifyContract` takes `target`, `runner` and `attestation` and passes them to the receipt and the report.
+- CLI: `verify --sign` writes `receipt.dsse.json` next to the predicate and marks it `sigstore`; `--target local|ci` defaults to `ci` when `GITHUB_ACTIONS=true`. `check <file|id>` prints the subject, signature, expiry and result, and exits 1 when stale, expired or invalid. `publish --receipt <bundle>` posts a signed receipt to `/api/log`.
+- Action: `action/action.yml` is now a composite. It starts Supabase, exports the URL and anon key, installs dependencies, starts the app on `app-url`, runs `verify --sign --target ci`, comments `.validationroom/report.md` on the PR, uploads the receipt and report, publishes only from `main` after a successful verify, and fails the job when verify failed. `publish`, `contract` and `app-start-command` are the required inputs; `app-url`, `install-command`, `cli-command`, `log-url` and `node-version` have defaults.
+- Tests: 33 in `packages/sign` (statement, DSSE with an ed25519 test signer including tampering and wrong key, receipt file, check valid/stale/expired/invalid), 12 in `packages/cli` (log fetch, file and id targets, output formatting, publish), and 8 in `action/action.test.ts` for the YAML.
+
+Evidence:
+
+- `pnpm typecheck` — all workspaces pass, including `tsc -p tsconfig.fixtures.json`.
+- `pnpm lint` — clean.
+- `pnpm test` — 23 files passed, 2 skipped; 213 tests passed, 19 skipped (the integration and gate tests).
+- `pnpm build` — all packages and `apps/web` build.
+- `pnpm fixtures` — 8 of 8 variants still pass after the core receipt changes (19.4 s).
+- CLI smoke test with a real receipt file: `check --commit <subject>` exits 0 with `Result: valid`; a different commit exits 1 with `Result: stale`; `--now 2027-02-01` exits 1 with `Result: expired`.
+- `pnpm exec prettier --check` clean on the new and changed files.
+
+Decisions:
+
+- The in-toto subject digest binds the receipt's subject block, not a source-tree hash. The action does not have a tree hash to attest, and the receipt already binds commit, schema and contract.
+- `check` treats an unsigned local receipt as valid with a note, because SPEC §8 says a local receipt is useful to the developer. A receipt marked `sigstore` needs both a bundle and a verifier; a bundle that fails verification is `invalid`, never `stale`.
+- Expiry is inclusive: at `expires_at` the receipt is expired. Staleness accepts short commits only down to seven characters.
+- `check <id>` expects `GET /api/verify?id=` to return the receipt, or `{ receipt, bundle }`, and `publish` POSTs the Sigstore bundle to `/api/log`. M6 implements both routes; the clients are tested with a stub fetch.
+- `sigstore` is pinned to 4.1.1 because 5.x needs Node 22.22 or newer and CI uses Node 20.
+- The action does not set up a package manager, so it works with any project. `install-command` defaults to `npm ci`; pnpm users set it to `pnpm i --frozen-lockfile`.
+- The service-role key and database URL are read inside the verify step and never exported to the app's environment. Only the URL and anon key are shared.
+
+Loose ends:
+
+- The Sigstore sign and verify wrappers have not run against the real Fulcio and Rekor: there is no OIDC identity on this machine. The DSSE and bundle handling around them is tested, and the runbook says this path only runs in GitHub Actions.
+- The action's PR comment and fail-on-flaw behaviour have not been observed on GitHub. The YAML is tested, but no workflow uses it yet.
+- `check <id>` and `publish` are client-side until M6 builds the API routes.
 
 ## Decisions
 
