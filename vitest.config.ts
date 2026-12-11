@@ -15,6 +15,7 @@ export default defineConfig({
         new URL("./packages/sign/src/index.ts", import.meta.url),
       ),
       "@validationroom/ai": fileURLToPath(new URL("./packages/ai/src/index.ts", import.meta.url)),
+      "@validationroom/mcp": fileURLToPath(new URL("./packages/mcp/src/index.ts", import.meta.url)),
       // Plugins are imported by the CLI. Test their source so a clean checkout
       // (no dist/) runs the same as a built one.
       "@validationroom/plugin-next-route-auth": fileURLToPath(
