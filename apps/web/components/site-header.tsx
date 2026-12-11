@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { ThemeToggle } from "./theme-toggle";
 
-const GITHUB_URL = "https://github.com/validationroom/validationroom";
+const GITHUB_URL = "https://github.com/reynolds-uk/validationroom";
 
 const links = [
   { href: "/docs", label: "Docs" },

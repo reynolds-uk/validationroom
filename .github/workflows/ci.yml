@@ -33,6 +33,6 @@ jobs:
         with: { node-version: "20", cache: "pnpm" }
       - run: pnpm i --frozen-lockfile
       - uses: supabase/setup-cli@v1
-        with: { version: latest }
+        with: { version: 12.28.0 }
       - run: supabase start
       - run: pnpm fixtures

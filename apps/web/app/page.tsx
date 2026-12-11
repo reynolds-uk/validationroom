@@ -16,7 +16,7 @@ npx validationroom verify`;
 
 const claudeCode = `claude mcp add validationroom -- npx -y validationroom mcp`;
 
-const actionCode = `- uses: validationroom/action@v0
+const actionCode = `- uses: reynolds-uk/validationroom/action@v0
   with:
     publish: \${{ github.ref == 'refs/heads/main' }}`;
 
@@ -79,7 +79,7 @@ export default function HomePage() {
                 Docs
               </Link>
               <a
-                href="https://github.com/validationroom/validationroom"
+                href="https://github.com/reynolds-uk/validationroom"
                 rel="noreferrer noopener"
                 className="vr-btn vr-btn-outline"
               >

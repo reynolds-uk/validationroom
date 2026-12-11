@@ -17,7 +17,7 @@ export function SiteFooter() {
         <nav aria-label="Footer" className="flex flex-wrap items-center gap-5">
           <a
             className="hover:text-[var(--fg)]"
-            href="https://github.com/validationroom/validationroom"
+            href="https://github.com/reynolds-uk/validationroom"
             rel="noreferrer noopener"
           >
             GitHub

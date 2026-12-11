@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: "20" }
-      - uses: validationroom/action@v0
+      - uses: reynolds-uk/validationroom/action@v0
         with:
           contract: validationroom.yaml
           app-start-command: npm run dev
