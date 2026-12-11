@@ -3,20 +3,31 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "node scripts/sync-spec.mjs && next dev",
+    "build": "node scripts/sync-spec.mjs && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "lint": "next lint"
   },
   "dependencies": {
+    "@mdx-js/loader": "^3.1.1",
+    "@mdx-js/react": "^3.1.1",
+    "@next/mdx": "15.1.0",
+    "geist": "^1.9.2",
+    "marked": "^18.4.1",
     "next": "15.1.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
+    "@types/mdx": "^2.0.14",
     "@types/react": "^19.0.1",
     "@types/react-dom": "^19.0.1",
+    "@validationroom/core": "workspace:*",
+    "autoprefixer": "^10.7.1",
+    "postcss": "^8.5.34",
+    "tailwindcss": "^3.4.19",
     "typescript": "^5.7.2"
   }
 }

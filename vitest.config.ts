@@ -5,6 +5,9 @@ export default defineConfig({
   resolve: {
     alias: {
       // Test the source, not a stale build, and without requiring a build first.
+      "@validationroom/core/types": fileURLToPath(
+        new URL("./packages/core/src/types/index.ts", import.meta.url),
+      ),
       "@validationroom/core": fileURLToPath(
         new URL("./packages/core/src/index.ts", import.meta.url),
       ),
@@ -16,6 +19,7 @@ export default defineConfig({
       "fixtures/**/*.test.ts",
       "packages/*/src/**/*.test.ts",
       "plugins/*/src/**/*.test.ts",
+      "apps/web/**/*.test.ts",
     ],
     environment: "node",
   },

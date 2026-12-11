@@ -1,8 +1,20 @@
+import createMDX from "@next/mdx";
 import type { NextConfig } from "next";
+import remarkGfm from "remark-gfm";
 
-// Production builds from main only. Preview deployments are disabled per AGENTS.md cost rules.
-// The git.deploymentEnabled option is a Vercel-specific config, not a Next.js option.
-// It is set in vercel.json (to be added in M6).
-const nextConfig: NextConfig = {};
+const nextConfig: NextConfig = {
+  pageExtensions: ["ts", "tsx", "mdx"],
+  eslint: {
+    // The repo lints apps/web from the root ESLint config in `pnpm lint`.
+    ignoreDuringBuilds: true,
+  },
+};
 
-export default nextConfig;
+// MDX renders the docs pages. The spec page renders SPEC.md at build time.
+const withMDX = createMDX({
+  options: {
+    remarkPlugins: [remarkGfm],
+  },
+});
+
+export default withMDX(nextConfig);
