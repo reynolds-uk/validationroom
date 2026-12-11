@@ -19,6 +19,7 @@
 - TypeScript (strict), Node 22+, pnpm workspaces, Vitest, ESLint + Prettier.
 - No new npm dependencies without the owner's say-so: the lockfile is frozen in CI.
 - Packages are ESM. Public types live in `packages/core`.
+- A probe or advisory plugin has its own `version`, which receipts record. Raise it in the plugin and in `apps/web/lib/registry.ts` whenever what the plugin tests or how it judges changes.
 - JSON Schemas in `spec/` are canonical. Generate TS types from them; don't hand-write duplicates.
 - Model access only through `packages/ai` (Vercel AI SDK + AI Gateway, bring your own keys). Default to the cheapest model per vendor. Use prompt caching. Log the token cost of every run to `.validationroom/cost.json`.
 

@@ -110,7 +110,8 @@ async function seededIds(
 
 export const supabaseAnonPlugin: ProbePlugin = {
   id: "vr/supabase-anon",
-  version: "0.1.0",
+  // 0.2.0: signed_in rules, and reads aimed at the rows the run seeded.
+  version: "0.2.0",
   handles: ["private"],
   permissions: { targets: ["supabase-rest"], needsServiceRole: false },
 

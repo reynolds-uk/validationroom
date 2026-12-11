@@ -58,6 +58,7 @@ The advisory context has one function, `query(sql)`. It runs SQL against the loc
 2. Point `types` at the source so the CLI can typecheck against it, and build to `dist` for runtime.
 3. Test with fake persona clients and fake HTTP responses. Cover a leak, a no-leak and one failure.
 4. Run `pnpm typecheck && pnpm lint && pnpm test`.
-5. Register it in `apps/web/lib/registry.ts`. The hosted registry isn't deployed yet. For most needs, a check written in YAML is simpler: see `docs/checks.md`.
+5. Register it in `apps/web/lib/registry.ts`. A test keeps that list the same as the plugins the CLI runs. A hosted index for third-party plugins isn't built yet. For most needs, a check written in YAML is simpler: see `docs/checks.md`.
+6. Give it its own version and raise it whenever what it tests or how it judges changes. Receipts record it, so the same version has to mean the same behaviour.
 
 Keep keys, tokens, bodies and personal data out of observations and logs. Keep to the targets you declare. Write error messages for the person reading them. Do not overclaim: an outcome is one rule's result, not a verdict on the app.

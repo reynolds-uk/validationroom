@@ -54,7 +54,8 @@ The advisory context has one function, `query(sql)`. It runs SQL against the loc
 2. Point the package `types` at `./src/index.ts` so the CLI can typecheck against the source. Build to `dist` for runtime.
 3. Write unit tests with fake persona clients and fake HTTP responses. Cover a leak and a no-leak case, plus one failure case such as an errored request.
 4. Run `pnpm typecheck && pnpm lint && pnpm test`.
-5. Register the plugin. The first-party list is `apps/web/lib/registry.ts`. The hosted registry isn't deployed yet, so a third-party plugin is shown by adding it to that typed list after review.
+5. Register the plugin. The first-party list is `apps/web/lib/registry.ts`, and `fixtures/registry.test.ts` checks it against the plugins the CLI runs. A hosted index for third-party plugins isn't built yet, so one is shown by adding it to that typed list after review.
+6. Give the plugin its own version, starting at `0.1.0`, and raise it whenever what it tests or how it judges changes. Receipts record it, so the same version has to mean the same behaviour.
 
 ## Rules for plugins
 

@@ -219,9 +219,14 @@ The runner gives plugins pre-authenticated persona clients and a scoped HTTP cli
 | `vr/supabase-anon` | `private`: what the anon key can read, and with `signed_in: true` what signed-in test users can read |
 | `vr/supabase-storage` | `storage_private`: cross-persona and anonymous object access |
 | `vr/next-route-auth` | `route_auth`: API routes called as anon and as each persona |
+| `vr/next-route-isolation` | `route_isolation`: a route that takes a row id, called by test user B with A's id |
+| `vr/checks` | `check`: checks written in YAML (built into the CLI) |
+| `vr/tls` | `tls`: TLS 1.3, no TLS 1.0 or 1.1, and post-quantum key exchange on a public HTTPS address, with passive handshakes only (built into the CLI) |
 | `vr/splinter` (advisory) | Wraps Supabase's open-source splinter lints. Outputs `advisory` only. |
 
-**Registry:** a JSON index in the `validationroom/registry` repo, served at `validationroom.com/api/registry`. Each entry lists the npm package, version, digest and declared permissions. Third-party plugins are listed after review.
+**Plugin versions:** each plugin has its own version, separate from the npm package version, and a receipt records it. It changes when what the plugin tests or how it judges changes, so two receipts with the same plugin version were judged the same way. A plugin at 0.1.0 hasn't changed since it was first published.
+
+**Registry:** served at `validationroom.com/api/registry` and shown on the plugins page, from `apps/web/lib/registry.ts`. A test keeps it the same as the plugins the CLI runs. Each entry lists the npm package, version and declared permissions. A hosted index for third-party plugins, listed after review, isn't built yet.
 
 ## 10. Independence rule
 

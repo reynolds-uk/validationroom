@@ -1,8 +1,9 @@
 import type { PluginManifest } from "@validationroom/core/types";
 
-// The first-party registry. GET /api/registry serves this same list. The hosted
-// index (validationroom/registry) isn't deployed yet, so this typed module
-// is the source of truth.
+// The first-party registry. GET /api/registry serves this same list, and the
+// plugins page shows it. A test checks it against the plugins the CLI runs, so
+// an id, version, rule type or target can't drift. A hosted index for
+// third-party plugins isn't built yet.
 export type RegistryEntry = {
   kind: "probe" | "advisory";
   id: string;
@@ -32,11 +33,12 @@ export const firstPartyRegistry: RegistryEntry[] = [
   {
     kind: "probe",
     id: "vr/supabase-anon",
-    version: "0.1.0",
+    version: "0.2.0",
     firstParty: true,
     handles: ["private"],
     permissions: { targets: ["supabase-rest"], needsServiceRole: false },
-    description: "Checks what the anonymous key can read through PostgREST.",
+    description:
+      "Checks what anonymous visitors can read through PostgREST, and with signed_in: true what signed-in users can read, for tables only the server should touch.",
     npm: "@validationroom/plugin-supabase-anon",
   },
   {
@@ -69,6 +71,28 @@ export const firstPartyRegistry: RegistryEntry[] = [
     description:
       "Calls an app route that takes a row id as one test user with another user's id, after checking the owner can read it.",
     npm: "@validationroom/plugin-next-route-auth",
+  },
+  {
+    kind: "probe",
+    id: "vr/checks",
+    version: "0.2.0",
+    firstParty: true,
+    handles: ["check"],
+    permissions: { targets: ["app-http", "supabase-rest"], needsServiceRole: false },
+    description:
+      "Runs checks written in YAML: one request as one test user, and the response that counts as a failure. Built into the CLI. See docs/checks.md.",
+    npm: "@validationroom/core",
+  },
+  {
+    kind: "probe",
+    id: "vr/tls",
+    version: "0.1.0",
+    firstParty: true,
+    handles: ["tls"],
+    permissions: { targets: ["public-tls"], needsServiceRole: false },
+    description:
+      "Post-quantum readiness: checks that the app's public HTTPS address uses TLS 1.3, refuses TLS 1.0 and 1.1, and offers post-quantum key exchange (X25519MLKEM768). Passive handshakes only, the same a browser makes. Built into the CLI; the free checker at /pqc runs the same test.",
+    npm: "@validationroom/core",
   },
   {
     kind: "advisory",

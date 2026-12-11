@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { tlsPlugin, yamlCheckPlugin, type ProbePlugin } from "@validationroom/core";
+import { nextRouteAuthPlugin, routeIsolationPlugin } from "@validationroom/plugin-next-route-auth";
+import { splinterPlugin } from "@validationroom/plugin-splinter";
+import { supabaseAnonPlugin } from "@validationroom/plugin-supabase-anon";
+import { supabaseIsolationPlugin } from "@validationroom/plugin-supabase-isolation";
+import { supabaseStoragePlugin } from "@validationroom/plugin-supabase-storage";
+import { firstPartyRegistry } from "../apps/web/lib/registry.js";
+
+// The plugins page and /api/registry are built from apps/web/lib/registry.ts.
+// This keeps that list the same as the plugins the CLI actually runs, so the
+// site can't show a stale version, rule type or target.
+
+const PROBES: ProbePlugin[] = [
+  supabaseIsolationPlugin,
+  supabaseAnonPlugin,
+  supabaseStoragePlugin,
+  nextRouteAuthPlugin,
+  routeIsolationPlugin,
+  yamlCheckPlugin,
+  tlsPlugin,
+];
+
+describe("the plugin registry on the website", () => {
+  it("lists every probe plugin the CLI runs, with the same version, rule types and targets", () => {
+    for (const plugin of PROBES) {
+      const entry = firstPartyRegistry.find((candidate) => candidate.id === plugin.id);
+      expect(entry, plugin.id).toBeDefined();
+      expect(entry?.kind).toBe("probe");
+      expect(entry?.version, plugin.id).toBe(plugin.version);
+      expect(entry?.handles, plugin.id).toEqual(plugin.handles);
+      expect(entry?.permissions, plugin.id).toEqual(plugin.permissions);
+    }
+  });
+
+  it("lists the advisory plugin with its version", () => {
+    const entry = firstPartyRegistry.find((candidate) => candidate.id === splinterPlugin.id);
+    expect(entry?.kind).toBe("advisory");
+    expect(entry?.version).toBe(splinterPlugin.version);
+  });
+
+  it("lists nothing the CLI doesn't run", () => {
+    const ids = new Set([...PROBES.map((plugin) => plugin.id), splinterPlugin.id]);
+    expect(firstPartyRegistry.filter((entry) => !ids.has(entry.id))).toEqual([]);
+  });
+});

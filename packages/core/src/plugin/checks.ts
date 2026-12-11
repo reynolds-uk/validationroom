@@ -123,7 +123,8 @@ function parseBody(text: string): unknown {
 
 export const yamlCheckPlugin: ProbePlugin = {
   id: "vr/checks",
-  version: "0.1.0",
+  // 0.2.0: a body for POST and PATCH, status lists and "not", and no PATCH to Supabase without a body.
+  version: "0.2.0",
   handles: ["check"],
   permissions: { targets: ["app-http", "supabase-rest"], needsServiceRole: false },
 

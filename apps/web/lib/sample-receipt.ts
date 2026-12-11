@@ -34,7 +34,7 @@ export const sampleReceipt: Receipt = {
     },
     {
       id: "vr/supabase-anon",
-      version: "0.1.0",
+      version: "0.2.0",
       digest: "sha256:2a4c6e8b0d2f4a6c8e0b2d4f6a8c0e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f2a4c",
     },
     {
