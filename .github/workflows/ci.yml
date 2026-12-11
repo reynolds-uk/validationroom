@@ -33,6 +33,7 @@ jobs:
         with: { node-version: "22", cache: "pnpm" }
       - run: pnpm i --frozen-lockfile
       - uses: supabase/setup-cli@v1
-        with: { version: latest }
+        # Pinned: "latest" makes the action call the GitHub API, which rate-limits CI.
+        with: { version: 2.122.0 }
       - run: supabase start
       - run: pnpm fixtures
