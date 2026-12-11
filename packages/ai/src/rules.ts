@@ -205,12 +205,31 @@ export function readCandidate(
   return { reason: `unsupported rule type "${type}"` };
 }
 
-/** One model call per vendor. Each model sees the app model and nothing else. */
-export async function proposeRules(options: {
+/** What each vendor's rules call produced, so a failure is reported rather than lost. */
+export interface VendorRulesOutcome {
+  vendor: Vendor;
+  /** Usable rules this vendor proposed. */
+  usable: number;
+  /** Candidates that could not be read, with the reason for each. */
+  rejected: string[];
+  /** Set when the call itself failed or returned no rules array. */
+  error?: string;
+}
+
+export interface ProposeRulesResult {
+  proposals: RuleProposal[];
+  outcomes: VendorRulesOutcome[];
+}
+
+/**
+ * One model call per vendor. Each model sees the app model and nothing else.
+ * Returns the usable proposals and, per vendor, what happened to its reply.
+ */
+export async function proposeRulesDetailed(options: {
   appModel: AppModel;
   clients: ModelClient[];
   cache: PromptCache;
-}): Promise<RuleProposal[]> {
+}): Promise<ProposeRulesResult> {
   const prompt = JSON.stringify(options.appModel, null, 2);
   const results = await Promise.allSettled(
     options.clients.map(async (rawClient) => {
@@ -226,20 +245,56 @@ export async function proposeRules(options: {
       if (!Array.isArray(rules)) {
         throw new Error("The model did not return a rules array.");
       }
-      return rules
-        .map((candidate) => readCandidate(candidate, options.appModel))
-        .filter((read): read is { rule: Rule } => "rule" in read)
-        .map((read) => ({ vendor: rawClient.spec.vendor, rule: read.rule }));
+      return rules.map((candidate) => readCandidate(candidate, options.appModel));
     }),
   );
 
   const proposals: RuleProposal[] = [];
-  for (const result of results) {
-    if (result.status === "fulfilled") {
-      proposals.push(...result.value);
+  const outcomes: VendorRulesOutcome[] = [];
+  results.forEach((result, index) => {
+    const vendor = options.clients[index]?.spec.vendor;
+    if (vendor === undefined) {
+      return;
     }
+    if (result.status === "rejected") {
+      const reason = result.reason instanceof Error ? result.reason.message : String(result.reason);
+      outcomes.push({ vendor, usable: 0, rejected: [], error: reason });
+      return;
+    }
+    const rejected: string[] = [];
+    let usable = 0;
+    for (const read of result.value) {
+      if ("rule" in read) {
+        proposals.push({ vendor, rule: read.rule });
+        usable += 1;
+      } else {
+        rejected.push(read.reason);
+      }
+    }
+    outcomes.push({ vendor, usable, rejected });
+  });
+  return { proposals, outcomes };
+}
+
+/** One model call per vendor. Returns only the usable proposals. */
+export async function proposeRules(options: {
+  appModel: AppModel;
+  clients: ModelClient[];
+  cache: PromptCache;
+}): Promise<RuleProposal[]> {
+  return (await proposeRulesDetailed(options)).proposals;
+}
+
+/** A one-line account of a vendor's reply, for error messages and logs. */
+export function describeOutcome(outcome: VendorRulesOutcome): string {
+  if (outcome.error !== undefined) {
+    return `${outcome.vendor}: the call failed (${outcome.error})`;
   }
-  return proposals;
+  const rejected =
+    outcome.rejected.length === 0
+      ? ""
+      : `, ${outcome.rejected.length} rejected (first: ${outcome.rejected[0] ?? ""})`;
+  return `${outcome.vendor}: ${outcome.usable} usable rules${rejected}`;
 }
 
 /** Splits a rule into the smallest unit that can be agreed on separately. */

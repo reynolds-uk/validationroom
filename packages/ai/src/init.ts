@@ -14,7 +14,8 @@ import {
   applyAnswers,
   filterCovered,
   mergeRules,
-  proposeRules,
+  describeOutcome,
+  proposeRulesDetailed,
   type MergeResult,
   type RuleQuestion,
 } from "./rules.js";
@@ -116,9 +117,22 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
   let proposed = 0;
 
   if (merge === undefined) {
-    const proposals = await proposeRules({ appModel: model, clients: options.clients, cache });
-    if (proposals.length === 0) {
-      throw new Error("No model returned any usable rules. Check the model keys and try again.");
+    const { proposals, outcomes } = await proposeRulesDetailed({
+      appModel: model,
+      clients: options.clients,
+      cache,
+    });
+    // A vendor counts as answering when its call worked and its reply could be
+    // read. An empty list is a valid answer; a list of unreadable rules is not.
+    const answering = outcomes.filter(
+      (outcome) =>
+        outcome.error === undefined && (outcome.usable > 0 || outcome.rejected.length === 0),
+    );
+    if (answering.length < 2) {
+      throw new Error(
+        "Rules need readable replies from at least two vendors, so nothing was written.\n" +
+          outcomes.map((outcome) => `  ${describeOutcome(outcome)}`).join("\n"),
+      );
     }
     proposed = proposals.length;
     merge = mergeRules(

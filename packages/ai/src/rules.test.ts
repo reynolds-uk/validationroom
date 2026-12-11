@@ -4,9 +4,11 @@ import { PromptCache } from "./cache.js";
 import type { ModelClient, Vendor } from "./model.js";
 import {
   applyAnswers,
+  describeOutcome,
   filterCovered,
   mergeRules,
   proposeRules,
+  proposeRulesDetailed,
   readCandidate,
   type RuleProposal,
 } from "./rules.js";
@@ -224,5 +226,25 @@ describe("proposeRules", () => {
       cache: PromptCache.memory(),
     });
     expect(proposals.map((proposal) => proposal.vendor)).toEqual(["anthropic"]);
+  });
+});
+
+describe("proposeRulesDetailed", () => {
+  it("reports a failed vendor instead of dropping it silently", async () => {
+    const failing: ModelClient = {
+      spec: { vendor: "google", model: "google-cheap" },
+      generate: async () => {
+        throw new Error("quota exceeded");
+      },
+    };
+    const working = client("anthropic", []);
+    const result = await proposeRulesDetailed({
+      appModel: MODEL,
+      clients: [working, failing],
+      cache: new PromptCache(),
+    });
+    const google = result.outcomes.find((outcome) => outcome.vendor === "google");
+    expect(google?.error).toBe("quota exceeded");
+    expect(google && describeOutcome(google)).toContain("the call failed (quota exceeded)");
   });
 });

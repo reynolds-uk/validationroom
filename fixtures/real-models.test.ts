@@ -66,6 +66,7 @@ describe.skipIf(!enabled)("real models on the isolation-broken fixture", () => {
       const log = (line: string): void => console.log(line);
       const ask = async (question: RuleQuestion): Promise<string> => {
         asked.push(`${question.question} -> ${question.default}`);
+        console.log(`Question: ${question.question} -> answering "${question.default}"`);
         return question.default;
       };
 
