@@ -1,0 +1,53 @@
+name: Refresh lockfile
+# Run by hand. Updates the dependencies named in `commands`, checks that
+# everything still type-checks, lints, tests and builds, and uploads the changed
+# package.json files and pnpm-lock.yaml as an artifact to commit. It never pushes.
+on:
+  workflow_dispatch:
+    inputs:
+      commands:
+        description: "pnpm commands to run, one per line"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: "22" }
+      - name: Run the commands
+        env:
+          COMMANDS: ${{ inputs.commands }}
+        run: |
+          while IFS= read -r line; do
+            case "$line" in
+              "") continue ;;
+              "pnpm "*) echo "> $line"; bash -c "$line" ;;
+              *) echo "Only pnpm commands are allowed: $line"; exit 1 ;;
+            esac
+          done <<< "$COMMANDS"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck && pnpm lint && pnpm test && pnpm build
+      - name: Collect the changed files
+        run: git diff --name-only | tee changed.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: refreshed
+          path: |
+            pnpm-lock.yaml
+            **/package.json
+            !**/node_modules/**
+            changed.txt
