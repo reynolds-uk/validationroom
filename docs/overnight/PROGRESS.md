@@ -583,6 +583,15 @@ Loose ends:
 - The `receipts-bucket` storage probe uploads a temporary object into a persona's folder and removes it as best effort; a failed removal is not recorded for teardown.
 - This checkout's origin remote is `github.com/reynolds-uk/validationroom`, while the README, site and docs link to `github.com/validationroom/validationroom`. Receipts made here name the personal repo until the remote moves.
 
+### U13 Quality pass 3 (clean build)
+
+Plan:
+
+- Do the clean build the unit asks for: `git clean -xfd -e opencode.json`, then `pnpm i`, then the full suite (`typecheck`, `lint`, `test`, `build`) and `pnpm fixtures` and `pnpm test:integration` with local Supabase up.
+- Run everything a second time in a row and fix anything flaky or order-dependent it exposes.
+- Update the README Status line so it says honestly what exists now and what is still under way.
+- Commit the fixes, record the evidence here, tick the unit, push and stop.
+
 ## Decisions
 
 (choices made where the spec was silent)
