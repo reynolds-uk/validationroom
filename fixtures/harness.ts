@@ -222,10 +222,18 @@ function freePort(): Promise<number> {
   });
 }
 
-async function waitForRoute(url: string, process: ReturnType<typeof spawn>): Promise<void> {
+async function waitForRoute(
+  url: string,
+  child: ReturnType<typeof spawn>,
+  spawnError: () => Error | undefined,
+): Promise<void> {
   for (let attempt = 0; attempt < 120; attempt += 1) {
-    if (process.exitCode !== null) {
-      throw new Error(`The fixture app exited before it was ready (code ${process.exitCode}).`);
+    const failed = spawnError();
+    if (failed !== undefined) {
+      throw failed;
+    }
+    if (child.exitCode !== null) {
+      throw new Error(`The fixture app exited before it was ready (code ${child.exitCode}).`);
     }
     try {
       const response = await fetch(`${url}/api/expenses`, {
@@ -283,6 +291,12 @@ export async function startFixtureServer(
   child.stdout?.on("data", collect);
   child.stderr?.on("data", collect);
 
+  let spawnError: Error | undefined;
+  child.once("error", (error: Error) => {
+    spawnError = error;
+    output.push(error.message);
+  });
+
   const exited = new Promise<void>((resolveExit) => {
     child.once("exit", () => resolveExit());
   });
@@ -297,7 +311,7 @@ export async function startFixtureServer(
   };
 
   try {
-    await waitForRoute(url, child);
+    await waitForRoute(url, child, () => spawnError);
   } catch (error) {
     await stop();
     const reason = error instanceof Error ? error.message : String(error);

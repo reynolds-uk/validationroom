@@ -1,9 +1,7 @@
 import { join } from "node:path";
 import { describe, expect, it, beforeAll, afterAll } from "vitest";
 import type { Client } from "pg";
-import type { RuleResult } from "@validationroom/core";
-import { verifyContract } from "@validationroom/core";
-import type { ProbePlugin } from "@validationroom/core";
+import { verifyContract, type ProbePlugin, type RuleResult } from "@validationroom/core";
 import { supabaseAnonPlugin } from "../plugins/supabase-anon/src/index.js";
 import { supabaseIsolationPlugin } from "../plugins/supabase-isolation/src/index.js";
 import { supabaseStoragePlugin } from "../plugins/supabase-storage/src/index.js";
