@@ -7,7 +7,8 @@ export type Rule =
   | PrivateRule
   | StoragePrivateRule
   | RouteAuthRule
-  | RouteIsolationRule;
+  | RouteIsolationRule
+  | CheckRule;
 export type Operation = "select" | "insert" | "update" | "delete";
 
 /**
@@ -108,4 +109,31 @@ export interface RouteIsolationRule {
    * @minItems 1
    */
   routes: [string, ...string[]];
+}
+/**
+ * A check written in YAML: one request as one test user, and when it counts as a failure. See docs/checks.md.
+ */
+export interface CheckRule {
+  id: string;
+  plain?: string;
+  type: "check";
+  /**
+   * A table to seed, so {vr_a.id} and {vr_b.id} point at rows.
+   */
+  table?: string;
+  /**
+   * The test user who makes the request.
+   */
+  as: "vr_a" | "vr_b" | "vr_admin" | "anon";
+  /**
+   * "METHOD /path" on the app, or "METHOD supabase:/rest/v1/<table>?<query>".
+   */
+  request: string;
+  fail_if: {
+    /**
+     * 2xx, 4xx or an exact status code.
+     */
+    status?: string | number;
+    contains_marker_of?: "vr_a" | "vr_b" | "vr_admin";
+  };
 }

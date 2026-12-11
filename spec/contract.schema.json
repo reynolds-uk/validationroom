@@ -73,7 +73,8 @@
         { "$ref": "#/definitions/PrivateRule" },
         { "$ref": "#/definitions/StoragePrivateRule" },
         { "$ref": "#/definitions/RouteAuthRule" },
-        { "$ref": "#/definitions/RouteIsolationRule" }
+        { "$ref": "#/definitions/RouteIsolationRule" },
+        { "$ref": "#/definitions/CheckRule" }
       ]
     },
     "IsolationRule": {
@@ -180,6 +181,46 @@
           "minItems": 1,
           "items": { "type": "string" },
           "description": "Routes as \"METHOD /path\", with the id written as [id], :id or *."
+        }
+      }
+    },
+    "CheckRule": {
+      "title": "CheckRule",
+      "description": "A check written in YAML: one request as one test user, and when it counts as a failure. See docs/checks.md.",
+      "type": "object",
+      "required": ["id", "type", "as", "request", "fail_if"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "plain": { "type": "string" },
+        "type": { "type": "string", "const": "check" },
+        "table": {
+          "type": "string",
+          "description": "A table to seed, so {vr_a.id} and {vr_b.id} point at rows."
+        },
+        "as": {
+          "type": "string",
+          "enum": ["vr_a", "vr_b", "vr_admin", "anon"],
+          "description": "The test user who makes the request."
+        },
+        "request": {
+          "type": "string",
+          "description": "\"METHOD /path\" on the app, or \"METHOD supabase:/rest/v1/<table>?<query>\"."
+        },
+        "fail_if": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "status": {
+              "type": ["string", "integer"],
+              "description": "2xx, 4xx or an exact status code."
+            },
+            "contains_marker_of": {
+              "type": "string",
+              "enum": ["vr_a", "vr_b", "vr_admin"]
+            }
+          }
         }
       }
     }

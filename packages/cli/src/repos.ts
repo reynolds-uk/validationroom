@@ -117,7 +117,9 @@ export function fetchRepo(
   write: Write,
   exec: Exec = realExec,
 ): string | undefined {
-  if (!/^[\w.-]+\/[\w.-]+$/.test(name)) {
+  // Each part must start with a letter, digit or underscore, so "..", "." and
+  // dot-led names can't walk out of the repos folder.
+  if (!/^[A-Za-z0-9_][\w.-]*\/[A-Za-z0-9_][\w.-]*$/.test(name) || name.includes("..")) {
     write(`"${name}" isn't an owner/repo name.`);
     return undefined;
   }

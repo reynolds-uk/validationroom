@@ -104,6 +104,8 @@ export function contractTables(contract: Contract): string[] {
       rule.type === "route_isolation"
     ) {
       tables.add(rule.table);
+    } else if (rule.type === "check" && rule.table !== undefined) {
+      tables.add(rule.table);
     } else if (rule.type === "private") {
       for (const table of rule.tables) {
         tables.add(table);

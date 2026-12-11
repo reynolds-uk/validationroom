@@ -14,7 +14,7 @@ export interface PluginManifest {
    * @minItems 1
    */
   handles: [
-    "isolation" | "role_access" | "private" | "storage_private" | "route_auth" | "route_isolation",
+    "isolation" | "role_access" | "private" | "storage_private" | "route_auth" | "route_isolation" | "check",
     ...(
       | "isolation"
       | "role_access"
@@ -22,6 +22,7 @@ export interface PluginManifest {
       | "storage_private"
       | "route_auth"
       | "route_isolation"
+      | "check"
     )[]
   ];
   permissions: {

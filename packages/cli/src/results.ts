@@ -8,6 +8,9 @@ function ruleTables(rule: Rule): string[] {
   if (rule.type === "isolation" || rule.type === "role_access" || rule.type === "route_isolation") {
     return [rule.table];
   }
+  if (rule.type === "check") {
+    return rule.table === undefined ? [] : [rule.table];
+  }
   if (rule.type === "private") {
     return [...rule.tables];
   }

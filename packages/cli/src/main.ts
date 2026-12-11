@@ -1,10 +1,11 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import yaml from "js-yaml";
 import {
   discoverApp,
   verifyContract,
+  yamlCheckPlugin,
   type Contract,
   type Hypothesis,
   type ProbePlugin,
@@ -117,6 +118,7 @@ const PLUGINS: ProbePlugin[] = [
   supabaseStoragePlugin,
   nextRouteAuthPlugin,
   routeIsolationPlugin,
+  yamlCheckPlugin,
 ];
 
 class UsageError extends Error {
@@ -133,9 +135,63 @@ const RULE_TYPES = new Set([
   "storage_private",
   "route_auth",
   "route_isolation",
+  "check",
 ]);
 
 /** Fails early on the shapes the pipeline cannot use, with a plain message. */
+/**
+ * The contract plus any YAML checks in a checks/ folder beside it. A check
+ * file holds one check or a list; its type defaults to "check". The check
+ * files' text is added to the hashed source, so a receipt goes stale when a
+ * check changes.
+ */
+export function readContractWithChecks(contractPath: string): {
+  contract: Contract;
+  contractSource: string;
+  checkFiles: string[];
+} {
+  const source = readFileSync(contractPath, "utf-8");
+  const checksDir = join(dirname(contractPath), "checks");
+  const checkFiles = existsSync(checksDir)
+    ? readdirSync(checksDir)
+        .filter((name) => /\.ya?ml$/.test(name))
+        .sort()
+    : [];
+  if (checkFiles.length === 0) {
+    return { contract: readContract(source, contractPath), contractSource: source, checkFiles };
+  }
+
+  const base = yaml.load(source);
+  if (!isRecord(base) || !Array.isArray(base["rules"])) {
+    return { contract: readContract(source, contractPath), contractSource: source, checkFiles };
+  }
+  let combinedSource = source;
+  const rules: unknown[] = [...base["rules"]];
+  for (const name of checkFiles) {
+    const text = readFileSync(join(checksDir, name), "utf-8");
+    combinedSource += `\n# checks/${name}\n${text}`;
+    let loaded: unknown;
+    try {
+      loaded = yaml.load(text);
+    } catch (error) {
+      throw new UsageError(
+        `Could not read checks/${name}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    for (const item of Array.isArray(loaded) ? loaded : [loaded]) {
+      if (isRecord(item)) {
+        rules.push({ type: "check", ...item });
+      }
+    }
+  }
+  const combined = yaml.dump({ ...base, rules }, { noRefs: true, lineWidth: 100 });
+  return {
+    contract: readContract(combined, contractPath),
+    contractSource: combinedSource,
+    checkFiles,
+  };
+}
+
 function readContract(source: string, path: string): Contract {
   let value: unknown;
   try {
@@ -388,8 +444,10 @@ export async function runVerify(
       `No contract at ${contractPath}. Run \`npx validationroom init\` first to draft one.`,
     );
   }
-  const contractSource = readFileSync(contractPath, "utf-8");
-  const contract = readContract(contractSource, contractPath);
+  const { contract, contractSource, checkFiles } = readContractWithChecks(contractPath);
+  if (checkFiles.length > 0) {
+    write(`Added ${checkFiles.length} check file(s) from ${join(dirname(contractPath), "checks")}.`);
+  }
   const requireComplete = argv.includes("--require-complete");
 
   const ai = aiSetup(env, outDir);

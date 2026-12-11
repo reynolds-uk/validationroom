@@ -453,6 +453,8 @@ export function ruleKey(rule: Rule): string {
       return `route:${rule.routes[0]}`;
     case "route_isolation":
       return `route-isolation:${rule.routes[0]}`;
+    case "check":
+      return `check:${rule.id}`;
   }
 }
 
@@ -482,6 +484,8 @@ function describe(rule: Rule): string {
       return `${rule.routes[0]} requires a session`;
     case "route_isolation":
       return `${rule.routes[0]} only returns the caller's own ${rule.table} rows`;
+    case "check":
+      return `${rule.as} can't get what ${rule.request} shouldn't return`;
   }
 }
 
