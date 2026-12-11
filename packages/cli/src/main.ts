@@ -40,6 +40,10 @@ import { checkPassed, formatCheckOutcome, readReceiptTarget } from "./check-comm
 import { publishReceipt } from "./publish-command.js";
 import { gitCommit, gitRepo } from "./git.js";
 import { isRecord } from "./util.js";
+import { logo, makeStyle, useColour, type Style } from "./style.js";
+import { withLocalDefaults } from "./local-env.js";
+import { nextStep, renderChecks, runChecks } from "./doctor.js";
+import { coverage, renderResults, type Coverage } from "./results.js";
 
 export interface CliEnv {
   [key: string]: string | undefined;
@@ -48,8 +52,10 @@ export interface CliEnv {
 const DEFAULT_LOG_URL = "https://validationroom.com";
 
 const USAGE = `Usage:
+  validationroom              Welcome screen and setup check
+  validationroom doctor       Check that everything a run needs is in place
   validationroom init [options]
-  validationroom verify --contract <file> [options]
+  validationroom verify [options]
   validationroom check <receipt.json|receipt.dsse.json|id> [options]
   validationroom publish --receipt <receipt.dsse.json> [options]
   validationroom mcp
@@ -62,7 +68,12 @@ Init options:
   --out <file>          Contract to write (default: validationroom.yaml)
   --app-name <name>     App name in the contract (default: the folder name)
 
+Init and verify read the local Supabase URL and keys from \`supabase status\` when
+they aren't set, and AI keys from .env.local or .env in the app folder.
+
 Verify options:
+  --contract <file>     Contract to check (default: validationroom.yaml)
+  --require-complete    Also exit 1 when a rule wasn't tested or a table has no rule
   --app-dir <dir>       Next app/ directory or the folder that contains it (default: current folder)
   --supabase-url <url>  Local Supabase API URL (default: $SUPABASE_URL or $NEXT_PUBLIC_SUPABASE_URL)
   --anon-key <key>      Local anon key (default: $NEXT_PUBLIC_SUPABASE_ANON_KEY)
@@ -90,8 +101,10 @@ The mcp command starts the stdio MCP server for Claude Code, Cursor and
 OpenCode. It uses the same environment settings as init and verify. See
 docs/mcp.md.
 
-Exit codes: verify 0 when no rule is proven_fail, 1 when a rule is proven_fail;
-check 0 when valid, 1 when stale, expired or invalid; 2 on a run error.
+Exit codes: verify 0 when no rule is proven_fail, 1 when a rule is proven_fail
+(or, with --require-complete, when coverage is incomplete); check 0 when valid,
+1 when stale, expired or invalid; doctor 0 when nothing blocks a run, 1 otherwise;
+2 on a run error.
 `;
 
 const PLUGINS: ProbePlugin[] = [
@@ -166,8 +179,22 @@ function readFlag(argv: string[], name: string): string | undefined {
   return value;
 }
 
+const SUPABASE_SETTINGS = new Set([
+  "SUPABASE_URL",
+  "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+  "SUPABASE_SERVICE_ROLE_KEY",
+  "DATABASE_URL",
+]);
+
 function required(value: string | undefined, flag: string, envName: string): string {
   if (value === undefined || value.length === 0) {
+    if (SUPABASE_SETTINGS.has(envName)) {
+      throw new UsageError(
+        `Couldn't find ${envName}. Start local Supabase in your app's folder ` +
+          `(supabase start) and ValidationRoom will read it from there, or pass ${flag}. ` +
+          "Run `npx validationroom doctor` to see what's missing.",
+      );
+    }
     throw new UsageError(`Set ${envName} or pass ${flag}.`);
   }
   return value;
@@ -303,6 +330,9 @@ export async function runInitCommand(
   );
   write(`Asked ${result.questions.length} questions.`);
   write(`Contract: ${contractPath} (${result.contract.rules.length} rules)`);
+  write("");
+  write("Read the rules in that file and change any that are wrong; it's yours to edit.");
+  write("Next: start your app (npm run dev), then run: npx validationroom verify");
   return 0;
 }
 
@@ -346,8 +376,14 @@ export async function runVerify(
     throw new UsageError('--target must be "local" or "ci".');
   }
 
+  if (!existsSync(contractPath)) {
+    throw new UsageError(
+      `No contract at ${contractPath}. Run \`npx validationroom init\` first to draft one.`,
+    );
+  }
   const contractSource = readFileSync(contractPath, "utf-8");
   const contract = readContract(contractSource, contractPath);
+  const requireComplete = argv.includes("--require-complete");
 
   const ai = aiSetup(env, outDir);
   const independence = buildIndependence(detectBuilderVendor({ cwd: appDir, contract }), ai.models);
@@ -435,8 +471,28 @@ export async function runVerify(
     );
   }
 
-  write(`ValidationRoom verify: ${contract.app.name}`);
-  write(`Run ${result.runId} finished in ${result.receipt.run.duration_s}s.`);
+  let tableCoverage: Coverage | undefined;
+  try {
+    tableCoverage = coverage(
+      contract,
+      model ?? (await discoverApp({ supabaseUrl, anonKey, dbUrl, appDir })),
+    );
+  } catch {
+    tableCoverage = undefined;
+  }
+
+  const style = styleFor(env);
+  write(style.bold(`ValidationRoom verify: ${contract.app.name}`));
+  write(style.dim(`Run ${result.runId} finished in ${result.receipt.run.duration_s}s.`));
+  for (const line of renderResults({
+    contract,
+    results: result.probe.results,
+    ...(tableCoverage === undefined ? {} : { coverage: tableCoverage }),
+    style,
+  })) {
+    write(line);
+  }
+  write("");
   write(summariseLine(result.receipt.summary));
   write(`Report: ${reportPath}`);
   write(
@@ -445,7 +501,23 @@ export async function runVerify(
       : `Receipt: ${receiptPath} (signed; bundle in receipt.dsse.json)`,
   );
 
-  return (result.receipt.summary.proven_fail ?? 0) > 0 ? 1 : 0;
+  const failed = (result.receipt.summary.proven_fail ?? 0) > 0;
+  if (failed) {
+    write("");
+    write(`The report explains each failure and has a prompt you can give your AI builder.`);
+    return 1;
+  }
+  if (requireComplete) {
+    const untested = result.probe.results.filter((r) => r.outcome === "not_tested").length;
+    const uncovered = tableCoverage?.uncovered.length ?? 0;
+    if (untested > 0 || uncovered > 0) {
+      write(
+        `--require-complete: ${untested} rules not tested, ${uncovered} tables with no rule.`,
+      );
+      return 1;
+    }
+  }
+  return 0;
 }
 
 async function runCheck(
@@ -505,6 +577,79 @@ async function runPublish(
   return 0;
 }
 
+function styleFor(env: CliEnv): Style {
+  return makeStyle(useColour(env, process.stdout.isTTY === true));
+}
+
+function isInteractive(env: CliEnv): boolean {
+  return process.stdout.isTTY === true && env["CI"] === undefined;
+}
+
+const COMMANDS = [
+  ["doctor", "check your setup"],
+  ["init", "read your app and draft the rules it should follow (needs one AI key)"],
+  ["verify", "run the checks against local test users and write a report and receipt"],
+  ["check <receipt>", "say whether a receipt still matches this commit"],
+  ["mcp", "run as an MCP server for Claude Code, Cursor or OpenCode"],
+] as const;
+
+/** `validationroom` with no arguments: what it is, what's ready, what to do next. */
+async function runWelcome(env: CliEnv, write: (line: string) => void): Promise<number> {
+  const style = styleFor(env);
+  for (const line of logo(style)) {
+    write(line);
+  }
+  write("  It makes test users in your local Supabase, tries to read and change each");
+  write("  other's data, and reports what got through. Nothing touches your live site.");
+  write("");
+
+  if (isInteractive(env)) {
+    const cwd = process.cwd();
+    const checks = await runChecks({ cwd, env: withLocalDefaults(env, cwd).env });
+    write(style.bold("  Setup"));
+    for (const line of renderChecks(checks, style)) {
+      write(line);
+    }
+    write("");
+    write(`  ${style.bold("Next:")} ${nextStep(checks)}`);
+    write("");
+  }
+
+  write(style.bold("  Commands"));
+  const width = Math.max(...COMMANDS.map(([name]) => name.length));
+  for (const [name, text] of COMMANDS) {
+    write(`  validationroom ${name.padEnd(width)}  ${style.dim(text)}`);
+  }
+  write("");
+  write("Usage: validationroom <command> [options]   (--help for every option)");
+  write("Docs: https://validationroom.com/docs");
+  return 0;
+}
+
+async function runDoctor(
+  argv: string[],
+  env: CliEnv,
+  write: (line: string) => void,
+): Promise<number> {
+  const cwd = resolve(readFlag(argv, "app-dir") ?? process.cwd());
+  const filled = withLocalDefaults(env, cwd);
+  const checks = await runChecks({ cwd, env: filled.env });
+  const style = styleFor(env);
+  write(style.bold(`ValidationRoom doctor: ${cwd}`));
+  for (const line of renderChecks(checks, style)) {
+    write(line);
+  }
+  if (filled.supabase !== undefined) {
+    write(style.dim("  Supabase URL and keys come from `supabase status`, so you needn't set them."));
+  }
+  if (filled.fromDotEnv.length > 0) {
+    write(style.dim(`  Read from .env: ${filled.fromDotEnv.join(", ")}`));
+  }
+  write("");
+  write(`Next: ${nextStep(checks)}`);
+  return checks.some((check) => check.level === "fail") ? 1 : 0;
+}
+
 /** Runs the CLI. Returns the process exit code. */
 export async function main(
   argv: string[],
@@ -512,18 +657,29 @@ export async function main(
   write: (line: string) => void = (line) => process.stdout.write(`${line}\n`),
   writeError: (line: string) => void = (line) => process.stderr.write(`${line}\n`),
 ): Promise<number> {
-  if (argv.length === 0 || argv.includes("--help") || argv[0] === "help") {
+  if (argv.includes("--help") || argv[0] === "help") {
     write(USAGE.trimEnd());
     return 0;
+  }
+  if (argv.length === 0) {
+    return await runWelcome(env, write);
   }
 
   const command = argv[0];
   try {
+    if (command === "doctor") {
+      return await runDoctor(argv, env, write);
+    }
+    const appDir = resolve(readFlag(argv, "app-dir") ?? process.cwd());
+    const settings =
+      command === "init" || command === "verify" || command === "mcp"
+        ? withLocalDefaults(env, appDir).env
+        : env;
     if (command === "init") {
-      return await runInitCommand(argv, env, write);
+      return await runInitCommand(argv, settings, write);
     }
     if (command === "verify") {
-      return await runVerify(argv, env, write);
+      return await runVerify(argv, settings, write);
     }
     if (command === "check") {
       return await runCheck(argv, env, write);
@@ -533,7 +689,7 @@ export async function main(
     }
     if (command === "mcp") {
       const { runMcpCommand } = await import("./mcp-command.js");
-      return await runMcpCommand(env);
+      return await runMcpCommand(settings);
     }
     writeError(`validationroom: unknown command "${command ?? ""}".`);
     writeError(USAGE.trimEnd());

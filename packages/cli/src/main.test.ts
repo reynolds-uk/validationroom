@@ -19,8 +19,39 @@ afterEach(() => {
 describe("main", () => {
   it("prints the usage when there is no command", async () => {
     const out = capture();
-    expect(await main([], {}, out.write)).toBe(0);
-    expect(out.lines.join("\n")).toMatch(/Usage:/);
+    expect(await main([], { CI: "true" }, out.write)).toBe(0);
+    const text = out.lines.join("\n");
+    expect(text).toMatch(/Usage:/);
+    expect(text).toContain("ValidationRoom");
+    expect(text).toContain("validationroom doctor");
+    expect(text).not.toContain("\u001b[");
+  });
+
+  it("prints every option with --help", async () => {
+    const out = capture();
+    expect(await main(["--help"], {}, out.write)).toBe(0);
+    expect(out.lines.join("\n")).toContain("--require-complete");
+  });
+
+  it("says how to make a contract when verify has none", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "vr-main-"));
+    dirs.push(dir);
+    const out = capture();
+    const env = {
+      CI: "true",
+      SUPABASE_URL: "http://127.0.0.1:54321",
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon",
+      SUPABASE_SERVICE_ROLE_KEY: "service",
+      DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:54322/postgres",
+    };
+    const code = await main(
+      ["verify", "--contract", join(dir, "validationroom.yaml"), "--app-dir", dir],
+      env,
+      out.write,
+      out.write,
+    );
+    expect(code).toBe(2);
+    expect(out.lines.join("\n")).toMatch(/validationroom init/);
   });
 
   it("rejects an unknown command with the usage", async () => {

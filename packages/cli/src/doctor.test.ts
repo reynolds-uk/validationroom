@@ -1,0 +1,126 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { nextStep, renderChecks, runChecks, type Check } from "./doctor.js";
+import type { CommandRunner } from "./local-env.js";
+import { makeStyle } from "./style.js";
+
+const dirs: string[] = [];
+afterEach(() => {
+  for (const dir of dirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+function nextApp(withContract: boolean): string {
+  const dir = mkdtempSync(join(tmpdir(), "vr-doctor-"));
+  dirs.push(dir);
+  writeFileSync(
+    join(dir, "package.json"),
+    JSON.stringify({
+      name: "expenses",
+      dependencies: { next: "15.5.0", "@supabase/supabase-js": "2.0.0" },
+    }),
+  );
+  mkdirSync(join(dir, "app"));
+  if (withContract) {
+    writeFileSync(join(dir, "validationroom.yaml"), "version: '0.1'\n");
+  }
+  return dir;
+}
+
+const allUp: CommandRunner = (command, args) => {
+  if (command === "docker") return "27.0.0";
+  if (args[0] === "--version") return "2.60.0";
+  return 'API_URL="http://127.0.0.1:54321"\nANON_KEY="a"\n';
+};
+const nothingUp: CommandRunner = () => undefined;
+const up = (async () => new Response("ok", { status: 200 })) as typeof fetch;
+const down = (async () => {
+  throw new Error("refused");
+}) as typeof fetch;
+
+function byName(checks: Check[], name: string): Check | undefined {
+  return checks.find((check) => check.name === name);
+}
+
+describe("runChecks", () => {
+  it("passes when everything is in place", async () => {
+    const checks = await runChecks({
+      cwd: nextApp(true),
+      env: { ANTHROPIC_API_KEY: "k", GOOGLE_GENERATIVE_AI_API_KEY: "g" },
+      run: allUp,
+      fetchImpl: up,
+      nodeVersion: "22.11.0",
+    });
+    expect(checks.every((check) => check.level === "ok")).toBe(true);
+    expect(byName(checks, "AI key")?.detail).toBe("Anthropic and Google");
+    expect(nextStep(checks)).toMatch(/validationroom verify/);
+  });
+
+  it("says how to fix each missing piece", async () => {
+    const checks = await runChecks({
+      cwd: nextApp(false),
+      env: {},
+      run: nothingUp,
+      fetchImpl: down,
+      nodeVersion: "20.10.0",
+    });
+    expect(byName(checks, "Node.js")?.level).toBe("fail");
+    expect(byName(checks, "Docker")?.fix).toMatch(/Docker Desktop or OrbStack/);
+    expect(byName(checks, "Supabase")?.fix).toMatch(/brew install/);
+    expect(byName(checks, "AI key")?.level).toBe("warn");
+    expect(byName(checks, "Contract")?.fix).toMatch(/validationroom init/);
+    expect(nextStep(checks)).toMatch(/Node 22/);
+  });
+
+  it("asks for supabase start when the CLI is there but nothing is running", async () => {
+    const run: CommandRunner = (command, args) =>
+      command === "supabase" && args[0] === "--version" ? "2.60.0" : undefined;
+    const checks = await runChecks({
+      cwd: nextApp(true),
+      env: {},
+      run,
+      fetchImpl: down,
+      nodeVersion: "22.0.0",
+    });
+    expect(byName(checks, "Supabase")?.fix).toMatch(/supabase start/);
+  });
+
+  it("points to init once the setup works but there is no contract", async () => {
+    const checks = await runChecks({
+      cwd: nextApp(false),
+      env: { ANTHROPIC_API_KEY: "k" },
+      run: allUp,
+      fetchImpl: up,
+      nodeVersion: "22.0.0",
+    });
+    expect(nextStep(checks)).toBe("Draft your rules: npx validationroom init");
+  });
+
+  it("notices a folder that isn't a Next.js app", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "vr-doctor-"));
+    dirs.push(dir);
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "x", dependencies: {} }));
+    const checks = await runChecks({ cwd: dir, env: {}, run: allUp, fetchImpl: up });
+    expect(byName(checks, "App")?.detail).toBe("not a Next.js app");
+  });
+});
+
+describe("renderChecks", () => {
+  it("prints one line per check, plus the fix when something is wrong", () => {
+    const lines = renderChecks(
+      [
+        { name: "Docker", level: "ok", detail: "running" },
+        { name: "Supabase", level: "fail", detail: "not running", fix: "Run: supabase start" },
+      ],
+      makeStyle(false),
+    );
+    expect(lines).toEqual([
+      "  ✓ Docker    running",
+      "  ✗ Supabase  not running",
+      "              Run: supabase start",
+    ]);
+  });
+});

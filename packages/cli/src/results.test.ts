@@ -1,0 +1,88 @@
+import type { AppModel, Contract } from "@validationroom/core";
+import { describe, expect, it } from "vitest";
+import { coverage, renderResults } from "./results.js";
+import { makeStyle } from "./style.js";
+
+const contract: Contract = {
+  version: "0.1",
+  app: { name: "expenses" },
+  rules: [
+    {
+      id: "expenses-owner-isolation",
+      type: "isolation",
+      table: "public.expenses",
+      owner: "user_id",
+      operations: ["select", "update"],
+      plain: "Users can only see and change their own expenses.",
+    },
+    {
+      id: "profiles-owner-isolation",
+      type: "isolation",
+      table: "public.profiles",
+      owner: "id",
+      operations: ["select"],
+      plain: "Users can only see their own profile.",
+    },
+    { id: "reports-bucket", type: "storage_private", bucket: "reports" },
+  ],
+};
+
+function table(name: string): AppModel["tables"][number] {
+  return { schema: "public", name, columns: [], rls_enabled: true, policies: [] };
+}
+
+const model = {
+  tables: [table("expenses"), table("profiles"), table("invoices")],
+  storage_buckets: [],
+  auth: {},
+  api_routes: [],
+} as unknown as AppModel;
+
+describe("coverage", () => {
+  it("lists the tables no rule mentions", () => {
+    expect(coverage(contract, model)).toEqual({
+      tables: ["public.expenses", "public.profiles", "public.invoices"],
+      covered: ["public.expenses", "public.profiles"],
+      uncovered: ["public.invoices"],
+    });
+  });
+});
+
+describe("renderResults", () => {
+  it("leads with the problem in plain English", () => {
+    const lines = renderResults({
+      contract,
+      results: [
+        {
+          rule: "expenses-owner-isolation",
+          outcome: "proven_fail",
+          detail: "vr_b read 3 of vr_a's rows from public.expenses",
+        },
+        { rule: "profiles-owner-isolation", outcome: "not_reproduced" },
+        { rule: "reports-bucket", outcome: "not_tested", reason: "bucket not found" },
+        { rule: "splinter:function_search_path_mutable", outcome: "advisory" },
+      ],
+      coverage: coverage(contract, model),
+      style: makeStyle(false),
+    });
+    const text = lines.join("\n");
+    expect(text).toContain("1 problem found");
+    expect(text).toContain("✗ Users can only see and change their own expenses");
+    expect(text).toContain("vr_b read 3 of vr_a's rows");
+    expect(text).toContain("Held up under test (1)");
+    expect(text).toContain("✓ Users can only see their own profile");
+    expect(text).toContain("reports-bucket (bucket not found)");
+    expect(text).toContain("rules cover 2 of 3 tables; no rule for public.invoices");
+    expect(text).toContain("1 advisory note");
+    expect(text).not.toMatch(/secure|safe|certified|guaranteed/i);
+  });
+
+  it("says when nothing was reproduced", () => {
+    const lines = renderResults({
+      contract,
+      results: [{ rule: "expenses-owner-isolation", outcome: "not_reproduced" }],
+      style: makeStyle(false),
+    });
+    expect(lines.join("\n")).toContain("No problems reproduced");
+  });
+});
