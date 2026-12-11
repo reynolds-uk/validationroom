@@ -4,13 +4,14 @@ ValidationRoom checks that an app's data access rules actually work. It reads yo
 
 It's aimed at apps built with AI coding tools, where the same model often writes the code and then reviews it. ValidationRoom asks AI models what to test, ideally from more than one vendor, but a rule only fails if a test reproduces the failure.
 
-Status: developer preview, version 0.2, [on npm](https://www.npmjs.com/package/validationroom). The design is in [SPEC.md](SPEC.md).
+Status: developer preview, version 0.3, [on npm](https://www.npmjs.com/package/validationroom). The design is in [SPEC.md](SPEC.md).
 
 ## What v0.1 covers
 
 - Next.js apps with a Supabase backend
 - Row access between users, server-only tables, anonymous access, storage buckets, API route auth, and whether the app's own routes hand one user another's rows
 - Your own checks, written in a few lines of YAML ([docs/checks.md](docs/checks.md))
+- How your live site negotiates encryption, post-quantum key exchange included (`npx validationroom pqc your-app.com`, no setup needed). This is the only check that contacts anything outside your machine, with ordinary TLS handshakes.
 - A local copy of your app, on your machine or in CI. It won't test a live site.
 
 ## Quick start

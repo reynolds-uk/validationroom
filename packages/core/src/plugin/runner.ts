@@ -49,7 +49,7 @@ interface Judged {
 
 const PLUGIN_ID = /^[a-z0-9-]+\/[a-z0-9-]+$/;
 const PLUGIN_VERSION = /^[0-9]+\.[0-9]+\.[0-9]+$/;
-const TARGETS = new Set(["supabase-rest", "supabase-storage", "app-http"]);
+const TARGETS = new Set(["supabase-rest", "supabase-storage", "app-http", "public-tls"]);
 const PROBE_OUTCOMES = new Set<ProbeOutcome>([
   "proven_fail",
   "not_reproduced",
@@ -199,7 +199,15 @@ function combine(rule: Rule, judgements: Judged[]): RuleResult {
     };
   }
 
-  return { rule: rule.id, outcome: "not_reproduced" };
+  // Keep a plugin's summary of what held, when it gives one (the tls rule does).
+  const held = judgements.find(
+    ({ judgement }) => judgement.outcome === "not_reproduced" && judgement.detail !== undefined,
+  );
+  return {
+    rule: rule.id,
+    outcome: "not_reproduced",
+    ...(held?.judgement.detail === undefined ? {} : { detail: held.judgement.detail }),
+  };
 }
 
 function validateCases(plugin: ProbePlugin, rule: Rule, cases: ProbeCase[]): string | undefined {

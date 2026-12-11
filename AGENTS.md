@@ -10,7 +10,7 @@
 
 ## Non-negotiables (SPEC §3)
 1. **Models suggest, evidence decides.** No model output may ever set a rule outcome. Only `judge()` functions (pure, deterministic) do.
-2. **Local-only in v0.1.** The runner must refuse any Supabase or app URL that isn't loopback (127.0.0.1, ::1, localhost). Add a test for this.
+2. **Local-only for active probes.** The runner must refuse any Supabase or app URL that isn't loopback (127.0.0.1, ::1, localhost). Add a test for this. The only remote contact allowed is passive TLS handshakes (the `tls` rule and `pqc`), to hosts the contract names or the user types, and from the website only to public addresses (SPEC §3.5).
 3. **Synthetic data only.** Never read pre-existing rows. Probes only act on rows created by the seed step (marker `VR-<run>-…`).
 4. **No secrets anywhere** in receipts, reports, logs, fixtures or model prompts. The service-role key is used only in seeding and is never passed to plugins or models.
 5. **No "secure", "safe" or "certified" wording** in any output.

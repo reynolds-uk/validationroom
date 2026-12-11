@@ -28,7 +28,8 @@
           "storage_private",
           "route_auth",
           "route_isolation",
-          "check"
+          "check",
+          "tls"
         ]
       }
     },
@@ -41,7 +42,7 @@
           "type": "array",
           "items": {
             "type": "string",
-            "enum": ["supabase-rest", "supabase-storage", "app-http"]
+            "enum": ["supabase-rest", "supabase-storage", "app-http", "public-tls"]
           }
         },
         "needsServiceRole": { "type": "boolean" }

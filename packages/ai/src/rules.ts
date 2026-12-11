@@ -455,6 +455,8 @@ export function ruleKey(rule: Rule): string {
       return `route-isolation:${rule.routes[0]}`;
     case "check":
       return `check:${rule.id}`;
+    case "tls":
+      return `tls:${rule.url ?? "app"}`;
   }
 }
 
@@ -486,6 +488,8 @@ function describe(rule: Rule): string {
       return `${rule.routes[0]} only returns the caller's own ${rule.table} rows`;
     case "check":
       return `${rule.as} can't get what ${rule.request} shouldn't return`;
+    case "tls":
+      return `${rule.url ?? "the app's URL"} negotiates modern TLS`;
   }
 }
 

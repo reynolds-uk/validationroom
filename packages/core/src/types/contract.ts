@@ -8,7 +8,8 @@ export type Rule =
   | StoragePrivateRule
   | RouteAuthRule
   | RouteIsolationRule
-  | CheckRule;
+  | CheckRule
+  | TlsRule;
 export type Operation = "select" | "insert" | "update" | "delete";
 
 /**
@@ -161,4 +162,20 @@ export interface CheckRule {
     status?: string | number;
     contains_marker_of?: "vr_a" | "vr_b" | "vr_admin";
   };
+}
+/**
+ * How the app's public HTTPS endpoint negotiates encryption. Checked with passive handshakes only, the same a browser makes.
+ */
+export interface TlsRule {
+  id: string;
+  plain?: string;
+  type: "tls";
+  /**
+   * The HTTPS URL to check. Defaults to app.url.
+   */
+  url?: string;
+  /**
+   * What the endpoint must do. Defaults to tls13 and no_legacy_protocols. Add pq_key_exchange to require post-quantum key exchange.
+   */
+  require?: ("pq_key_exchange" | "tls13" | "no_legacy_protocols")[];
 }

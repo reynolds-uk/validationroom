@@ -1,3 +1,4 @@
+import { inspectTls, type TlsFacts } from "./tls.js";
 import { assertLoopbackUrl } from "./loopback.js";
 
 /** Raised when a probe tries to call a host outside the app's own origin. */
@@ -28,7 +29,14 @@ export interface ProbeContextOptions {
   appUrl: string;
   personas: PersonaSession[];
   seeded?: SeededRowRef[];
+  /** Public hosts that tls rules name. Passive TLS handshakes may go to these only. */
+  tlsHosts?: string[];
   fetchImpl?: typeof fetch;
+}
+
+/** Passive TLS inspection, limited to the hosts the contract names. */
+export interface TlsInspector {
+  inspect(host: string): Promise<TlsFacts>;
 }
 
 export interface RestOptions {
@@ -90,6 +98,7 @@ export interface ProbeContext {
   readonly http: ScopedHttpClient;
   /** The rows the seed step created, so a plugin can target one without reading it first. */
   readonly seeded?: readonly SeededRowRef[];
+  readonly tls?: TlsInspector;
 }
 
 async function readBody(response: Response): Promise<unknown> {
@@ -345,6 +354,18 @@ function createHttpClient(
  * Builds the probe context: one pre-authenticated client per persona, an anon
  * client, and an HTTP client that can only reach the app's own origin.
  */
+function createTlsInspector(hosts: string[], inspect = inspectTls): TlsInspector {
+  const allowed = new Set(hosts.map((host) => host.toLowerCase()));
+  return {
+    async inspect(host) {
+      if (!allowed.has(host.toLowerCase())) {
+        throw new ScopeError(`Refusing a TLS handshake with ${host}: the contract doesn't name it.`);
+      }
+      return inspect(host);
+    },
+  };
+}
+
 export function createProbeContext(options: ProbeContextOptions): ProbeContext {
   assertLoopbackUrl(options.supabaseUrl, "Supabase URL");
   assertLoopbackUrl(options.appUrl, "app URL");
@@ -378,5 +399,8 @@ export function createProbeContext(options: ProbeContextOptions): ProbeContext {
     anon,
     http: createHttpClient(options.appUrl, fetchImpl, tokens),
     ...(options.seeded === undefined ? {} : { seeded: options.seeded }),
+    ...(options.tlsHosts === undefined || options.tlsHosts.length === 0
+      ? {}
+      : { tls: createTlsInspector(options.tlsHosts) }),
   };
 }

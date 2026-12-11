@@ -101,7 +101,8 @@
         { "$ref": "#/definitions/StoragePrivateRule" },
         { "$ref": "#/definitions/RouteAuthRule" },
         { "$ref": "#/definitions/RouteIsolationRule" },
-        { "$ref": "#/definitions/CheckRule" }
+        { "$ref": "#/definitions/CheckRule" },
+        { "$ref": "#/definitions/TlsRule" }
       ]
     },
     "IsolationRule": {
@@ -248,6 +249,27 @@
               "enum": ["vr_a", "vr_b", "vr_admin"]
             }
           }
+        }
+      }
+    },
+    "TlsRule": {
+      "title": "TlsRule",
+      "description": "How the app's public HTTPS endpoint negotiates encryption. Checked with passive handshakes only, the same a browser makes.",
+      "type": "object",
+      "required": ["id", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "plain": { "type": "string" },
+        "type": { "type": "string", "const": "tls" },
+        "url": {
+          "type": "string",
+          "description": "The HTTPS URL to check. Defaults to app.url."
+        },
+        "require": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["pq_key_exchange", "tls13", "no_legacy_protocols"] },
+          "description": "What the endpoint must do. Defaults to tls13 and no_legacy_protocols. Add pq_key_exchange to require post-quantum key exchange."
         }
       }
     }

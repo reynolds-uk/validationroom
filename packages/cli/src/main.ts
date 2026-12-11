@@ -6,6 +6,7 @@ import {
   discoverApp,
   verifyContract,
   yamlCheckPlugin,
+  tlsPlugin,
   type Contract,
   type Hypothesis,
   type ProbePlugin,
@@ -60,6 +61,7 @@ const USAGE = `Usage:
   validationroom doctor       Check that everything a run needs is in place
   validationroom repos        Pick one of your GitHub repos, clone it and start its Supabase
   validationroom passport     The app's record: identity, current status and every run
+  validationroom pqc <site>   How a public site negotiates encryption, post-quantum first
   validationroom init [options]
   validationroom verify [options]
   validationroom check <receipt.json|receipt.dsse.json|id> [options]
@@ -121,6 +123,7 @@ const PLUGINS: ProbePlugin[] = [
   nextRouteAuthPlugin,
   routeIsolationPlugin,
   yamlCheckPlugin,
+  tlsPlugin,
 ];
 
 class UsageError extends Error {
@@ -138,6 +141,7 @@ const RULE_TYPES = new Set([
   "route_auth",
   "route_isolation",
   "check",
+  "tls",
 ]);
 
 /** Fails early on the shapes the pipeline cannot use, with a plain message. */
@@ -225,6 +229,14 @@ function readContract(source: string, path: string): Contract {
     }
     if (typeof rule["type"] !== "string" || !RULE_TYPES.has(rule["type"])) {
       throw new UsageError(`${path} has rule "${rule["id"]}" with an unknown type.`);
+    }
+  }
+
+  // A tls rule without its own url checks the app's declared URL.
+  const appUrl = typeof app["url"] === "string" ? app["url"] : undefined;
+  for (const rule of rules) {
+    if (isRecord(rule) && rule["type"] === "tls" && rule["url"] === undefined && appUrl) {
+      rule["url"] = appUrl;
     }
   }
 
@@ -718,6 +730,7 @@ const COMMANDS = [
   ["init", "read your app and draft the rules it should follow (needs one AI key)"],
   ["verify", "run the checks against local test users and write a report and receipt"],
   ["passport", "the app's record: who it is, where it stands and every run"],
+  ["pqc <site>", "does a live site offer post-quantum key exchange (no setup needed)"],
   ["check <receipt>", "say whether a receipt still matches this commit"],
   ["mcp", "run as an MCP server for Claude Code, Cursor or OpenCode"],
 ] as const;
@@ -840,6 +853,10 @@ export async function main(
     }
     if (command === "shell") {
       return await startShell(env);
+    }
+    if (command === "pqc") {
+      const { runPqc } = await import("./pqc.js");
+      return await runPqc(argv, write, styleFor(env));
     }
     if (command === "passport") {
       return runPassport(argv, env, write);

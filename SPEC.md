@@ -20,10 +20,10 @@ ValidationRoom is an open-source framework that **independently verifies that an
 ## 3. Non-negotiable principles
 
 1. **Models suggest, evidence decides.** No model output is ever a verdict. A check fails only if a probe reproduced the failure.
-2. **Independence.** At least one model from a vendor *other than* the one that built the app takes part in every run, and the receipt names every model used.
+2. **Independence.** Models from a vendor other than the one that built the app take part whenever they are configured, and the receipt names every model used and whether a second vendor checked the first (`cross_vendor`). One vendor is enough to run; the CLI says when no second vendor checked.
 3. **Honest outcomes.** Every rule ends in one of five states: `proven_fail`, `not_reproduced`, `advisory`, `not_tested`, `not_applicable`. There is no overall "secure" or "safe" verdict, ever.
 4. **Bound and expiring.** A receipt describes one commit, one schema and one contract. Any change makes it stale, and it expires after 30 days regardless.
-5. **Local-first.** v0.1 tests only systems running on the user's own machine or CI. Nothing is ever tested remotely in v0.1.
+5. **Local-first.** Active probes (test users, seeded data, reads and writes) run only against systems on the user's own machine or CI, never remotely. The one exception is passive: the `tls` rule and `validationroom pqc` make ordinary TLS handshakes with a public HTTPS endpoint, the same a browser makes, sending no request and reading nothing from the app. In a contract they may only reach the URL the contract names. (Owner's decision, 11th December 2026.)
 6. **Synthetic data only.** Probes create and use their own marked test records. Real data is never read, and no model sees response bodies.
 7. **Open rail, stewarded centre.** Code and spec are Apache-2.0. The spec, the plugin registry and the public receipt log are run by ValidationRoom.
 8. **Lean cost.** Users bring their own model keys and compute. Nothing runs on a schedule. Cost is logged on every run.
@@ -137,7 +137,9 @@ out_of_scope:
   - "Payment flows"
 ```
 
-**v0.1 rule types:** `isolation`, `role_access`, `private`, `storage_private`, `route_auth`, `route_isolation`, `check`. Each one maps to one or more probe plugins.
+**Rule types:** `isolation`, `role_access`, `private`, `storage_private`, `route_auth`, `route_isolation`, `check`, `tls`. Each one maps to one or more probe plugins.
+
+`tls` (added in 0.3.0) checks how the app's public HTTPS endpoint negotiates encryption: post-quantum key exchange (X25519MLKEM768, RFC 10024), TLS 1.3, and refusing TLS 1.0 and 1.1. `require:` lists what must hold; the default is TLS 1.3 and no legacy protocols, with post-quantum key exchange opt-in. It uses passive handshakes only (§3.5) and defaults to `app.url`.
 
 `route_isolation` (added in 0.1.4) tests the app's own server code: test user B calls a route that takes a row id with test user A's id, after A has shown the route returns A's own row. `check` (added in 0.1.4) is a check written in YAML: one request as one test user and when it counts as a failure; see docs/checks.md.
 

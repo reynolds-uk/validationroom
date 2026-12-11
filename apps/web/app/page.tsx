@@ -46,6 +46,10 @@ const checks = [
     text: "Your own checks, written in a few lines of YAML: one request as one test user, and what would count as a failure.",
   },
   {
+    type: "tls",
+    text: "Your live site uses TLS 1.3, refuses TLS 1.0 and 1.1, and offers post-quantum key exchange if you require it. Ordinary handshakes only, the same a browser makes.",
+  },
+  {
     type: "route_auth",
     text: "Your Next.js API routes refuse requests from people who aren't signed in.",
   },
@@ -139,6 +143,19 @@ export default function HomePage() {
         </div>
       </section>
 
+      <section className="border-b border-[var(--border)]" aria-label="Post-quantum check">
+        <div className="vr-container flex flex-col gap-3 py-6 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-[15px] text-[var(--muted)]">
+            <span className="font-medium text-[var(--fg)]">New:</span> check whether a live site
+            offers post-quantum key exchange. Free, no setup:{" "}
+            <code className="font-mono text-[14px]">npx validationroom pqc your-app.com</code>
+          </p>
+          <Link href="/pqc" className="vr-btn vr-btn-outline shrink-0">
+            Check a site
+          </Link>
+        </div>
+      </section>
+
       <section className="vr-section" aria-labelledby="why-heading">
         <div className="vr-container grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
           <h2 id="why-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
@@ -189,7 +206,7 @@ export default function HomePage() {
               What it checks
             </h2>
             <p className="mt-3 text-[17px] leading-7 text-[var(--muted)]">
-              Each rule in your contract has one of seven types. A rule fails only when a test user
+              Each rule in your contract has one of eight types. A rule fails only when a test user
               actually gets something they shouldn&rsquo;t.
             </p>
           </div>
@@ -250,7 +267,7 @@ export default function HomePage() {
               Where it is
             </h2>
             <p className="mt-3 text-[17px] leading-7 text-[var(--muted)]">
-              This is a developer preview at version 0.2. Here is what you can rely on today.
+              This is a developer preview at version 0.3. Here is what you can rely on today.
             </p>
           </div>
           <dl className="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)]">

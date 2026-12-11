@@ -86,7 +86,19 @@ The passport, policy and versioned method are built (0.2.0). These come next,
 in order. F needs the owner to create the Supabase project; the rest can run
 unattended once F is live.
 
-## F. Public log live  [ ]
+## F. Public log live  [x]
+
+Done on the 11th: free Supabase project `validationroom-log`, created through
+Vercel's Supabase integration (keys set on the Vercel project directly,
+Production only), migration applied with explicit grants. Still to do: this
+repo's own signed receipt from CI, and the LOG_HEAD_SECRET for the daily job.
+
+## F2. Post-quantum check  [x]
+
+Built on the 11th (0.3.0): the `tls` rule, `validationroom pqc <site>`, the
+free checker at /pqc, and the passive-handshake exception in SPEC §3.5.
+
+## F-original. Public log live
 
 Create the free Supabase project for the log, apply `supabase/migrations`, and
 set `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` on the

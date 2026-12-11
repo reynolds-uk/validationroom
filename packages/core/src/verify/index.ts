@@ -1,3 +1,4 @@
+import { hostOf } from "../tls.js";
 import type { ProbeContext } from "../context.js";
 import { createProbeContext } from "../context.js";
 import { discoverApp, serialiseAppModel } from "../discover/index.js";
@@ -112,6 +113,10 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
         appUrl: options.appUrl,
         personas: seed.personas,
         seeded: seed.rows,
+        tlsHosts: options.contract.rules.flatMap((rule) => {
+          const host = rule.type === "tls" && rule.url !== undefined ? hostOf(rule.url) : undefined;
+          return host === undefined ? [] : [host];
+        }),
         ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
       });
 

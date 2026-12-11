@@ -14,7 +14,7 @@ export interface PluginManifest {
    * @minItems 1
    */
   handles: [
-    "isolation" | "role_access" | "private" | "storage_private" | "route_auth" | "route_isolation" | "check",
+    "isolation" | "role_access" | "private" | "storage_private" | "route_auth" | "route_isolation" | "check" | "tls",
     ...(
       | "isolation"
       | "role_access"
@@ -23,10 +23,11 @@ export interface PluginManifest {
       | "route_auth"
       | "route_isolation"
       | "check"
+      | "tls"
     )[]
   ];
   permissions: {
-    targets: ("supabase-rest" | "supabase-storage" | "app-http")[];
+    targets: ("supabase-rest" | "supabase-storage" | "app-http" | "public-tls")[];
     needsServiceRole: boolean;
   };
   description?: string;

@@ -67,7 +67,7 @@ export default async function PassportPage({ params }: PageProps) {
           <h1 className="vr-heading mt-3 text-2xl font-semibold sm:text-3xl">The log is offline</h1>
           <p className="mt-4 text-[17px] leading-7 text-[var(--muted)]">
             Public passports are read from the receipt log, which this deployment isn&rsquo;t
-            connected to yet. <Link className="vr-link" href="/p/example/expenses">See an example</Link>.
+            connected to yet. <Link className="underline underline-offset-4 hover:no-underline" href="/p/example/expenses">See an example</Link>.
           </p>
         </div>
       </div>
@@ -132,7 +132,7 @@ export default async function PassportPage({ params }: PageProps) {
                 <span className="text-[var(--muted)]">
                   {run.receipt.summary.proven_fail} failed, {run.receipt.summary.not_reproduced}{" "}
                   held, {run.receipt.summary.not_tested} not tested ·{" "}
-                  <Link className="vr-link" href={`/r/${example ? "example" : run.id}`}>
+                  <Link className="underline underline-offset-4 hover:no-underline" href={`/r/${example ? "example" : run.id}`}>
                     receipt
                   </Link>
                 </span>

@@ -47,6 +47,7 @@ export const SHELL_COMMANDS: [string, string][] = [
   ["/verify", "run the checks (add --require-complete for CI-style strictness)"],
   ["/report", "show the last run's results again"],
   ["/passport", "the app's record: where it stands and every run"],
+  ["/pqc <site>", "does a live site offer post-quantum key exchange"],
   ["/models", "show the AI models in use"],
   ["/connect", "add an AI key (saved for next time)"],
   ["/repos", "pick one of your GitHub repos to test"],
@@ -122,6 +123,9 @@ export async function runShell(options: ShellOptions): Promise<number> {
         await commands.init(["init", ...args], settings(env), write, ask);
       } else if (name === "/verify") {
         await commands.verify(["verify", ...args], settings(env), write);
+      } else if (name === "/pqc") {
+        const { runPqc } = await import("./pqc.js");
+        await runPqc(["pqc", ...args], write, style);
       } else if (name === "/passport") {
         if (commands.passport === undefined) {
           write("The passport isn't available in this build.");

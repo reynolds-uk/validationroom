@@ -9,8 +9,8 @@ export const metadata = {
 ValidationRoom runs against an app on your machine. It creates test users, probes the app's data
 access rules, and writes a report and a receipt.
 
-ValidationRoom 0.2 is a developer preview, installed from npm with `npx validationroom`. The CLI
-has `doctor`, `init`, `verify`, `passport`, `repos`, `check`, `publish` and `mcp`. Run
+ValidationRoom 0.3 is a developer preview, installed from npm with `npx validationroom`. The CLI
+has `doctor`, `init`, `verify`, `passport`, `pqc`, `repos`, `check`, `publish` and `mcp`. Run
 `npx validationroom` on its own first: it checks your setup, says what to do next and opens a
 session where the same commands are typed as `/init`, `/verify` and so on. `init` needs a key for
 at least one model vendor (OpenRouter, OpenCode Zen, Anthropic, OpenAI or Google; `/connect`
@@ -77,6 +77,9 @@ These are the five rule types:
 | `isolation`       | Each user only sees and changes their own rows.              |
 | `role_access`     | A named role can reach the rows the rule names.              |
 | `private`         | Anonymous visitors cannot read the listed tables. With `signed_in: true`, signed-in users cannot either: only the server can. |
+| `route_isolation` | An app route that takes a row id returns only the caller's own row. |
+| `check`           | A check you write in YAML: one request as one test user, and what counts as a failure. |
+| `tls`             | The public HTTPS endpoint uses TLS 1.3, refuses TLS 1.0 and 1.1, and (if required) offers post-quantum key exchange. |
 | `storage_private` | Storage objects are private to the person who owns the path. |
 | `route_auth`      | The listed API routes reject a caller with no session.       |
 
@@ -116,6 +119,32 @@ policy:
 the app's tables that must have a rule. `--require-complete` sets both as strictly as possible.
 The receipt records the evidence; the policy is your decision about it, and is recorded in the
 passport rather than in the signed receipt.
+
+## Post-quantum check
+
+```bash
+npx validationroom pqc your-app.com
+```
+
+This needs no setup. It makes three ordinary TLS handshakes with the site, the same a browser
+makes, and reports whether it offers post-quantum key exchange (X25519MLKEM768, standardised in
+RFC 10024), whether it uses TLS 1.3, and whether it still accepts TLS 1.0 or 1.1. It only sees the
+public endpoint, not your backend's connections, tokens or stored data. Testing post-quantum key
+exchange needs OpenSSL 3.5 or later on your machine, which Node 22.20 and later include. There is
+also a [checker on this site](/pqc).
+
+To keep checking it on every run, add a `tls` rule. It checks `app.url` unless you give a `url`:
+
+```yaml
+rules:
+  - id: transport
+    type: tls
+    require: [tls13, no_legacy_protocols, pq_key_exchange]
+```
+
+`require` lists what must hold. Without it, TLS 1.3 and refusing TLS 1.0 and 1.1 are required and
+post-quantum key exchange is reported but not required. This is the only rule that contacts
+anything outside your machine, and it only makes handshakes with the URL the contract names.
 
 ## The passport
 
