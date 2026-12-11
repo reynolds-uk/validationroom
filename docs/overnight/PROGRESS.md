@@ -16,7 +16,7 @@ STATUS: IN PROGRESS
 - [x] U6 M5 receipts, check, action
 - [x] U7 M4 multi-vendor AI (mock provider)
 - [x] U8 M6 log, verify, registry, stats
-- [ ] U9 M7 MCP server
+- [x] U9 M7 MCP server
 - [ ] U10 M8 advisory plugin, SDK docs, threat model
 - [ ] U11 Quality pass 1 (SPEC §13)
 - [ ] U12 Quality pass 2 (fresh eyes)
@@ -407,6 +407,36 @@ Plan:
 - Tests: an in-process MCP client over `InMemoryTransport` covering init → questions → answers → verify → report → fix prompts, plus session edge cases, a missing report, and the parser.
 - Docs: `docs/mcp.md` with setup for Claude Code, Cursor and OpenCode, the tools, the environment and an example session labelled as an example.
 - Run typecheck, lint, test and build. The live Claude Code acceptance needs a model key and Claude Code, so record what could not run.
+
+Done:
+
+- Added `packages/mcp` as a library: `createServer(workspace)` registers the five tools on the MCP SDK's `McpServer`, and `serveStdio` connects the stdio transport. The workspace interface keeps the package free of a CLI dependency, so the CLI can depend on it without a cycle.
+- Init is a suspended session (`InitSession`): the driver's `ask` parks on a promise, `vr_init` returns the waiting question, and `vr_answer_question` resolves it and returns the next question or the finished summary. Answers are required (min length 1) and there is no default path, so no question is ever answered for the user. A repeated `vr_init` while waiting returns the same question; a `vr_init` after completion starts a new run.
+- `vr_verify` runs the existing CLI verify with captured output (nothing writes to the stdio channel), `vr_get_report` reads `.validationroom/report.md`, and `vr_get_fix_prompts` parses the Explanation section of the report.
+- The CLI has an `mcp` subcommand (`runMcpCommand`). `createCliWorkspace` wires init and verify to `runInitCommand` and `runVerify` and maps `RuleQuestion` to the MCP question shape. `main.ts` imports the command lazily to avoid a module cycle.
+- Docs: `docs/mcp.md` covers Claude Code, Cursor and OpenCode setup, the settings, the tools and an example session labelled as an example.
+
+Evidence:
+
+- `pnpm typecheck` — all workspaces plus the fixtures config pass.
+- `pnpm lint` — clean.
+- `pnpm test` — 43 files passed, 3 skipped; 341 tests passed, 20 skipped. New: 19 MCP tests (9 server over an in-process MCP client, 6 session, 4 parser) and 3 CLI wiring tests.
+- `pnpm build` — all packages and `apps/web` build.
+- Stdio smoke test of the built CLI: an initialize handshake and `tools/list` over stdin/stdout returned the five tools with their JSON schemas and wrote nothing to stderr.
+- `pnpm exec prettier --check` clean on the new and changed files.
+
+Decisions:
+
+- `packages/mcp` is a library, not a bin. The `validationroom mcp` entry point lives in the CLI, which matches SPEC J2 (`npx -y validationroom mcp`) and avoids a CLI↔MCP dependency cycle.
+- Init goes through the same `runInit` as the terminal command. Only the way the answer arrives changes, so merge and cache behaviour cannot drift between CLI and MCP.
+- The report tools read the report file rather than a separate store, because the fix prompts are already in its Explanation section.
+- The MCP tests use an in-process client over `InMemoryTransport` with a fake workspace, because a real run needs Supabase, a Next server and model keys. The session and parser have their own unit tests.
+
+Loose ends:
+
+- The acceptance transcript (Claude Code on `isolation-broken`: init → the human confirms → verify `proven_fail` → fix → re-verify `not_reproduced`) was not recorded: it needs a model key and a live Claude Code session. The MCP layer is tested in-process, and the docs example is labelled as an example.
+- Init state lives in the server process, so a client restart loses a pending init. Re-running `vr_init` reuses the rules cache and only asks about new targets.
+- `vr_get_fix_prompts` has nothing to show when verify ran without model keys, because the explanation is the only source of fix prompts.
 
 ## Decisions
 
