@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TableModel } from "../types/app-model.js";
-import { contractTables } from "./index.js";
+import { contractTables, withParentTables } from "./index.js";
 import {
   SeedError,
   buildSeedRow,
@@ -263,5 +263,40 @@ describe("buildSeedRow limits and retries", () => {
       vary: true,
     });
     expect(Number(row["number"])).toBeGreaterThanOrEqual(100_000);
+  });
+});
+
+describe("withParentTables", () => {
+  it("adds tables reached through foreign keys, nullable ones too", () => {
+    const companies: TableModel = {
+      schema: "public",
+      name: "companies",
+      rls_enabled: true,
+      policies: [],
+      columns: [{ name: "id", data_type: "uuid", nullable: false, is_primary_key: true }],
+    };
+    const follows: TableModel = {
+      schema: "public",
+      name: "follows",
+      rls_enabled: true,
+      policies: [],
+      columns: [
+        { name: "id", data_type: "uuid", nullable: false, is_primary_key: true },
+        {
+          name: "company_id",
+          data_type: "uuid",
+          nullable: true,
+          foreign_key: { table: "public.companies", column: "id" },
+        },
+      ],
+    };
+    const model = new Map([
+      ["public.companies", companies],
+      ["public.follows", follows],
+    ]);
+    expect(withParentTables([follows], model).map((table) => table.name)).toEqual([
+      "follows",
+      "companies",
+    ]);
   });
 });

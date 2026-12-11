@@ -41,7 +41,11 @@ function commands(): ShellCommands & { calls: string[] } {
   };
 }
 
-async function session(lines: string[], env: Record<string, string> = {}) {
+async function session(
+  lines: string[],
+  env: Record<string, string> = {},
+  terminal = false,
+) {
   const input = new PassThrough();
   const output = new PassThrough();
   let text = "";
@@ -55,9 +59,11 @@ async function session(lines: string[], env: Record<string, string> = {}) {
     style: makeStyle(false),
     input,
     output,
-    terminal: false,
+    terminal,
   });
+  // One line at a time, as a person types: the shell must be waiting for each.
   for (const line of lines) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
     input.write(`${line}\n`);
   }
   input.end();
@@ -100,6 +106,17 @@ describe("runShell", () => {
     expect(loadCredentials({ VR_CONFIG_DIR: dir })).toEqual({
       OPENROUTER_API_KEY: "sk-or-secret-key-9999",
     });
+  });
+
+  it("doesn't echo a pasted key on a terminal", async () => {
+    const dir = tempDir();
+    const { text } = await session(
+      ["/connect", "1", "sk-ant-terminal-secret-4321", "/exit"],
+      { VR_CONFIG_DIR: dir },
+      true,
+    );
+    expect(text).toContain("Saved ANTHROPIC_API_KEY (…4321)");
+    expect(text).not.toContain("sk-ant-terminal-secret");
   });
 
   it("ends when input ends, as Ctrl-D does", async () => {

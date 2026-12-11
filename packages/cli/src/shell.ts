@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createInterface, type Interface } from "node:readline/promises";
-import type { Readable, Writable } from "node:stream";
+import { Writable, type Readable } from "node:stream";
 import { DEFAULT_MODELS, readAiConfig, type RuleQuestion } from "@validationroom/ai";
 import { maskKey, PROVIDERS, saveCredential, withCredentials, type Env } from "./credentials.js";
 import { withLocalDefaults } from "./local-env.js";
@@ -65,9 +65,12 @@ export async function runShell(options: ShellOptions): Promise<number> {
     output.write(`${line}\n`);
   };
   const terminal = options.terminal ?? true;
+  // readline echoes what is typed through this stream, so muting it hides a
+  // key as it is pasted. Public API only: no readline internals.
+  const echo = new MutableOutput(output);
   const rl = createInterface({
     input: options.input ?? process.stdin,
-    output,
+    output: echo,
     terminal,
     completer: (line: string): [string[], string] => {
       const hits = NAMES.filter((name) => name.startsWith(line));
@@ -121,7 +124,7 @@ export async function runShell(options: ShellOptions): Promise<number> {
       } else if (name === "/models") {
         printModels(write, style, settings(env));
       } else if (name === "/connect") {
-        await connect(write, style, env, rl, readLine, terminal, choose);
+        await connect(write, style, env, echo, readLine, choose);
       } else if (name === "/cd") {
         changeFolder(args.join(" "), write);
       } else if (name === "/repos") {
@@ -262,9 +265,8 @@ async function connect(
   write: Write,
   style: Style,
   env: Env,
-  rl: Interface,
+  echo: MutableOutput,
   readLine: ReadLine,
-  terminal: boolean,
   choose: Choose,
 ): Promise<void> {
   const index = await choose(
@@ -276,9 +278,8 @@ async function connect(
     write("Nothing changed.");
     return;
   }
-  const key = (
-    (await hiddenQuestion(rl, readLine, `Paste the ${provider.label} key: `, terminal)) ?? ""
-  ).trim();
+  const key = ((await hiddenQuestion(echo, readLine, `Paste the ${provider.label} key: `)) ?? "")
+    .trim();
   if (key.length === 0) {
     write("Nothing changed.");
     return;
@@ -287,32 +288,43 @@ async function connect(
   write(style.green(`Saved ${provider.envName} (${maskKey(key)}) in ${path}, readable only by you.`));
 }
 
+/** Passes writes through to the real output unless muted. */
+class MutableOutput extends Writable {
+  muted = false;
+
+  constructor(private readonly target: Writable) {
+    super();
+  }
+
+  get columns(): number {
+    return (this.target as { columns?: number }).columns ?? 80;
+  }
+
+  override _write(chunk: Buffer | string, encoding: BufferEncoding, done: () => void): void {
+    if (!this.muted) {
+      this.target.write(chunk, encoding);
+    }
+    done();
+  }
+
+  /** Writes straight through, even while muted. */
+  show(text: string): void {
+    this.target.write(text);
+  }
+}
+
 /** Asks a question without echoing what is typed, for keys. */
 async function hiddenQuestion(
-  rl: Interface,
+  echo: MutableOutput,
   readLine: ReadLine,
   prompt: string,
-  terminal: boolean,
 ): Promise<string | undefined> {
-  if (!terminal) {
-    return readLine(prompt);
-  }
-  const target = rl as unknown as { _writeToOutput: (text: string) => void; output: Writable };
-  const original = target._writeToOutput;
-  let prompted = false;
-  target._writeToOutput = (text: string) => {
-    if (!prompted) {
-      prompted = true;
-      target.output.write(text);
-      return;
-    }
-    if (text.includes("\n") || text.includes("\r")) {
-      target.output.write("\n");
-    }
-  };
+  echo.show(prompt);
+  echo.muted = true;
   try {
-    return await readLine(prompt);
+    return await readLine("");
   } finally {
-    target._writeToOutput = original;
+    echo.muted = false;
+    echo.show("\n");
   }
 }

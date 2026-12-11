@@ -336,15 +336,18 @@ export async function seedApp(options: SeedOptions): Promise<SeedResult> {
       modelTables.set(qualified(table), table);
     }
 
-    const tables = contractTables(options.contract).map((name) => {
-      const table = modelTables.get(name);
-      if (table === undefined) {
-        throw new SeedError(
-          `Contract table "${name}" is not in the app model. Run discover first.`,
-        );
-      }
-      return table;
-    });
+    const tables = withParentTables(
+      contractTables(options.contract).map((name) => {
+        const table = modelTables.get(name);
+        if (table === undefined) {
+          throw new SeedError(
+            `Contract table "${name}" is not in the app model. Run discover first.`,
+          );
+        }
+        return table;
+      }),
+      modelTables,
+    );
 
     const seededIds = new Map<string, Map<string, string>>();
     for (const persona of result.personas) {
@@ -401,6 +404,34 @@ export async function seedApp(options: SeedOptions): Promise<SeedResult> {
     }
     throw error;
   }
+}
+
+/**
+ * Adds every public table the given tables point at through a foreign key,
+ * nullable or not, so a rule's table gets real parent rows even when no rule
+ * names the parent. A nullable key often still has to be set because of a
+ * check (one of two columns must be filled, say).
+ */
+export function withParentTables(
+  tables: TableModel[],
+  modelTables: ReadonlyMap<string, TableModel>,
+): TableModel[] {
+  const result = new Map(tables.map((table) => [qualified(table), table]));
+  const queue = [...tables];
+  for (let table = queue.shift(); table !== undefined; table = queue.shift()) {
+    for (const column of table.columns) {
+      const target = column.foreign_key?.table;
+      if (target === undefined || result.has(target)) {
+        continue;
+      }
+      const parent = modelTables.get(target);
+      if (parent !== undefined) {
+        result.set(target, parent);
+        queue.push(parent);
+      }
+    }
+  }
+  return [...result.values()];
 }
 
 async function seedRowFor(

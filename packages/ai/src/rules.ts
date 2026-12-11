@@ -23,7 +23,7 @@ Return rules of these types only:
 - storage_private: bucket (and owner_path when the path is per user).
 - route_auth: routes as "METHOD /path" that require a session.
 - route_isolation: table and routes. An app route that takes a row id (written [id], :id or *) must only return the caller's own row, for example "GET /api/expenses/[id]" over public.expenses. Use it for routes with an id in the path that read or change rows of a table with an owner column.
-Base every rule on the app model. Do not invent tables, buckets or routes. Keep each rule small and give it a short kebab-case id and a plain-English "plain" sentence.`;
+Base every rule on the app model. Do not invent tables, buckets or routes. Keep each rule small and give it a short kebab-case id and a "plain" sentence: plain English, under 12 words, saying what must be true, e.g. "Only the server can read follows." or "Users only see their own expenses."`;
 
 // Every field a rule can use is declared, because some providers (Gemini)
 // reject a schema that names fields it does not define, and models fill in
