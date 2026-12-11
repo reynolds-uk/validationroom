@@ -61,6 +61,8 @@ export interface VerifyResult {
   receipt: Receipt;
   report: string;
   runId: string;
+  /** Set when the results stand but cleaning up the test data failed. */
+  teardownWarning?: string;
 }
 
 /**
@@ -92,6 +94,7 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
           context: options.advisoryContext ?? { query: createReadOnlyQuery(options.dbUrl) },
         });
 
+  let teardownWarning: string | undefined;
   const probe = await withSeededApp(
     {
       runId,
@@ -118,6 +121,11 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
         plugins: options.plugins,
         ...(options.hypotheses === undefined ? {} : { hypotheses: options.hypotheses }),
       });
+    },
+    (error) => {
+      teardownWarning =
+        `${error.message}. The results stand; the leftover rows are marked VR-${runId} ` +
+        "and only exist in your local Supabase.";
     },
   );
 
@@ -156,7 +164,14 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
     ...(options.fixPrompts === undefined ? {} : { fixPrompts: options.fixPrompts }),
   });
 
-  return { model, probe, receipt, report, runId };
+  return {
+    model,
+    probe,
+    receipt,
+    report,
+    runId,
+    ...(teardownWarning === undefined ? {} : { teardownWarning }),
+  };
 }
 
 export { buildReceipt, expiresAfterThirtyDays, sha256, summarise } from "./receipt.js";

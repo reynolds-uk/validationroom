@@ -482,11 +482,13 @@ export async function teardownApp(options: TeardownOptions, seed: SeedResult): P
 
 /**
  * Seeds, runs the work and always tears down afterwards. A teardown failure is
- * reported only when the work itself succeeded.
+ * reported only when the work itself succeeded: it is thrown, or passed to
+ * `onTeardownError` when given, so the caller can keep the work's result.
  */
 export async function withSeededApp<T>(
   options: SeedOptions,
   work: (seed: SeedResult) => Promise<T>,
+  onTeardownError?: (error: Error) => void,
 ): Promise<T> {
   const seed = await seedApp(options);
 
@@ -502,6 +504,13 @@ export async function withSeededApp<T>(
     throw error;
   }
 
-  await teardownApp(options, seed);
+  try {
+    await teardownApp(options, seed);
+  } catch (error) {
+    if (onTeardownError === undefined) {
+      throw error;
+    }
+    onTeardownError(error instanceof Error ? error : new Error(String(error)));
+  }
   return result;
 }

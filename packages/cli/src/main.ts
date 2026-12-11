@@ -496,6 +496,9 @@ export async function runVerify(
   }
   write("");
   write(summariseLine(result.receipt.summary));
+  if (result.teardownWarning !== undefined) {
+    write(style.amber(`Note: ${result.teardownWarning}`));
+  }
   write(`Report: ${reportPath}`);
   write(
     bundle === undefined
