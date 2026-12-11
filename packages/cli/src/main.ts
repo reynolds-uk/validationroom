@@ -719,7 +719,7 @@ export async function main(
     const message = error instanceof Error ? error.message : String(error);
     writeError(`validationroom: ${message}`);
     if (error instanceof UsageError) {
-      writeError(USAGE.trimEnd());
+      writeError("Run `validationroom --help` for every option.");
     }
     return 2;
   }
