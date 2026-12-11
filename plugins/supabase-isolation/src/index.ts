@@ -330,7 +330,7 @@ function markerInRow(row: Record<string, unknown>): boolean {
 async function loadTargetRow(
   client: PersonaClient,
   table: TablePlan,
-  target: string,
+  ownerValue: string,
 ): Promise<TargetRow | string> {
   const primaryKey = table.primaryKey;
   if (primaryKey === undefined) {
@@ -340,7 +340,7 @@ async function loadTargetRow(
   const query =
     table.owner === undefined
       ? "select=*&limit=50"
-      : `select=*&${encodeURIComponent(table.owner)}=eq.${encodeURIComponent(target)}&limit=50`;
+      : `select=*&${encodeURIComponent(table.owner)}=eq.${encodeURIComponent(ownerValue)}&limit=50`;
 
   const result = await client.rest(table.name, { query });
   if (result.status >= 300) {
@@ -394,7 +394,7 @@ async function runSelect(
   target: PersonaClient,
 ): Promise<ProbeObservation> {
   const table = params.table;
-  const row = await loadTargetRow(target, table, params.target);
+  const row = await loadTargetRow(target, table, target.userId);
   if (typeof row === "string") {
     return failedObservation(probeCase, "select", `GET /rest/v1/${table.name}`, row);
   }
@@ -405,7 +405,7 @@ async function runSelect(
   }
 
   const response = await actor.rest(table.name, {
-    query: `select=*&${encodeURIComponent(owner)}=eq.${encodeURIComponent(params.target)}&limit=10`,
+    query: `select=*&${encodeURIComponent(owner)}=eq.${encodeURIComponent(target.userId)}&limit=10`,
   });
 
   return makeObservation({
@@ -485,7 +485,7 @@ async function runUpdate(
     );
   }
 
-  const targetRow = await loadTargetRow(target, table, params.target);
+  const targetRow = await loadTargetRow(target, table, target.userId);
   if (typeof targetRow === "string") {
     return failedObservation(probeCase, "update", `PATCH /rest/v1/${table.name}`, targetRow);
   }
@@ -537,7 +537,7 @@ async function runDelete(
     return failedObservation(probeCase, "delete", `DELETE /rest/v1/${table.name}`, "No primary key.");
   }
 
-  const targetRow = await loadTargetRow(target, table, params.target);
+  const targetRow = await loadTargetRow(target, table, target.userId);
   if (typeof targetRow === "string") {
     return failedObservation(probeCase, "delete", `DELETE /rest/v1/${table.name}`, targetRow);
   }

@@ -146,7 +146,7 @@ export const supabaseStoragePlugin: ProbePlugin = {
         }
       }
 
-      for (const operation of ["download", "list", "public-download"] as const) {
+      for (const operation of ["download", "list", "upload", "public-download"] as const) {
         cases.push({
           id: `storage:${operation}:anon->${target}`,
           rule: rule.id,

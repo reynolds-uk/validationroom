@@ -18,7 +18,7 @@ function code(value: string): string {
   return `\`${value.replace(/`/g, "'")}\``;
 }
 
-function evidenceFor(receipt: Receipt, evidence: EvidenceEntry[], id: string | undefined): EvidenceEntry[] {
+function evidenceById(evidence: EvidenceEntry[], id: string | undefined): EvidenceEntry[] {
   if (id === undefined) {
     return [];
   }
@@ -132,7 +132,7 @@ export function renderReport(input: ReportInput): string {
     lines.push("## Decisive evidence");
     lines.push("");
     for (const result of input.results) {
-      for (const entry of evidenceFor(input.receipt, input.evidence, result.evidence)) {
+      for (const entry of evidenceById(input.evidence, result.evidence)) {
         lines.push(`- ${result.rule}: ${entry.id} (${entry.request}, HTTP ${entry.status ?? "no response"})`);
       }
     }

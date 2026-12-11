@@ -246,7 +246,30 @@ importers:
 
   packages/ai: {}
 
-  packages/cli: {}
+  packages/cli:
+    dependencies:
+      '@validationroom/core':
+        specifier: workspace:*
+        version: link:../core
+      '@validationroom/plugin-next-route-auth':
+        specifier: workspace:*
+        version: link:../../plugins/next-route-auth
+      '@validationroom/plugin-supabase-anon':
+        specifier: workspace:*
+        version: link:../../plugins/supabase-anon
+      '@validationroom/plugin-supabase-isolation':
+        specifier: workspace:*
+        version: link:../../plugins/supabase-isolation
+      '@validationroom/plugin-supabase-storage':
+        specifier: workspace:*
+        version: link:../../plugins/supabase-storage
+      js-yaml:
+        specifier: ^4.1.0
+        version: 4.3.3
+    devDependencies:
+      '@types/js-yaml':
+        specifier: ^4.0.9
+        version: 4.0.9
 
   packages/core:
     dependencies:

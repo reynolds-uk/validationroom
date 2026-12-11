@@ -52,6 +52,16 @@ function seededTables(model: AppModel): TableRef[] {
     .filter((entry): entry is TableRef => entry !== undefined);
 }
 
+/** Prefers the table the route names, so a dynamic segment gets a row from it. */
+function tablesForPath(tables: TableRef[], path: string): TableRef[] {
+  const segments = path
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((segment) => segment.length > 0);
+  const named = tables.filter((table) => segments.includes(table.name.toLowerCase()));
+  return named.length === 0 ? tables : named;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -140,7 +150,7 @@ export const nextRouteAuthPlugin: ProbePlugin = {
             method: parsed.method,
             path: parsed.path,
             actor,
-            tables,
+            tables: tablesForPath(tables, parsed.path),
             ...(parsed.problem === undefined ? {} : { problem: parsed.problem }),
           } satisfies RoutePlan,
         });

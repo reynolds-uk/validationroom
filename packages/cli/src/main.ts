@@ -1,12 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import yaml from "js-yaml";
-import {
-  verifyContract,
-  type Contract,
-  type ProbePlugin,
-  type Rule,
-} from "@validationroom/core";
+import { verifyContract, type Contract, type ProbePlugin } from "@validationroom/core";
 import { supabaseIsolationPlugin } from "@validationroom/plugin-supabase-isolation";
 import { supabaseAnonPlugin } from "@validationroom/plugin-supabase-anon";
 import { supabaseStoragePlugin } from "@validationroom/plugin-supabase-storage";
