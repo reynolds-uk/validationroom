@@ -19,7 +19,7 @@ describe("init command", () => {
     expect(lines.join("\n")).toMatch(/AI_GATEWAY_API_KEY/);
   });
 
-  it("needs the local Supabase settings", async () => {
+  it("says which part of local Supabase is missing", async () => {
     const lines: string[] = [];
     const code = await main(
       ["init"],
@@ -28,7 +28,11 @@ describe("init command", () => {
       (line) => lines.push(line),
     );
 
+    // This repo has a supabase/ folder, so it counts as a Supabase project;
+    // what comes next depends on what this machine has installed.
     expect(code).toBe(2);
-    expect(lines.join("\n")).toMatch(/SUPABASE_URL/);
+    expect(lines.join("\n")).toMatch(
+      /Supabase CLI isn't installed|Docker isn't running|Local Supabase isn't running/,
+    );
   });
 });
