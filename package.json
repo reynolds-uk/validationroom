@@ -15,7 +15,8 @@
     "fixtures": "VR_FIXTURES=1 vitest run fixtures/gate.test.ts",
     "lint": "eslint . --ext .ts,.tsx",
     "typecheck": "pnpm -r typecheck && tsc -p tsconfig.fixtures.json",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "try:real-models": "VR_REAL_MODELS=1 vitest run fixtures/real-models.test.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

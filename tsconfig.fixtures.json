@@ -3,17 +3,52 @@
     "target": "ES2022",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "lib": ["ES2022"],
+    "lib": [
+      "ES2022"
+    ],
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "noUncheckedIndexedAccess": true,
     "noEmit": true,
-    "types": ["node"],
+    "types": [
+      "node"
+    ],
     "baseUrl": ".",
     "paths": {
-      "@validationroom/core": ["packages/core/src/index.ts"]
+      "@validationroom/core": [
+        "packages/core/src/index.ts"
+      ],
+      "@validationroom/core/types": [
+        "packages/core/src/types/index.ts"
+      ],
+      "@validationroom/ai": [
+        "packages/ai/src/index.ts"
+      ],
+      "@validationroom/sign": [
+        "packages/sign/src/index.ts"
+      ],
+      "@validationroom/mcp": [
+        "packages/mcp/src/index.ts"
+      ],
+      "@validationroom/plugin-next-route-auth": [
+        "plugins/next-route-auth/src/index.ts"
+      ],
+      "@validationroom/plugin-splinter": [
+        "plugins/splinter/src/index.ts"
+      ],
+      "@validationroom/plugin-supabase-anon": [
+        "plugins/supabase-anon/src/index.ts"
+      ],
+      "@validationroom/plugin-supabase-isolation": [
+        "plugins/supabase-isolation/src/index.ts"
+      ],
+      "@validationroom/plugin-supabase-storage": [
+        "plugins/supabase-storage/src/index.ts"
+      ]
     }
   },
-  "include": ["fixtures/*.ts"]
+  "include": [
+    "fixtures/*.ts"
+  ]
 }
