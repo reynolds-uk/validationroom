@@ -51,6 +51,7 @@ const USAGE = `Usage:
   validationroom verify --contract <file> [options]
   validationroom check <receipt.json|receipt.dsse.json|id> [options]
   validationroom publish --receipt <receipt.dsse.json> [options]
+  validationroom mcp
 
 Init options:
   --app-dir <dir>       Folder that contains the Next app's app/ directory (default: current folder)
@@ -83,6 +84,10 @@ Publish options:
   --url <url>           Receipt log (default: $VALIDATIONROOM_LOG_URL or ${DEFAULT_LOG_URL})
 
   --help                Show this message
+
+The mcp command starts the stdio MCP server for Claude Code, Cursor and
+OpenCode. It uses the same environment settings as init and verify. See
+docs/mcp.md.
 
 Exit codes: verify 0 when no rule is proven_fail, 1 when a rule is proven_fail;
 check 0 when valid, 1 when stale, expired or invalid; 2 on a run error.
@@ -228,7 +233,7 @@ async function terminalAsk(question: RuleQuestion): Promise<string> {
   }
 }
 
-async function runInitCommand(
+export async function runInitCommand(
   argv: string[],
   env: CliEnv,
   write: (line: string) => void,
@@ -301,7 +306,7 @@ async function runInitCommand(
   return 0;
 }
 
-async function runVerify(
+export async function runVerify(
   argv: string[],
   env: CliEnv,
   write: (line: string) => void,
@@ -516,6 +521,10 @@ export async function main(
     }
     if (command === "publish") {
       return await runPublish(argv, env, write);
+    }
+    if (command === "mcp") {
+      const { runMcpCommand } = await import("./mcp-command.js");
+      return await runMcpCommand(env);
     }
     writeError(`validationroom: unknown command "${command ?? ""}".`);
     writeError(USAGE.trimEnd());

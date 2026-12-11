@@ -1,0 +1,328 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { afterEach, describe, expect, it } from "vitest";
+import { createServer } from "./server.js";
+import type { McpQuestion, McpWorkspace } from "./workspace.js";
+
+interface Connected {
+  client: Client;
+  close: () => Promise<void>;
+}
+
+interface ToolText {
+  text: string;
+  isError: boolean;
+}
+
+const cleanups: (() => Promise<void>)[] = [];
+
+afterEach(async () => {
+  while (cleanups.length > 0) {
+    await cleanups.pop()?.();
+  }
+});
+
+async function connect(workspace: McpWorkspace, cwd?: string): Promise<Connected> {
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const server = createServer(workspace, cwd === undefined ? {} : { cwd });
+  await server.connect(serverTransport);
+  const client = new Client({ name: "test-client", version: "0.0.0" });
+  await client.connect(clientTransport);
+  const close = async (): Promise<void> => {
+    await client.close();
+    await server.close();
+  };
+  cleanups.push(close);
+  return { client, close };
+}
+
+function textOf(result: { content?: unknown; isError?: boolean }): ToolText {
+  const content = Array.isArray(result.content) ? result.content : [];
+  const text = content
+    .map((item) => {
+      if (typeof item !== "object" || item === null) {
+        return "";
+      }
+      const record = item as Record<string, unknown>;
+      return record["type"] === "text" ? String(record["text"] ?? "") : "";
+    })
+    .join("\n");
+  return { text, isError: result.isError === true };
+}
+
+function fakeWorkspace(overrides: Partial<McpWorkspace> = {}): McpWorkspace {
+  return {
+    init: async () => {},
+    verify: async () => ({ exitCode: 0, output: [] }),
+    ...overrides,
+  };
+}
+
+const FIRST: McpQuestion = {
+  id: "q_profiles_keep",
+  question: "Keep the isolation rule on public.profiles?",
+  options: ["yes", "no"],
+  default: "no",
+  kind: "keep",
+};
+
+const SECOND: McpQuestion = {
+  id: "q_expenses_owner",
+  question: "Which column links an expense to its owner?",
+  options: ["user_id", "id"],
+  default: "user_id",
+  kind: "field",
+  field: "owner",
+};
+
+describe("MCP server tools", () => {
+  it("lists the five tools", async () => {
+    const { client } = await connect(fakeWorkspace());
+    const tools = await client.listTools();
+    expect(tools.tools.map((tool) => tool.name).sort()).toEqual([
+      "vr_answer_question",
+      "vr_get_fix_prompts",
+      "vr_get_report",
+      "vr_init",
+      "vr_verify",
+    ]);
+  });
+
+  it("runs init one question at a time and never answers for the agent", async () => {
+    const answers: string[] = [];
+    let runs = 0;
+    const { client } = await connect(
+      fakeWorkspace({
+        init: async (_options, ask, log) => {
+          runs += 1;
+          log("discovered 2 tables");
+          answers.push(await ask(FIRST));
+          answers.push(await ask(SECOND));
+          log("contract written");
+        },
+      }),
+    );
+
+    const first = textOf(await client.callTool({ name: "vr_init", arguments: {} }));
+    expect(first.isError).toBe(false);
+    expect(first.text).toContain("discovered 2 tables");
+    expect(first.text).toContain("q_profiles_keep");
+    expect(first.text).toContain("Keep the isolation rule on public.profiles?");
+    expect(first.text).toContain("Options: yes / no");
+    expect(first.text).toContain("Do not answer for them");
+    expect(answers).toEqual([]);
+
+    const again = textOf(await client.callTool({ name: "vr_init", arguments: {} }));
+    expect(again.text).toContain("q_profiles_keep");
+    expect(runs).toBe(1);
+
+    const wrong = textOf(
+      await client.callTool({
+        name: "vr_answer_question",
+        arguments: { question_id: "q_nope", answer: "yes" },
+      }),
+    );
+    expect(wrong.isError).toBe(true);
+    expect(wrong.text).toContain('The pending question is "q_profiles_keep"');
+    expect(answers).toEqual([]);
+
+    const second = textOf(
+      await client.callTool({
+        name: "vr_answer_question",
+        arguments: { question_id: "q_profiles_keep", answer: "yes" },
+      }),
+    );
+    expect(second.isError).toBe(false);
+    expect(second.text).toContain("q_expenses_owner");
+    expect(answers).toEqual(["yes"]);
+
+    const done = textOf(
+      await client.callTool({
+        name: "vr_answer_question",
+        arguments: { question_id: "q_expenses_owner", answer: "user_id" },
+      }),
+    );
+    expect(done.isError).toBe(false);
+    expect(done.text).toContain("Init finished");
+    expect(done.text).toContain("contract written");
+    expect(answers).toEqual(["yes", "user_id"]);
+
+    const after = textOf(
+      await client.callTool({
+        name: "vr_answer_question",
+        arguments: { question_id: "q_expenses_owner", answer: "id" },
+      }),
+    );
+    expect(after.isError).toBe(true);
+    expect(after.text).toContain("already finished");
+  });
+
+  it("starts a new init run after the last one finished", async () => {
+    let runs = 0;
+    const { client } = await connect(
+      fakeWorkspace({
+        init: async (_options, ask) => {
+          runs += 1;
+          await ask(FIRST);
+        },
+      }),
+    );
+
+    await client.callTool({ name: "vr_init", arguments: {} });
+    await client.callTool({
+      name: "vr_answer_question",
+      arguments: { question_id: FIRST.id, answer: "yes" },
+    });
+    const restarted = textOf(await client.callTool({ name: "vr_init", arguments: {} }));
+    expect(restarted.text).toContain(FIRST.id);
+    expect(runs).toBe(2);
+  });
+
+  it("rejects an answer before init and an empty answer", async () => {
+    const { client } = await connect(fakeWorkspace());
+
+    const early = textOf(
+      await client.callTool({
+        name: "vr_answer_question",
+        arguments: { question_id: FIRST.id, answer: "yes" },
+      }),
+    );
+    expect(early.isError).toBe(true);
+    expect(early.text).toContain("Call vr_init first");
+
+    await client.callTool({ name: "vr_init", arguments: {} });
+    const empty = textOf(
+      await client.callTool({
+        name: "vr_answer_question",
+        arguments: { question_id: FIRST.id, answer: "" },
+      }),
+    );
+    expect(empty.isError).toBe(true);
+  });
+
+  it("reports a failed init as a tool error with the message", async () => {
+    const { client } = await connect(
+      fakeWorkspace({
+        init: async () => {
+          throw new Error("Set AI_GATEWAY_API_KEY before running init.");
+        },
+      }),
+    );
+    const result = textOf(await client.callTool({ name: "vr_init", arguments: {} }));
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain("AI_GATEWAY_API_KEY");
+  });
+
+  it("runs verify and returns the captured output and exit code", async () => {
+    const seen: unknown[] = [];
+    const { client } = await connect(
+      fakeWorkspace({
+        verify: async (options) => {
+          seen.push(options);
+          return {
+            exitCode: 1,
+            output: ["1 proven_fail, 3 not_reproduced", "Report: .validationroom/report.md"],
+          };
+        },
+      }),
+    );
+    const result = textOf(
+      await client.callTool({
+        name: "vr_verify",
+        arguments: { contract: "vr.yaml", out_dir: "out" },
+      }),
+    );
+    expect(result.isError).toBe(false);
+    expect(seen).toEqual([{ contract: "vr.yaml", outDir: "out" }]);
+    expect(result.text).toContain("1 proven_fail, 3 not_reproduced");
+    expect(result.text).toContain("Exit code: 1");
+    expect(result.text).toContain("At least one rule is proven_fail");
+  });
+
+  it("returns a verify crash as a tool error", async () => {
+    const { client } = await connect(
+      fakeWorkspace({
+        verify: async () => {
+          throw new Error("Set SUPABASE_URL or pass --supabase-url.");
+        },
+      }),
+    );
+    const result = textOf(await client.callTool({ name: "vr_verify", arguments: {} }));
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain("SUPABASE_URL");
+  });
+
+  it("reads the report and the fix prompts, and says plainly when there is no report", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "vr-mcp-"));
+    cleanups.push(async () => rm(dir, { recursive: true, force: true }));
+    const report = [
+      "# ValidationRoom report",
+      "",
+      "## Results",
+      "",
+      "| rule | outcome |",
+      "| expenses-owner-only | proven_fail |",
+      "",
+      "## Explanation",
+      "",
+      "One rule failed because persona B could read A's rows.",
+      "",
+      "### Fix prompt: expenses-owner-only",
+      "",
+      "Scope the select policy on public.expenses to auth.uid() = user_id.",
+      "",
+      "### Fix prompt: profiles-private",
+      "",
+      "Drop the anon select policy on public.profiles.",
+      "",
+    ].join("\n");
+    await writeFile(join(dir, "report.md"), report, "utf-8");
+
+    const { client } = await connect(fakeWorkspace(), dir);
+
+    const read = textOf(
+      await client.callTool({ name: "vr_get_report", arguments: { out_dir: "." } }),
+    );
+    expect(read.isError).toBe(false);
+    expect(read.text).toContain("| expenses-owner-only | proven_fail |");
+
+    const prompts = textOf(
+      await client.callTool({ name: "vr_get_fix_prompts", arguments: { out_dir: "." } }),
+    );
+    expect(prompts.isError).toBe(false);
+    expect(prompts.text).toContain("One rule failed because persona B could read A's rows.");
+    expect(prompts.text).toContain("### expenses-owner-only");
+    expect(prompts.text).toContain(
+      "Scope the select policy on public.expenses to auth.uid() = user_id.",
+    );
+    expect(prompts.text).toContain("### profiles-private");
+    expect(prompts.text).toContain("Drop the anon select policy on public.profiles.");
+
+    const missing = textOf(
+      await client.callTool({ name: "vr_get_report", arguments: { out_dir: "nowhere" } }),
+    );
+    expect(missing.isError).toBe(true);
+    expect(missing.text).toContain("Run vr_verify first");
+  });
+
+  it("says there are no fix prompts when the report has no explanation", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "vr-mcp-"));
+    cleanups.push(async () => rm(dir, { recursive: true, force: true }));
+    await writeFile(
+      join(dir, "report.md"),
+      "# Report\n\nAll rules were not_reproduced.\n",
+      "utf-8",
+    );
+
+    const { client } = await connect(fakeWorkspace(), dir);
+    const result = textOf(
+      await client.callTool({ name: "vr_get_fix_prompts", arguments: { out_dir: "." } }),
+    );
+    expect(result.isError).toBe(false);
+    expect(result.text).toContain("No fix prompts");
+    expect(result.text).toContain("no Explanation section");
+  });
+});

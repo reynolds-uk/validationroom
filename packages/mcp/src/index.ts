@@ -1,2 +1,7 @@
-// MCP package — stdio MCP server exposing vr_init, vr_verify, etc.
-// Not yet implemented; placeholder for M7.
+// MCP package: the stdio server and its tools. The CLI wires it to the real
+// commands; the package itself knows nothing about the CLI.
+
+export * from "./workspace.js";
+export * from "./init-session.js";
+export * from "./report.js";
+export * from "./server.js";

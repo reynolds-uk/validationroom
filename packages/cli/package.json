@@ -20,6 +20,7 @@
   "dependencies": {
     "@validationroom/ai": "workspace:*",
     "@validationroom/core": "workspace:*",
+    "@validationroom/mcp": "workspace:*",
     "@validationroom/plugin-next-route-auth": "workspace:*",
     "@validationroom/plugin-supabase-anon": "workspace:*",
     "@validationroom/plugin-supabase-isolation": "workspace:*",
