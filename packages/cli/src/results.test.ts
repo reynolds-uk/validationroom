@@ -48,6 +48,25 @@ describe("coverage", () => {
   });
 });
 
+describe("coverage of checks", () => {
+  it("counts a check that calls a table through Supabase's REST API", () => {
+    const withCheck: Contract = {
+      ...contract,
+      rules: [
+        ...contract.rules,
+        {
+          id: "no-anon-invoice-writes",
+          type: "check",
+          as: "anon",
+          request: "POST supabase:/rest/v1/invoices",
+          fail_if: { status: "not 401, 403" },
+        },
+      ],
+    };
+    expect(coverage(withCheck, model).uncovered).toEqual([]);
+  });
+});
+
 describe("renderResults", () => {
   it("leads with the problem in plain English", () => {
     const lines = renderResults({

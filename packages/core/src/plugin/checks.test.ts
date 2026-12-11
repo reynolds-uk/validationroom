@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AppModel } from "../types/app-model.js";
 import type { Rule } from "../types/contract.js";
 import type { ProbeContext } from "../context.js";
-import { yamlCheckPlugin } from "./checks.js";
+import { parseStatus, yamlCheckPlugin } from "./checks.js";
 
 const MODEL = { tables: [], storage_buckets: [], auth: {}, api_routes: [] } as unknown as AppModel;
 
@@ -73,5 +73,35 @@ describe("YAML checks", () => {
   it("is not tested when the check is written wrongly", async () => {
     const rule: Rule = { ...CHECK, request: "fetch the invoice" };
     expect((await judge(rule, 200, {})).judgement.outcome).toBe("not_tested");
+  });
+
+  it("can fail on any status except the ones listed", async () => {
+    const rule: Rule = {
+      ...CHECK,
+      table: undefined,
+      as: "anon",
+      request: "POST /api/log/head",
+      fail_if: { status: "not 401, 403" },
+    };
+    expect((await judge(rule, 401, {})).judgement.outcome).toBe("not_reproduced");
+    expect((await judge(rule, 403, {})).judgement.outcome).toBe("not_reproduced");
+    expect((await judge(rule, 400, {})).judgement.outcome).toBe("proven_fail");
+    expect((await judge(rule, 201, {})).judgement.outcome).toBe("proven_fail");
+  });
+
+  it("is not tested when the status can't be read", async () => {
+    const rule: Rule = { ...CHECK, fail_if: { status: "sometimes" } };
+    expect((await judge(rule, 200, {})).judgement.outcome).toBe("not_tested");
+  });
+});
+
+describe("parseStatus", () => {
+  it("reads codes, classes, lists and not", () => {
+    expect(parseStatus(403)).toEqual({ negate: false, parts: ["403"] });
+    expect(parseStatus("2xx")).toEqual({ negate: false, parts: ["2xx"] });
+    expect(parseStatus("401 or 403")).toEqual({ negate: false, parts: ["401", "403"] });
+    expect(parseStatus("not 401, 403")).toEqual({ negate: true, parts: ["401", "403"] });
+    expect(parseStatus("teapot")).toBeUndefined();
+    expect(parseStatus(42)).toBeUndefined();
   });
 });

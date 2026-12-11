@@ -65,18 +65,47 @@ function fillIds(
   return filled;
 }
 
+interface StatusPattern {
+  negate: boolean;
+  /** Exact codes ("401") and classes ("2xx"). */
+  parts: string[];
+}
+
+/**
+ * Reads fail_if.status: an exact code (403), a class ("2xx"), several of
+ * either ("401, 403" or "401 or 403"), and "not" in front to fail on anything
+ * else ("not 401, 403"). Undefined when the text can't be read.
+ */
+export function parseStatus(expected: string | number): StatusPattern | undefined {
+  if (typeof expected === "number") {
+    return Number.isInteger(expected) && expected >= 100 && expected <= 599
+      ? { negate: false, parts: [String(expected)] }
+      : undefined;
+  }
+  let text = expected.trim().toLowerCase();
+  const negate = text.startsWith("not ");
+  if (negate) {
+    text = text.slice(4).trim();
+  }
+  const parts = text.split(/\s*(?:,|\bor\b)\s*/).filter((part) => part.length > 0);
+  if (parts.length === 0 || parts.some((part) => !/^[1-5](?:xx|[0-9]{2})$/.test(part))) {
+    return undefined;
+  }
+  return { negate, parts };
+}
+
 function statusMatches(expected: string | number | undefined, status: number): boolean {
   if (expected === undefined) {
     return true;
   }
-  if (typeof expected === "number") {
-    return status === expected;
+  const pattern = parseStatus(expected);
+  if (pattern === undefined) {
+    return false;
   }
-  const text = expected.trim().toLowerCase();
-  if (/^[1-5]xx$/.test(text)) {
-    return Math.floor(status / 100) === Number(text[0]);
-  }
-  return String(status) === text;
+  const hit = pattern.parts.some((part) =>
+    part.endsWith("xx") ? Math.floor(status / 100) === Number(part[0]) : String(status) === part,
+  );
+  return pattern.negate ? !hit : hit;
 }
 
 function parseBody(text: string): unknown {
@@ -107,7 +136,10 @@ export const yamlCheckPlugin: ProbePlugin = {
       (failIf === undefined ||
       (failIf["status"] === undefined && failIf["contains_marker_of"] === undefined)
         ? "fail_if needs status, contains_marker_of or both."
-        : undefined);
+        : failIf["status"] !== undefined &&
+            parseStatus(failIf["status"] as string | number) === undefined
+          ? `fail_if.status "${String(failIf["status"])}" isn't a status code, a class such as 2xx, or a list of them.`
+          : undefined);
     return [
       {
         id: `check:${rule.id}`,

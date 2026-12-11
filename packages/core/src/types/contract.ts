@@ -157,7 +157,7 @@ export interface CheckRule {
   request: string;
   fail_if: {
     /**
-     * 2xx, 4xx or an exact status code.
+     * When the response status counts as a failure: an exact code (403), a class (2xx), a list ("401, 403"), or "not" before any of these to fail on every other status ("not 401, 403").
      */
     status?: string | number;
     contains_marker_of?: "vr_a" | "vr_b" | "vr_admin";

@@ -8,6 +8,7 @@ import { SYMBOLS, type Style } from "./style.js";
 
 const LIMITS = [
   "Only the public HTTPS endpoint was checked: not your backend, database connections, tokens or stored data.",
+  "If the site runs on a hosting platform or a CDN, this shows their settings, not your own server's.",
   "Offering post-quantum key exchange protects traffic in transit. It doesn't make the whole app resistant to quantum attacks.",
   "This is a test against RFC 10024 at one moment, not a certification.",
 ];

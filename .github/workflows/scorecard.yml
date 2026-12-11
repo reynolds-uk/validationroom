@@ -1,0 +1,37 @@
+name: Scorecard
+# OpenSSF Scorecard scores how this project is run: pinned dependencies, branch
+# protection, token permissions, signed releases and so on. The result is public
+# at https://scorecard.dev/viewer/?uri=github.com/reynolds-uk/validationroom
+# It runs on pushes to main only. The one scheduled job in this repo is the daily
+# log head (AGENTS.md), so there is no weekly schedule here.
+on:
+  push:
+    branches: [main]
+
+permissions: read-all
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  analysis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      security-events: write
+      id-token: write # publishes the result to the Scorecard API
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: true
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: results.sarif

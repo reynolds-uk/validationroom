@@ -42,6 +42,12 @@ export default function PqcPage() {
               separate questions, and this can&rsquo;t see them from outside.
             </p>
             <p>
+              If the site runs on a hosting platform or a CDN, the handshake is with them, so the
+              result shows their settings rather than your own server&rsquo;s. Your API, auth and
+              database may also use other addresses. The <code>tls</code> rule in a contract can
+              check each address your app uses.
+            </p>
+            <p>
               Offering post-quantum key exchange protects traffic in transit, including traffic
               someone records today to decrypt later. It doesn&rsquo;t make the whole app resistant to
               quantum attacks, and almost every public certificate still uses a classical

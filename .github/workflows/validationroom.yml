@@ -1,0 +1,39 @@
+name: ValidationRoom
+# Runs ValidationRoom on this repo with the action in ./action and the CLI built
+# from this commit, against validationroom.yaml. On main, the signed receipt is
+# published to the public log, so the result is public at
+# https://validationroom.com/p/reynolds-uk/validationroom
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+  id-token: write # Sigstore signs the receipt with this job's OIDC identity
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_TELEMETRY_DISABLED: "true"
+      # The local app needs a value so the log-head route can refuse a request
+      # without it. It is only used inside this job.
+      LOG_HEAD_SECRET: ${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: ./action
+        with:
+          contract: validationroom.yaml
+          app-dir: apps/web
+          install-command: pnpm i --frozen-lockfile && pnpm build
+          app-start-command: pnpm --filter @validationroom/web start
+          cli-command: node packages/cli/dist/cli.js
+          publish: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}

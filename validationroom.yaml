@@ -1,0 +1,81 @@
+# ValidationRoom's own contract. CI runs it on every push (see
+# .github/workflows/validationroom.yml) and, on main, publishes the signed
+# receipt to the public log, so the result is at
+# https://validationroom.com/p/reynolds-uk/validationroom
+#
+# The site has no user accounts and no personal data. What matters is that the
+# public log can only grow through the server, after it has checked a receipt's
+# signature, and that nobody can change or delete what is already there.
+version: "0.1"
+app:
+  name: validationroom
+  url: https://validationroom.com
+  owner: GIE Capital Limited
+  data: none
+
+rules:
+  - id: no-anon-receipt-inserts
+    type: check
+    plain: Anonymous visitors can't add a receipt to the log directly. Only the server can, after checking the signature.
+    as: anon
+    request: POST supabase:/rest/v1/receipts
+    fail_if:
+      status: not 401, 403
+
+  - id: no-signed-in-receipt-inserts
+    type: check
+    plain: Signed-in users can't add a receipt to the log directly either.
+    as: vr_a
+    request: POST supabase:/rest/v1/receipts
+    fail_if:
+      status: not 401, 403
+
+  - id: no-anon-receipt-changes
+    type: check
+    plain: Anonymous visitors can't change a receipt that is already in the log.
+    as: anon
+    request: PATCH supabase:/rest/v1/receipts?seq=gt.0
+    fail_if:
+      status: not 401, 403
+
+  - id: no-anon-receipt-deletes
+    type: check
+    plain: Anonymous visitors can't delete receipts from the log.
+    as: anon
+    request: DELETE supabase:/rest/v1/receipts?seq=gt.0
+    fail_if:
+      status: not 401, 403
+
+  - id: no-anon-log-head-inserts
+    type: check
+    plain: Anonymous visitors can't record a log head. Only the daily job can, through the server.
+    as: anon
+    request: POST supabase:/rest/v1/log_heads
+    fail_if:
+      status: not 401, 403
+
+  - id: log-head-needs-secret
+    type: check
+    plain: The route that records the log head refuses a request without the secret.
+    as: anon
+    request: POST /api/log/head
+    fail_if:
+      status: not 403
+
+  - id: publish-needs-signature
+    type: check
+    plain: The publish route refuses a receipt that isn't signed.
+    as: anon
+    request: POST /api/log
+    fail_if:
+      status: 2xx
+
+  - id: site-encryption
+    type: tls
+    plain: validationroom.com uses TLS 1.3, refuses TLS 1.0 and 1.1, and offers post-quantum key exchange.
+    url: https://validationroom.com
+    require: [tls13, no_legacy_protocols, pq_key_exchange]
+
+policy:
+  fail_on_not_tested: true
+  min_coverage: 1

@@ -34,23 +34,28 @@ inputs:
     description: "Base URL of the public receipt log."
     required: false
     default: "https://validationroom.com"
-  node-version:
-    description: "Node version for the app and the CLI."
+  app-dir:
+    description: "Folder of the Next.js app, or its app/ folder. Set it in a monorepo."
     required: false
-    default: "20"
+    default: "."
+  node-version:
+    description: "Node version for the app and the CLI. The CLI needs 22 or later."
+    required: false
+    default: "22"
 
 runs:
   using: "composite"
   steps:
     - name: Set up Node
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
       with:
         node-version: ${{ inputs.node-version }}
 
     - name: Set up the Supabase CLI
-      uses: supabase/setup-cli@v1
+      uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
+      # A fixed version: "latest" makes the action call the GitHub API, which rate-limits CI.
       with:
-        version: latest
+        version: 2.122.0
 
     - name: Start Supabase
       shell: bash
@@ -64,6 +69,10 @@ runs:
         status="$(supabase status -o env)"
         api_url="$(printf '%s\n' "$status" | sed -n 's/^API_URL="\(.*\)"$/\1/p')"
         anon_key="$(printf '%s\n' "$status" | sed -n 's/^ANON_KEY="\(.*\)"$/\1/p')"
+        # Newer Supabase CLIs name it the publishable key.
+        if [ -z "$anon_key" ]; then
+          anon_key="$(printf '%s\n' "$status" | sed -n 's/^PUBLISHABLE_KEY="\(.*\)"$/\1/p')"
+        fi
         {
           echo "SUPABASE_URL=$api_url"
           echo "NEXT_PUBLIC_SUPABASE_URL=$api_url"
@@ -98,9 +107,13 @@ runs:
       run: |
         status="$(supabase status -o env)"
         export SUPABASE_SERVICE_ROLE_KEY="$(printf '%s\n' "$status" | sed -n 's/^SERVICE_ROLE_KEY="\(.*\)"$/\1/p')"
+        if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+          export SUPABASE_SERVICE_ROLE_KEY="$(printf '%s\n' "$status" | sed -n 's/^SECRET_KEY="\(.*\)"$/\1/p')"
+        fi
         export DATABASE_URL="$(printf '%s\n' "$status" | sed -n 's/^DB_URL="\(.*\)"$/\1/p')"
         ${{ inputs.cli-command }} verify \
           --contract "${{ inputs.contract }}" \
+          --app-dir "${{ inputs.app-dir }}" \
           --app-url "$APP_URL" \
           --target ci \
           --sign
@@ -116,7 +129,7 @@ runs:
         fi
 
     - name: Upload the receipt
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       with:
         name: validationroom-receipt
         path: |

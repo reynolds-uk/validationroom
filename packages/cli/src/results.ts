@@ -9,7 +9,12 @@ function ruleTables(rule: Rule): string[] {
     return [rule.table];
   }
   if (rule.type === "check") {
-    return rule.table === undefined ? [] : [rule.table];
+    if (rule.table !== undefined) {
+      return [rule.table];
+    }
+    // A check that calls Supabase's REST API directly tests that table.
+    const match = /^\s*[A-Z]+\s+supabase:\/rest\/v1\/([A-Za-z0-9_]+)/.exec(rule.request);
+    return match?.[1] === undefined ? [] : [`public.${match[1]}`];
   }
   if (rule.type === "private") {
     return [...rule.tables];

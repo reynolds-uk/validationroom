@@ -18,4 +18,8 @@ Problems in apps that ValidationRoom tests belong to those apps' owners, not to 
 
 ## What ValidationRoom does and doesn't do
 
-ValidationRoom v0.1 only tests apps running on your own machine or in your own CI. It refuses any address that isn't local. Plugins run with the same permissions as the CLI, so only install plugins you trust. The threat model is in [docs/threat-model.md](docs/threat-model.md).
+ValidationRoom only runs its tests against apps on your own machine or in your own CI, and refuses any Supabase or app address that isn't local. The one exception is the encryption check (`tls` rules and `validationroom pqc`): it makes ordinary TLS handshakes, the same a browser makes, with the public addresses the contract names or you type. Plugins run with the same permissions as the CLI, so only install plugins you trust. The threat model is in [docs/threat-model.md](docs/threat-model.md).
+
+## How this repository is checked
+
+Every push runs ValidationRoom on this repository against [validationroom.yaml](validationroom.yaml), and the signed result from `main` is published to the public log. Separately, and without any model involved, CodeQL scans the code, OSV-Scanner checks the dependencies against known vulnerabilities, Gitleaks looks through the git history for committed secrets, and OpenSSF Scorecard scores how the project is run. The workflows are in [.github/workflows](.github/workflows).
