@@ -11,14 +11,10 @@ export const metadata: Metadata = {
     "ValidationRoom creates test users, tries to read and change each other's data, and records what happened in a signed receipt. Open source.",
 };
 
-// Developer preview: not on npm yet, so show commands that work today.
-const cliCode = `git clone https://github.com/reynolds-uk/validationroom
-cd validationroom && pnpm install && pnpm build
-supabase start
-node packages/cli/dist/cli.js init --app-dir ../your-app
-node packages/cli/dist/cli.js verify --contract validationroom.yaml --app-dir ../your-app`;
+const cliCode = `npx validationroom init
+npx validationroom verify --contract validationroom.yaml`;
 
-const claudeCode = `claude mcp add validationroom -- node /path/to/validationroom/packages/cli/dist/cli.js mcp`;
+const claudeCode = `claude mcp add validationroom -- npx -y validationroom mcp`;
 
 const actionCode = `- uses: reynolds-uk/validationroom/action@v0
   with:
