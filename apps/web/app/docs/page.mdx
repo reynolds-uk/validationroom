@@ -64,13 +64,13 @@ rules:
 
 These are the five rule types:
 
-| Type | What it checks |
-| --- | --- |
-| `isolation` | Each user only sees and changes their own rows. |
-| `role_access` | A named role can reach the rows the rule names. |
-| `private` | Anonymous visitors cannot read the listed tables. |
+| Type              | What it checks                                               |
+| ----------------- | ------------------------------------------------------------ |
+| `isolation`       | Each user only sees and changes their own rows.              |
+| `role_access`     | A named role can reach the rows the rule names.              |
+| `private`         | Anonymous visitors cannot read the listed tables.            |
 | `storage_private` | Storage objects are private to the person who owns the path. |
-| `route_auth` | The listed API routes reject a caller with no session. |
+| `route_auth`      | The listed API routes reject a caller with no session.       |
 
 ## 3. Run a verify
 
@@ -154,3 +154,9 @@ pnpm fixtures
 ```
 
 The gate passes when every seeded flaw is `proven_fail` and no fixed twin is.
+
+## More
+
+- [Plugin guide](/docs/plugin-sdk): the full plugin interface, permissions and how to publish one.
+- [Threat model](/docs/threat-model): what the tool touches, the local-only guard and the CMA section 3A posture.
+- [The spec](/spec): the build specification.
