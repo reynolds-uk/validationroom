@@ -54,6 +54,18 @@ describe.skipIf(!enabled)("real models on the isolation-broken fixture", () => {
       rmSync(join(process.cwd(), ".validationroom", file), { force: true });
     }
 
+    // The local database also holds ValidationRoom's own receipt log. Move it
+    // out of the public schema for this run so discovery only sees the
+    // expenses app, and move it back afterwards with its rows intact.
+    const LOG_TABLES = ["receipts", "log_heads"];
+    await client.query("create schema if not exists vr_aside");
+    for (const table of LOG_TABLES) {
+      await client.query(
+        `do $$ begin if to_regclass('public.${table}') is not null then ` +
+          `alter table public.${table} set schema vr_aside; end if; end $$;`,
+      );
+    }
+
     try {
       await resetDatabase(client);
       await applyFixture(client, local, "isolation-broken", "flawed");
@@ -70,22 +82,12 @@ describe.skipIf(!enabled)("real models on the isolation-broken fixture", () => {
         APP_URL: server.url,
       };
       const log = (line: string): void => console.log(line);
-      // Stand in for the app owner: keep the rules a model suggested for this
-      // app (each user only sees their own data), decline rules for tables that
-      // belong to something else, and take the default where the models
+      // Stand in for the app owner: keep the rules a model suggested (each
+      // user only sees their own data) and take the default where the models
       // disagree on a field. A kept rule still
       // has to be proven by a probe before anything is reported as failing.
-      // The local database also holds ValidationRoom's own receipt log, which
-      // is append-only. Those tables are not part of the expenses app, so the
-      // owner would decline rules about them.
-      const notThisApp = /public\.(receipts|log_heads)\b/;
       const ask = async (question: RuleQuestion): Promise<string> => {
-        const answer =
-          question.kind !== "keep"
-            ? question.default
-            : notThisApp.test(question.question)
-              ? "no"
-              : "yes";
+        const answer = question.kind === "keep" ? "yes" : question.default;
         asked.push(`${question.question} -> ${answer}`);
         console.log(`Question: ${question.question} -> answering "${answer}"`);
         return answer;
@@ -128,6 +130,12 @@ describe.skipIf(!enabled)("real models on the isolation-broken fixture", () => {
       await server?.stop();
       removeAppDir(appDir);
       await resetDatabase(client);
+      for (const table of LOG_TABLES) {
+        await client.query(
+          `do $$ begin if to_regclass('vr_aside.${table}') is not null then ` +
+            `alter table vr_aside.${table} set schema public; end if; end $$;`,
+        );
+      }
       await client.end();
     }
   });

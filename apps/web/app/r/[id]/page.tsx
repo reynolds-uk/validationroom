@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { ReceiptView } from "@/components/receipt-view";
 import { formatOrdinalDate } from "@/lib/format";
+import { sampleReceipt, sampleReceiptId, sampleRuleText } from "@/lib/sample-receipt";
 import { verifyChain, type LogEntry } from "@/lib/log/chain";
 import { getReadStore, LogNotConfiguredError } from "@/lib/log/supabase";
 
@@ -33,6 +34,25 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function ReceiptPage({ params }: PageProps) {
   const { id } = await params;
+  // The example on the home page always renders, with or without a log.
+  if (id === sampleReceiptId || id === "example") {
+    return (
+      <div className="vr-container py-12 sm:py-16">
+        <div className="mx-auto max-w-[56rem]">
+          <p className="vr-eyebrow">Example receipt</p>
+          <h1 className="vr-heading mt-3 text-2xl font-semibold sm:text-3xl">
+            One failure found: one test user could read another user&rsquo;s expenses
+          </h1>
+          <p className="mt-4 text-[17px] leading-7 text-[var(--muted)]">
+            This is a made-up example showing the format. It is not from a real app.
+          </p>
+          <div className="mt-8">
+            <ReceiptView receipt={sampleReceipt} ruleText={sampleRuleText} example />
+          </div>
+        </div>
+      </div>
+    );
+  }
   const entries = await loadEntries();
   if (entries === undefined) {
     return (

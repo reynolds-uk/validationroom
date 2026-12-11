@@ -11,10 +11,14 @@ export const metadata: Metadata = {
     "ValidationRoom creates test users, tries to read and change each other's data, and records what happened in a signed receipt. Open source.",
 };
 
-const cliCode = `npx validationroom init
-npx validationroom verify`;
+// Developer preview: not on npm yet, so show commands that work today.
+const cliCode = `git clone https://github.com/reynolds-uk/validationroom
+cd validationroom && pnpm install && pnpm build
+supabase start
+node packages/cli/dist/cli.js init --app-dir ../your-app
+node packages/cli/dist/cli.js verify --contract validationroom.yaml --app-dir ../your-app`;
 
-const claudeCode = `claude mcp add validationroom -- npx -y validationroom mcp`;
+const claudeCode = `claude mcp add validationroom -- node /path/to/validationroom/packages/cli/dist/cli.js mcp`;
 
 const actionCode = `- uses: reynolds-uk/validationroom/action@v0
   with:
@@ -48,7 +52,7 @@ const steps = [
   },
   {
     label: "confirm rules",
-    text: "Models from different vendors propose rules. Conflicts become questions. You confirm the contract.",
+    text: "AI models propose rules. Where they disagree, or only one suggests a rule, you are asked. You confirm the contract.",
   },
   {
     label: "probe with test users",
@@ -66,13 +70,17 @@ export default function HomePage() {
       <section className="vr-hero-texture overflow-hidden border-b border-[var(--border)]">
         <div className="vr-container grid gap-10 py-16 sm:py-24 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
           <div>
-            <p className="vr-eyebrow">Open source · Apache-2.0</p>
+            <p className="vr-eyebrow">Developer preview · Open source · Apache-2.0</p>
             <h1 className="vr-heading mt-4 text-[clamp(2.5rem,6vw,4.25rem)] font-semibold leading-[1.05]">
-              Test that your app&rsquo;s access rules actually work.
+              Your AI built the app. Check that users only see their own data.
             </h1>
             <p className="mt-5 max-w-[34rem] text-[17px] leading-7 text-[var(--muted)]">
               ValidationRoom creates test users, tries to read and change each other&rsquo;s data,
-              and records what happened in a signed receipt. Open source.
+              and records what happened in a signed receipt. It tests what requests actually
+              return, not what the code looks like.
+            </p>
+            <p className="mt-4 text-sm text-[var(--subtle)]">
+              Next.js and Supabase apps · runs on your machine or in CI, never against a live site
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link href="/docs" className="vr-btn vr-btn-primary">
@@ -111,13 +119,14 @@ export default function HomePage() {
               and reading code does not show what a request actually returns.
             </p>
             <p>
-              ValidationRoom asks models from more than one vendor what to test, but a rule only
-              fails when a probe reproduces the failure. The rules live in a contract you confirm,
+              ValidationRoom asks AI models what to test, ideally from more than one vendor, but a
+              rule only fails when a probe reproduces the failure. The rules live in a contract you confirm,
               so a later run tests the same things.
             </p>
             <p>
               Each run leaves a receipt that names the commit, the rules, the plugins and the models
-              used. Anyone can check it without trusting the machine that produced it.
+              used. The signature shows which CI workflow produced it and that nobody has changed it
+              since. It does not prove the app is free of problems.
             </p>
           </div>
         </div>

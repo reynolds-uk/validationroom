@@ -93,7 +93,7 @@ describe("mergeRules", () => {
     );
 
     expect(merge.rules).toEqual([]);
-    expect(merge.questions[0]).toMatchObject({ kind: "keep", default: "no" });
+    expect(merge.questions[0]).toMatchObject({ kind: "keep", default: "yes" });
     expect(applyAnswers(merge, {})).toEqual([]);
     expect(applyAnswers(merge, { [merge.questions[0]?.id ?? ""]: "yes" })).toHaveLength(1);
   });

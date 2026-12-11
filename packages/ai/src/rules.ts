@@ -508,7 +508,9 @@ export function mergeRules(
             `(applies to ${key.slice(key.indexOf(":") + 1)}). Keep this rule?`,
           kind: "keep",
           options: ["yes", "no"],
-          default: "no",
+          // Keep by default: a wrong rule still has to be reproduced by a probe
+          // before anything fails, but a dropped rule can hide a real leak.
+          default: "yes",
           base: first,
         });
       }

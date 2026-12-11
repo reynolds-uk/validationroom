@@ -10,7 +10,6 @@ import {
   type ProbePlugin,
 } from "@validationroom/core";
 import {
-  assertTwoVendors,
   buildIndependence,
   createAiClients,
   detectBuilderVendor,
@@ -262,10 +261,10 @@ export async function runInitCommand(
   const models = modelRoles(config);
   if (models.length === 0) {
     throw new UsageError(
-      "Set AI_GATEWAY_API_KEY or keys for two of Anthropic, OpenAI and Google before running init.",
+      "Set a key for Anthropic, OpenAI or Google (or AI_GATEWAY_API_KEY) before running init. " +
+        "Two vendors are better: then a second vendor checks the first one's rules.",
     );
   }
-  assertTwoVendors(models);
   const clients = createAiClients(config).map((client) =>
     withCostLog(client, join(costDir, "cost.json")),
   );
@@ -294,6 +293,9 @@ export async function runInitCommand(
     "utf-8",
   );
   write(`ValidationRoom init: ${result.contract.app.name}`);
+  for (const warning of result.warnings) {
+    write(`Note: ${warning}`);
+  }
   write(
     result.cached
       ? "Reused the cached proposals for this app model."
@@ -355,7 +357,6 @@ export async function runVerify(
   let advisories: { rule: string; detail: string }[] = [];
 
   if (ai.clients.length > 0) {
-    assertTwoVendors(ai.models);
     model = await discoverApp({ supabaseUrl, anonKey, dbUrl, appDir });
     const proposed = await proposeHypotheses({
       contract,

@@ -33,8 +33,10 @@ function statusOf(expiresAt: string, now: Date) {
   }
   return {
     valid: true,
-    label: "Valid",
-    detail: `Valid while unchanged · expires in ${days} ${days === 1 ? "day" : "days"}`,
+    label: "Current",
+    detail: `Receipt is current while the code is unchanged · expires in ${days} ${
+      days === 1 ? "day" : "days"
+    }. This is about the receipt, not whether the app passed.`,
   };
 }
 

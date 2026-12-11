@@ -55,6 +55,8 @@ export interface InitResult {
   answers: Record<string, string>;
   cached: boolean;
   proposed: number;
+  /** Things the person should know: a vendor that failed, or a single-vendor run. */
+  warnings: string[];
 }
 
 type RulesCache = Record<string, MergeResult>;
@@ -115,6 +117,7 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
   let merge = rulesCache[appModelHash];
   const cached = merge !== undefined;
   let proposed = 0;
+  const warnings: string[] = [];
 
   if (merge === undefined) {
     const { proposals, outcomes } = await proposeRulesDetailed({
@@ -128,20 +131,35 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
       (outcome) =>
         outcome.error === undefined && (outcome.usable > 0 || outcome.rejected.length === 0),
     );
-    if (answering.length < 2) {
+    if (answering.length === 0) {
       throw new Error(
-        "Rules need readable replies from at least two vendors, so nothing was written.\n" +
+        "No model gave a readable reply, so nothing was written.\n" +
           outcomes.map((outcome) => `  ${describeOutcome(outcome)}`).join("\n"),
+      );
+    }
+    for (const outcome of outcomes) {
+      if (!answering.includes(outcome)) {
+        warnings.push(`Left out of this run: ${describeOutcome(outcome)}`);
+      }
+    }
+    if (answering.length === 1) {
+      warnings.push(
+        `Only ${answering[0]?.vendor ?? "one vendor"} answered, so no second vendor ` +
+          "checked these rules. Review the contract before relying on it.",
       );
     }
     proposed = proposals.length;
     merge = mergeRules(
       proposals,
-      options.clients.map((client) => client.spec.vendor),
+      answering.map((outcome) => outcome.vendor),
       model,
     );
-    rulesCache[appModelHash] = merge;
-    writeRulesCache(rulesCachePath, rulesCache);
+    // Only cache a result that every configured vendor contributed to, so a
+    // transient failure is retried next time rather than remembered.
+    if (answering.length === outcomes.length) {
+      rulesCache[appModelHash] = merge;
+      writeRulesCache(rulesCachePath, rulesCache);
+    }
   }
 
   if (options.existingContract !== undefined) {
@@ -181,5 +199,13 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
       : { out_of_scope: options.existingContract.out_of_scope }),
   };
 
-  return { contract, path: contractPath, questions: merge.questions, answers, cached, proposed };
+  return {
+    contract,
+    path: contractPath,
+    questions: merge.questions,
+    answers,
+    cached,
+    proposed,
+    warnings,
+  };
 }
