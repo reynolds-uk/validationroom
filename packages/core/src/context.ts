@@ -224,12 +224,65 @@ function createPersonaClient(
 
 interface HttpScope {
   authorization?: string;
+  cookie?: string;
+}
+
+/** What the app client needs to act as a persona: a Bearer token and the same session as a cookie. */
+interface HttpSession {
+  token: string;
+  cookie: string;
+}
+
+const COOKIE_CHUNK = 3180;
+
+/**
+ * The session cookie @supabase/ssr reads (`sb-<ref>-auth-token`, the session
+ * JSON as `base64-<base64url>`, split into `.0`, `.1`… chunks when long), so
+ * an app that reads the cookie rather than a Bearer header also sees a
+ * signed-in user. The ref is the first label of the Supabase host, as
+ * supabase-js derives it ("127" for 127.0.0.1).
+ */
+export function supabaseSessionCookie(
+  supabaseUrl: string,
+  accessToken: string,
+  userId: string,
+): string {
+  const ref = new URL(supabaseUrl).hostname.split(".")[0] ?? "local";
+  const name = `sb-${ref}-auth-token`;
+  let expiresAt = Math.floor(Date.now() / 1000) + 3600;
+  try {
+    const payload = JSON.parse(
+      Buffer.from(accessToken.split(".")[1] ?? "", "base64url").toString("utf-8"),
+    ) as { exp?: unknown };
+    if (typeof payload.exp === "number") {
+      expiresAt = payload.exp;
+    }
+  } catch {
+    // Keep the default expiry.
+  }
+  const session = {
+    access_token: accessToken,
+    token_type: "bearer",
+    expires_in: Math.max(60, expiresAt - Math.floor(Date.now() / 1000)),
+    expires_at: expiresAt,
+    refresh_token: "validationroom-test-session",
+    user: { id: userId, aud: "authenticated", role: "authenticated" },
+  };
+  const value = `base64-${Buffer.from(JSON.stringify(session), "utf-8").toString("base64url")}`;
+  if (value.length <= COOKIE_CHUNK) {
+    return `${name}=${value}`;
+  }
+  const parts: string[] = [];
+  for (let index = 0; index * COOKIE_CHUNK < value.length; index += 1) {
+    parts.push(`${name}.${index}=${value.slice(index * COOKIE_CHUNK, (index + 1) * COOKIE_CHUNK)}`);
+  }
+  return parts.join("; ");
 }
 
 function createHttpClient(
   baseUrl: string,
   fetchImpl: typeof fetch,
-  tokens: ReadonlyMap<string, string>,
+  tokens: ReadonlyMap<string, HttpSession>,
   scope: HttpScope = {},
 ): ScopedHttpClient {
   const base = new URL(baseUrl);
@@ -243,13 +296,14 @@ function createHttpClient(
         return createHttpClient(baseUrl, fetchImpl, tokens);
       }
 
-      const token = tokens.get(persona);
-      if (token === undefined) {
+      const session = tokens.get(persona);
+      if (session === undefined) {
         throw new ScopeError(`No persona named "${persona}" can call the app.`);
       }
 
       return createHttpClient(baseUrl, fetchImpl, tokens, {
-        authorization: `Bearer ${token}`,
+        authorization: `Bearer ${session.token}`,
+        cookie: session.cookie,
       });
     },
 
@@ -264,6 +318,10 @@ function createHttpClient(
       const headers: Record<string, string> = { ...input.headers };
       if (scope.authorization !== undefined) {
         headers["Authorization"] = scope.authorization;
+      }
+      if (scope.cookie !== undefined) {
+        headers["Cookie"] =
+          headers["Cookie"] === undefined ? scope.cookie : `${headers["Cookie"]}; ${scope.cookie}`;
       }
 
       const response = await fetchImpl(target.toString(), {
@@ -295,14 +353,17 @@ export function createProbeContext(options: ProbeContextOptions): ProbeContext {
   const fetchImpl = options.fetchImpl ?? fetch;
 
   const personas: Record<string, PersonaClient> = {};
-  const tokens = new Map<string, string>();
+  const tokens = new Map<string, HttpSession>();
   for (const session of options.personas) {
     personas[session.name] = createPersonaClient(supabaseUrl, options.anonKey, fetchImpl, {
       ...session,
       role: "authenticated",
     });
     if (session.accessToken !== undefined) {
-      tokens.set(session.name, session.accessToken);
+      tokens.set(session.name, {
+        token: session.accessToken,
+        cookie: supabaseSessionCookie(supabaseUrl, session.accessToken, session.userId),
+      });
     }
   }
 

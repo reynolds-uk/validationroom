@@ -72,7 +72,8 @@
         { "$ref": "#/definitions/RoleAccessRule" },
         { "$ref": "#/definitions/PrivateRule" },
         { "$ref": "#/definitions/StoragePrivateRule" },
-        { "$ref": "#/definitions/RouteAuthRule" }
+        { "$ref": "#/definitions/RouteAuthRule" },
+        { "$ref": "#/definitions/RouteIsolationRule" }
       ]
     },
     "IsolationRule": {
@@ -157,6 +158,28 @@
           "type": "array",
           "minItems": 1,
           "items": { "type": "string" }
+        }
+      }
+    },
+    "RouteIsolationRule": {
+      "title": "RouteIsolationRule",
+      "description": "An app route that takes a row id must only return the caller's own row. Test user B calls it with test user A's id.",
+      "type": "object",
+      "required": ["id", "type", "table", "routes"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "plain": { "type": "string" },
+        "type": { "type": "string", "const": "route_isolation" },
+        "table": {
+          "type": "string",
+          "description": "The table whose row id goes into the route."
+        },
+        "routes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" },
+          "description": "Routes as \"METHOD /path\", with the id written as [id], :id or *."
         }
       }
     }

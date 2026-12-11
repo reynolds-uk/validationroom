@@ -34,7 +34,7 @@ import {
 import { supabaseIsolationPlugin } from "@validationroom/plugin-supabase-isolation";
 import { supabaseAnonPlugin } from "@validationroom/plugin-supabase-anon";
 import { supabaseStoragePlugin } from "@validationroom/plugin-supabase-storage";
-import { nextRouteAuthPlugin } from "@validationroom/plugin-next-route-auth";
+import { nextRouteAuthPlugin, routeIsolationPlugin } from "@validationroom/plugin-next-route-auth";
 import { splinterPlugin } from "@validationroom/plugin-splinter";
 import { checkPassed, formatCheckOutcome, readReceiptTarget } from "./check-command.js";
 import { publishReceipt } from "./publish-command.js";
@@ -116,6 +116,7 @@ const PLUGINS: ProbePlugin[] = [
   supabaseAnonPlugin,
   supabaseStoragePlugin,
   nextRouteAuthPlugin,
+  routeIsolationPlugin,
 ];
 
 class UsageError extends Error {
@@ -131,6 +132,7 @@ const RULE_TYPES = new Set([
   "private",
   "storage_private",
   "route_auth",
+  "route_isolation",
 ]);
 
 /** Fails early on the shapes the pipeline cannot use, with a plain message. */

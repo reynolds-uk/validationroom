@@ -17,7 +17,13 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 export const repoRoot = resolve(here, "..");
 export const expensesDir = join(repoRoot, "fixtures", "expenses");
 
-export const VARIANTS = ["anon-read", "isolation-broken", "route-unauth", "storage-open"] as const;
+export const VARIANTS = [
+  "anon-read",
+  "isolation-broken",
+  "route-idor",
+  "route-unauth",
+  "storage-open",
+] as const;
 export const TWINS = ["flawed", "fixed"] as const;
 
 export type Variant = (typeof VARIANTS)[number];
@@ -285,6 +291,8 @@ export async function startFixtureServer(
         NEXT_TELEMETRY_DISABLED: "1",
         NEXT_PUBLIC_SUPABASE_URL: supabase.apiUrl,
         NEXT_PUBLIC_SUPABASE_ANON_KEY: supabase.anonKey,
+        // Only the route-idor flawed twin uses it: its bug is reading with it.
+        SUPABASE_SERVICE_ROLE_KEY: supabase.serviceKey,
       },
       stdio: ["ignore", "pipe", "pipe"],
     },

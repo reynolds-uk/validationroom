@@ -10,6 +10,7 @@ const RULE_TYPES = new Set([
   "private",
   "storage_private",
   "route_auth",
+  "route_isolation",
 ]);
 const OPERATIONS = new Set(["select", "insert", "update", "delete"]);
 
@@ -21,6 +22,7 @@ Return rules of these types only:
 - private: tables that anonymous visitors must not read. Set signed_in to true when signed-in users must not read them either, because only the server (service role) touches the table: for example RLS is on and the table has no policies, or it holds data no user should see.
 - storage_private: bucket (and owner_path when the path is per user).
 - route_auth: routes as "METHOD /path" that require a session.
+- route_isolation: table and routes. An app route that takes a row id (written [id], :id or *) must only return the caller's own row, for example "GET /api/expenses/[id]" over public.expenses. Use it for routes with an id in the path that read or change rows of a table with an owner column.
 Base every rule on the app model. Do not invent tables, buckets or routes. Keep each rule small and give it a short kebab-case id and a plain-English "plain" sentence.`;
 
 // Every field a rule can use is declared, because some providers (Gemini)
@@ -39,12 +41,20 @@ const RULES_SCHEMA = {
           id: { type: "string", description: "Short kebab-case id." },
           type: {
             type: "string",
-            enum: ["isolation", "role_access", "private", "storage_private", "route_auth"],
+            enum: [
+              "isolation",
+              "role_access",
+              "private",
+              "storage_private",
+              "route_auth",
+              "route_isolation",
+            ],
           },
           plain: { type: "string", description: "One plain-English sentence." },
           table: {
             type: "string",
-            description: "isolation and role_access: the table, e.g. public.expenses.",
+            description:
+              "isolation, role_access and route_isolation: the table, e.g. public.expenses.",
           },
           owner: {
             type: "string",
@@ -268,6 +278,27 @@ export function readCandidate(
       }
       return { rule: { ...common, type: "route_auth", routes: routes as [string, ...string[]] } };
     }
+    case "route_isolation": {
+      const routes =
+        stringList(value["routes"]) ??
+        (typeof value["route"] === "string" && value["route"].length > 0
+          ? [value["route"]]
+          : undefined);
+      const table = typeof value["table"] === "string" ? value["table"] : undefined;
+      if (routes === undefined || table === undefined || table.length === 0) {
+        return {
+          reason: `route_isolation rule needs table and routes (fields sent: ${fieldsSent(value)})`,
+        };
+      }
+      return {
+        rule: {
+          ...common,
+          type: "route_isolation",
+          table: qualifyTable(table, model),
+          routes: routes as [string, ...string[]],
+        },
+      };
+    }
   }
 
   return { reason: `unsupported rule type "${type}"` };
@@ -387,6 +418,12 @@ function normalise(rule: Rule, model: AppModel): Rule[] {
       }));
     case "route_auth":
       return rule.routes.map((route) => ({ ...rule, routes: [route] as [string, ...string[]] }));
+    case "route_isolation":
+      return rule.routes.map((route) => ({
+        ...rule,
+        table: qualifyTable(rule.table, model),
+        routes: [route] as [string, ...string[]],
+      }));
     case "isolation":
     case "role_access":
       return [
@@ -414,6 +451,8 @@ export function ruleKey(rule: Rule): string {
       return `storage:${rule.bucket}`;
     case "route_auth":
       return `route:${rule.routes[0]}`;
+    case "route_isolation":
+      return `route-isolation:${rule.routes[0]}`;
   }
 }
 
@@ -441,6 +480,8 @@ function describe(rule: Rule): string {
       return `the ${rule.bucket} bucket is private`;
     case "route_auth":
       return `${rule.routes[0]} requires a session`;
+    case "route_isolation":
+      return `${rule.routes[0]} only returns the caller's own ${rule.table} rows`;
   }
 }
 
@@ -642,6 +683,10 @@ export function filterCovered(merge: MergeResult, covered: Rule[]): MergeResult 
     } else if (rule.type === "route_auth") {
       for (const route of rule.routes) {
         keys.add(`route:${route}`);
+      }
+    } else if (rule.type === "route_isolation") {
+      for (const route of rule.routes) {
+        keys.add(`route-isolation:${route}`);
       }
     } else {
       keys.add(ruleKey(rule));

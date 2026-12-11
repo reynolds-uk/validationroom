@@ -98,7 +98,11 @@ export function contractTables(contract: Contract): string[] {
   const tables = new Set<string>();
 
   for (const rule of contract.rules) {
-    if (rule.type === "isolation" || rule.type === "role_access") {
+    if (
+      rule.type === "isolation" ||
+      rule.type === "role_access" ||
+      rule.type === "route_isolation"
+    ) {
       tables.add(rule.table);
     } else if (rule.type === "private") {
       for (const table of rule.tables) {

@@ -1,0 +1,34 @@
+version: "0.1"
+app:
+  name: expenses-portal
+personas:
+  member:
+    role: authenticated
+rules:
+  - id: expenses-owner-only
+    type: isolation
+    table: public.expenses
+    owner: user_id
+    operations: [select, update, delete]
+    plain: "Staff can only see and change their own expenses."
+  - id: profiles-private
+    type: private
+    tables: [public.expenses, public.profiles]
+    plain: "Anonymous visitors cannot read expenses or profiles."
+  - id: receipts-bucket
+    type: storage_private
+    bucket: receipts
+    owner_path: "{uid}/*"
+    plain: "Receipt files are only accessible to their owner."
+  - id: api-requires-login
+    type: route_auth
+    routes:
+      - "POST /api/expenses"
+      - "GET /api/expenses/*"
+    plain: "All expense API routes require an authenticated session."
+  - id: expense-route-owner-only
+    type: route_isolation
+    table: public.expenses
+    routes:
+      - "GET /api/expenses/[id]"
+    plain: "The expense API only returns the caller's own expenses."

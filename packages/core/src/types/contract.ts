@@ -1,7 +1,13 @@
 /* eslint-disable */
 // Generated from spec/contract.schema.json — do not edit by hand.
 
-export type Rule = IsolationRule | RoleAccessRule | PrivateRule | StoragePrivateRule | RouteAuthRule;
+export type Rule =
+  | IsolationRule
+  | RoleAccessRule
+  | PrivateRule
+  | StoragePrivateRule
+  | RouteAuthRule
+  | RouteIsolationRule;
 export type Operation = "select" | "insert" | "update" | "delete";
 
 /**
@@ -81,6 +87,24 @@ export interface RouteAuthRule {
   plain?: string;
   type: "route_auth";
   /**
+   * @minItems 1
+   */
+  routes: [string, ...string[]];
+}
+/**
+ * An app route that takes a row id must only return the caller's own row. Test user B calls it with test user A's id.
+ */
+export interface RouteIsolationRule {
+  id: string;
+  plain?: string;
+  type: "route_isolation";
+  /**
+   * The table whose row id goes into the route.
+   */
+  table: string;
+  /**
+   * Routes as "METHOD /path", with the id written as [id], :id or *.
+   *
    * @minItems 1
    */
   routes: [string, ...string[]];

@@ -27,6 +27,7 @@ const seededFlaws: Record<string, string> = {
   "anon-read/flawed": "profiles-private",
   "storage-open/flawed": "receipts-bucket",
   "route-unauth/flawed": "api-requires-login",
+  "route-idor/flawed": "expense-route-owner-only",
 };
 
 const fixtureNames = [
@@ -34,6 +35,8 @@ const fixtureNames = [
   "anon-read/flawed",
   "isolation-broken/fixed",
   "isolation-broken/flawed",
+  "route-idor/fixed",
+  "route-idor/flawed",
   "route-unauth/fixed",
   "route-unauth/flawed",
   "storage-open/fixed",
@@ -62,7 +65,7 @@ function loadFixtures(): Fixture[] {
 const fixtures = loadFixtures();
 
 describe("fixture expected outcomes", () => {
-  it("has a flawed and fixed twin for each of the four variants", () => {
+  it("has a flawed and fixed twin for each of the five variants", () => {
     expect(fixtures.map((fixture) => fixture.name).sort()).toEqual(fixtureNames);
   });
 

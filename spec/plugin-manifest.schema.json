@@ -21,7 +21,14 @@
       "minItems": 1,
       "items": {
         "type": "string",
-        "enum": ["isolation", "role_access", "private", "storage_private", "route_auth"]
+        "enum": [
+          "isolation",
+          "role_access",
+          "private",
+          "storage_private",
+          "route_auth",
+          "route_isolation"
+        ]
       }
     },
     "permissions": {

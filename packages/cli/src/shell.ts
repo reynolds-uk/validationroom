@@ -69,7 +69,7 @@ export async function runShell(options: ShellOptions): Promise<number> {
     input: options.input ?? process.stdin,
     output,
     terminal,
-    completer: (line: string) => {
+    completer: (line: string): [string[], string] => {
       const hits = NAMES.filter((name) => name.startsWith(line));
       return [hits.length > 0 ? hits : NAMES, line];
     },

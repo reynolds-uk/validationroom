@@ -23,6 +23,7 @@ Each variant overrides one part of the base to introduce or remove a specific fl
 | `anon-read`        | A policy allows the `anon` role to select all profiles, so unauthenticated requests can read profile data.                            |
 | `storage-open`     | The `receipts` bucket is set to public, so any request can download receipt files.                                                    |
 | `route-unauth`     | `GET /api/expenses/[id]` skips the auth check and uses the anon key, so it answers unauthenticated requests instead of returning 401. |
+| `route-idor`       | `GET /api/expenses/[id]` checks the caller is signed in, then reads with the service-role key and no owner filter, so any signed-in user can read anyone's expense by id. |
 
 Each variant directory contains:
 

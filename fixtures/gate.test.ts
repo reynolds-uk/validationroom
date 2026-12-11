@@ -5,7 +5,10 @@ import { verifyContract, type ProbePlugin, type RuleResult } from "@validationro
 import { supabaseAnonPlugin } from "../plugins/supabase-anon/src/index.js";
 import { supabaseIsolationPlugin } from "../plugins/supabase-isolation/src/index.js";
 import { supabaseStoragePlugin } from "../plugins/supabase-storage/src/index.js";
-import { nextRouteAuthPlugin } from "../plugins/next-route-auth/src/index.js";
+import {
+  nextRouteAuthPlugin,
+  routeIsolationPlugin,
+} from "../plugins/next-route-auth/src/index.js";
 import {
   TWINS,
   VARIANTS,
@@ -36,6 +39,7 @@ const PLUGINS: ProbePlugin[] = [
   supabaseAnonPlugin,
   supabaseStoragePlugin,
   nextRouteAuthPlugin,
+  routeIsolationPlugin,
 ];
 
 const PER_VARIANT_LIMIT_MS = 60_000;

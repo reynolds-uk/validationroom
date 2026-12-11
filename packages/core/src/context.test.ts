@@ -131,3 +131,18 @@ describe("scoped HTTP client", () => {
     );
   });
 });
+
+describe("supabaseSessionCookie", () => {
+  it("builds the @supabase/ssr cookie for the local project", async () => {
+    const { supabaseSessionCookie } = await import("./context.js");
+    const payload = Buffer.from(JSON.stringify({ exp: 4102444800 })).toString("base64url");
+    const cookie = supabaseSessionCookie("http://127.0.0.1:54321", `h.${payload}.s`, "user-1");
+    expect(cookie.startsWith("sb-127-auth-token=base64-")).toBe(true);
+    const session = JSON.parse(
+      Buffer.from(cookie.split("=base64-")[1] ?? "", "base64url").toString("utf-8"),
+    ) as { access_token: string; expires_at: number; user: { id: string } };
+    expect(session.access_token).toBe(`h.${payload}.s`);
+    expect(session.expires_at).toBe(4102444800);
+    expect(session.user.id).toBe("user-1");
+  });
+});

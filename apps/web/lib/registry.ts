@@ -60,6 +60,17 @@ export const firstPartyRegistry: RegistryEntry[] = [
     npm: "@validationroom/plugin-next-route-auth",
   },
   {
+    kind: "probe",
+    id: "vr/next-route-isolation",
+    version: "0.1.0",
+    firstParty: true,
+    handles: ["route_isolation"],
+    permissions: { targets: ["app-http"], needsServiceRole: false },
+    description:
+      "Calls an app route that takes a row id as one test user with another user's id, after checking the owner can read it.",
+    npm: "@validationroom/plugin-next-route-auth",
+  },
+  {
     kind: "advisory",
     id: "vr/splinter",
     version: "0.1.0",
