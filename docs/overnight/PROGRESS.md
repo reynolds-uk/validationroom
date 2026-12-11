@@ -253,6 +253,17 @@ Loose ends:
 - On narrow screens the code tabs scroll horizontally instead of wrapping.
 - `/plugins` and `/r/[id]` stay placeholder data until M6.
 
+### U6 M5 receipts, check, action
+
+Plan:
+
+- `packages/sign`: build the in-toto statement for a receipt, the DSSE envelope and its pre-authentication encoding, a `Signer`/`Verifier` interface with an ed25519 test signer, and Sigstore keyless sign/verify (bundle) behind that interface. Local receipts stay `local-unsigned`.
+- Extend the receipt builder with `attestation`, `target` and `runner`, so a CI run marks the predicate `sigstore` before it is signed.
+- CLI: `verify --sign` writes the Sigstore bundle next to the predicate; `check <file|id>` verifies the signature, compares the subject commit with HEAD and checks the 30-day expiry, with `--now` and `--commit` for tests; `publish` posts a signed bundle to the log.
+- Action: rewrite `action/action.yml` as a composite that starts Supabase and the app, runs verify, comments the report on PRs, uploads the receipt and fails on `proven_fail`; `publish` only from main.
+- Tests: statement and envelope round trip plus tampering, check valid/stale/expired/invalid with injected time and commit, CLI commands with a stub fetch, and the action YAML inputs.
+- Run typecheck, lint, test and build; tick with evidence.
+
 ## Decisions
 
 (choices made where the spec was silent)
