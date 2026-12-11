@@ -43,6 +43,9 @@ comment on table public.log_heads is
 create or replace function public.receipts_are_append_only()
 returns trigger
 language plpgsql
+-- Pin the search path so the function can't be redirected to other objects
+-- (flagged by Supabase's linter when ValidationRoom ran on itself).
+set search_path = ''
 as $$
 begin
   raise exception 'The receipt log is append-only: % is not allowed.', tg_op;

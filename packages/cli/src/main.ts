@@ -299,7 +299,7 @@ export async function runInitCommand(
   write(
     result.cached
       ? "Reused the cached proposals for this app model."
-      : `Proposed ${result.proposed} rules with ${clients.length} models.`,
+      : `Proposed ${result.proposed} rules from ${clients.length} configured model vendors.`,
   );
   write(`Asked ${result.questions.length} questions.`);
   write(`Contract: ${contractPath} (${result.contract.rules.length} rules)`);
