@@ -11,7 +11,7 @@ STATUS: IN PROGRESS
 - [x] U1 M1 review fixes
 - [x] U2 M2 discover/seed/teardown
 - [x] U3 M3 plugins + judge
-- [ ] U4 M3 gate (fixtures 100% / 0)
+- [x] U4 M3 gate (fixtures 100% / 0)
 - [ ] U5 W1 website
 - [ ] U6 M5 receipts, check, action
 - [ ] U7 M4 multi-vendor AI (mock provider)
@@ -169,6 +169,40 @@ Plan:
 - Add `fixtures/gate.test.ts`, gated by `VR_FIXTURES=1`: one case per variant and twin that runs the full `verifyContract` pipeline against the variant's contract and compares every rule with `expected.json`. Also assert every rule has an outcome and each variant finishes in under 60 seconds.
 - Add `pnpm fixtures` at the root and a CI `fixtures` job with `timeout-minutes: 20`.
 - Fix what the gate exposes, then run the full checks and the gate; tick with evidence.
+
+Done:
+
+- Added the fixture Next app (`fixtures/expenses/base/app`) to the pnpm workspace, so the repo install brings in `next`, `react`, `@supabase/ssr` and `@supabase/supabase-js` for it. Removed its `build` and `start` scripts, so `pnpm build` still only builds the product packages. `pnpm dev` in that folder works as the README says.
+- Added `fixtures/harness.ts` with the shared local-Supabase settings, database reset, base plus override SQL, scratch app directory (with the installed dependencies linked in), Next dev server start/stop on a free port, contract and expected-file readers, an auth health wait, and the outcome comparator. The pipeline integration test now uses the same helpers instead of keeping its own copies.
+- Added `fixtures/gate.test.ts`, gated by `VR_FIXTURES=1`. For each of the eight variants it resets the database, applies base and override, starts the fixture app, runs `verifyContract` with the four probe plugins, and compares every rule with `expected.json`. It also checks that the receipt has exactly one outcome per contract rule, that no fixed twin reports `proven_fail`, and that the slowest case stays under 60 seconds.
+- Added `fixtures/harness.test.ts` (4 tests) for the comparator: a match, a wrong outcome, a missing rule and an unexpected rule.
+- Added `pnpm fixtures` at the root and a CI `fixtures` job: `ubuntu-latest`, `timeout-minutes: 20`, Supabase CLI setup, `supabase start`, then `pnpm fixtures`. No scheduled run and no paid API.
+- Added `tsconfig.fixtures.json` and folded it into `pnpm typecheck`, so the gate, harness and their tests are typechecked. The fixture app source stays out of that config.
+- Fixed the first flaky gate runs: the PostgREST readiness poll did not catch its own 2 second timeout, and a cold auth container could time out on the first persona. The poll now retries and the gate waits for `/auth/v1/health` before a run.
+
+Evidence:
+
+- `pnpm typecheck` — all workspaces plus `tsc -p tsconfig.fixtures.json` pass.
+- `pnpm lint` — clean.
+- `pnpm test` — 14 files, 152 tests pass; the 11 integration tests and 8 gate tests skip without their environment variables.
+- `pnpm build` — all packages and `apps/web` build.
+- `pnpm fixtures` — 8 of 8 variants pass. The four flawed twins report the seeded flaw as `proven_fail`, all four fixed twins report zero `proven_fail`, every rule matches `expected.json`, and no rule is `not_tested`. The whole file takes 18–19 s and the slowest variant 2.3 s, against the 60 s limit. Three consecutive full runs passed after the readiness fix.
+- `pnpm test:integration` — 11 tests pass after moving to the shared harness.
+- `pnpm i --frozen-lockfile` — the lockfile is up to date.
+- The fixtures job has not been observed on GitHub yet; this session only pushed `build`.
+
+Decisions:
+
+- The gate is a Vitest file rather than a separate script, so it shares the TypeScript setup, `@validationroom/core` alias, per-test timeouts and failure output with the rest of the suite. `pnpm test` skips it unless `VR_FIXTURES=1`.
+- Each variant runs under `next dev`, not `next build && next start`. Route auth behaves the same, and dev keeps every variant far under the 60 second limit. A production build can be added if the gate later needs to test build behaviour.
+- The 60 second assertion covers the whole case (reset, SQL, server start and verify), not just the probes, because that is what CI waits for.
+- The fixture app is a workspace package so `pnpm i` installs its dependencies in both places. Its build scripts are gone so a test app is never shipped or built by the root build.
+
+Loose ends:
+
+- One Next dev server starts per variant. That is fine locally and in CI; only the route-unauth twin actually needs a different server, and reusing one would add more state to reason about.
+- `discoverApiRoutes` expects the Next `app/` folder itself, but the CLI `--app-dir` help says "folder that contains the app/ directory". The gate and the integration test pass the app folder, so the gate is unaffected. Worth fixing in the quality passes.
+- The CI `fixtures` job pulls the Supabase images on every run (roughly 5–8 minutes before the gate starts). No paid API and no scheduled run, so the only cost is runner minutes per PR.
 
 ## Decisions
 

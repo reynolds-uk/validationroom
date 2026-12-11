@@ -70,7 +70,8 @@ describe.skipIf(!enabled)("fixture gate: every variant matches expected.json", (
     expect(falseFailures, "a fixed twin reported proven_fail").toEqual([]);
 
     const slowest = runs.reduce<RunRecord | undefined>(
-      (slowestRun, run) => (slowestRun === undefined || run.elapsedMs > slowestRun.elapsedMs ? run : slowestRun),
+      (slowestRun, run) =>
+        slowestRun === undefined || run.elapsedMs > slowestRun.elapsedMs ? run : slowestRun,
       undefined,
     );
     if (slowest !== undefined) {
@@ -83,17 +84,15 @@ describe.skipIf(!enabled)("fixture gate: every variant matches expected.json", (
 
   for (const variant of VARIANTS) {
     for (const twin of TWINS) {
-      it(
-        `${variant}/${twin}: all rules match expected.json`,
-        async () => {
-          const started = Date.now();
-          await resetDatabase(client);
-          await applyFixture(client, supabase, variant, twin);
-          await waitForAuth(supabase);
+      it(`${variant}/${twin}: all rules match expected.json`, async () => {
+        const started = Date.now();
+        await resetDatabase(client);
+        await applyFixture(client, supabase, variant, twin);
+        await waitForAuth(supabase);
 
-          const appDir = prepareAppDir(variant, twin);
+        const appDir = prepareAppDir(variant, twin);
+        try {
           const server = await startFixtureServer(appDir, supabase);
-
           try {
             const contract = contractFor(variant, twin);
             const contractSource = contractSourceFor(variant, twin);
@@ -124,11 +123,11 @@ describe.skipIf(!enabled)("fixture gate: every variant matches expected.json", (
             runs.push({ variant, twin, outcomes, elapsedMs: Date.now() - started });
           } finally {
             await server.stop();
-            removeAppDir(appDir);
           }
-        },
-        120_000,
-      );
+        } finally {
+          removeAppDir(appDir);
+        }
+      }, 120_000);
     }
   }
 });

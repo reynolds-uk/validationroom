@@ -36,7 +36,15 @@ export interface ExpectedOutcomes {
 
 /** Reads the values `supabase status -o env` prints, so nothing is hard-coded. */
 export function readLocalSupabase(): LocalSupabase {
-  const output = execFileSync("supabase", ["status", "-o", "env"], { encoding: "utf-8" });
+  let output: string;
+  try {
+    output = execFileSync("supabase", ["status", "-o", "env"], { encoding: "utf-8" });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `Could not read the local Supabase status. Is \`supabase start\` running?\n${reason}`,
+    );
+  }
   const values = new Map<string, string>();
 
   for (const line of output.split("\n")) {
@@ -267,20 +275,20 @@ export async function startFixtureServer(
   const url = `http://127.0.0.1:${port}`;
   const output: string[] = [];
 
-  const child = spawn(join(expensesDir, "base", "app", "node_modules", ".bin", "next"), [
-    "dev",
-    "--port",
-    String(port),
-  ], {
-    cwd: appDir,
-    env: {
-      ...process.env,
-      NEXT_TELEMETRY_DISABLED: "1",
-      NEXT_PUBLIC_SUPABASE_URL: supabase.apiUrl,
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: supabase.anonKey,
+  const child = spawn(
+    join(expensesDir, "base", "app", "node_modules", ".bin", "next"),
+    ["dev", "--port", String(port)],
+    {
+      cwd: appDir,
+      env: {
+        ...process.env,
+        NEXT_TELEMETRY_DISABLED: "1",
+        NEXT_PUBLIC_SUPABASE_URL: supabase.apiUrl,
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: supabase.anonKey,
+      },
+      stdio: ["ignore", "pipe", "pipe"],
     },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  );
 
   const collect = (chunk: Buffer): void => {
     output.push(chunk.toString());
