@@ -1,0 +1,205 @@
+import { describe, expect, it } from "vitest";
+import type { AppModel } from "../types/app-model.js";
+import type { Contract } from "../types/contract.js";
+import type { ProbeRunResult } from "../plugin/types.js";
+import { buildReceipt, expiresAfterThirtyDays, summarise } from "./receipt.js";
+import { renderReport } from "./report.js";
+
+const MODEL: AppModel = {
+  tables: [],
+  storage_buckets: [],
+  auth: { anon_key_enabled: true },
+  api_routes: [],
+};
+
+const CONTRACT: Contract = {
+  version: "0.1",
+  app: { name: "expenses-portal", builder: "anthropic" },
+  rules: [
+    {
+      id: "expenses-owner-only",
+      type: "isolation",
+      table: "public.expenses",
+      owner: "user_id",
+      operations: ["select"],
+    },
+    { id: "profiles-private", type: "private", tables: ["public.profiles"] },
+  ],
+};
+
+const PROBE: ProbeRunResult = {
+  results: [
+    {
+      rule: "expenses-owner-only",
+      outcome: "proven_fail",
+      detail: "vr_a read vr_b's row",
+      evidence: "ev_1",
+    },
+    {
+      rule: "profiles-private",
+      outcome: "not_tested",
+      reason: "No probe plugin handles the \"private\" rule type.",
+    },
+  ],
+  evidence: [
+    {
+      id: "ev_1",
+      case: "isolation:select:vr_a->vr_b",
+      plugin: "vr/supabase-isolation",
+      rule: "expenses-owner-only",
+      persona: "vr_a",
+      operation: "select",
+      request: "GET /rest/v1/expenses",
+      status: 200,
+      fingerprint: { type: "array", items: 1, fields: ["description"] },
+      markers: ["VR-run42-B"],
+      count: 1,
+      body: [{ description: "VR-run42-B" }],
+    },
+  ],
+  plugins: [{ id: "vr/supabase-isolation", version: "0.1.0", digest: "sha256:abc" }],
+  cases_planned: 1,
+  cases_run: 1,
+};
+
+const RUN = { id: "vr_test", at: "2026-12-10T19:00:00.000Z", runner: "local", duration_s: 12 };
+
+function receipt() {
+  return buildReceipt({
+    contract: CONTRACT,
+    contractSource: "rules: []\n",
+    model: MODEL,
+    modelSource: "{\"tables\":[]}",
+    run: RUN,
+    probe: PROBE,
+    repo: "github.com/acme/expenses",
+    commit: "9f2c",
+  });
+}
+
+describe("summarise", () => {
+  it("counts every outcome", () => {
+    expect(summarise(PROBE.results)).toEqual({
+      proven_fail: 1,
+      not_reproduced: 0,
+      advisory: 0,
+      not_tested: 1,
+      not_applicable: 0,
+    });
+  });
+
+  it("rejects an outcome it does not know", () => {
+    expect(() =>
+      summarise([{ rule: "x", outcome: "passed" as never }]),
+    ).toThrow(/unknown outcome/);
+  });
+});
+
+describe("expiresAfterThirtyDays", () => {
+  it("adds exactly 30 days", () => {
+    expect(expiresAfterThirtyDays("2026-12-10T19:00:00.000Z")).toBe("2027-01-09T19:00:00.000Z");
+  });
+
+  it("rejects an unreadable date", () => {
+    expect(() => expiresAfterThirtyDays("not a date")).toThrow(/Cannot set an expiry/);
+  });
+});
+
+describe("buildReceipt", () => {
+  it("binds the receipt to the commit, schema and contract", () => {
+    const built = receipt();
+
+    expect(built.subject.repo).toBe("github.com/acme/expenses");
+    expect(built.subject.commit).toBe("9f2c");
+    expect(built.subject.target).toBe("local");
+    expect(built.subject.schema_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(built.subject.contract_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(built.subject.schema_hash).not.toBe(built.subject.contract_hash);
+  });
+
+  it("marks a local run unsigned and records no model as having decided", () => {
+    const built = receipt();
+
+    expect(built.attestation).toBe("local-unsigned");
+    expect(built.independence.models).toEqual([]);
+    expect(built.independence.cross_vendor).toBe(false);
+    expect(built.independence.builder_vendor).toBe("anthropic");
+    expect(built.spec_version).toBe("0.1");
+    expect(built.valid_while).toContain("subject.commit");
+    expect(built.expires_at).toBe("2027-01-09T19:00:00.000Z");
+  });
+
+  it("keeps every result and its summary", () => {
+    const built = receipt();
+
+    expect(built.results).toEqual(PROBE.results);
+    expect(built.summary.proven_fail).toBe(1);
+    expect(built.summary.not_tested).toBe(1);
+    expect(built.plugins).toEqual(PROBE.plugins);
+  });
+
+  it("contains no banned verdict wording", () => {
+    const text = JSON.stringify(receipt()).toLowerCase();
+    expect(text).not.toContain("secure");
+    expect(text).not.toContain("certified");
+  });
+});
+
+describe("renderReport", () => {
+  function report() {
+    return renderReport({
+      appName: "expenses-portal",
+      contractPath: "/tmp/validationroom.yaml",
+      runId: "vr_test",
+      at: RUN.at,
+      target: "local",
+      commit: "9f2c",
+      durationS: 12,
+      results: PROBE.results,
+      evidence: PROBE.evidence,
+      receipt: receipt(),
+    });
+  }
+
+  it("lists every rule with its outcome", () => {
+    const text = report();
+    expect(text).toContain("| expenses-owner-only | proven_fail |");
+    expect(text).toContain("| profiles-private | not_tested |");
+    expect(text).toContain("Summary: 1 proven_fail");
+  });
+
+  it("names the rules that were not tested instead of skipping them", () => {
+    const text = report();
+    expect(text).toContain("## Rules that were not tested");
+    expect(text).toContain('`profiles-private`: No probe plugin handles the "private" rule type.');
+  });
+
+  it("includes the redacted evidence and the decisive case", () => {
+    const text = report();
+    expect(text).toContain("### ev_1: vr/supabase-isolation / expenses-owner-only");
+    expect(text).toContain("VR-run42-B");
+    expect(text).toContain("## Decisive evidence");
+    expect(text).toContain("expenses-owner-only: ev_1");
+  });
+
+  it("escapes a pipe in a detail so the table survives", () => {
+    const text = renderReport({
+      appName: "expenses-portal",
+      contractPath: "/tmp/validationroom.yaml",
+      runId: "vr_test",
+      at: RUN.at,
+      target: "local",
+      durationS: 1,
+      results: [{ rule: "a", outcome: "not_reproduced", detail: "a | b" }],
+      evidence: [],
+      receipt: { ...receipt(), results: [{ rule: "a", outcome: "not_reproduced" }] },
+    });
+    expect(text).toContain("| a | not_reproduced | a \\| b |");
+  });
+
+  it("does not claim the app is secure or certified", () => {
+    const text = report().toLowerCase();
+    expect(text).not.toContain("secure");
+    expect(text).not.toContain("certified");
+  });
+});

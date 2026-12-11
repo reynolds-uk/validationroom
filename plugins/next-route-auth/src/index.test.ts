@@ -1,0 +1,262 @@
+import { describe, expect, it, vi } from "vitest";
+import type {
+  AppModel,
+  PersonaClient,
+  ProbeCase,
+  ProbeContext,
+  ProbeObservation,
+  Rule,
+} from "@validationroom/core";
+import { nextRouteAuthPlugin } from "./index.js";
+
+const MODEL: AppModel = {
+  tables: [
+    {
+      schema: "public",
+      name: "profiles",
+      rls_enabled: true,
+      policies: [],
+      columns: [
+        { name: "id", data_type: "uuid", nullable: false, is_primary_key: true },
+        { name: "display_name", data_type: "text", nullable: false },
+      ],
+    },
+    {
+      schema: "public",
+      name: "expenses",
+      rls_enabled: true,
+      policies: [],
+      columns: [
+        { name: "id", data_type: "uuid", nullable: false, is_primary_key: true },
+        { name: "description", data_type: "text", nullable: false },
+      ],
+    },
+  ],
+  storage_buckets: [],
+  auth: { anon_key_enabled: true },
+  api_routes: [],
+};
+
+const RULE: Rule = {
+  id: "api-requires-login",
+  type: "route_auth",
+  routes: ["POST /api/expenses", "GET /api/expenses/*"],
+};
+
+interface RequestCall {
+  persona: string;
+  method: string | undefined;
+  path: string;
+  body: string | undefined;
+}
+
+function persona(name: string, rows: unknown[]): PersonaClient {
+  return {
+    name,
+    userId: `user-${name}`,
+    role: "authenticated",
+    rest: vi.fn(async () => ({ status: 200, body: rows })),
+    storage: {
+      download: vi.fn(async () => ({ status: 200, body: "" })),
+      downloadPublic: vi.fn(async () => ({ status: 200, body: "" })),
+      list: vi.fn(async () => ({ status: 200, body: [] })),
+      upload: vi.fn(async () => ({ status: 200, body: {} })),
+      remove: vi.fn(async () => ({ status: 200, body: {} })),
+    },
+  };
+}
+
+function contextWith(statuses: Record<string, number>, rows: unknown[] = []) {
+  const calls: RequestCall[] = [];
+
+  const makeHttp = (personaName: string): ProbeContext["http"] => ({
+    baseUrl: "http://127.0.0.1:3000/",
+    as: (next) => makeHttp(next),
+    request: vi.fn(async (input) => {
+      calls.push({
+        persona: personaName,
+        method: input.method,
+        path: input.path,
+        body: input.body,
+      });
+      return {
+        status: statuses[personaName] ?? 200,
+        headers: {},
+        body: JSON.stringify({ ok: true }),
+      };
+    }),
+  });
+
+  const root = makeHttp("anon");
+
+  const context: ProbeContext = {
+    personas: {
+      vr_a: persona("vr_a", rows),
+      vr_b: persona("vr_b", []),
+      vr_admin: persona("vr_admin", []),
+    },
+    anon: { ...persona("anon", []), role: "anon", userId: "" },
+    http: root,
+  };
+
+  return { context, calls };
+}
+
+function seedCase(id: string): ProbeCase {
+  const found = nextRouteAuthPlugin.plan(RULE, MODEL, []).find((probeCase) => probeCase.id === id);
+  if (found === undefined) {
+    throw new Error(`plan did not include ${id}`);
+  }
+  return found;
+}
+
+function observation(personaName: string, status: number | null, fields: Partial<ProbeObservation> = {}): ProbeObservation {
+  return {
+    case: `route:GET:/api/expenses/*:${personaName}`,
+    persona: personaName,
+    operation: "GET",
+    request: "GET /api/expenses/<seeded>",
+    status,
+    fingerprint: { type: "object", fields: ["ok"] },
+    markers: [],
+    count: 1,
+    ...fields,
+  };
+}
+
+describe("plan", () => {
+  it("calls each route as anon and as each persona", () => {
+    const cases = nextRouteAuthPlugin.plan(RULE, MODEL, []);
+
+    expect(cases).toHaveLength(8);
+    expect(cases.map((probeCase) => probeCase.persona)).toEqual([
+      "anon",
+      "vr_a",
+      "vr_b",
+      "vr_admin",
+      "anon",
+      "vr_a",
+      "vr_b",
+      "vr_admin",
+    ]);
+  });
+
+  it("looks for the seeded id in the table the route names", () => {
+    const cases = nextRouteAuthPlugin.plan(RULE, MODEL, []);
+    const detail = cases.find((probeCase) => probeCase.id === "route:GET:/api/expenses/*:anon");
+
+    expect(JSON.stringify(detail?.params)).toContain('"name":"expenses"');
+    expect(JSON.stringify(detail?.params)).not.toContain('"name":"profiles"');
+  });
+
+  it("marks a malformed route", () => {
+    const cases = nextRouteAuthPlugin.plan(
+      { ...RULE, routes: ["no-method-here"] },
+      MODEL,
+      [],
+    );
+
+    expect(cases[0]?.params).toMatchObject({ problem: expect.stringContaining("not written as") });
+  });
+
+  it("returns no cases for another rule type", () => {
+    expect(
+      nextRouteAuthPlugin.plan(
+        { id: "x", type: "private", tables: ["public.expenses"] },
+        MODEL,
+        [],
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("run", () => {
+  it("replaces the dynamic segment with a seeded id and sends a persona session", async () => {
+    const { context, calls } = contextWith({ anon: 401, vr_a: 200 }, [
+      { id: "exp-1", description: "VR-run-A" },
+    ]);
+
+    await nextRouteAuthPlugin.run(seedCase("route:GET:/api/expenses/*:vr_a"), context);
+
+    const call = calls.find((entry) => entry.persona === "vr_a");
+    expect(call?.path).toBe("/api/expenses/exp-1");
+    expect(call?.method).toBe("GET");
+  });
+
+  it("sends an empty JSON body for a method that takes one", async () => {
+    const { context, calls } = contextWith({ anon: 401 });
+
+    await nextRouteAuthPlugin.run(seedCase("route:POST:/api/expenses:anon"), context);
+
+    const call = calls[0];
+    expect(call?.method).toBe("POST");
+    expect(call?.body).toBe("{}");
+  });
+
+  it("fails to test when no seeded id is found", async () => {
+    const { context } = contextWith({}, []);
+
+    const result = await nextRouteAuthPlugin.run(seedCase("route:GET:/api/expenses/*:anon"), context);
+
+    expect(result.status).toBeNull();
+    expect(result.error).toContain("No seeded row id");
+  });
+
+  it("fails to test a malformed route before calling the app", async () => {
+    const { context, calls } = contextWith({});
+    const malformed = nextRouteAuthPlugin.plan({ ...RULE, routes: ["bad"] }, MODEL, [])[0];
+
+    const result = await nextRouteAuthPlugin.run(malformed as ProbeCase, context);
+
+    expect(result.error).toBeDefined();
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe("judge", () => {
+  it("proves a bypass when anon gets a successful answer", () => {
+    const judgement = nextRouteAuthPlugin.judge(RULE, [
+      observation("anon", 200),
+      observation("vr_a", 200),
+    ]);
+
+    expect(judgement.outcome).toBe("proven_fail");
+    expect(judgement.evidence_case).toBe("route:GET:/api/expenses/*:anon");
+  });
+
+  it("treats a 404 as an answer, because the flawed route hides the row but still ran", () => {
+    expect(nextRouteAuthPlugin.judge(RULE, [observation("anon", 404)]).outcome).toBe("proven_fail");
+  });
+
+  it("does not reproduce when anon was refused", () => {
+    for (const status of [401, 403]) {
+      expect(nextRouteAuthPlugin.judge(RULE, [observation("anon", status)]).outcome).toBe(
+        "not_reproduced",
+      );
+    }
+  });
+
+  it("does not treat 405 as a bypass, because the contract named the wrong method", () => {
+    expect(nextRouteAuthPlugin.judge(RULE, [observation("anon", 405)]).outcome).toBe(
+      "not_reproduced",
+    );
+  });
+
+  it("marks an errored anon probe as not_tested", () => {
+    const judgement = nextRouteAuthPlugin.judge(RULE, [observation("anon", null, { error: "timeout" })]);
+
+    expect(judgement.outcome).toBe("not_tested");
+  });
+
+  it("does not test when no anon case ran", () => {
+    const judgement = nextRouteAuthPlugin.judge(RULE, [observation("vr_a", 200)]);
+
+    expect(judgement.outcome).toBe("not_tested");
+  });
+
+  it("only judges route_auth rules", () => {
+    expect(
+      nextRouteAuthPlugin.judge({ ...RULE, type: "private", tables: ["x"] } as Rule, []).outcome,
+    ).toBe("not_tested");
+  });
+});

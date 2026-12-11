@@ -1,0 +1,396 @@
+import { describe, expect, it, vi } from "vitest";
+import type { ProbeContext } from "../context.js";
+import { ScopeError } from "../context.js";
+import type { AppModel } from "../types/app-model.js";
+import type { Contract, Rule } from "../types/contract.js";
+import { makeObservation } from "./observation.js";
+import { manifestDigest, runProbes } from "./runner.js";
+import type {
+  ProbeCase,
+  ProbeObservation,
+  ProbePlugin,
+  RuleJudgement,
+} from "./types.js";
+
+const MODEL: AppModel = {
+  tables: [],
+  storage_buckets: [],
+  auth: { anon_key_enabled: true },
+  api_routes: [],
+};
+
+function contractWith(rule: Rule): Contract {
+  return { version: "0.1", app: { name: "test-app" }, rules: [rule] };
+}
+
+const ISOLATION: Rule = {
+  id: "no-cross-read",
+  type: "isolation",
+  table: "public.expenses",
+  owner: "user_id",
+  operations: ["select"],
+};
+
+function fakeContext(rest = vi.fn(async () => ({ status: 200, body: [] }))): ProbeContext {
+  const persona = {
+    name: "vr_a",
+    userId: "user-a",
+    role: "authenticated" as const,
+    rest,
+    storage: {
+      download: vi.fn(async () => ({ status: 200, body: "" })),
+      downloadPublic: vi.fn(async () => ({ status: 200, body: "" })),
+      list: vi.fn(async () => ({ status: 200, body: [] })),
+      upload: vi.fn(async () => ({ status: 200, body: {} })),
+      remove: vi.fn(async () => ({ status: 200, body: {} })),
+    },
+  };
+
+  const http: ProbeContext["http"] = {
+    baseUrl: "http://127.0.0.1:3000/",
+    as: () => http,
+    request: vi.fn(async () => ({ status: 200, headers: {}, body: "" })),
+  };
+
+  return {
+    personas: { vr_a: persona },
+    anon: { ...persona, name: "anon", userId: "", role: "anon" },
+    http,
+  };
+}
+
+interface PluginOverrides {
+  id?: string;
+  handles?: Rule["type"][];
+  targets?: ("supabase-rest" | "supabase-storage" | "app-http")[];
+  needsServiceRole?: boolean;
+  plan?: (rule: Rule) => ProbeCase[];
+  run?: (probeCase: ProbeCase, context: ProbeContext) => Promise<ProbeObservation>;
+  judge?: (rule: Rule, observations: ProbeObservation[]) => RuleJudgement;
+}
+
+function plugin(overrides: PluginOverrides = {}): ProbePlugin {
+  const probeCase: ProbeCase = {
+    id: "case-1",
+    rule: ISOLATION.id,
+    persona: "vr_a",
+    description: "vr_a reads vr_b's row",
+  };
+
+  return {
+    id: overrides.id ?? "vr/test",
+    version: "0.1.0",
+    handles: overrides.handles ?? ["isolation"],
+    permissions: {
+      targets: overrides.targets ?? ["supabase-rest"],
+      needsServiceRole: overrides.needsServiceRole ?? false,
+    },
+    plan: overrides.plan ?? (() => [probeCase]),
+    run:
+      overrides.run ??
+      (async (planned) =>
+        makeObservation({
+          probeCase: planned,
+          operation: "select",
+          request: "GET /rest/v1/expenses",
+          status: 200,
+          body: [{ user_id: "VR-run-A", email: "alice@example.test" }],
+        })),
+    judge: overrides.judge ?? (() => ({ outcome: "not_reproduced" })),
+  };
+}
+
+describe("runProbes", () => {
+  it("gives a rule with no handler a not_tested outcome", async () => {
+    const result = await runProbes({
+      contract: contractWith(ISOLATION),
+      model: MODEL,
+      context: fakeContext(),
+      plugins: [],
+    });
+
+    expect(result.results).toEqual([
+      {
+        rule: "no-cross-read",
+        outcome: "not_tested",
+        reason: 'No probe plugin handles the "isolation" rule type.',
+      },
+    ]);
+    expect(result.cases_planned).toBe(0);
+  });
+
+  it("turns a leak into proven_fail and links the cited evidence", async () => {
+    const result = await runProbes({
+      contract: contractWith(ISOLATION),
+      model: MODEL,
+      context: fakeContext(),
+      plugins: [
+        plugin({
+          judge: () => ({
+            outcome: "proven_fail",
+            detail: "vr_a read vr_b's row",
+            evidence_case: "case-1",
+          }),
+        }),
+      ],
+    });
+
+    expect(result.results).toEqual([
+      {
+        rule: "no-cross-read",
+        outcome: "proven_fail",
+        detail: "vr_a read vr_b's row",
+        evidence: "ev_1",
+      },
+    ]);
+    expect(result.evidence).toHaveLength(1);
+    expect(result.cases_planned).toBe(1);
+    expect(result.cases_run).toBe(1);
+  });
+
+  it("reports a crashed judge as not_tested", async () => {
+    const result = await runProbes({
+      contract: contractWith(ISOLATION),
+      model: MODEL,
+      context: fakeContext(),
+      plugins: [
+        plugin({
+          judge: () => {
+            throw new Error("boom");
+          },
+        }),
+      ],
+    });
+
+    expect(result.results[0]?.outcome).toBe("not_tested");
+    expect(result.results[0]?.reason).toContain("The judge failed: boom");
+  });
+
+  it("refuses a judge outcome outside the allowed set", async () => {
+    const result = await runProbes({
+      contract: contractWith(ISOLATION),
+      model: MODEL,
+      context: fakeContext(),
+      plugins: [
+        plugin({
+          judge: () => ({ outcome: "passed" as never }),
+        }),
+      ],
+    });
+
+    expect(result.results[0]?.outcome).toBe("not_tested");
+    expect(result.results[0]?.reason).toContain("which a probe plugin may not produce");
+  });
+
+  it("refuses evidence the plugin did not produce", async () => {
+    const result = await runProbes({
+      contract: contractWith(ISOLATION),
+      model: MODEL,
+      context: fakeContext(),
+      plugins: [
+        plugin({
+          judge: () => ({ outcome: "proven_fail", evidence_case: "made-up" }),
+        }),
+      ],
+    });
+
+    expect(result.results[0]?.outcome).toBe("not_tested");
+    expect(result.results[0]?.reason).toContain("no probe case produced");
+  });
+
+  it("does not let a plugin pass a rule when a probe errored", async () => {
+    const result = await runProbes({
+      contract: contractWith(ISOLATION),
+      model: MODEL,
+      context: fakeContext(),
+      plugins: [
+        plugin({
+          run: async (probeCase) =>
+            makeObservation({
+              probeCase,
+              operation: "select",
+              request: "GET /rest/v1/expenses",
+              status: null,
+              error: "connection refused",
+            }),
+          judge: () => ({ outcome: "not_reproduced" }),
+        }),
+      ],
+    });
+
+    expect(result.results[0]?.outcome).toBe("not_tested");
+    expect(result.results[0]?.reason).toContain("connection refused");
+  });
+
+  it("turns a plan that throws into not_tested", async () => {
+    const result = await runProbes({
+      contract: contractWith(ISOLATION),
+      model: MODEL,
+      context: fakeContext(),
+      plugins: [
+        plugin({
+          plan: () => {
+            throw new Error("bad contract");
+          },
+        }),
+      ],
+    });
+
+    expect(result.results[0]?.outcome).toBe("not_tested");
+    expect(result.results[0]?.reason).toContain("could not plan probes: bad contract");
+  });
+
+  it("turns an empty plan into not_tested", async () => {
+    const result = await runProbes({
+      contract: contractWith(ISOLATION),
+      model: MODEL,
+      context: fakeContext(),
+      plugins: [plugin({ plan: () => [] })],
+    });
+
+    expect(result.results[0]?.outcome).toBe("not_tested");
+    expect(result.results[0]?.reason).toContain("no probe cases");
+  });
+
+  it("turns duplicate case ids into not_tested", async () => {
+    const result = await runProbes({
+      contract: contractWith(ISOLATION),
+      model: MODEL,
+      context: fakeContext(),
+      plugins: [
+        plugin({
+          plan: () => [
+            { id: "same", rule: ISOLATION.id, persona: "vr_a", description: "one" },
+            { id: "same", rule: ISOLATION.id, persona: "vr_a", description: "two" },
+          ],
+        }),
+      ],
+    });
+
+    expect(result.results[0]?.outcome).toBe("not_tested");
+    expect(result.results[0]?.reason).toContain('planned the probe case id "same" twice');
+  });
+
+  it("refuses a plugin that asks for the service role", async () => {
+    await expect(
+      runProbes({
+        contract: contractWith(ISOLATION),
+        model: MODEL,
+        context: fakeContext(),
+        plugins: [plugin({ needsServiceRole: true })],
+      }),
+    ).rejects.toThrow(/service role/);
+  });
+
+  it("refuses a plugin id that is not namespace/name", async () => {
+    await expect(
+      runProbes({
+        contract: contractWith(ISOLATION),
+        model: MODEL,
+        context: fakeContext(),
+        plugins: [plugin({ id: "not-namespaced" })],
+      }),
+    ).rejects.toThrow(/namespace\/name/);
+  });
+
+  it("blocks a target the manifest did not declare", async () => {
+    const rest = vi.fn(async () => ({ status: 200, body: [] }));
+    const result = await runProbes({
+      contract: contractWith(ISOLATION),
+      model: MODEL,
+      context: fakeContext(rest),
+      plugins: [
+        plugin({
+          targets: [],
+          run: async (probeCase, context) => {
+            await context.personas["vr_a"]?.rest("expenses");
+            return makeObservation({
+              probeCase,
+              operation: "select",
+              request: "GET /rest/v1/expenses",
+              status: 200,
+              body: [],
+            });
+          },
+          judge: () => ({ outcome: "not_reproduced" }),
+        }),
+      ],
+    });
+
+    expect(result.results[0]?.outcome).toBe("not_tested");
+    expect(result.results[0]?.reason).toContain("did not declare");
+    expect(rest).not.toHaveBeenCalled();
+  });
+
+  it("records a thrown ScopeError as probe evidence", async () => {
+    const context = fakeContext();
+    context.http.as = () => {
+      throw new ScopeError('No persona named "ghost" can call the app.');
+    };
+    const result = await runProbes({
+      contract: contractWith(ISOLATION),
+      model: MODEL,
+      context,
+      plugins: [
+        plugin({
+          targets: ["app-http"],
+          run: async (probeCase, ctx) => {
+            ctx.http.as("ghost");
+            return makeObservation({
+              probeCase,
+              operation: "select",
+              request: "GET /rest/v1/expenses",
+              status: 200,
+              body: [],
+            });
+          },
+          judge: () => ({ outcome: "not_reproduced" }),
+        }),
+      ],
+    });
+
+    expect(result.evidence[0]?.error).toContain("No persona named");
+    expect(result.results[0]?.outcome).toBe("not_tested");
+  });
+
+  it("records the plugin manifest digest", async () => {
+    const one = plugin();
+    const result = await runProbes({
+      contract: contractWith(ISOLATION),
+      model: MODEL,
+      context: fakeContext(),
+      plugins: [one],
+    });
+
+    expect(result.plugins).toEqual([
+      { id: "vr/test", version: "0.1.0", digest: manifestDigest(one) },
+    ]);
+    expect(result.plugins[0]?.digest).toMatch(/^sha256:[0-9a-f]{64}$/);
+  });
+
+  it("overrides a case id or persona the plugin reports wrongly", async () => {
+    const result = await runProbes({
+      contract: contractWith(ISOLATION),
+      model: MODEL,
+      context: fakeContext(),
+      plugins: [
+        plugin({
+          run: async (probeCase) => ({
+            ...makeObservation({
+              probeCase,
+              operation: "select",
+              request: "GET /rest/v1/expenses",
+              status: 200,
+              body: [],
+            }),
+            case: "wrong",
+            persona: "vr_b",
+          }),
+        }),
+      ],
+    });
+
+    expect(result.evidence[0]?.case).toBe("case-1");
+    expect(result.evidence[0]?.persona).toBe("vr_a");
+  });
+});

@@ -7,8 +7,16 @@ import {
 } from "../context.js";
 import type { ProbePermissions, TargetKind } from "./types.js";
 
-function refusal(plugin: string, target: TargetKind): ScopeError {
-  return new ScopeError(`Plugin "${plugin}" did not declare the "${target}" permission.`);
+/** Raised when a plugin calls a target its manifest did not declare. */
+export class TargetRefusedError extends ScopeError {
+  constructor(message: string) {
+    super(message);
+    this.name = "TargetRefusedError";
+  }
+}
+
+function refusal(plugin: string, target: TargetKind): TargetRefusedError {
+  return new TargetRefusedError(`Plugin "${plugin}" did not declare the "${target}" permission.`);
 }
 
 function guardStorage(

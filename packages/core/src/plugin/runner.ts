@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
-import { ScopeError, type ProbeContext } from "../context.js";
+import type { ProbeContext } from "../context.js";
 import type { AppModel } from "../types/app-model.js";
 import type { Contract, Rule } from "../types/contract.js";
 import type { RuleResult } from "../types/receipt.js";
 import { failedObservation } from "./observation.js";
-import { restrictContext } from "./permissions.js";
+import { TargetRefusedError, restrictContext } from "./permissions.js";
 import { toEvidence } from "./redact.js";
 import type {
   EvidenceEntry,
@@ -28,6 +28,8 @@ export interface RunProbesOptions {
 interface Judged {
   plugin: ProbePlugin;
   judgement: RuleJudgement;
+  /** Evidence id per probe case id, for this rule and plugin only. */
+  evidence: ReadonlyMap<string, string>;
 }
 
 const PLUGIN_ID = /^[a-z0-9-]+\/[a-z0-9-]+$/;
@@ -65,10 +67,6 @@ export function manifestDigest(plugin: ProbePlugin): string {
 function errorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   return message.length > 300 ? `${message.slice(0, 297)}...` : message;
-}
-
-function evidenceKey(plugin: ProbePlugin, caseId: string): string {
-  return `${plugin.id}\u0000${caseId}`;
 }
 
 function validatePlugins(plugins: ProbePlugin[]): void {
@@ -127,7 +125,7 @@ function readJudgement(
 
   if (
     judgement.evidence_case !== undefined &&
-    !evidenceIds.has(evidenceKey(plugin, judgement.evidence_case))
+    !evidenceIds.has(judgement.evidence_case)
   ) {
     return {
       outcome: "not_tested",
@@ -135,21 +133,31 @@ function readJudgement(
     };
   }
 
+  // An errored probe cannot support a pass. A plugin that ignores the error
+  // would otherwise silently skip part of the rule.
+  if (judgement.outcome === "not_reproduced") {
+    const failed = observations.find(
+      (observation) => observation.error !== undefined || observation.status === null,
+    );
+    if (failed !== undefined) {
+      return {
+        outcome: "not_tested",
+        reason: `${failed.case}: ${failed.error ?? "no response"}`,
+      };
+    }
+  }
+
   return judgement;
 }
 
-function combine(
-  rule: Rule,
-  judgements: Judged[],
-  evidenceIds: ReadonlyMap<string, string>,
-): RuleResult {
+function combine(rule: Rule, judgements: Judged[]): RuleResult {
   const failing = judgements.find(({ judgement }) => judgement.outcome === "proven_fail");
   if (failing !== undefined) {
-    const { judgement, plugin } = failing;
+    const { judgement } = failing;
     const evidence =
       judgement.evidence_case === undefined
         ? undefined
-        : evidenceIds.get(evidenceKey(plugin, judgement.evidence_case));
+        : failing.evidence.get(judgement.evidence_case);
     return {
       rule: rule.id,
       outcome: "proven_fail",
@@ -213,7 +221,6 @@ export async function runProbes(options: RunProbesOptions): Promise<ProbeRunResu
 
   const evidence: EvidenceEntry[] = [];
   const results: RuleResult[] = [];
-  const evidenceIds = new Map<string, string>();
   let nextEvidence = 1;
   let casesPlanned = 0;
   let casesRun = 0;
@@ -238,13 +245,18 @@ export async function runProbes(options: RunProbesOptions): Promise<ProbeRunResu
             outcome: "not_tested",
             reason: `Plugin "${plugin.id}" could not plan probes: ${errorMessage(error)}`,
           },
+          evidence: new Map(),
         });
         continue;
       }
 
       const invalid = validateCases(plugin, rule, cases);
       if (invalid !== undefined) {
-        judgements.push({ plugin, judgement: { outcome: "not_tested", reason: invalid } });
+        judgements.push({
+          plugin,
+          judgement: { outcome: "not_tested", reason: invalid },
+          evidence: new Map(),
+        });
         continue;
       }
 
@@ -255,6 +267,7 @@ export async function runProbes(options: RunProbesOptions): Promise<ProbeRunResu
             outcome: "not_tested",
             reason: `Plugin "${plugin.id}" produced no probe cases for this rule.`,
           },
+          evidence: new Map(),
         });
         continue;
       }
@@ -262,24 +275,29 @@ export async function runProbes(options: RunProbesOptions): Promise<ProbeRunResu
       casesPlanned += cases.length;
       const context = restrictContext(options.context, plugin.permissions, plugin.id);
       const observations: ProbeObservation[] = [];
+      const ruleEvidence = new Map<string, string>();
       let scopeRefused = false;
 
       for (const probeCase of cases) {
         let observation: ProbeObservation;
         try {
           observation = await plugin.run(probeCase, context);
-          if (observation.case !== probeCase.id) {
-            observation = { ...observation, case: probeCase.id };
+          if (observation.case !== probeCase.id || observation.persona !== probeCase.persona) {
+            observation = {
+              ...observation,
+              case: probeCase.id,
+              persona: probeCase.persona,
+            };
           }
           casesRun += 1;
         } catch (error) {
-          if (error instanceof ScopeError) {
+          if (error instanceof TargetRefusedError) {
             scopeRefused = true;
           }
           observation = failedObservation(
             probeCase,
-            probeCase.id,
-            probeCase.id,
+            "run",
+            probeCase.description,
             errorMessage(error),
           );
         }
@@ -289,7 +307,7 @@ export async function runProbes(options: RunProbesOptions): Promise<ProbeRunResu
         const id = `ev_${nextEvidence}`;
         nextEvidence += 1;
         evidence.push(toEvidence(id, plugin.id, rule.id, observation));
-        evidenceIds.set(evidenceKey(plugin, probeCase.id), id);
+        ruleEvidence.set(probeCase.id, id);
       }
 
       if (scopeRefused) {
@@ -299,17 +317,19 @@ export async function runProbes(options: RunProbesOptions): Promise<ProbeRunResu
             outcome: "not_tested",
             reason: `Plugin "${plugin.id}" called a target it did not declare, so its result is untrusted.`,
           },
+          evidence: ruleEvidence,
         });
         continue;
       }
 
       judgements.push({
         plugin,
-        judgement: readJudgement(plugin, rule, observations, evidenceIds),
+        judgement: readJudgement(plugin, rule, observations, ruleEvidence),
+        evidence: ruleEvidence,
       });
     }
 
-    results.push(combine(rule, judgements, evidenceIds));
+    results.push(combine(rule, judgements));
   }
 
   return {
