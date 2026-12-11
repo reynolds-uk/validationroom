@@ -1,6 +1,7 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { readSupabaseStatus, runCommand, type CommandRunner, type Env } from "./local-env.js";
+import { describeProject, SUPPORTED_STACK } from "./project.js";
 import { SYMBOLS, type Style } from "./style.js";
 
 // Checks everything a run needs and says how to fix what is missing. Used by
@@ -34,34 +35,6 @@ const AI_KEYS: [string, string][] = [
   ["OPENCODE_API_KEY", "OpenCode Zen"],
 ];
 
-function readPackageJson(cwd: string): Record<string, unknown> | undefined {
-  const path = join(cwd, "package.json");
-  if (!existsSync(path)) {
-    return undefined;
-  }
-  try {
-    const parsed: unknown = JSON.parse(readFileSync(path, "utf-8"));
-    return typeof parsed === "object" && parsed !== null
-      ? (parsed as Record<string, unknown>)
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function dependencyNames(pkg: Record<string, unknown>): Set<string> {
-  const names = new Set<string>();
-  for (const field of ["dependencies", "devDependencies"]) {
-    const deps = pkg[field];
-    if (typeof deps === "object" && deps !== null) {
-      for (const name of Object.keys(deps)) {
-        names.add(name);
-      }
-    }
-  }
-  return names;
-}
-
 async function appResponds(url: string, fetchImpl: typeof fetch): Promise<boolean> {
   try {
     const response = await fetchImpl(url, { signal: AbortSignal.timeout(1500) });
@@ -88,6 +61,36 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
           fix: "Install Node 22 or later (https://nodejs.org).",
         },
   );
+
+  // The project comes first: if ValidationRoom doesn't apply here, nothing
+  // else on this list matters.
+  const project = describeProject(cwd);
+  const label = project.name ?? "this folder";
+  if (!project.hasSupabasePackage && !project.hasSupabaseFolder) {
+    checks.push({
+      name: "App",
+      level: "fail",
+      detail: project.hasPackageJson
+        ? `${label}: no Supabase project in ${project.dir}`
+        : `no package.json or supabase/ folder in ${project.dir}`,
+      fix: `${SUPPORTED_STACK} If your app is in another folder, run ValidationRoom there or pass --app-dir.`,
+    });
+  } else if (!project.hasNext || project.nextAppFolder === undefined) {
+    checks.push({
+      name: "App",
+      level: "warn",
+      detail: `${label}: Supabase, but not a Next.js App Router app`,
+      fix:
+        "The database and storage checks go to Supabase directly and should still work. " +
+        "ValidationRoom has only been tested on Next.js apps, and init can't find API routes here.",
+    });
+  } else {
+    checks.push({
+      name: "App",
+      level: "ok",
+      detail: `${label}: Next.js with Supabase (${project.nextAppFolder}/)`,
+    });
+  }
 
   const dockerUp = run("docker", ["info", "--format", "{{.ServerVersion}}"], cwd) !== undefined;
   checks.push(
@@ -119,39 +122,6 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
     });
   } else {
     checks.push({ name: "Supabase", level: "ok", detail: `running at ${supabase.apiUrl}` });
-  }
-
-  const pkg = readPackageJson(cwd);
-  const deps = pkg === undefined ? new Set<string>() : dependencyNames(pkg);
-  const hasNext = deps.has("next");
-  const hasSupabaseClient = [...deps].some((name) => name.startsWith("@supabase/"));
-  const appDir = ["app", join("src", "app")].find((dir) => existsSync(join(cwd, dir)));
-  if (pkg === undefined) {
-    checks.push({
-      name: "App",
-      level: "fail",
-      detail: "no package.json here",
-      fix: "Run ValidationRoom from your app's folder.",
-    });
-  } else if (!hasNext || appDir === undefined) {
-    checks.push({
-      name: "App",
-      level: "fail",
-      detail: hasNext ? "no app/ folder found" : "not a Next.js app",
-      fix: "v0.1 supports Next.js App Router apps with a Supabase backend.",
-    });
-  } else {
-    const name = typeof pkg["name"] === "string" ? pkg["name"] : "this app";
-    checks.push(
-      hasSupabaseClient
-        ? { name: "App", level: "ok", detail: `${name}: Next.js with Supabase (${appDir}/)` }
-        : {
-            name: "App",
-            level: "warn",
-            detail: `${name}: Next.js, but no @supabase package found`,
-            fix: "v0.1 tests Supabase-backed apps.",
-          },
-    );
   }
 
   const vendors = AI_KEYS.filter(([key]) => (env[key] ?? "").length > 0).map(

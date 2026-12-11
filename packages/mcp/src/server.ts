@@ -26,6 +26,18 @@ function text(text: string, isError = false): TextResult {
     : { content: [{ type: "text", text }] };
 }
 
+/** What every tool description and the server's instructions say about scope. */
+export const SCOPE =
+  "For Next.js apps that keep their data in Supabase, tested against a local copy on this machine " +
+  "(local Supabase in Docker, and the app running locally). Not for other stacks: if the project " +
+  "has no Supabase, say ValidationRoom doesn't apply rather than trying to set it up.";
+
+const INSTRUCTIONS =
+  `ValidationRoom checks that an app's users can only see and change their own data. ${SCOPE} ` +
+  "Call vr_doctor first: it says whether the project fits, what is missing and what to do next. " +
+  "Then vr_init drafts the rules (ask the user every question it returns), and vr_verify runs them. " +
+  "Pass app_dir when the app isn't in the server's own folder; every result names the folder it used.";
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -67,25 +79,50 @@ function renderStep(step: InitStep): TextResult {
  */
 export function createServer(workspace: McpWorkspace, options: ServerOptions = {}): McpServer {
   const cwd = options.cwd ?? process.cwd();
-  const server = new McpServer({
-    name: options.name ?? "validationroom",
-    version: options.version ?? "0.1.0",
-  });
+  const server = new McpServer(
+    {
+      name: options.name ?? "validationroom",
+      version: options.version ?? "0.1.0",
+    },
+    { instructions: INSTRUCTIONS },
+  );
   let session: InitSession | undefined;
+  const appDirInput = z
+    .string()
+    .optional()
+    .describe(
+      `The app's project folder, or its Next.js app/ folder, as an absolute path. Defaults to the folder the MCP server was started in, which is ${workspace.folder(undefined)}.`,
+    );
+
+  server.registerTool(
+    "vr_doctor",
+    {
+      title: "Check whether ValidationRoom can run here",
+      description:
+        `Checks the project and this machine: whether it's a Next.js app with Supabase, Node, Docker, the Supabase CLI and local Supabase, AI keys, the app server and the contract. Says what to do next. Start here. ${SCOPE}`,
+      inputSchema: { app_dir: appDirInput },
+    },
+    async ({ app_dir }) => {
+      try {
+        const result = await workspace.doctor(app_dir === undefined ? {} : { appDir: app_dir });
+        return text(result.output.join("\n"));
+      } catch (error) {
+        return text(
+          `vr_doctor failed in ${workspace.folder(app_dir)}: ${errorMessage(error)}`,
+          true,
+        );
+      }
+    },
+  );
 
   server.registerTool(
     "vr_init",
     {
       title: "Draft a ValidationRoom contract",
       description:
-        "Discovers the app and drafts rules with the configured models. Returns one plain-English question at a time; answer it with vr_answer_question. It never answers a question itself.",
+        `Discovers the app and drafts rules with the configured models. Returns one plain-English question at a time; answer it with vr_answer_question. It never answers a question itself. Needs one AI key. ${SCOPE}`,
       inputSchema: {
-        app_dir: z
-          .string()
-          .optional()
-          .describe(
-            "The Next app/ directory or the project folder that contains it. Defaults to the server's folder.",
-          ),
+        app_dir: appDirInput,
         contract: z
           .string()
           .optional()
@@ -105,7 +142,7 @@ export function createServer(workspace: McpWorkspace, options: ServerOptions = {
       try {
         return renderStep(await session.start());
       } catch (error) {
-        return text(`vr_init failed: ${errorMessage(error)}`, true);
+        return text(`vr_init failed in ${workspace.folder(app_dir)}: ${errorMessage(error)}`, true);
       }
     },
   );
@@ -138,13 +175,10 @@ export function createServer(workspace: McpWorkspace, options: ServerOptions = {
     {
       title: "Run a ValidationRoom verify",
       description:
-        "Runs the deterministic probes against the local app and writes the report and receipt. Needs the local Supabase and app settings in the environment.",
+        `Runs the deterministic probes against the local app and writes the report and receipt. Needs a contract from vr_init, local Supabase running and the app running locally. ${SCOPE}`,
       inputSchema: {
         contract: z.string().optional().describe("Contract file. Defaults to validationroom.yaml."),
-        app_dir: z
-          .string()
-          .optional()
-          .describe("The Next app/ directory or the project folder that contains it."),
+        app_dir: appDirInput,
         out_dir: z
           .string()
           .optional()
@@ -176,7 +210,10 @@ export function createServer(workspace: McpWorkspace, options: ServerOptions = {
         }
         return text(lines.join("\n"));
       } catch (error) {
-        return text(`vr_verify failed: ${errorMessage(error)}`, true);
+        return text(
+          `vr_verify failed in ${workspace.folder(app_dir)}: ${errorMessage(error)}`,
+          true,
+        );
       }
     },
   );

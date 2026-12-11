@@ -1,0 +1,178 @@
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
+import { runCommand, type CommandRunner } from "./local-env.js";
+
+// What kind of project a folder holds, and the checks that run before init
+// and verify, in the order a person needs them: is this a project
+// ValidationRoom can test, is there a contract, is local Supabase there. Each
+// message names the folder it looked in, because an MCP server's folder is
+// rarely obvious to the person or agent using it.
+
+export const SUPPORTED_STACK =
+  "ValidationRoom tests Next.js apps that keep their data in Supabase. Other stacks aren't supported yet.";
+
+export interface ProjectInfo {
+  /** The project folder: where package.json is, or the folder given when there is none. */
+  dir: string;
+  hasPackageJson: boolean;
+  name?: string;
+  hasNext: boolean;
+  /** "app" or "src/app" when the project has a Next.js App Router folder. */
+  nextAppFolder?: string;
+  hasSupabasePackage: boolean;
+  /** A supabase/ folder with config.toml or migrations. */
+  hasSupabaseFolder: boolean;
+}
+
+function isDirectory(path: string): boolean {
+  return existsSync(path) && statSync(path).isDirectory();
+}
+
+function readPackageJson(dir: string): Record<string, unknown> | undefined {
+  const path = join(dir, "package.json");
+  if (!existsSync(path)) {
+    return undefined;
+  }
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(path, "utf-8"));
+    return typeof parsed === "object" && parsed !== null
+      ? (parsed as Record<string, unknown>)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function dependencyNames(pkg: Record<string, unknown> | undefined): Set<string> {
+  const names = new Set<string>();
+  for (const field of ["dependencies", "devDependencies"]) {
+    const deps = pkg?.[field];
+    if (typeof deps === "object" && deps !== null) {
+      for (const name of Object.keys(deps)) {
+        names.add(name);
+      }
+    }
+  }
+  return names;
+}
+
+/**
+ * The project folder for an --app-dir value. People pass the project folder,
+ * its app/ folder or its src/app/ folder; all three mean the same project.
+ */
+export function projectDir(appDir: string): string {
+  if (basename(appDir) === "app") {
+    const parent = dirname(appDir);
+    if (existsSync(join(parent, "package.json"))) {
+      return parent;
+    }
+    if (basename(parent) === "src" && existsSync(join(dirname(parent), "package.json"))) {
+      return dirname(parent);
+    }
+  }
+  return appDir;
+}
+
+export function describeProject(appDir: string): ProjectInfo {
+  const dir = projectDir(appDir);
+  const pkg = readPackageJson(dir);
+  const deps = dependencyNames(pkg);
+  const nextAppFolder = ["app", join("src", "app")].find((folder) => isDirectory(join(dir, folder)));
+  const name = typeof pkg?.["name"] === "string" ? pkg["name"] : undefined;
+  return {
+    dir,
+    hasPackageJson: pkg !== undefined,
+    ...(name === undefined ? {} : { name }),
+    hasNext: deps.has("next"),
+    ...(nextAppFolder === undefined ? {} : { nextAppFolder }),
+    hasSupabasePackage: [...deps].some((dep) => dep.startsWith("@supabase/")),
+    hasSupabaseFolder:
+      existsSync(join(dir, "supabase", "config.toml")) ||
+      isDirectory(join(dir, "supabase", "migrations")),
+  };
+}
+
+export class PreflightError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PreflightError";
+  }
+}
+
+export interface PreflightOptions {
+  command: "init" | "verify";
+  appDir: string;
+  /** Verify only: the contract it will read. */
+  contractPath?: string;
+  /** True when a Supabase URL is already set, from flags, the environment or `supabase status`. */
+  supabaseFound: boolean;
+  run?: CommandRunner;
+}
+
+export interface PreflightResult {
+  project: ProjectInfo;
+  /** Things to tell the person that don't stop the run. */
+  notes: string[];
+}
+
+/**
+ * Runs before init and verify. Throws a PreflightError with one plain message
+ * for the first thing that stops the run; returns notes for things that don't.
+ */
+export function preflight(options: PreflightOptions): PreflightResult {
+  const project = describeProject(options.appDir);
+  const { dir } = project;
+  const notes: string[] = [];
+
+  if (!options.supabaseFound && !project.hasSupabasePackage && !project.hasSupabaseFolder) {
+    const missing = project.hasPackageJson
+      ? "there's no supabase/ folder and no @supabase package in package.json"
+      : "there's no package.json and no supabase/ folder";
+    throw new PreflightError(
+      `${SUPPORTED_STACK} No Supabase project was found in ${dir}: ${missing}. ` +
+        "If your app is in another folder, pass --app-dir (app_dir in the MCP tools).",
+    );
+  }
+
+  if (!project.hasNext || project.nextAppFolder === undefined) {
+    notes.push(
+      `${dir} isn't a Next.js App Router app. The database and storage checks go to Supabase ` +
+        "directly and should still work, but ValidationRoom has only been tested on Next.js apps, " +
+        "and it can't find this app's API routes for you.",
+    );
+  }
+
+  if (
+    options.command === "verify" &&
+    options.contractPath !== undefined &&
+    !existsSync(options.contractPath)
+  ) {
+    throw new PreflightError(
+      `No contract at ${options.contractPath}. Run init first to draft one ` +
+        "(vr_init in the MCP tools, or npx validationroom init).",
+    );
+  }
+
+  if (!options.supabaseFound) {
+    const run = options.run ?? runCommand;
+    if (run("supabase", ["--version"], dir) === undefined) {
+      throw new PreflightError(
+        "The Supabase CLI isn't installed: there's no `supabase` command on this machine. " +
+          "ValidationRoom tests a local copy of your app's Supabase, which needs the CLI and Docker. " +
+          `Install both (brew install supabase/tap/supabase), then run \`supabase start\` in ${dir}.`,
+      );
+    }
+    if (run("docker", ["info", "--format", "{{.ServerVersion}}"], dir) === undefined) {
+      throw new PreflightError(
+        "Docker isn't running, and local Supabase runs in Docker. Start Docker Desktop or " +
+          `OrbStack, then run \`supabase start\` in ${dir}.`,
+      );
+    }
+    throw new PreflightError(
+      `Local Supabase isn't running in ${dir}. Run \`supabase start\` there, ` +
+        "or pass --supabase-url, --anon-key and --db-url.",
+    );
+  }
+
+  return { project, notes };
+}

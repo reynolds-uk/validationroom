@@ -55,8 +55,10 @@ function textOf(result: { content?: unknown; isError?: boolean }): ToolText {
 
 function fakeWorkspace(overrides: Partial<McpWorkspace> = {}): McpWorkspace {
   return {
+    folder: (appDir) => appDir ?? "/projects/server-folder",
     init: async () => {},
     verify: async () => ({ exitCode: 0, output: [] }),
+    doctor: async () => ({ exitCode: 0, output: [] }),
     ...overrides,
   };
 }
@@ -79,16 +81,46 @@ const SECOND: McpQuestion = {
 };
 
 describe("MCP server tools", () => {
-  it("lists the five tools", async () => {
+  it("lists the six tools", async () => {
     const { client } = await connect(fakeWorkspace());
     const tools = await client.listTools();
     expect(tools.tools.map((tool) => tool.name).sort()).toEqual([
       "vr_answer_question",
+      "vr_doctor",
       "vr_get_fix_prompts",
       "vr_get_report",
       "vr_init",
       "vr_verify",
     ]);
+  });
+
+  it("says what it's for in the tools an agent calls first, and names the default folder", async () => {
+    const { client } = await connect(fakeWorkspace());
+    const tools = (await client.listTools()).tools;
+    for (const name of ["vr_doctor", "vr_init", "vr_verify"]) {
+      const tool = tools.find((candidate) => candidate.name === name);
+      expect(tool?.description, name).toContain("Next.js apps that keep their data in Supabase");
+      expect(tool?.description, name).toContain("Not for other stacks");
+      expect(JSON.stringify(tool?.inputSchema), name).toContain("/projects/server-folder");
+    }
+    expect(client.getInstructions()).toContain("Call vr_doctor first");
+  });
+
+  it("runs doctor for the folder it's given", async () => {
+    const seen: (string | undefined)[] = [];
+    const { client } = await connect(
+      fakeWorkspace({
+        doctor: async (options) => {
+          seen.push(options.appDir);
+          return { exitCode: 1, output: ["ValidationRoom doctor: /projects/dashboard", "App fail"] };
+        },
+      }),
+    );
+    const result = textOf(
+      await client.callTool({ name: "vr_doctor", arguments: { app_dir: "/projects/dashboard" } }),
+    );
+    expect(seen).toEqual(["/projects/dashboard"]);
+    expect(result.text).toContain("ValidationRoom doctor: /projects/dashboard");
   });
 
   it("runs init one question at a time and never answers for the agent", async () => {
@@ -253,6 +285,7 @@ describe("MCP server tools", () => {
     const result = textOf(await client.callTool({ name: "vr_verify", arguments: {} }));
     expect(result.isError).toBe(true);
     expect(result.text).toContain("SUPABASE_URL");
+    expect(result.text).toContain("vr_verify failed in /projects/server-folder:");
   });
 
   it("reads the report and the fix prompts, and says plainly when there is no report", async () => {

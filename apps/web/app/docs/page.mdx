@@ -9,7 +9,7 @@ export const metadata = {
 ValidationRoom runs against an app on your machine. It creates test users, probes the app's data
 access rules, and writes a report and a receipt.
 
-ValidationRoom 0.4 is a developer preview, installed from npm with `npx validationroom`. The CLI
+ValidationRoom 0.5 is a developer preview, installed from npm with `npx validationroom`. The CLI
 has `doctor`, `init`, `verify`, `passport`, `pqc`, `repos`, `check`, `publish` and `mcp`. Run
 `npx validationroom` on its own first: it checks your setup, says what to do next and opens a
 session where the same commands are typed as `/init`, `/verify` and so on. `init` needs a key for
@@ -24,6 +24,16 @@ validationroom.com, where `check <id>` can read them back.
 - Docker, for local Supabase.
 - The Supabase CLI.
 - A Next.js App Router app that uses Supabase Auth, Postgres and Storage.
+
+That is the only stack ValidationRoom supports so far. On a project with no Supabase, `doctor`,
+`init` and `verify` say so first and stop. A Supabase app that isn't Next.js can run, with a
+note: the database and storage checks go to Supabase directly, but `init` can't find its API
+routes, and we've only tested Next.js apps. The post-quantum check works for any public website.
+
+Coding agents can use the same commands through the MCP server
+(`claude mcp add validationroom -- npx -y validationroom mcp`). Its `vr_doctor` tool is the place
+to start; the tools work on the server's folder unless given `app_dir`, and name the folder they
+used. See `docs/mcp.md` in the repo.
 
 The target must run on loopback: `127.0.0.1`, `::1` or `localhost`. The runner refuses any other
 Supabase or app URL.

@@ -6,9 +6,11 @@ ValidationRoom checks that an app's data access rules actually work. It reads yo
 
 It's aimed at apps built with AI coding tools, where the same model often writes the code and then reviews it. ValidationRoom asks AI models what to test, ideally from more than one vendor, but a rule only fails if a test reproduces the failure.
 
-Status: developer preview, version 0.4, [on npm](https://www.npmjs.com/package/validationroom). The design is in [SPEC.md](SPEC.md).
+Status: developer preview, version 0.5, [on npm](https://www.npmjs.com/package/validationroom). The design is in [SPEC.md](SPEC.md).
 
 ## What it covers
+
+ValidationRoom tests Next.js apps that keep their data in Supabase, and nothing else yet. If a project has no Supabase, it says so and stops. A Supabase app that isn't Next.js (a Vite or React front end, say) can run: the database and storage checks go to Supabase directly, but init can't find its API routes, and we've only tested Next.js apps so far. The encryption check (`npx validationroom pqc`) works for any public website.
 
 - Next.js apps with a Supabase backend
 - Row access between users, server-only tables, anonymous access, storage buckets, API route auth, and whether the app's own routes hand one user another's rows
@@ -37,6 +39,8 @@ It also runs as a GitHub Action, and as an MCP server so coding agents can use i
 ```bash
 claude mcp add validationroom -- npx -y validationroom mcp
 ```
+
+The MCP tools are `vr_doctor` (start here: does the project fit, and what's missing), `vr_init`, `vr_answer_question`, `vr_verify`, `vr_get_report` and `vr_get_fix_prompts`. They work on the folder the server was started in unless you pass `app_dir`, and every result names the folder it used.
 
 You need Node 22, Docker, the Supabase CLI and one AI key: OpenRouter and OpenCode Zen have free models, and Anthropic, OpenAI and Google work too. The [quickstart](https://validationroom.com/docs) has the details.
 

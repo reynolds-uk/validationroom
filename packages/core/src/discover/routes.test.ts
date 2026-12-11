@@ -67,6 +67,20 @@ describe("discoverApiRoutes conventions", () => {
     expect(discoverApiRoutes(scratch)).toEqual(discoverApiRoutes(join(scratch, "app")));
   });
 
+  it("finds nothing in a folder that isn't a Next.js App Router project", () => {
+    write("plain/server.js", "export function GET() {}");
+    write("plain/api/route.ts", "export function GET() {}");
+    expect(discoverApiRoutes(join(scratch, "plain"))).toEqual([]);
+  });
+
+  it("reads src/app and never walks node_modules", () => {
+    write("srcapp/src/app/api/notes/route.ts", "export function GET() {}");
+    write("srcapp/src/app/node_modules/pkg/route.ts", "export function GET() {}");
+    expect(discoverApiRoutes(join(scratch, "srcapp")).map((route) => route.path)).toEqual([
+      "/api/notes",
+    ]);
+  });
+
   it("returns an empty list when there are no route handlers", () => {
     mkdirSync(join(scratch, "empty"), { recursive: true });
     expect(discoverApiRoutes(join(scratch, "empty"))).toEqual([]);

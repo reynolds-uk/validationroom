@@ -80,7 +80,7 @@ const status = [
   ],
   [
     "Not supported",
-    "Other frameworks and databases, and testing anything other than the encryption of a live site. Every other check runs on a local copy.",
+    "Apps that don't use Supabase, and testing anything other than the encryption of a live site. Every other check runs on a local copy. A Supabase app on another framework can run, with a note, but we haven't tested one yet.",
   ],
 ] as const;
 
@@ -227,7 +227,7 @@ export default function HomePage() {
               Where it is
             </h2>
             <p className="mt-3 text-[17px] leading-7 text-[var(--muted)]">
-              A developer preview, version 0.4. A passing run means the rules you wrote held at that
+              A developer preview, version 0.5. A passing run means the rules you wrote held at that
               commit. It doesn&rsquo;t mean the app has no other problems.
             </p>
           </div>

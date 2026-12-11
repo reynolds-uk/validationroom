@@ -28,7 +28,9 @@ describe("MCP workspace wiring", () => {
           return 0;
         },
         verify: async () => 0,
+        doctor: async () => 0,
       },
+      (env) => env,
     );
 
     await workspace.init(
@@ -66,7 +68,9 @@ describe("MCP workspace wiring", () => {
           write("line one");
           return 1;
         },
+        doctor: async () => 0,
       },
+      (env) => env,
     );
 
     const result = await workspace.verify({
@@ -102,9 +106,55 @@ describe("MCP workspace wiring", () => {
           calls.push(argv);
           return 0;
         },
+        doctor: async () => 0,
       },
+      (env) => env,
     );
     await workspace.verify({});
     expect(calls).toEqual([["verify"]]);
+  });
+
+  it("reads each call's settings for the app it names, not the server's folder", async () => {
+    const seen: (string | undefined)[] = [];
+    const workspace = createCliWorkspace(
+      { BASE: "1" },
+      {
+        init: async () => 0,
+        verify: async (_argv, env) => {
+          seen.push(env["FROM"]);
+          return 0;
+        },
+        doctor: async () => 0,
+      },
+      (env, appDir) => ({ ...env, FROM: appDir ?? "server folder" }),
+    );
+    await workspace.verify({ appDir: "/projects/expenses" });
+    await workspace.verify({});
+    expect(seen).toEqual(["/projects/expenses", "server folder"]);
+  });
+
+  it("runs doctor for the named app, in plain text", async () => {
+    const calls: { argv: string[]; colour: string | undefined }[] = [];
+    const workspace = createCliWorkspace(
+      {},
+      {
+        init: async () => 0,
+        verify: async () => 0,
+        doctor: async (argv, env, write) => {
+          calls.push({ argv, colour: env["NO_COLOR"] });
+          write("ValidationRoom doctor: /projects/expenses");
+          return 1;
+        },
+      },
+      (env) => env,
+    );
+    const result = await workspace.doctor({ appDir: "/projects/expenses" });
+    expect(calls).toEqual([{ argv: ["doctor", "--app-dir", "/projects/expenses"], colour: "1" }]);
+    expect(result).toEqual({ exitCode: 1, output: ["ValidationRoom doctor: /projects/expenses"] });
+  });
+
+  it("says which folder an app_dir means", () => {
+    const workspace = createCliWorkspace({}, undefined, (env) => env);
+    expect(workspace.folder("/projects/expenses")).toBe("/projects/expenses");
   });
 });

@@ -36,7 +36,14 @@ export interface VerifyResult {
   output: string[];
 }
 
+export interface DoctorOptions {
+  appDir?: string;
+}
+
 export interface McpWorkspace {
+  /** The absolute project folder an app_dir value means (the server's folder when omitted). */
+  folder: (appDir: string | undefined) => string;
   init: InitDriver;
   verify: (options: VerifyOptions) => Promise<VerifyResult>;
+  doctor: (options: DoctorOptions) => Promise<VerifyResult>;
 }

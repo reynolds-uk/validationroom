@@ -99,12 +99,31 @@ describe("runChecks", () => {
     expect(nextStep(checks)).toBe("Draft your rules: npx validationroom init");
   });
 
-  it("notices a folder that isn't a Next.js app", async () => {
+  it("says first, before Docker or Supabase, when the project isn't one ValidationRoom tests", async () => {
     const dir = mkdtempSync(join(tmpdir(), "vr-doctor-"));
     dirs.push(dir);
-    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "x", dependencies: {} }));
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "dashboard", dependencies: {} }));
+    const checks = await runChecks({ cwd: dir, env: {}, run: nothingUp, fetchImpl: down });
+    const app = byName(checks, "App");
+    expect(app?.level).toBe("fail");
+    expect(app?.detail).toBe(`dashboard: no Supabase project in ${dir}`);
+    expect(app?.fix).toContain("Next.js apps that keep their data in Supabase");
+    expect(checks.findIndex((check) => check.name === "App")).toBeLessThan(
+      checks.findIndex((check) => check.name === "Docker"),
+    );
+    expect(nextStep(checks)).toContain("Other stacks aren't supported yet");
+  });
+
+  it("warns, without stopping, on a Supabase app that isn't Next.js", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "vr-doctor-"));
+    dirs.push(dir);
+    writeFileSync(
+      join(dir, "package.json"),
+      JSON.stringify({ name: "vite-app", dependencies: { "@supabase/supabase-js": "2.0.0" } }),
+    );
     const checks = await runChecks({ cwd: dir, env: {}, run: allUp, fetchImpl: up });
-    expect(byName(checks, "App")?.detail).toBe("not a Next.js app");
+    expect(byName(checks, "App")?.level).toBe("warn");
+    expect(byName(checks, "App")?.detail).toBe("vite-app: Supabase, but not a Next.js App Router app");
   });
 });
 

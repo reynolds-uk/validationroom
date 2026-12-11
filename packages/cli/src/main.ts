@@ -46,6 +46,7 @@ import { logo, makeStyle, useColour, type Style } from "./style.js";
 import { withLocalDefaults } from "./local-env.js";
 import { withCredentials } from "./credentials.js";
 import { nextStep, renderChecks, runChecks } from "./doctor.js";
+import { preflight, projectDir } from "./project.js";
 import { coverage, renderResults, type Coverage } from "./results.js";
 import { evaluatePolicy, loadPassport, recordRun, renderPassport } from "./passport.js";
 
@@ -266,6 +267,11 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function hasSupabaseUrl(argv: string[], env: CliEnv): boolean {
+  const url = readSetting(argv, "supabase-url", env, ["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]);
+  return url !== undefined && url.length > 0;
+}
+
 function required(value: string | undefined, flag: string, envName: string): string {
   if (value === undefined || value.length === 0) {
     if (SUPABASE_SETTINGS.has(envName)) {
@@ -347,6 +353,15 @@ export async function runInitCommand(
   const appDir = resolve(readFlag(argv, "app-dir") ?? cwd);
   const contractPath = resolve(readFlag(argv, "out") ?? "validationroom.yaml");
 
+  const checked = preflight({
+    command: "init",
+    appDir,
+    supabaseFound: hasSupabaseUrl(argv, env),
+  });
+  for (const note of checked.notes) {
+    write(`Note: ${note}`);
+  }
+
   const supabaseUrl = required(
     readSetting(argv, "supabase-url", env, ["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]),
     "--supabase-url",
@@ -425,6 +440,16 @@ export async function runVerify(
   const contractPath = resolve(readFlag(argv, "contract") ?? "validationroom.yaml");
   const appDir = resolve(readFlag(argv, "app-dir") ?? process.cwd());
   const outDir = resolve(readFlag(argv, "out") ?? ".validationroom");
+
+  const checked = preflight({
+    command: "verify",
+    appDir,
+    contractPath,
+    supabaseFound: hasSupabaseUrl(argv, env),
+  });
+  for (const note of checked.notes) {
+    write(`Note: ${note}`);
+  }
 
   const supabaseUrl = required(
     readSetting(argv, "supabase-url", env, ["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]),
@@ -741,8 +766,9 @@ async function runWelcome(env: CliEnv, write: (line: string) => void): Promise<n
   for (const line of logo(style, cliVersion())) {
     write(line);
   }
-  write("  It makes test users in your local Supabase, tries to read and change each");
-  write("  other's data, and reports what got through. Nothing touches your live site.");
+  write("  For Next.js apps that keep their data in Supabase. It makes test users in your");
+  write("  local Supabase, tries to read and change each other's data, and reports what got");
+  write("  through. Nothing touches your live site.");
   write("");
 
   if (isInteractive(env)) {
@@ -776,7 +802,7 @@ export async function runDoctor(
   env: CliEnv,
   write: (line: string) => void,
 ): Promise<number> {
-  const cwd = resolve(readFlag(argv, "app-dir") ?? process.cwd());
+  const cwd = projectDir(resolve(readFlag(argv, "app-dir") ?? process.cwd()));
   const filled = withLocalDefaults(env, cwd);
   const saved = withCredentials(filled.env);
   const checks = await runChecks({ cwd, env: saved.env });
@@ -866,9 +892,9 @@ export async function main(
       const folder = await runReposCommand(argv, env, write);
       return argv[1] !== undefined && folder === undefined ? 1 : 0;
     }
-    const appDir = resolve(readFlag(argv, "app-dir") ?? process.cwd());
+    const appDir = projectDir(resolve(readFlag(argv, "app-dir") ?? process.cwd()));
     const settings =
-      command === "init" || command === "verify" || command === "mcp"
+      command === "init" || command === "verify"
         ? withCredentials(withLocalDefaults(env, appDir).env).env
         : env;
     if (command === "init") {
@@ -885,7 +911,8 @@ export async function main(
     }
     if (command === "mcp") {
       const { runMcpCommand } = await import("./mcp-command.js");
-      return await runMcpCommand(settings);
+      // Each MCP tool call reads its own app's settings, from its app_dir.
+      return await runMcpCommand(env);
     }
     writeError(`validationroom: unknown command "${command ?? ""}".`);
     writeError(USAGE.trimEnd());

@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { basename, join, relative, sep } from "node:path";
 import type { ApiRoute } from "../types/app-model.js";
 
 const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] as const;
@@ -17,6 +17,9 @@ const ROUTE_FILE = /^route\.(?:ts|tsx|js|jsx|mjs)$/;
  */
 export function discoverApiRoutes(appDir: string): ApiRoute[] {
   const routeDir = resolveRouteDir(appDir);
+  if (routeDir === undefined) {
+    return [];
+  }
   const files: string[] = [];
   walk(routeDir, files);
 
@@ -33,13 +36,18 @@ export function discoverApiRoutes(appDir: string): ApiRoute[] {
   return routes;
 }
 
-/** Accepts the `app/` folder or its parent, so both call styles work. */
-function resolveRouteDir(appDir: string): string {
-  const nested = join(appDir, "app");
-  if (existsSync(nested) && statSync(nested).isDirectory()) {
-    return nested;
+/**
+ * Accepts the `app/` folder or its parent (or a parent with `src/app/`), so
+ * both call styles work. A folder with no App Router `app/` folder has no
+ * Next.js routes, so nothing is walked.
+ */
+function resolveRouteDir(appDir: string): string | undefined {
+  for (const nested of [join(appDir, "app"), join(appDir, "src", "app")]) {
+    if (existsSync(nested) && statSync(nested).isDirectory()) {
+      return nested;
+    }
   }
-  return appDir;
+  return basename(appDir) === "app" && existsSync(appDir) ? appDir : undefined;
 }
 
 function walk(dir: string, out: string[]): void {
@@ -55,9 +63,14 @@ function walk(dir: string, out: string[]): void {
   }
 }
 
-/** Folders whose contents are never routes: private and parallel-route slots. */
+/** Folders whose contents are never routes: private and parallel-route slots, hidden folders and dependencies. */
 function isSkippedDirectory(name: string): boolean {
-  return name.startsWith("_") || name.startsWith("@");
+  return (
+    name.startsWith("_") ||
+    name.startsWith("@") ||
+    name.startsWith(".") ||
+    name === "node_modules"
+  );
 }
 
 function isIgnoredSegment(name: string): boolean {

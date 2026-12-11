@@ -3,10 +3,16 @@
 `validationroom mcp` starts a stdio MCP server so a coding agent can draft a
 contract, answer its questions with you, run a verify and read the results.
 
-The server exposes five tools:
+It is for Next.js apps that keep their data in Supabase. The server's
+instructions and the descriptions of `vr_doctor`, `vr_init` and `vr_verify` say
+so, so an agent can tell you straight away when a project is out of scope
+instead of trying to set it up.
+
+The server exposes six tools:
 
 | Tool                 | What it does                                                                                 |
 | -------------------- | -------------------------------------------------------------------------------------------- |
+| `vr_doctor`          | Checks the project and the machine, says what is missing and what to do next. Start here.   |
 | `vr_init`            | Discovers the app, drafts rules and returns one question.                                    |
 | `vr_answer_question` | Sends your answer to the waiting question and returns the next one, or the finished summary. |
 | `vr_verify`          | Runs the deterministic probes and writes the report and receipt.                             |
@@ -108,7 +114,9 @@ The MCP server reads the same settings as the CLI commands:
 - `APP_URL`, defaulting to `http://127.0.0.1:3000`
 - `AI_GATEWAY_API_KEY`, or a key for at least one of `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and `GOOGLE_GENERATIVE_AI_API_KEY`, for `vr_init` and the explanation. Two vendors are better. Without any key `vr_verify` still runs but has no hypotheses, explanation or fix prompts.
 
-When the Supabase settings aren't set, the server reads them from `supabase status` in the folder it starts in, and AI keys from `.env.local` or `.env` there. Started from your app's folder with local Supabase running, it usually needs no `-e` settings at all.
+Each tool works on the folder the server was started in, unless you pass `app_dir`. The `app_dir` description gives that folder as an absolute path, and every error names the folder it used. When the Supabase settings aren't set, each call reads them from `supabase status` in the app's folder, and AI keys from `.env.local` or `.env` there. Started from your app's folder with local Supabase running, it usually needs no `-e` settings at all.
+
+Before init or verify does anything, it checks in this order and stops at the first problem: whether the folder has a Supabase project (a `supabase/` folder or an `@supabase` package), whether there is a contract (verify only), and whether the Supabase CLI is installed, Docker is running and local Supabase is up. Each message says which one it was.
 
 Every URL must be loopback. The runner refuses anything else.
 

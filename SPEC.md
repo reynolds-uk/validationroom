@@ -1,6 +1,6 @@
 # ValidationRoom specification
 
-**Status:** Developer preview, version 0.4 · **Owner:** David Reynolds · **Started:** 10th December 2026
+**Status:** Developer preview, version 0.5 · **Owner:** David Reynolds · **Started:** 10th December 2026
 **Purpose:** The single source of truth for what ValidationRoom does and how it works. Build from this. Every change to scope goes in this file first. Planned work is in `docs/next/PLAN.md`.
 
 ---
@@ -58,7 +58,7 @@ npx validationroom publish   # optional: posts the receipt to the public log (CI
 ```bash
 claude mcp add validationroom -- npx -y validationroom mcp
 ```
-Tools exposed: `vr_init`, `vr_answer_question`, `vr_verify`, `vr_get_report`, `vr_get_fix_prompts`.
+Tools exposed: `vr_doctor`, `vr_init`, `vr_answer_question`, `vr_verify`, `vr_get_report`, `vr_get_fix_prompts`. The server's instructions and the main tool descriptions state the supported stack, so an agent can stop early on a project that doesn't fit. Init and verify check, in order, for a Supabase project, a contract (verify), and the Supabase CLI, Docker and local Supabase, and name the folder in every message.
 
 The agent drafts, asks the human to confirm the rules, runs a verify, reads the fix prompts, fixes, and re-verifies.
 
