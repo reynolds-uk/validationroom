@@ -29,8 +29,11 @@ record() { # label stage [field=value ...] -> one JSON line
   ' "$@" >> "$RESULTS"
 }
 
-last_error() { # the last few non-empty lines of a log, without colour codes
-  sed -e 's/\x1b\[[0-9;]*m//g' "$1" | grep -v '^\s*$' | tail -n 3 | tr '\n' ' ' | cut -c1-400
+last_error() { # the error lines of a log (or its last lines), without colour codes
+  local clean
+  clean=$(sed -e 's/\x1b\[[0-9;]*m//g' "$1" | grep -v '^\s*$')
+  { echo "$clean" | grep -E 'ERROR|error|Applying migration' | tail -n 4
+    echo "$clean" | tail -n 1; } | awk '!seen[$0]++' | tr '\n' ' ' | cut -c1-600
 }
 
 i=0
@@ -51,6 +54,13 @@ for repo in "$@"; do
     const d = { ...p.dependencies, ...p.devDependencies };
     console.log(d["@tanstack/react-start"] ? "tanstack-start" : d.next ? "next" : d.vite ? "vite" : "other");
   ' 2>/dev/null || echo unknown)
+
+  # Two things in a repo stop `supabase start` that have nothing to do with the
+  # app: version files cached from the hosted project (supabase/.temp), which
+  # can name images that aren't public, and a .env file the Supabase CLI can't
+  # parse. ValidationRoom reads keys from `supabase status`, so neither is needed.
+  rm -rf supabase/.temp
+  for env in .env .env.local; do [ -f "$env" ] && mv "$env" "$env.vr-moved"; done
 
   if ! timeout 600 supabase start > "$WORK/$label-start.log" 2>&1; then
     record "$label" supabase_start "repo=$repo" "framework=$framework" "migrations=$migrations" \

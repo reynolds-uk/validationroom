@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TableModel } from "../types/app-model.js";
-import { contractTables, withParentTables } from "./index.js";
+import { contractOwnerColumns, contractTables, withParentTables } from "./index.js";
 import {
   SeedError,
   buildSeedRow,
@@ -298,5 +298,47 @@ describe("withParentTables", () => {
       "follows",
       "companies",
     ]);
+  });
+});
+
+describe("owner columns named by the contract", () => {
+  // The way many generated apps declare ownership: no foreign key to
+  // auth.users, and a default of auth.uid() that is empty when seeding.
+  const notes: TableModel = {
+    schema: "public",
+    name: "notes",
+    rls_enabled: true,
+    policies: [],
+    columns: [
+      { name: "id", data_type: "uuid", nullable: false, default: "gen_random_uuid()", is_primary_key: true },
+      { name: "user_id", data_type: "uuid", nullable: false },
+      { name: "created_by", data_type: "uuid", nullable: true, default: "auth.uid()" },
+      { name: "body", data_type: "text", nullable: false },
+    ],
+  };
+
+  it("get the persona's user id whatever their default or foreign key says", () => {
+    const row = buildSeedRow(notes, {
+      runId: "vr_test",
+      persona,
+      seededIds: new Map(),
+      ownerColumns: new Set(["created_by"]),
+    });
+    expect(row["created_by"]).toBe(persona.userId);
+    expect(row["user_id"]).not.toBe(persona.userId);
+  });
+
+  it("are read from isolation and protected_columns rules", () => {
+    const owners = contractOwnerColumns({
+      version: "0.1",
+      app: { name: "notes" },
+      rules: [
+        { id: "a", type: "isolation", table: "public.notes", owner: "user_id", operations: ["select"] },
+        { id: "b", type: "protected_columns", table: "public.profiles", owner: "id", columns: ["role"] },
+        { id: "c", type: "private", tables: ["public.notes"] },
+      ],
+    });
+    expect([...(owners.get("public.notes") ?? [])]).toEqual(["user_id"]);
+    expect([...(owners.get("public.profiles") ?? [])]).toEqual(["id"]);
   });
 });

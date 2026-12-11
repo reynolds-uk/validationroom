@@ -117,6 +117,22 @@ export function contractTables(contract: Contract): string[] {
   return [...tables].sort();
 }
 
+/** The owner column each contract table's rules name, keyed by `schema.table`. */
+export function contractOwnerColumns(contract: Contract): Map<string, Set<string>> {
+  const owners = new Map<string, Set<string>>();
+  for (const rule of contract.rules) {
+    if (
+      (rule.type === "isolation" || rule.type === "protected_columns") &&
+      rule.owner.length > 0
+    ) {
+      const columns = owners.get(rule.table) ?? new Set<string>();
+      columns.add(rule.owner);
+      owners.set(rule.table, columns);
+    }
+  }
+  return owners;
+}
+
 function claimsFor(personaName: string, contract: Contract): Record<string, string> {
   const exact = contract.personas?.[personaName];
   if (exact?.claims) {
@@ -274,6 +290,29 @@ async function insertRow(
   return first as Record<string, unknown>;
 }
 
+/** The row a sign-up trigger made for this persona, keyed by its user id, if there is one. */
+async function findPersonaRow(
+  base: string,
+  options: SeedOptions,
+  fetchImpl: typeof fetch,
+  table: TableModel,
+  keyColumn: string,
+  userId: string,
+): Promise<Record<string, unknown> | undefined> {
+  const response = await callLocal(
+    fetchImpl,
+    `${base}/rest/v1/${tablePath(table)}?${encodeURIComponent(keyColumn)}=eq.${encodeURIComponent(userId)}&select=*`,
+    { method: "GET", headers: serviceHeaders(options.serviceKey) },
+  );
+  if (response.status >= 300 || !Array.isArray(response.body)) {
+    return undefined;
+  }
+  const first = response.body[0];
+  return typeof first === "object" && first !== null
+    ? (first as Record<string, unknown>)
+    : undefined;
+}
+
 async function uploadMarkerObject(
   base: string,
   options: SeedOptions,
@@ -350,6 +389,7 @@ export async function seedApp(options: SeedOptions): Promise<SeedResult> {
       modelTables,
     );
 
+    const ownerColumns = contractOwnerColumns(options.contract);
     const seededIds = new Map<string, Map<string, string>>();
     for (const persona of result.personas) {
       seededIds.set(persona.name, new Map<string, string>());
@@ -361,7 +401,16 @@ export async function seedApp(options: SeedOptions): Promise<SeedResult> {
       // that depend on it fail to build a row and are skipped the same way.
       try {
         for (const persona of result.personas) {
-          await seedRowFor(base, options, fetchImpl, table, persona, seededIds, result);
+          await seedRowFor(
+            base,
+            options,
+            fetchImpl,
+            table,
+            persona,
+            seededIds,
+            result,
+            ownerColumns.get(qualified(table)),
+          );
         }
       } catch (error) {
         if (!(error instanceof SeedError) || /Could not reach/.test(error.message)) {
@@ -443,6 +492,7 @@ async function seedRowFor(
   persona: PersonaAccount,
   seededIds: Map<string, Map<string, string>>,
   result: SeedResult,
+  ownerColumns?: ReadonlySet<string>,
 ): Promise<void> {
   const personaIds = seededIds.get(persona.name);
   if (personaIds === undefined) {
@@ -454,18 +504,33 @@ async function seedRowFor(
     throw new SeedError(`Cannot seed ${qualified(table)}: it has no single primary key to record.`);
   }
 
-  const context = { runId: options.runId, persona, seededIds: personaIds };
+  const context = {
+    runId: options.runId,
+    persona,
+    seededIds: personaIds,
+    ...(ownerColumns === undefined ? {} : { ownerColumns }),
+  };
   let inserted: Record<string, unknown>;
   try {
     inserted = await insertRow(base, options, fetchImpl, table, buildSeedRow(table, context));
   } catch (error) {
-    // A uniqueness clash (HTTP 409), usually a unique number column that every
-    // persona filled with 1: try once more with random numbers.
     if (!(error instanceof SeedError) || !error.message.includes("HTTP 409")) {
       throw error;
     }
-    const retry = buildSeedRow(table, { ...context, vary: true });
-    inserted = await insertRow(base, options, fetchImpl, table, retry);
+    // A table keyed by the user's own id (a profiles table, say) often gets its
+    // row from the app's own sign-up trigger as soon as the persona is created.
+    // That row belongs to the persona already, so use it.
+    const existing = primaryKey.name === "id" || ownerColumns?.has(primaryKey.name) === true
+      ? await findPersonaRow(base, options, fetchImpl, table, primaryKey.name, persona.userId)
+      : undefined;
+    if (existing !== undefined) {
+      inserted = existing;
+    } else {
+      // Otherwise it's usually a unique number column that every persona
+      // filled with 1: try once more with random numbers.
+      const retry = buildSeedRow(table, { ...context, vary: true });
+      inserted = await insertRow(base, options, fetchImpl, table, retry);
+    }
   }
 
   const value = inserted[primaryKey.name];
@@ -476,6 +541,7 @@ async function seedRowFor(
   }
 
   personaIds.set(qualified(table), String(value));
+  // A row from a sign-up trigger is recorded too, so teardown removes it.
   result.rows.push({
     table: qualified(table),
     column: primaryKey.name,

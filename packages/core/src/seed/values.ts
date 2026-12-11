@@ -25,6 +25,14 @@ export interface RowContext {
    * so a unique number column (an issue number, say) gets a fresh value.
    */
   vary?: boolean;
+  /**
+   * The columns the contract names as this table's owner. They always get the
+   * persona's user id, whatever their type, default or foreign key says, because
+   * the probes find a persona's rows by that column. Apps often leave out the
+   * foreign key to auth.users, or default the column to auth.uid(), which is
+   * empty when seeding with the service key.
+   */
+  ownerColumns?: ReadonlySet<string>;
 }
 
 const OMIT = Symbol("omit");
@@ -60,6 +68,10 @@ function valueForColumn(
   column: ColumnModel,
   context: RowContext,
 ): unknown | typeof OMIT {
+  if (context.ownerColumns?.has(column.name) === true) {
+    return context.persona.userId;
+  }
+
   if (column.foreign_key) {
     const target = column.foreign_key.table;
     if (target === "auth.users") {

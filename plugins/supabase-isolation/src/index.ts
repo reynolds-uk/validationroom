@@ -356,7 +356,12 @@ async function loadTargetRow(
   const rows = Array.isArray(result.body) ? result.body.filter(isRecord) : [];
   const row = rows.find((candidate) => markerInRow(candidate)) ?? rows[0];
   if (row === undefined) {
-    return "No seeded row was found for the target persona.";
+    return (
+      `The test user couldn't read back its own test row in ${table.name}, so the probe can't ` +
+      "tell whether another user changed it. Either the table's policies don't let users read " +
+      `their own rows, or ${table.owner ?? "the owner column"} isn't the column that holds the ` +
+      "user's id."
+    );
   }
 
   const id = row[primaryKey];
