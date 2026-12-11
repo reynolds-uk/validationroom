@@ -204,6 +204,16 @@ Loose ends:
 - `discoverApiRoutes` expects the Next `app/` folder itself, but the CLI `--app-dir` help says "folder that contains the app/ directory". The gate and the integration test pass the app folder, so the gate is unaffected. Worth fixing in the quality passes.
 - The CI `fixtures` job pulls the Supabase images on every run (roughly 5–8 minutes before the gate starts). No paid API and no scheduled run, so the only cost is runner minutes per PR.
 
+### U5 W1 website
+
+Plan:
+
+- Add Tailwind, the `geist` fonts and MDX to `apps/web`; build a monochrome theme (dark by default) with a header, footer and a theme toggle that applies before first paint.
+- Write the home page from the brief: hero with a tabbed CLI/Claude Code/Action block and copy buttons, the why-it-exists prose, the four-step sequence, a sample receipt and a plugin snippet.
+- Add `/docs` (MDX quickstart), `/spec` (render `SPEC.md`, copied at build time so the repo stays the source of truth), `/plugins` (static placeholder registry data, labelled as example data) and `/r/[id]` (sample receipt shared with the home page; other ids 404).
+- Add `apps/web/vercel.json` limiting deployments to `main`, and keep the build static.
+- Check the sample receipt against `spec/receipt.schema.json` in a small test, run `pnpm --filter web build`, render every page and check the layout rules at 375px and the website copy rules.
+
 ## Decisions
 
 (choices made where the spec was silent)
