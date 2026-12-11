@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { main } from "./main.js";
 
 describe("init command", () => {
-  it("asks for model keys with a clear message", async () => {
+  it("doesn't stop for a missing AI key: it goes on to draft from the schema", async () => {
     const lines: string[] = [];
     const code = await main(
       ["init"],
@@ -15,8 +15,10 @@ describe("init command", () => {
       (line) => lines.push(line),
     );
 
+    // Nothing is listening on the Supabase URL in unit tests, so the run stops
+    // at discovery, after the point where a missing key used to stop it.
     expect(code).toBe(2);
-    expect(lines.join("\n")).toMatch(/AI_GATEWAY_API_KEY/);
+    expect(lines.join("\n")).not.toMatch(/AI_GATEWAY_API_KEY|Set a key/);
   });
 
   it("says which part of local Supabase is missing", async () => {

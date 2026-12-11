@@ -79,6 +79,8 @@ Init options:
   --db-url <url>        Local Postgres URL (default: $DATABASE_URL)
   --out <file>          Contract to write (default: validationroom.yaml)
   --app-name <name>     App name in the contract (default: the folder name)
+  --no-ai               Draft the rules from the database schema alone, without an AI model
+                        (also what happens when no AI key is set)
 
 Init and verify read the local Supabase URL and keys from \`supabase status\` when
 they aren't set, and AI keys from .env.local or .env in the app folder.
@@ -386,17 +388,12 @@ export async function runInitCommand(
   );
 
   const costDir = join(cwd, ".validationroom");
+  // With no AI key, or with --no-ai, the rules are drafted from the schema alone.
+  const noAi = argv.includes("--no-ai");
   const config = readAiConfig(env);
-  const models = modelRoles(config);
-  if (models.length === 0) {
-    throw new UsageError(
-      "Set a key for Anthropic, OpenAI or Google (or AI_GATEWAY_API_KEY) before running init. " +
-        "Two vendors are better: then a second vendor checks the first one's rules.",
-    );
-  }
-  const clients = createAiClients(config).map((client) =>
-    withCostLog(client, join(costDir, "cost.json")),
-  );
+  const clients = noAi
+    ? []
+    : createAiClients(config).map((client) => withCostLog(client, join(costDir, "cost.json")));
 
   const existingContract = existsSync(contractPath)
     ? readContract(readFileSync(contractPath, "utf-8"), contractPath)
@@ -428,7 +425,9 @@ export async function runInitCommand(
   write(
     result.cached
       ? "Reused the cached proposals for this app model."
-      : `Proposed ${result.proposed} rules from ${clients.length} configured model vendors.`,
+      : clients.length === 0
+        ? `Drafted ${result.proposed} rules from the database schema, without an AI model.`
+        : `Proposed ${result.proposed} rules from ${clients.length} configured model vendors.`,
   );
   const asked = result.questions.length;
   write(asked === 1 ? "Asked 1 question." : `Asked ${asked} questions.`);
@@ -760,7 +759,7 @@ function isInteractive(env: CliEnv): boolean {
 const COMMANDS = [
   ["shell", "the interactive session (what you get with no command)"],
   ["doctor", "check your setup"],
-  ["init", "read your app and draft the rules it should follow (needs one AI key)"],
+  ["init", "read your app and draft the rules it should follow (best with an AI key)"],
   ["verify", "run the checks against local test users and write a report and receipt"],
   ["passport", "the app's record: who it is, where it stands and every run"],
   ["pqc <site>", "does a live site offer post-quantum key exchange (no setup needed)"],

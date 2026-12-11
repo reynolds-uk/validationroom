@@ -15,7 +15,7 @@ supabase start
 npx validationroom
 ```
 
-That checks your setup and opens a session where you type `/init` to draft the rules and `/verify` to test them. You need Node 22 or later, Docker, the Supabase CLI and, to draft the rules, one AI key (OpenRouter and OpenCode Zen have free models).
+That checks your setup and opens a session where you type `/init` to draft the rules and `/verify` to test them. You need Node 22 or later, Docker and the Supabase CLI. An AI key is optional: without one, the rules are drafted from the database schema; with one (OpenRouter and OpenCode Zen have free models), the draft also covers API routes.
 
 From Claude Code or another MCP client:
 

@@ -1,0 +1,47 @@
+name: Real apps
+# Run by hand only. Tries ValidationRoom on real apps from public GitHub repos
+# (Lovable apps, to start with) to find what breaks before users do. Everything
+# runs against local Supabase on the runner. The summary never says which app's
+# rules failed: see scripts/try-real-apps.sh.
+on:
+  workflow_dispatch:
+    inputs:
+      repos:
+        description: "Public repos to try, owner/name separated by spaces"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: real-apps
+  cancel-in-progress: true
+
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SUPABASE_TELEMETRY_DISABLED: "true"
+      REPOS: ${{ inputs.repos }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: "22", cache: "pnpm" }
+      - run: pnpm i --frozen-lockfile
+      - run: pnpm --filter validationroom... build
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
+        with: { version: 2.122.0 }
+      - name: Try each app
+        # The repo list comes from the input through an environment variable,
+        # never pasted into the script, and each name must look like owner/repo.
+        run: |
+          set -- $REPOS
+          for repo in "$@"; do
+            if ! [[ "$repo" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]]; then
+              echo "Not a repo name: $repo"; exit 1
+            fi
+          done
+          scripts/try-real-apps.sh "$@"

@@ -49,7 +49,7 @@ ValidationRoom is an open-source framework that **independently verifies that an
 
 **J1: Developer (CLI)**
 ```bash
-npx validationroom init      # discovers the app, drafts rules with 2+ vendors, asks plain-English questions, writes validationroom.yaml
+npx validationroom init      # discovers the app, drafts rules with 2+ vendors (or from the schema alone with no key or --no-ai), asks plain-English questions, writes validationroom.yaml
 npx validationroom verify    # seeds test users, runs probes, writes .validationroom/receipt.json + report.md
 npx validationroom publish   # optional: posts the receipt to the public log (CI-signed receipts only)
 ```
@@ -137,6 +137,8 @@ out_of_scope:
 ```
 
 **Rule types:** `isolation`, `role_access`, `private`, `storage_private`, `route_auth`, `route_isolation`, `protected_columns`, `check`, `tls`. Each one maps to one or more probe plugins.
+
+With no AI key, or with `init --no-ai`, the rules are drafted deterministically from the schema (added in 0.7.0): an `isolation` rule and an anonymous `private` rule for each `public` table with a column that holds the signed-in user's id (a foreign key to `auth.users`, directly or through a table keyed by it, or an id column named like `user_id`), a `protected_columns` rule for columns such as `role`, `plan` or `credits` on those tables, and a `storage_private` rule with `owner_path: "{uid}/*"` for each private bucket. A table whose own read policy is `true` for everyone gets only `update` and `delete` checked and no `private` rule; one readable by any signed-in user keeps the `private` rule. No route rules are drafted this way. No model is involved, so the draft is the same every time for the same schema.
 
 `protected_columns` (added in 0.6.0) names columns a user must not change on their own rows, such as `role`, `plan`, `price` or `credits`. Isolation rules miss this, because the row is the user's own. Test user `vr_a` tries to set each column on their own seeded row to a different value (from `values:` when the rule gives one, otherwise another enum or check-constraint value, the opposite boolean or a larger number) and reads it back. It is `proven_fail` only when the new value is read back, `not_tested` when the database refuses the value itself (HTTP 400), and the original value is put back after a failure. `init` proposes it for columns like these.
 

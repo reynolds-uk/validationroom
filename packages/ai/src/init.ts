@@ -10,6 +10,7 @@ import {
 import type { PromptCache } from "./cache.js";
 import { PromptCache as Cache } from "./cache.js";
 import type { ModelClient } from "./model.js";
+import { draftRulesFromSchema, SCHEMA_DRAFT_NOTE } from "./draft.js";
 import {
   applyAnswers,
   filterCovered,
@@ -36,6 +37,7 @@ export interface InitOptions {
   dbUrl: string;
   /** Where relative paths resolve from, usually the repo root. */
   cwd: string;
+  /** The AI vendors to ask. With none, the rules are drafted from the schema alone. */
   clients: ModelClient[];
   /** Asks one question and returns the answer. An empty answer takes the default. */
   ask: (question: RuleQuestion) => Promise<string>;
@@ -118,6 +120,21 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
   const cached = merge !== undefined;
   let proposed = 0;
   const warnings: string[] = [];
+
+  if (merge === undefined && options.clients.length === 0) {
+    const drafted = draftRulesFromSchema(model);
+    if (drafted.length === 0) {
+      throw new Error(
+        "No AI key is set, and the schema alone didn't point to any rule: no table has a column " +
+          "holding the signed-in user's id, and no storage bucket is private. Add an AI key " +
+          "(validationroom, then /connect; OpenRouter has free models) or write the rules in " +
+          "validationroom.yaml yourself.",
+      );
+    }
+    proposed = drafted.length;
+    merge = { rules: drafted, questions: [], dropped: [] };
+    warnings.push(SCHEMA_DRAFT_NOTE);
+  }
 
   if (merge === undefined) {
     const { proposals, outcomes } = await proposeRulesDetailed({

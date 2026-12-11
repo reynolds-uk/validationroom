@@ -16,9 +16,12 @@ You'll use three commands. `init` reads the app and drafts the rules, `verify` t
 your setup, tells you what to do next and opens a session where you type the same commands as
 `/init`, `/verify` and `/passport`.
 
-`init` needs a key for one AI model vendor. OpenRouter and OpenCode Zen have free models, and
-Anthropic, OpenAI and Google work too; `/connect` saves a key for you. With keys from two vendors,
-the second checks the first one's rules. `verify` needs no key.
+`init` works best with a key for one AI model vendor. OpenRouter and OpenCode Zen have free
+models, and Anthropic, OpenAI and Google work too; `/connect` saves a key for you. With keys from
+two vendors, the second checks the first one's rules. Without a key (or with `init --no-ai`), it
+drafts the rules from the database schema alone: tables with a column that holds the signed-in
+user's id, columns such as `role` or `plan` on those rows, and private storage buckets. A table
+whose own policies let everyone read it only gets its writes checked. `verify` never needs a key.
 
 This is version 0.6, a developer preview, [on npm](https://www.npmjs.com/package/validationroom).
 The other commands are `doctor` (the setup check on its own), `pqc` (the encryption check),

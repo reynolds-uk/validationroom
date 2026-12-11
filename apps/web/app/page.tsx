@@ -286,9 +286,9 @@ export default function HomePage() {
               local Supabase keys itself.
             </p>
             <p className="mt-4 text-[15px] leading-7 text-[var(--muted)]">
-              You need Node 22 or later, Docker and the Supabase CLI. Drafting the rules needs one
-              AI key: OpenRouter and OpenCode Zen have free models, and Anthropic, OpenAI and Google
-              keys work too.
+              You need Node 22 or later, Docker and the Supabase CLI. An AI key is optional: without
+              one, the rules are drafted from your database schema; with one (OpenRouter and OpenCode
+              Zen have free models), the draft also covers your API routes.
             </p>
             <p className="mt-4 text-sm">
               <Link href="/docs" className={linkClass}>

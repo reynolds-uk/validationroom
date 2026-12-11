@@ -135,7 +135,7 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
           detail: "none found",
           fix:
             "Run validationroom and type /connect, or add ANTHROPIC_API_KEY to .env. " +
-            "OpenRouter and OpenCode Zen have free models. Needed for init; verify works without.",
+            "OpenRouter and OpenCode Zen have free models. Without a key, init drafts rules from the schema alone; verify needs none.",
         }
       : vendors.length === 1
         ? {

@@ -52,7 +52,7 @@ export const FAQS: Faq[] = [
   {
     question: "Do I need an AI key?",
     answer:
-      "Only to draft the rules with init. OpenRouter and OpenCode Zen have free models, and Anthropic, OpenAI and Google keys work too. With keys from two vendors, the second checks the first one's rules. You can also write the rules yourself, and verify needs no key at all, because no AI model decides a result.",
+      "No. Without one, init drafts the rules from your database schema alone: tables with a column holding the signed-in user's id, columns such as role or plan on those rows, and private storage buckets. An AI key gives a fuller draft that also covers API routes and what the app is for. OpenRouter and OpenCode Zen have free models, and Anthropic, OpenAI and Google keys work too; with keys from two vendors, the second checks the first one's rules. Testing the rules never needs a key, because no AI model decides a result.",
   },
   {
     question: "How is it different from the tests my coding agent writes?",

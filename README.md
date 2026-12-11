@@ -47,7 +47,7 @@ claude mcp add validationroom -- npx -y validationroom mcp
 
 The MCP tools are `vr_doctor` (start here: does the project fit, and what's missing), `vr_init`, `vr_answer_question`, `vr_verify`, `vr_get_report` and `vr_get_fix_prompts`. They work on the folder the server was started in unless you pass `app_dir`, and every result names the folder it used.
 
-You need Node 22, Docker, the Supabase CLI and one AI key: OpenRouter and OpenCode Zen have free models, and Anthropic, OpenAI and Google work too. The [quickstart](https://validationroom.com/docs) has the details.
+You need Node 22, Docker and the Supabase CLI. An AI key is optional: without one, `init` drafts the rules from the database schema alone (tables with a column holding the signed-in user's id, columns such as `role` or `plan`, private storage buckets), and `init --no-ai` does the same when you have a key. With a key, the draft also covers API routes; OpenRouter and OpenCode Zen have free models, and Anthropic, OpenAI and Google work too. The [quickstart](https://validationroom.com/docs) has the details.
 
 ## How this repository is checked
 

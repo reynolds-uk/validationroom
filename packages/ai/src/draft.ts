@@ -1,0 +1,208 @@
+import type { AppModel, ColumnModel, Operation, Rule, TableModel } from "@validationroom/core";
+
+// Rules drafted from the database schema alone, with no AI model. Used when
+// there is no AI key, or with `init --no-ai`. It only proposes rules that the
+// schema itself points to: a table with a column that holds the signed-in
+// user's id is that user's data, a private storage bucket holds per-user files,
+// and columns such as role or plan on a user's own row decide their access.
+// It can't tell what the app is for, so it doesn't propose route rules or
+// guess which shared tables should be public; an AI model, or the person, adds
+// those.
+
+const OWNER_NAMES = ["user_id", "owner_id", "profile_id", "created_by", "author_id", "account_id"];
+
+const PROTECTED = new Set([
+  "role",
+  "roles",
+  "user_role",
+  "app_role",
+  "is_admin",
+  "admin",
+  "is_super_admin",
+  "is_superuser",
+  "plan",
+  "tier",
+  "subscription_status",
+  "subscription_tier",
+  "subscription_plan",
+  "credits",
+  "credit",
+  "credit_balance",
+  "balance",
+  "is_premium",
+  "is_pro",
+  "is_verified",
+  "verified",
+  "is_approved",
+  "approved",
+]);
+
+const UUID_TYPES = new Set(["uuid", "text", "character varying"]);
+
+function isAuthUser(column: ColumnModel): boolean {
+  return column.foreign_key?.table === "auth.users";
+}
+
+function qualified(table: TableModel): string {
+  return `${table.schema}.${table.name}`;
+}
+
+function words(name: string): string {
+  return name.replace(/_/g, " ");
+}
+
+/** Tables whose primary key is the user's own id, such as public.profiles. */
+function userKeyedTables(model: AppModel): Set<string> {
+  const keyed = new Set<string>();
+  for (const table of model.tables) {
+    const id = table.columns.find((column) => column.name === "id");
+    if (id !== undefined && id.is_primary_key === true && isAuthUser(id)) {
+      keyed.add(qualified(table));
+    }
+  }
+  return keyed;
+}
+
+/**
+ * The column that holds the owning user's id, or undefined when the table
+ * isn't per-user data. A foreign key to auth.users (directly, or to a table
+ * keyed by the user's id) is certain; a uuid column with an owner-like name is
+ * the usual convention when the migration left the key out.
+ */
+export function ownerColumn(table: TableModel, keyed: Set<string>): string | undefined {
+  if (keyed.has(qualified(table))) {
+    return "id";
+  }
+  const direct = table.columns.find(
+    (column) => isAuthUser(column) && column.is_primary_key !== true,
+  );
+  if (direct !== undefined) {
+    return direct.name;
+  }
+  const viaProfile = table.columns.find(
+    (column) =>
+      column.foreign_key !== undefined &&
+      column.foreign_key.column === "id" &&
+      keyed.has(column.foreign_key.table) &&
+      OWNER_NAMES.includes(column.name),
+  );
+  if (viaProfile !== undefined) {
+    return viaProfile.name;
+  }
+  const named = OWNER_NAMES.map((name) =>
+    table.columns.find((column) => column.name === name && UUID_TYPES.has(column.data_type)),
+  ).find((column) => column !== undefined);
+  return named?.name;
+}
+
+const SIGNED_IN_ONLY = new Set([
+  "auth.role='authenticated'",
+  "auth.role='authenticated'::text",
+  "auth.uidisnotnull",
+  "selectauth.uidisnotnull",
+  "selectauth.uidasuidisnotnull",
+  "selectauth.roleas_role='authenticated'",
+]);
+
+/**
+ * Who the table's own policies say may read every row: "everyone" when a read
+ * policy is simply `true` for anonymous visitors too, "signed_in" when any
+ * signed-in user may, and "owner" otherwise. A deliberately shared table only
+ * gets the checks its policies don't already rule out.
+ */
+export function readScope(table: TableModel): "everyone" | "signed_in" | "owner" {
+  let scope: "everyone" | "signed_in" | "owner" = "owner";
+  for (const policy of table.policies) {
+    if (policy.command !== "SELECT" && policy.command !== "ALL") {
+      continue;
+    }
+    const using = (policy.using ?? "").replace(/[()\s]/g, "").toLowerCase();
+    const roles = policy.roles ?? [];
+    if (using === "true") {
+      const anonymous =
+        roles.length === 0 || roles.includes("public") || roles.includes("anon");
+      if (anonymous) {
+        return "everyone";
+      }
+      scope = "signed_in";
+    } else if (SIGNED_IN_ONLY.has(using)) {
+      scope = "signed_in";
+    }
+  }
+  return scope;
+}
+
+export function draftRulesFromSchema(model: AppModel): Rule[] {
+  const keyed = userKeyedTables(model);
+  const rules: Rule[] = [];
+
+  for (const table of model.tables) {
+    if (table.schema !== "public") {
+      continue;
+    }
+    const owner = ownerColumn(table, keyed);
+    if (owner === undefined) {
+      continue;
+    }
+    const name = qualified(table);
+    const label = words(table.name);
+    const scope = readScope(table);
+    const shared = scope !== "owner";
+
+    const operations: Operation[] = shared ? ["delete", "update"] : ["delete", "select", "update"];
+    rules.push({
+      id: `${table.name}-owner-only`,
+      type: "isolation",
+      table: name,
+      owner,
+      operations: operations as [Operation, ...Operation[]],
+      plain: shared
+        ? `Users can't change or delete other users' ${label} rows.`
+        : `Each user can only see and change their own ${label} rows.`,
+    });
+
+    if (scope !== "everyone") {
+      rules.push({
+        id: `${table.name}-not-public`,
+        type: "private",
+        tables: [name],
+        plain: `Visitors who aren't signed in can't read ${label}.`,
+      });
+    }
+
+    const locked = table.columns
+      .map((column) => column.name)
+      .filter((column) => PROTECTED.has(column) && column !== owner);
+    if (locked.length > 0) {
+      rules.push({
+        id: `${table.name}-protected-columns`,
+        type: "protected_columns",
+        table: name,
+        owner,
+        columns: [...locked].sort() as [string, ...string[]],
+        plain: `Users can't change their own ${locked.map(words).join(" or ")} in ${label}.`,
+      });
+    }
+  }
+
+  for (const bucket of model.storage_buckets) {
+    if (bucket.public) {
+      continue;
+    }
+    rules.push({
+      id: `${bucket.name}-bucket-private`,
+      type: "storage_private",
+      bucket: bucket.name,
+      owner_path: "{uid}/*",
+      plain: `Files in the ${words(bucket.name)} bucket are private to the user who uploaded them.`,
+    });
+  }
+
+  return rules;
+}
+
+export const SCHEMA_DRAFT_NOTE =
+  "No AI model was used, so these rules come from the database schema alone: tables with a " +
+  "column that holds the signed-in user's id, columns such as role or plan on those rows, and " +
+  "private storage buckets. Read each rule and change any that don't match what the app is for. " +
+  "With an AI key, init also drafts rules for API routes and shared tables.";
