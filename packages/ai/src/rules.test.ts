@@ -85,7 +85,7 @@ describe("mergeRules", () => {
     expect(rules[0]).toMatchObject({ type: "isolation", owner: "id" });
   });
 
-  it("asks about a rule only one vendor suggested, defaulting to no", () => {
+  it("asks about a rule only one vendor suggested, defaulting to yes", () => {
     const merge = mergeRules(
       [{ vendor: "anthropic", rule: ISOLATION }],
       ["anthropic", "openai"],
@@ -94,8 +94,8 @@ describe("mergeRules", () => {
 
     expect(merge.rules).toEqual([]);
     expect(merge.questions[0]).toMatchObject({ kind: "keep", default: "yes" });
-    expect(applyAnswers(merge, {})).toEqual([]);
-    expect(applyAnswers(merge, { [merge.questions[0]?.id ?? ""]: "yes" })).toHaveLength(1);
+    expect(applyAnswers(merge, {})).toHaveLength(1);
+    expect(applyAnswers(merge, { [merge.questions[0]?.id ?? ""]: "no" })).toEqual([]);
   });
 
   it("splits private rules into one group per table", () => {
