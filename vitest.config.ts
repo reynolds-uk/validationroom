@@ -14,6 +14,7 @@ export default defineConfig({
       "@validationroom/sign": fileURLToPath(
         new URL("./packages/sign/src/index.ts", import.meta.url),
       ),
+      "@validationroom/ai": fileURLToPath(new URL("./packages/ai/src/index.ts", import.meta.url)),
     },
   },
   test: {

@@ -1,0 +1,171 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
+import {
+  discoverApp,
+  serialiseAppModel,
+  type AppModel,
+  type Contract,
+  type Rule,
+} from "@validationroom/core";
+import type { PromptCache } from "./cache.js";
+import { PromptCache as Cache } from "./cache.js";
+import type { ModelClient } from "./model.js";
+import {
+  applyAnswers,
+  filterCovered,
+  mergeRules,
+  proposeRules,
+  type MergeResult,
+  type RuleQuestion,
+} from "./rules.js";
+import { sha256Hex } from "./util.js";
+
+export type DiscoverFunction = (options: {
+  supabaseUrl: string;
+  anonKey: string;
+  dbUrl: string;
+  appDir: string;
+  fetchImpl?: typeof fetch;
+}) => Promise<AppModel>;
+
+export interface InitOptions {
+  appDir: string;
+  supabaseUrl: string;
+  anonKey: string;
+  dbUrl: string;
+  /** Where relative paths resolve from, usually the repo root. */
+  cwd: string;
+  clients: ModelClient[];
+  /** Asks one question and returns the answer. An empty answer takes the default. */
+  ask: (question: RuleQuestion) => Promise<string>;
+  contractPath?: string;
+  cacheDir?: string;
+  appName?: string;
+  existingContract?: Contract;
+  /** For tests; defaults to the real discovery. */
+  discover?: DiscoverFunction;
+  fetchImpl?: typeof fetch;
+}
+
+export interface InitResult {
+  contract: Contract;
+  path: string;
+  questions: RuleQuestion[];
+  answers: Record<string, string>;
+  cached: boolean;
+  proposed: number;
+}
+
+type RulesCache = Record<string, MergeResult>;
+
+function readRulesCache(path: string): RulesCache {
+  let value: unknown;
+  try {
+    value = JSON.parse(readFileSync(path, "utf-8"));
+  } catch {
+    return {};
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return {};
+  }
+
+  const cache: RulesCache = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (
+      typeof entry === "object" &&
+      entry !== null &&
+      Array.isArray((entry as Record<string, unknown>)["rules"]) &&
+      Array.isArray((entry as Record<string, unknown>)["questions"]) &&
+      Array.isArray((entry as Record<string, unknown>)["dropped"])
+    ) {
+      cache[key] = entry as MergeResult;
+    }
+  }
+  return cache;
+}
+
+function writeRulesCache(path: string, cache: RulesCache): void {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${JSON.stringify(cache, null, 2)}\n`, "utf-8");
+}
+
+/**
+ * Discover, propose, ask and assemble a contract. The rules cache is keyed on
+ * the app-model hash, and rules already in the contract are kept, so a re-run
+ * only asks about new tables and routes.
+ */
+export async function runInit(options: InitOptions): Promise<InitResult> {
+  const contractPath = options.contractPath ?? join(options.cwd, "validationroom.yaml");
+  const cacheDir = options.cacheDir ?? join(options.cwd, ".validationroom");
+  const cache: PromptCache = Cache.load(join(cacheDir, "ai-cache.json"));
+  const rulesCachePath = join(cacheDir, "rules-cache.json");
+
+  const discover = options.discover ?? discoverApp;
+  const model = await discover({
+    supabaseUrl: options.supabaseUrl,
+    anonKey: options.anonKey,
+    dbUrl: options.dbUrl,
+    appDir: options.appDir,
+    ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
+  });
+
+  const appModelHash = sha256Hex(serialiseAppModel(model));
+  const rulesCache = readRulesCache(rulesCachePath);
+  let merge = rulesCache[appModelHash];
+  const cached = merge !== undefined;
+  let proposed = 0;
+
+  if (merge === undefined) {
+    const proposals = await proposeRules({ appModel: model, clients: options.clients, cache });
+    if (proposals.length === 0) {
+      throw new Error("No model returned any usable rules. Check the model keys and try again.");
+    }
+    proposed = proposals.length;
+    merge = mergeRules(
+      proposals,
+      options.clients.map((client) => client.spec.vendor),
+      model,
+    );
+    rulesCache[appModelHash] = merge;
+    writeRulesCache(rulesCachePath, rulesCache);
+  }
+
+  if (options.existingContract !== undefined) {
+    merge = filterCovered(merge, options.existingContract.rules);
+  }
+
+  const answers: Record<string, string> = {};
+  for (const question of merge.questions) {
+    const answer = (await options.ask(question)).trim();
+    answers[question.id] = answer.length > 0 ? answer : question.default;
+  }
+
+  const newRules = applyAnswers(merge, answers);
+  const existingRules = options.existingContract?.rules ?? [];
+  const rules = [...existingRules, ...newRules];
+  if (rules.length === 0) {
+    throw new Error("No rules were agreed, so no contract was written.");
+  }
+
+  const contract: Contract = {
+    version: "0.1",
+    app: {
+      name:
+        options.appName ??
+        options.existingContract?.app.name ??
+        basename(options.cwd).replace(/[^a-zA-Z0-9-]+/g, "-"),
+      ...(options.existingContract?.app.builder === undefined
+        ? {}
+        : { builder: options.existingContract.app.builder }),
+    },
+    ...(options.existingContract?.personas === undefined
+      ? {}
+      : { personas: options.existingContract.personas }),
+    rules: rules as [Rule, ...Rule[]],
+    ...(options.existingContract?.out_of_scope === undefined
+      ? {}
+      : { out_of_scope: options.existingContract.out_of_scope }),
+  };
+
+  return { contract, path: contractPath, questions: merge.questions, answers, cached, proposed };
+}
