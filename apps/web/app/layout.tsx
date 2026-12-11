@@ -4,17 +4,31 @@ import type { Metadata } from "next";
 
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { SITE_TITLE, SITE_URL, SUMMARY } from "@/lib/site";
 
 import "./globals.css";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://validationroom.com"),
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: "ValidationRoom",
+    default: SITE_TITLE,
     template: "%s · ValidationRoom",
   },
-  description:
-    "ValidationRoom creates test users, tries to read and change each other's data, and records what happened in a signed receipt.",
+  description: SUMMARY,
+  applicationName: "ValidationRoom",
+  openGraph: {
+    type: "website",
+    siteName: "ValidationRoom",
+    locale: "en_GB",
+    url: SITE_URL,
+    title: SITE_TITLE,
+    description: SUMMARY,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SUMMARY,
+  },
 };
 
 // Runs before the page paints so a stored theme never flashes the wrong colours.

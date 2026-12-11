@@ -1,22 +1,29 @@
 export const metadata = {
-  title: "Docs",
+  title: "Docs: test a Next.js and Supabase app's access rules",
   description:
-    "Run ValidationRoom against a Next.js and Supabase app on your machine, read the outcomes and write a probe plugin.",
+    "How to run ValidationRoom on a Next.js and Supabase app: install, draft the rules, run the tests, read the results, publish them from GitHub Actions and use it from Claude Code over MCP.",
+  alternates: { canonical: "/docs" },
 };
 
 # Quickstart
 
-ValidationRoom runs against an app on your machine. It creates test users, probes the app's data
-access rules, and writes a report and a receipt.
+ValidationRoom tests whether the users of your app can reach each other's data. It runs on your
+machine against a local copy of the app: it creates test users, has them try to break the access
+rules you've set, and writes a report of what got through.
 
-ValidationRoom 0.6 is a developer preview, installed from npm with `npx validationroom`. The CLI
-has `doctor`, `init`, `verify`, `passport`, `pqc`, `repos`, `check`, `publish` and `mcp`. Run
-`npx validationroom` on its own first: it checks your setup, says what to do next and opens a
-session where the same commands are typed as `/init`, `/verify` and so on. `init` needs a key for
-at least one model vendor (OpenRouter, OpenCode Zen, Anthropic, OpenAI or Google; `/connect`
-saves one); with two, a second vendor checks the first one's rules.
-Signing a receipt needs a GitHub Actions OIDC identity. Signed receipts go to the public log at
-validationroom.com, where `check <id>` can read them back.
+You'll use three commands. `init` reads the app and drafts the rules, `verify` tests them, and
+`passport` shows the record of every run. Run `npx validationroom` on its own first: it checks
+your setup, tells you what to do next and opens a session where you type the same commands as
+`/init`, `/verify` and `/passport`.
+
+`init` needs a key for one AI model vendor. OpenRouter and OpenCode Zen have free models, and
+Anthropic, OpenAI and Google work too; `/connect` saves a key for you. With keys from two vendors,
+the second checks the first one's rules. `verify` needs no key.
+
+This is version 0.6, a developer preview, [on npm](https://www.npmjs.com/package/validationroom).
+The other commands are `doctor` (the setup check on its own), `pqc` (the encryption check),
+`repos` (clone one of your GitHub repos and start its Supabase), `check` (is a receipt still
+valid), `publish` and `mcp`.
 
 ## What you need
 
@@ -30,10 +37,11 @@ That is the only stack ValidationRoom supports so far. On a project with no Supa
 note: the database and storage checks go to Supabase directly, but `init` can't find its API
 routes, and we've only tested Next.js apps. The post-quantum check works for any public website.
 
-Coding agents can use the same commands through the MCP server
-(`claude mcp add validationroom -- npx -y validationroom mcp`). Its `vr_doctor` tool is the place
-to start; the tools work on the server's folder unless given `app_dir`, and name the folder they
-used. See `docs/mcp.md` in the repo.
+Coding agents such as Claude Code and Cursor can use the same commands through the MCP server
+(`claude mcp add validationroom -- npx -y validationroom mcp`; it's in the MCP Registry as
+`io.github.reynolds-uk/validationroom`). Its `vr_doctor` tool is the place to start. The tools
+work on the server's folder unless given `app_dir`, and name the folder they used. See
+[docs/mcp.md](https://github.com/reynolds-uk/validationroom/blob/main/docs/mcp.md).
 
 The target must run on loopback: `127.0.0.1`, `::1` or `localhost`. The runner refuses any other
 Supabase or app URL.

@@ -1,15 +1,23 @@
-// Copies the repository's SPEC.md into the web app so the /spec page can render it.
-// The repository file stays the source of truth; the copy is generated and ignored by git.
+// Copies repository documents into the web app at build time: SPEC.md for the
+// /spec page, and the check and MCP guides for /llms-full.txt. The repository
+// files stay the source of truth; the copies are generated and ignored by git.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const source = resolve(appDir, "../../SPEC.md");
-const target = resolve(appDir, "content/spec.md");
+const repoDir = resolve(appDir, "../..");
 
-const text = await readFile(source, "utf-8");
-await mkdir(dirname(target), { recursive: true });
-await writeFile(target, text, "utf-8");
+const copies = [
+  ["SPEC.md", "content/spec.md"],
+  ["docs/checks.md", "content/checks.md"],
+  ["docs/mcp.md", "content/mcp.md"],
+];
 
-console.log(`Copied SPEC.md to ${target}`);
+for (const [from, to] of copies) {
+  const target = resolve(appDir, to);
+  const text = await readFile(resolve(repoDir, from), "utf-8");
+  await mkdir(dirname(target), { recursive: true });
+  await writeFile(target, text, "utf-8");
+  console.log(`Copied ${from} to ${target}`);
+}

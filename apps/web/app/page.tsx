@@ -2,19 +2,28 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 import { CodeTabs } from "@/components/code-tabs";
+import { JsonLd } from "@/components/json-ld";
 import { TerminalDemo } from "@/components/terminal-demo";
+import {
+  FAQS,
+  GITHUB_URL,
+  MCP_COMMAND,
+  NPM_URL,
+  SHORT_VERSION,
+  SITE_TITLE,
+  SITE_URL,
+  SUMMARY,
+  VERSION,
+} from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: { absolute: "ValidationRoom" },
+  title: { absolute: SITE_TITLE },
   description:
-    "Test that your app's users can only see their own data. ValidationRoom makes test users in a local copy of your Next.js and Supabase app, tries to reach each other's data and reports what got through. Free and open source.",
+    "Free, open-source tests for Next.js and Supabase apps built with AI tools. Test users try to read each other's data and make themselves admin on a local copy of your app, and you get a plain-English list of what got through.",
+  alternates: { canonical: "/" },
 };
 
-const GITHUB = "https://github.com/reynolds-uk/validationroom";
-
 const terminalCode = `npx validationroom`;
-
-const claudeCode = `claude mcp add validationroom -- npx -y validationroom mcp`;
 
 const actionCode = `- uses: reynolds-uk/validationroom/action@v0
   with:
@@ -44,21 +53,36 @@ const checkGroups = [
       "It uses TLS 1.3 and refuses TLS 1.0 and 1.1.",
       "It offers post-quantum key exchange (X25519MLKEM768).",
     ],
-    link: { href: "/pqc", label: "Check any site now" },
+    link: { href: "/pqc", label: "Check any site now, no setup" },
   },
   {
     title: "Anything else you need",
     items: [
       "Write your own check in a few lines of YAML: one request as one test user, and what counts as a failure.",
     ],
-    link: { href: `${GITHUB}/blob/main/docs/checks.md`, label: "How to write a check" },
+    link: { href: `${GITHUB_URL}/blob/main/docs/checks.md`, label: "How to write a check" },
+  },
+];
+
+const steps = [
+  {
+    command: "init",
+    text: "Reads your tables, access policies and API routes, and drafts the rules your app should follow as plain sentences, such as “Staff can only see their own expenses”. You check them, and they're saved to validationroom.yaml in your repo.",
+  },
+  {
+    command: "verify",
+    text: "Creates test users and test rows in your local Supabase, tries to break each rule, then deletes what it created. A rule only fails when a real request breaks it. An AI model helps write the rules but never decides a result.",
+  },
+  {
+    command: "passport",
+    text: "Keeps a record of every run. When it runs in GitHub Actions, each result is signed and published, with a public page and a badge for your README.",
   },
 ];
 
 const differences = [
   {
     title: "It doesn't mark its own work",
-    text: "A coding agent that writes your app and then tests it is checking its own reading of what you asked for. ValidationRoom is a separate tool, and every result comes from a real request. An AI model helps draft the rules; it never decides whether one held.",
+    text: "A coding agent that writes your app and then tests it is checking its own reading of what you asked for. ValidationRoom is a separate tool, and every result comes from a real request.",
   },
   {
     title: "It tries to break the rules",
@@ -66,78 +90,121 @@ const differences = [
   },
   {
     title: "It leaves evidence",
-    text: "Each run gives a receipt tied to the commit, signed in CI, on a public log, and out of date as soon as the code changes. You can show it to a client, an investor or an IT team. \u201cMy agent tested it\u201d is harder to show.",
+    text: "Each run gives a receipt tied to the commit, signed in CI and kept on a public log. You can show it to a client, an investor or an IT team, and it goes out of date as soon as the code changes.",
   },
   {
     title: "It keeps checking",
-    text: "The rules live in your repo and run on every push, so the prompt that quietly breaks one next month gets caught. Claude Code, Cursor and other agents can run it through MCP and fix what it finds.",
-  },
-];
-
-const steps = [
-  {
-    command: "init",
-    text: "Reads your app's tables, access policies and API routes. An AI model drafts the rules the app should follow, and you confirm them in validationroom.yaml.",
-  },
-  {
-    command: "verify",
-    text: "Creates test users and test rows in your local database, tries every rule, and lists what got through in plain English. A rule only fails if a real request breaks it; the AI never decides a result.",
-  },
-  {
-    command: "passport",
-    text: "Every run is added to the app's passport: where it stands now and every run before. Runs in CI are signed, and the passport gets a public page and a badge for your README.",
+    text: "The rules live in your repo and run on every push, so a change next month that quietly breaks one gets caught. Claude Code, Cursor and other agents can run it through MCP and fix what it finds.",
   },
 ];
 
 const status = [
   [
     "Works now",
-    "Next.js apps on Supabase. The checks above, the interactive session, AI-drafted rules (free models included), reports, the passport and the post-quantum check. The GitHub Action, with signed receipts and the public log: this site and a separate example app publish their results from every push to main. Tested against twelve sample apps, six with a planted flaw, on every commit.",
+    "Next.js apps that use Supabase for sign-in, data and files. Everything on this page, from the terminal, in GitHub Actions, and from coding agents through MCP. This site and an example app publish their results from every push.",
   ],
   [
-    "Not tried outside our tests yet",
-    "The MCP server inside Claude Code.",
+    "Not yet used outside our tests",
+    "The MCP server inside Claude Code and Cursor. It passes our tests, but nobody has reported using it on their own app yet.",
   ],
   [
     "Being built next",
-    "A run on a real Lovable app, with its TanStack Start routes. Checks for apps on plain Postgres (Neon, Drizzle, Better Auth) that enforce permissions in their own code. Starting a check from Lovable or Bolt, run in your own GitHub repo.",
+    "A run on a real Lovable app, including its TanStack Start routes. Apps on plain Postgres (Neon, Drizzle, Better Auth) that check permissions in their own code. Starting a check from Lovable or Bolt, run in your own GitHub repo.",
   ],
   [
     "Not supported",
-    "Apps that don't use Supabase, and testing anything other than the encryption of a live site. Every other check runs on a local copy. A Supabase app on another framework can run, with a note, but we haven't tested one yet.",
+    "Apps that don't use Supabase. Testing your live site, apart from the encryption check: everything else runs on a local copy. A Supabase app built with something other than Next.js can run, with a note, but we haven't tried one yet.",
   ],
 ] as const;
+
+const structuredData = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "ValidationRoom",
+    description: SUMMARY,
+    url: SITE_URL,
+    applicationCategory: "DeveloperApplication",
+    applicationSubCategory: "Access control testing",
+    operatingSystem: "macOS, Linux, Windows (Node.js 22 or later)",
+    softwareVersion: VERSION,
+    license: "https://www.apache.org/licenses/LICENSE-2.0",
+    isAccessibleForFree: true,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "GBP" },
+    downloadUrl: NPM_URL,
+    installUrl: NPM_URL,
+    codeRepository: GITHUB_URL,
+    sameAs: [GITHUB_URL, NPM_URL],
+    keywords:
+      "Supabase, Row Level Security, RLS testing, Next.js, access control, IDOR, broken access control, Lovable, Claude Code, Cursor, MCP, vibe coding",
+    publisher: { "@type": "Organization", name: "GIE Capital Limited", url: SITE_URL },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: FAQS.map((faq) => ({
+      "@type": "Question",
+      name: faq.question,
+      acceptedAnswer: { "@type": "Answer", text: faq.answer },
+    })),
+  },
+];
+
+const linkClass = "underline underline-offset-4 hover:no-underline";
 
 export default function HomePage() {
   return (
     <>
+      <JsonLd data={structuredData} />
+
       <section className="vr-hero-texture overflow-hidden border-b border-[var(--border)]">
         <div className="vr-container grid gap-10 py-16 sm:py-24 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
           <div>
-            <p className="vr-eyebrow">Open source · For apps built with AI</p>
+            <p className="vr-eyebrow">Free and open source · For Next.js and Supabase apps</p>
             <h1 className="vr-heading mt-4 text-[clamp(2.4rem,5.5vw,4rem)] font-semibold leading-[1.05]">
-              Test that your app&rsquo;s users can only see their own data.
+              Check that your app&rsquo;s users can&rsquo;t see each other&rsquo;s data.
             </h1>
             <p className="mt-5 max-w-[34rem] text-[17px] leading-7 text-[var(--muted)]">
-              ValidationRoom makes test users in a local copy of your Next.js and Supabase app. They
-              try to reach each other&rsquo;s data and to give themselves more access, through the
-              database and your API routes, and it tells you what got through. It runs on every
-              push and keeps a signed record of each run that anyone can check.
+              ValidationRoom is for apps built with Lovable, Claude Code, Cursor and similar tools.
+              It works out who should be allowed to see and change what, then creates test users on
+              a local copy of your app and tries to break those rules. You get a plain-English list
+              of what got through, and what to fix.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link href="#start" className="vr-btn vr-btn-primary">
                 Get started
               </Link>
-              <Link href="/pqc" className="vr-btn vr-btn-outline">
-                Check a site&rsquo;s encryption
+              <Link href="#how" className="vr-btn vr-btn-outline">
+                How it works
               </Link>
-              <a href={GITHUB} rel="noreferrer noopener" className="vr-btn vr-btn-outline">
+              <a href={GITHUB_URL} rel="noreferrer noopener" className="vr-btn vr-btn-outline">
                 GitHub
               </a>
             </div>
           </div>
           <div className="w-full min-w-0">
             <TerminalDemo />
+          </div>
+        </div>
+      </section>
+
+      <section className="vr-section" aria-labelledby="why-heading">
+        <div className="vr-container grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
+          <h2 id="why-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
+            Why this goes wrong
+          </h2>
+          <div className="space-y-4 text-[17px] leading-7 text-[var(--muted)]">
+            <p>
+              In a Supabase app, the browser talks to the database directly, using a public key
+              that is in your site&rsquo;s code. Row Level Security policies decide which rows each
+              user gets back.
+            </p>
+            <p>
+              If a policy is missing or too loose, nothing looks wrong when you use the app. You
+              only see your own data because the app only asks for yours. Anyone who sends their own
+              request with that public key can ask for everyone&rsquo;s. ValidationRoom sends those
+              requests on purpose, as test users, so you find out first.
+            </p>
           </div>
         </div>
       </section>
@@ -154,17 +221,16 @@ export default function HomePage() {
                 <ul className="mt-3 space-y-2 text-[15px] leading-6 text-[var(--muted)]">
                   {group.items.map((item) => (
                     <li key={item} className="flex gap-2">
-                      <span className="text-[var(--not-reproduced)]">✓</span>
+                      <span aria-hidden="true" className="text-[var(--not-reproduced)]">
+                        ✓
+                      </span>
                       <span>{item}</span>
                     </li>
                   ))}
                 </ul>
                 {group.link === undefined ? null : (
                   <p className="mt-4 text-sm">
-                    <Link
-                      href={group.link.href}
-                      className="underline underline-offset-4 hover:no-underline"
-                    >
+                    <Link href={group.link.href} className={linkClass}>
                       {group.link.label}
                     </Link>
                   </p>
@@ -175,27 +241,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="vr-section" aria-labelledby="agent-heading">
-        <div className="vr-container">
-          <h2 id="agent-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
-            If your coding agent already writes tests
-          </h2>
-          <p className="mt-3 max-w-[42rem] text-[17px] leading-7 text-[var(--muted)]">
-            Keep them. ValidationRoom checks something different, and works alongside the agent
-            rather than instead of it.
-          </p>
-          <div className="mt-8 grid gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] md:grid-cols-2">
-            {differences.map((item) => (
-              <div key={item.title} className="bg-[var(--bg)] p-6">
-                <h3 className="font-semibold">{item.title}</h3>
-                <p className="mt-2 text-[15px] leading-6 text-[var(--muted)]">{item.text}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="vr-section" aria-labelledby="how-heading">
+      <section id="how" className="vr-section scroll-mt-20" aria-labelledby="how-heading">
         <div className="vr-container">
           <h2 id="how-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
             How it works
@@ -216,10 +262,7 @@ export default function HomePage() {
             <img src="/p/reynolds-uk/validationroom/badge.svg" alt="ValidationRoom passport badge" />
             <p>
               We run ValidationRoom on this site on every push and publish the result.{" "}
-              <Link
-                href="/p/reynolds-uk/validationroom"
-                className="underline underline-offset-4 hover:no-underline"
-              >
+              <Link href="/p/reynolds-uk/validationroom" className={linkClass}>
                 See its passport
               </Link>
               .
@@ -235,19 +278,20 @@ export default function HomePage() {
               Try it
             </h2>
             <p className="mt-3 text-[17px] leading-7 text-[var(--muted)]">
-              Run it in your app&rsquo;s folder. It checks your setup, tells you what&rsquo;s
-              missing, then gives you a session where you type{" "}
-              <code className="font-mono text-[15px]">/init</code> and{" "}
-              <code className="font-mono text-[15px]">/verify</code>. It finds your local Supabase
-              keys itself.
+              In your app&rsquo;s folder, start Supabase with{" "}
+              <code className="font-mono text-[15px]">supabase start</code>, then run the command.
+              It checks your setup, tells you what&rsquo;s missing, and opens a session where you
+              type <code className="font-mono text-[15px]">/init</code> to draft the rules and{" "}
+              <code className="font-mono text-[15px]">/verify</code> to test them. It finds your
+              local Supabase keys itself.
             </p>
             <p className="mt-4 text-[15px] leading-7 text-[var(--muted)]">
-              You need Node 22 or later, Docker, the Supabase CLI and one AI key to draft the rules.
-              OpenRouter and OpenCode Zen have free models; Anthropic, OpenAI and Google keys work
-              too.
+              You need Node 22 or later, Docker and the Supabase CLI. Drafting the rules needs one
+              AI key: OpenRouter and OpenCode Zen have free models, and Anthropic, OpenAI and Google
+              keys work too.
             </p>
             <p className="mt-4 text-sm">
-              <Link href="/docs" className="underline underline-offset-4 hover:no-underline">
+              <Link href="/docs" className={linkClass}>
                 Read the docs
               </Link>
             </p>
@@ -256,10 +300,55 @@ export default function HomePage() {
             <CodeTabs
               tabs={[
                 { id: "cli", label: "Terminal", code: terminalCode },
-                { id: "claude", label: "Claude Code", code: claudeCode },
+                { id: "claude", label: "Claude Code", code: MCP_COMMAND },
                 { id: "action", label: "GitHub Action", code: actionCode },
               ]}
             />
+          </div>
+        </div>
+      </section>
+
+      <section className="vr-section" aria-labelledby="agent-heading">
+        <div className="vr-container">
+          <h2 id="agent-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
+            If your coding agent already writes tests
+          </h2>
+          <p className="mt-3 max-w-[42rem] text-[17px] leading-7 text-[var(--muted)]">
+            Keep them. ValidationRoom checks something different, and works alongside the agent.
+          </p>
+          <div className="mt-8 grid gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] md:grid-cols-2">
+            {differences.map((item) => (
+              <div key={item.title} className="bg-[var(--bg)] p-6">
+                <h3 className="font-semibold">{item.title}</h3>
+                <p className="mt-2 text-[15px] leading-6 text-[var(--muted)]">{item.text}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="faq" className="vr-section scroll-mt-20" aria-labelledby="faq-heading">
+        <div className="vr-container grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
+          <h2 id="faq-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
+            Questions
+          </h2>
+          <div className="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)]">
+            {FAQS.map((faq) => (
+              <details key={faq.question} className="group p-4">
+                <summary className="cursor-pointer list-none text-[15px] font-medium text-[var(--fg)] [&::-webkit-details-marker]:hidden">
+                  <span className="flex items-start justify-between gap-4">
+                    <span>{faq.question}</span>
+                    <span
+                      aria-hidden="true"
+                      className="text-[var(--subtle)] transition-transform group-open:rotate-45"
+                    >
+                      +
+                    </span>
+                  </span>
+                </summary>
+                <p className="mt-3 text-sm leading-6 text-[var(--muted)]">{faq.answer}</p>
+              </details>
+            ))}
           </div>
         </div>
       </section>
@@ -271,8 +360,8 @@ export default function HomePage() {
               Where it is
             </h2>
             <p className="mt-3 text-[17px] leading-7 text-[var(--muted)]">
-              A developer preview, version 0.6. A passing run means the rules you wrote held at that
-              commit. It doesn&rsquo;t mean the app has no other problems.
+              A developer preview, version {SHORT_VERSION}. Twelve sample apps, six of them with a
+              planted flaw, check on every commit that it finds what it should and nothing more.
             </p>
           </div>
           <dl className="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)]">

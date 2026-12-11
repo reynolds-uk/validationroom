@@ -5,7 +5,8 @@ import { registry } from "@/lib/registry";
 export const metadata: Metadata = {
   title: "Plugins",
   description:
-    "The ValidationRoom plugins and the example third-party plugin, the rule types they prove and the targets their manifests allow.",
+    "The plugins that run each ValidationRoom rule type, with their versions, the rule types they test and what each is allowed to reach.",
+  alternates: { canonical: "/plugins" },
 };
 
 export default function PluginsPage() {

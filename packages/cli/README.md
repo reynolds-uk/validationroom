@@ -1,7 +1,34 @@
 # validationroom
 
-The `validationroom` command: `init`, `verify`, `check`, `publish` and `mcp`.
+Check that the users of your Next.js and Supabase app can't see each other's data.
 
-Part of [ValidationRoom](https://validationroom.com), which tests that an app's data access rules actually work. Start with `npx validationroom init`; the [quickstart](https://validationroom.com/docs) has the details.
+ValidationRoom is for apps built with Lovable, Bolt, Claude Code, Cursor and similar tools. It reads your app, drafts the access rules it should follow as plain sentences, then creates test users on a local copy of the app and tries to break those rules, through the database and through your API routes. You get a plain-English list of what got through. A rule only fails when a real request breaks it: AI models help draft the rules but never decide a result.
 
-Apache-2.0.
+It checks that one user can't read, change or delete another user's rows; that users can't change their own role, plan, price or credits; that visitors who aren't signed in can't read your tables; that storage files stay private; and that API routes refuse callers without a login and don't hand one user another's record. It can also check a live site's TLS 1.3 and post-quantum key exchange.
+
+## Quick start
+
+In your app's folder:
+
+```bash
+supabase start
+npx validationroom
+```
+
+That checks your setup and opens a session where you type `/init` to draft the rules and `/verify` to test them. You need Node 22 or later, Docker, the Supabase CLI and, to draft the rules, one AI key (OpenRouter and OpenCode Zen have free models).
+
+From Claude Code or another MCP client:
+
+```bash
+claude mcp add validationroom -- npx -y validationroom mcp
+```
+
+It is also a GitHub Action (`reynolds-uk/validationroom/action@v0`) that runs on every push and publishes a signed record of each run.
+
+## Links
+
+- [Website and questions](https://validationroom.com)
+- [Docs](https://validationroom.com/docs)
+- [Source on GitHub](https://github.com/reynolds-uk/validationroom)
+
+Developer preview. A passing run means the rules you set held at that commit, not that the app has no other problems. Apache-2.0.

@@ -5,10 +5,9 @@ import { ThemeToggle } from "./theme-toggle";
 const GITHUB_URL = "https://github.com/reynolds-uk/validationroom";
 
 const links = [
-  { href: "/pqc", label: "PQC check" },
   { href: "/docs", label: "Docs" },
-  { href: "/spec", label: "Spec" },
-  { href: "/plugins", label: "Plugins" },
+  { href: "/#faq", label: "Questions" },
+  { href: "/pqc", label: "Encryption check" },
   { href: GITHUB_URL, label: "GitHub", external: true },
 ];
 

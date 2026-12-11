@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   title: "Spec",
   description:
     "The ValidationRoom specification: scope, principles, the contract, the receipt, the passport and the plugin interface.",
+  alternates: { canonical: "/spec" },
 };
 
 export const dynamic = "force-static";

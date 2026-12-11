@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Legal",
   description: "Who runs ValidationRoom, the licence for the code, and the limits of a receipt.",
+  alternates: { canonical: "/legal" },
 };
 
 export default function LegalPage() {

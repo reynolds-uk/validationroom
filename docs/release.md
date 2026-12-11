@@ -6,9 +6,10 @@ Releases are published to npm from the owner's machine. CI must be green on
 ## 1. Bump the version
 
 Every package in `packages/` and `plugins/` shares one version. Change it in
-each `package.json` and in `server.json` (for example `0.4.0` to `0.4.1`), and the version named on
-the homepage's "Where it is" section, the README status line and the docs page
-if the minor version changed. Commit and push, and wait for CI.
+each `package.json`, in `server.json` and in `apps/web/lib/site.ts` (for example `0.4.0` to
+`0.4.1`); tests fail if any of them differ. The site's homepage, structured data and `/llms.txt`
+take the version from `site.ts`. If the minor version changed, also change it in the README
+status line and the docs page. Commit and push, and wait for CI.
 
 ## 2. Publish
 

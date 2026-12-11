@@ -5,9 +5,10 @@ import { CodeTabs } from "@/components/code-tabs";
 import { PqcChecker } from "@/components/pqc-checker";
 
 export const metadata: Metadata = {
-  title: "Post-quantum check",
+  title: "Post-quantum TLS check: does your site offer X25519MLKEM768?",
   description:
     "Check whether a live site offers post-quantum key exchange (X25519MLKEM768, RFC 10024), uses TLS 1.3 and refuses TLS 1.0 and 1.1. Free, no sign-up.",
+  alternates: { canonical: "/pqc" },
 };
 
 export default function PqcPage() {
@@ -55,6 +56,20 @@ export default function PqcPage() {
             </p>
             <p>It&rsquo;s a test at one moment, not a certification.</p>
           </div>
+        </section>
+
+        <section className="mt-12" aria-labelledby="about-heading">
+          <h2 id="about-heading" className="vr-heading text-xl font-semibold">
+            About ValidationRoom
+          </h2>
+          <p className="mt-3 text-[15px] leading-7 text-[var(--muted)]">
+            This check is a free part of ValidationRoom, an open-source tool that tests whether the
+            users of a Next.js and Supabase app can reach each other&rsquo;s data.{" "}
+            <Link className="underline underline-offset-4 hover:no-underline" href="/">
+              See what else it checks
+            </Link>
+            .
+          </p>
         </section>
 
         <section className="mt-12" aria-labelledby="cli-heading">
