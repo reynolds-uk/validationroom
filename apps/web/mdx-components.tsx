@@ -13,6 +13,9 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
           {children}
         </a>
       ),
+    // Scrollable regions need to be reachable from the keyboard.
+    pre: (props) => <pre tabIndex={0} {...props} />,
+    table: (props) => <table tabIndex={0} {...props} />,
     ...components,
   };
 }

@@ -13,7 +13,12 @@ export const dynamic = "force-static";
 
 export default async function SpecPage() {
   const source = await readFile(path.join(process.cwd(), "content", "spec.md"), "utf-8");
-  const html = await marked.parse(source, { gfm: true });
+  const html = (await marked.parse(source, { gfm: true }))
+    // Scrollable blocks need to be reachable from the keyboard.
+    .replaceAll("<pre>", '<pre tabindex="0">')
+    .replaceAll("<table>", '<table tabindex="0">')
+    // One table in SPEC.md has a header row of empty cells, which says nothing to a reader.
+    .replace(/<thead>\s*<tr>\s*(<th[^>]*><\/th>\s*)+<\/tr>\s*<\/thead>/g, "");
 
   return (
     <div className="vr-container py-12 sm:py-16">

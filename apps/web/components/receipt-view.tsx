@@ -46,7 +46,12 @@ type ReceiptViewProps = {
   now?: Date;
 };
 
-export function ReceiptView({ receipt, ruleText = {}, example = false, now = new Date() }: ReceiptViewProps) {
+export function ReceiptView({
+  receipt,
+  ruleText = {},
+  example = false,
+  now = new Date(),
+}: ReceiptViewProps) {
   const status = statusOf(receipt.expires_at, now);
 
   return (
@@ -54,9 +59,7 @@ export function ReceiptView({ receipt, ruleText = {}, example = false, now = new
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-semibold">
-              {example ? "Example receipt" : "Receipt"}
-            </h3>
+            <h2 className="text-sm font-semibold">{example ? "Example receipt" : "Receipt"}</h2>
             {example ? (
               <span className="rounded border border-[var(--border-strong)] px-1.5 py-0.5 text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
                 Example
@@ -98,7 +101,12 @@ export function ReceiptView({ receipt, ruleText = {}, example = false, now = new
         ))}
       </div>
 
-      <div className="mt-5 overflow-x-auto">
+      <div
+        className="mt-5 overflow-x-auto"
+        tabIndex={0}
+        role="region"
+        aria-label="Rules and outcomes"
+      >
         <table className="w-full min-w-[520px] border-collapse text-left text-sm">
           <caption className="sr-only">Rules and outcomes</caption>
           <thead>
@@ -136,11 +144,11 @@ export function ReceiptView({ receipt, ruleText = {}, example = false, now = new
         </table>
       </div>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="rounded-md border border-[var(--border)] p-4">
-          <h4 className="text-xs font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
+          <h3 className="text-xs font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
             Independence
-          </h4>
+          </h3>
           <p className="mt-2 text-sm">
             Builder vendor:{" "}
             <span className="font-mono text-[13px]">{receipt.independence.builder_vendor}</span>{" "}
@@ -167,10 +175,13 @@ export function ReceiptView({ receipt, ruleText = {}, example = false, now = new
         </div>
 
         <div className="rounded-md border border-[var(--border)] p-4">
-          <h4 className="text-xs font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
+          <h3 className="text-xs font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
             Verify yourself
-          </h4>
-          <pre className="mt-2 overflow-x-auto rounded border border-[var(--border)] bg-[var(--code-bg)] p-3 font-mono text-[12px] leading-5">
+          </h3>
+          <pre
+            tabIndex={0}
+            className="mt-2 overflow-x-auto rounded border border-[var(--border)] bg-[var(--code-bg)] p-3 font-mono text-[12px] leading-5"
+          >
             <code>{`npx validationroom check ${receipt.run.id}`}</code>
           </pre>
           <p className="mt-2 text-[13px] text-[var(--muted)]">

@@ -154,14 +154,13 @@ export default function HomePage() {
             </p>
           </div>
           <div className="mt-8">
-            <ReceiptView
-              receipt={sampleReceipt}
-              ruleText={sampleRuleText}
-              example
-            />
+            <ReceiptView receipt={sampleReceipt} ruleText={sampleRuleText} example />
           </div>
           <p className="mt-4 text-sm">
-            <Link href={`/r/${sampleReceiptId}`} className="underline underline-offset-4 hover:no-underline">
+            <Link
+              href={`/r/${sampleReceiptId}`}
+              className="underline underline-offset-4 hover:no-underline"
+            >
               Open the receipt page
             </Link>
           </p>
@@ -180,12 +179,15 @@ export default function HomePage() {
               outcome from model output.
             </p>
             <p className="mt-4 text-sm">
-              <Link href="/docs#write-a-plugin" className="underline underline-offset-4 hover:no-underline">
+              <Link
+                href="/docs#write-a-plugin"
+                className="underline underline-offset-4 hover:no-underline"
+              >
                 Read the plugin guide
               </Link>
             </p>
           </div>
-          <pre className="vr-code">
+          <pre className="vr-code" tabIndex={0}>
             <code>{pluginCode}</code>
           </pre>
         </div>

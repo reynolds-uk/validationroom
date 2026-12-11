@@ -64,7 +64,11 @@ export function CodeTabs({ tabs }: { tabs: CodeTab[] }) {
   return (
     <div className="vr-card overflow-hidden">
       <div className="flex items-center border-b border-[var(--border)]">
-        <div role="tablist" aria-label="Usage examples" className="flex flex-1 items-center">
+        <div
+          role="tablist"
+          aria-label="Usage examples"
+          className="flex min-w-0 flex-1 items-center overflow-x-auto"
+        >
           {tabs.map((tab, index) => {
             const active = index === selected;
             return (
@@ -110,7 +114,7 @@ export function CodeTabs({ tabs }: { tabs: CodeTab[] }) {
           hidden={index !== selected}
           className="p-4"
         >
-          <pre className="overflow-x-auto font-mono text-[13px] leading-6">
+          <pre className="overflow-x-auto font-mono text-[13px] leading-6" tabIndex={0}>
             <code>{tab.code}</code>
           </pre>
         </div>
