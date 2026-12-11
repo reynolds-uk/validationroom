@@ -17,7 +17,7 @@ STATUS: IN PROGRESS
 - [x] U7 M4 multi-vendor AI (mock provider)
 - [x] U8 M6 log, verify, registry, stats
 - [x] U9 M7 MCP server
-- [ ] U10 M8 advisory plugin, SDK docs, threat model
+- [x] U10 M8 advisory plugin, SDK docs, threat model
 - [ ] U11 Quality pass 1 (SPEC §13)
 - [ ] U12 Quality pass 2 (fresh eyes)
 - [ ] U13 Quality pass 3 (clean build)
@@ -448,6 +448,42 @@ Plan:
 - Add `examples/plugin-hello` as a workspace package with a test that runs it end to end through the runner.
 - Write the plugin SDK guide, the threat model (with the CMA s.3A posture), the receipt format doc and `docs/launch.md`; link the guide and threat model from the site.
 - Run typecheck, lint, test and build; tick with evidence. Nothing is published or deployed.
+
+Done:
+
+- Checked splinter's licence first: it is the PostgreSQL Licence, which is permissive and compatible with this Apache-2.0 project. So I wrapped it instead of rewriting the lints. `plugins/splinter/splinter.sql` is the vendored lint query with an attribution header, and `LICENSE-splinter` carries Supabase's notice.
+- Added advisory plugin support to core: the `Advisory`/`AdvisoryPlugin` types from SPEC §9, a runner, and a read-only query context. The runner can only produce `advisory` receipt items; a crashing plugin becomes one note; a bad finding is skipped. The receipt now names the advisory plugins next to the probe plugins.
+- The advisory query opens a short connection, sets the session and transaction read-only, applies a 60 second statement timeout and rolls back. A plugin that commits inside its SQL still cannot write afterwards.
+- Built `vr/splinter`: it runs the vendored lints and maps each row to `splinter:<cache_key>` with the title, level, detail and remediation. The CLI runs it during verify, and the registry entry is now available rather than planned.
+- Added `examples/plugin-hello`, a small probe plugin for `private`, as a workspace package with tests that drive the real runner: a leak is `proven_fail`, an empty response is `not_reproduced`, and a thrown request is `not_tested`.
+- Wrote `docs/plugin-sdk.md`, `docs/threat-model.md` (including the CMA section 3A posture), `docs/receipt-format.md` and `docs/launch.md`. Added `/docs/plugin-sdk` and `/docs/threat-model` to the site and linked them from `/docs`, because SPEC §13.8 asks the site for them.
+- Added Vitest aliases for the plugin sources, so a clean checkout (no `dist/`) runs the CLI tests the same as a built one.
+
+Evidence:
+
+- `pnpm typecheck` - all workspaces and the fixtures config pass, including the new splinter and example packages.
+- `pnpm lint` - clean.
+- `pnpm test` - 46 files passed, 3 skipped; 356 tests passed, 20 skipped. New: 7 advisory runner and query tests, 4 splinter tests, 1 receipt test for advisory plugin ids, and 3 example plugin tests.
+- `pnpm build` - all packages and `apps/web` build; `/docs/plugin-sdk` and `/docs/threat-model` prerender as static pages.
+- `pnpm fixtures` - 8 of 8 variants pass in 30.6 s after the verify changes.
+- Splinter against the running local Supabase, through `createReadOnlyQuery`: 8 findings (unindexed foreign key, auth RLS init plan warnings, a mutable function search path). A `create table` through the same context was refused as read-only.
+- `pnpm exec prettier --check` clean on the new and changed files.
+
+Decisions:
+
+- Wrapping splinter needs database access, which the one-argument `analyse(model)` sketch in SPEC §9 does not have. The plugin interface is `analyse(model, context)`, where the context exposes read-only SQL. The model is still passed, and a plugin that needs no database ignores it.
+- Advisory findings are ordinary receipt results with the `advisory` outcome, not a separate array. That reuses the existing summary and keeps them visibly unable to replace a rule result.
+- The example is a probe plugin rather than an advisory one, because the probe half is the larger interface and the runner test is the useful end-to-end check.
+- The example third-party plugin lives in `examples/` in this repo. The issue says a separate repo, but the registry is a typed module in v0.1 and the runbook names `examples/plugin-hello`.
+- The site pages are summaries. The repository documents are the full versions.
+
+Loose ends:
+
+- Publishing to npm and tagging `v0.1.0` were not done: the runbook says not to publish. `docs/launch.md` lists them with the deploys.
+- The splinter SQL is vendored at the current upstream version. Updating it means replacing the file.
+- Advisory plugins run in the CLI verify path only. `pnpm fixtures` calls `verifyContract` without them, so the gate does not exercise splinter.
+- Splinter can be noisy, for example one auth-RLS-init-plan warning per policy. There is no suppression list yet.
+- The real-model runs and the MCP acceptance transcript still need model keys and a live Claude Code session, as recorded in U7 and U9.
 
 ## Decisions
 
