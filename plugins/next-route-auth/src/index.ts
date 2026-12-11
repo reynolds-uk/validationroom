@@ -34,10 +34,18 @@ interface ParsedRoute {
 function parseRoute(route: string): ParsedRoute {
   const match = /^([A-Z]+)\s+(\/\S*)$/.exec(route.trim());
   if (match?.[1] === undefined || match[2] === undefined) {
-    return { method: "GET", path: "/", problem: `Route "${route}" is not written as "METHOD /path".` };
+    return {
+      method: "GET",
+      path: "/",
+      problem: `Route "${route}" is not written as "METHOD /path".`,
+    };
   }
   if (!METHODS.has(match[1])) {
-    return { method: match[1], path: match[2], problem: `Route "${route}" uses an unknown method.` };
+    return {
+      method: match[1],
+      path: match[2],
+      problem: `Route "${route}" uses an unknown method.`,
+    };
   }
   return { method: match[1], path: match[2] };
 }
@@ -47,7 +55,9 @@ function seededTables(model: AppModel): TableRef[] {
     .filter((table) => table.schema === "public")
     .map((table) => {
       const primaryKey = table.columns.find((column) => column.is_primary_key === true);
-      return primaryKey === undefined ? undefined : { name: table.name, primaryKey: primaryKey.name };
+      return primaryKey === undefined
+        ? undefined
+        : { name: table.name, primaryKey: primaryKey.name };
     })
     .filter((entry): entry is TableRef => entry !== undefined);
 }

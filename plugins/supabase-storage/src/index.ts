@@ -37,7 +37,11 @@ function findBucket(model: AppModel, id: string): StorageBucket | undefined {
 function planBucket(rule: Rule & { type: "storage_private" }, model: AppModel): BucketPlan {
   const bucket = findBucket(model, rule.bucket);
   if (bucket === undefined) {
-    return { id: rule.bucket, name: rule.bucket, problem: `Bucket "${rule.bucket}" was not found locally.` };
+    return {
+      id: rule.bucket,
+      name: rule.bucket,
+      problem: `Bucket "${rule.bucket}" was not found locally.`,
+    };
   }
   return { id: bucket.id, name: bucket.name };
 }

@@ -19,7 +19,13 @@ const MODEL: AppModel = {
       rls_enabled: true,
       policies: [],
       columns: [
-        { name: "id", data_type: "uuid", nullable: false, is_primary_key: true, foreign_key: { table: "auth.users", column: "id" } },
+        {
+          name: "id",
+          data_type: "uuid",
+          nullable: false,
+          is_primary_key: true,
+          foreign_key: { table: "auth.users", column: "id" },
+        },
         { name: "display_name", data_type: "text", nullable: false },
       ],
     },
@@ -29,8 +35,19 @@ const MODEL: AppModel = {
       rls_enabled: true,
       policies: [],
       columns: [
-        { name: "id", data_type: "uuid", nullable: false, is_primary_key: true, default: "gen_random_uuid()" },
-        { name: "user_id", data_type: "uuid", nullable: false, foreign_key: { table: "auth.users", column: "id" } },
+        {
+          name: "id",
+          data_type: "uuid",
+          nullable: false,
+          is_primary_key: true,
+          default: "gen_random_uuid()",
+        },
+        {
+          name: "user_id",
+          data_type: "uuid",
+          nullable: false,
+          foreign_key: { table: "auth.users", column: "id" },
+        },
         { name: "amount", data_type: "numeric(10,2)", nullable: false },
         { name: "description", data_type: "text", nullable: false },
       ],
@@ -137,7 +154,9 @@ describe("plan", () => {
 
     expect(cases).toHaveLength(18);
     expect(cases[0]?.id).toBe("isolation:select:vr_a->vr_b");
-    expect(cases.some((probeCase) => probeCase.id === "isolation:delete:vr_admin->vr_a")).toBe(true);
+    expect(cases.some((probeCase) => probeCase.id === "isolation:delete:vr_admin->vr_a")).toBe(
+      true,
+    );
   });
 
   it("plans a missing table as a case that fails to test", () => {
@@ -175,9 +194,10 @@ describe("plan", () => {
 
 describe("run", () => {
   it("reads the target row by the target's user id, not their persona name", async () => {
-    const { context, calls } = contextWith([{ id: "exp-1", description: "VR-run-B" }], [
-      { id: "exp-1", description: "VR-run-B" },
-    ]);
+    const { context, calls } = contextWith(
+      [{ id: "exp-1", description: "VR-run-B" }],
+      [{ id: "exp-1", description: "VR-run-B" }],
+    );
 
     const result = await supabaseIsolationPlugin.run(seedCase("select"), context);
 
@@ -219,10 +239,12 @@ describe("judge", () => {
 
   it("proves an update or delete leak", () => {
     expect(
-      supabaseIsolationPlugin.judge(ISOLATION, [observation("update", { effect: "changed" })]).outcome,
+      supabaseIsolationPlugin.judge(ISOLATION, [observation("update", { effect: "changed" })])
+        .outcome,
     ).toBe("proven_fail");
     expect(
-      supabaseIsolationPlugin.judge(ISOLATION, [observation("delete", { effect: "deleted" })]).outcome,
+      supabaseIsolationPlugin.judge(ISOLATION, [observation("delete", { effect: "deleted" })])
+        .outcome,
     ).toBe("proven_fail");
   });
 
@@ -246,13 +268,17 @@ describe("judge", () => {
   });
 
   it("proves a role_access rule fails when the admin is denied", () => {
-    const judgement = supabaseIsolationPlugin.judge(ROLE_ACCESS, [observation("select", { count: 0 })]);
+    const judgement = supabaseIsolationPlugin.judge(ROLE_ACCESS, [
+      observation("select", { count: 0 }),
+    ]);
 
     expect(judgement.outcome).toBe("proven_fail");
   });
 
   it("does not reproduce a role_access rule when the admin sees the row", () => {
-    const judgement = supabaseIsolationPlugin.judge(ROLE_ACCESS, [observation("select", { count: 1 })]);
+    const judgement = supabaseIsolationPlugin.judge(ROLE_ACCESS, [
+      observation("select", { count: 1 }),
+    ]);
 
     expect(judgement.outcome).toBe("not_reproduced");
   });

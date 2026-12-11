@@ -5,12 +5,7 @@ import type { AppModel } from "../types/app-model.js";
 import type { Contract, Rule } from "../types/contract.js";
 import { makeObservation } from "./observation.js";
 import { manifestDigest, runProbes } from "./runner.js";
-import type {
-  ProbeCase,
-  ProbeObservation,
-  ProbePlugin,
-  RuleJudgement,
-} from "./types.js";
+import type { ProbeCase, ProbeObservation, ProbePlugin, RuleJudgement } from "./types.js";
 
 const MODEL: AppModel = {
   tables: [],

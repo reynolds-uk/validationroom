@@ -48,7 +48,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-const RULE_TYPES = new Set(["isolation", "role_access", "private", "storage_private", "route_auth"]);
+const RULE_TYPES = new Set([
+  "isolation",
+  "role_access",
+  "private",
+  "storage_private",
+  "route_auth",
+]);
 
 /** Fails early on the shapes the pipeline cannot use, with a plain message. */
 function readContract(source: string, path: string): Contract {
@@ -56,7 +62,9 @@ function readContract(source: string, path: string): Contract {
   try {
     value = yaml.load(source);
   } catch (error) {
-    throw new UsageError(`Could not read ${path} as YAML: ${error instanceof Error ? error.message : String(error)}`);
+    throw new UsageError(
+      `Could not read ${path} as YAML: ${error instanceof Error ? error.message : String(error)}`,
+    );
   }
 
   if (!isRecord(value)) {
@@ -177,7 +185,9 @@ export async function main(
       "--db-url",
       "DATABASE_URL",
     );
-    const appUrl = readSetting(argv, "app-url", env, ["APP_URL", "VR_APP_URL"], "http://127.0.0.1:3000") ?? "http://127.0.0.1:3000";
+    const appUrl =
+      readSetting(argv, "app-url", env, ["APP_URL", "VR_APP_URL"], "http://127.0.0.1:3000") ??
+      "http://127.0.0.1:3000";
 
     const { readFileSync } = await import("node:fs");
     const contractSource = readFileSync(contractPath, "utf-8");

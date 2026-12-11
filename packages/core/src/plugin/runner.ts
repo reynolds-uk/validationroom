@@ -123,10 +123,7 @@ function readJudgement(
     };
   }
 
-  if (
-    judgement.evidence_case !== undefined &&
-    !evidenceIds.has(judgement.evidence_case)
-  ) {
+  if (judgement.evidence_case !== undefined && !evidenceIds.has(judgement.evidence_case)) {
     return {
       outcome: "not_tested",
       reason: `The judge cited evidence "${judgement.evidence_case}", which no probe case produced.`,
@@ -182,9 +179,7 @@ function combine(rule: Rule, judgements: Judged[]): RuleResult {
     return {
       rule: rule.id,
       outcome: "not_tested",
-      ...(untested.judgement.detail === undefined
-        ? {}
-        : { detail: untested.judgement.detail }),
+      ...(untested.judgement.detail === undefined ? {} : { detail: untested.judgement.detail }),
       ...(untested.judgement.reason === undefined ? {} : { reason: untested.judgement.reason }),
     };
   }

@@ -133,7 +133,9 @@ export function renderReport(input: ReportInput): string {
     lines.push("");
     for (const result of input.results) {
       for (const entry of evidenceById(input.evidence, result.evidence)) {
-        lines.push(`- ${result.rule}: ${entry.id} (${entry.request}, HTTP ${entry.status ?? "no response"})`);
+        lines.push(
+          `- ${result.rule}: ${entry.id} (${entry.request}, HTTP ${entry.status ?? "no response"})`,
+        );
       }
     }
     lines.push("");

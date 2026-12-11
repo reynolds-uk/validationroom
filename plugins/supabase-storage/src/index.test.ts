@@ -92,7 +92,9 @@ function contextWith(scripts: Record<string, Script>) {
 }
 
 function seedCase(id: string): ProbeCase {
-  const found = supabaseStoragePlugin.plan(RULE, MODEL, []).find((probeCase) => probeCase.id === id);
+  const found = supabaseStoragePlugin
+    .plan(RULE, MODEL, [])
+    .find((probeCase) => probeCase.id === id);
   if (found === undefined) {
     throw new Error(`plan did not include ${id}`);
   }
@@ -180,12 +182,8 @@ describe("run", () => {
 
     const result = await supabaseStoragePlugin.run(seedCase("storage:upload:vr_a->vr_b"), context);
 
-    const uploadCall = calls.find(
-      (call) => call.persona === "vr_a" && call.operation === "upload",
-    );
-    const removeCall = calls.find(
-      (call) => call.persona === "vr_b" && call.operation === "remove",
-    );
+    const uploadCall = calls.find((call) => call.persona === "vr_a" && call.operation === "upload");
+    const removeCall = calls.find((call) => call.persona === "vr_b" && call.operation === "remove");
     expect(uploadCall?.path).toMatch(/^user-b\/vr-probe-/);
     expect(removeCall?.path).toBe(uploadCall?.path);
     expect(result.effect).toBe("created");
@@ -265,8 +263,8 @@ describe("judge", () => {
   });
 
   it("only judges storage_private rules", () => {
-    expect(supabaseStoragePlugin.judge({ ...RULE, type: "private", tables: ["x"] } as Rule, []).outcome).toBe(
-      "not_tested",
-    );
+    expect(
+      supabaseStoragePlugin.judge({ ...RULE, type: "private", tables: ["x"] } as Rule, []).outcome,
+    ).toBe("not_tested");
   });
 });

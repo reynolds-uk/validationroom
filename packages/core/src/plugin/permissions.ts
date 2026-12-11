@@ -19,11 +19,7 @@ function refusal(plugin: string, target: TargetKind): TargetRefusedError {
   return new TargetRefusedError(`Plugin "${plugin}" did not declare the "${target}" permission.`);
 }
 
-function guardStorage(
-  storage: StorageClient,
-  plugin: string,
-  allowed: boolean,
-): StorageClient {
+function guardStorage(storage: StorageClient, plugin: string, allowed: boolean): StorageClient {
   const check = (): void => {
     if (!allowed) {
       throw refusal(plugin, "supabase-storage");

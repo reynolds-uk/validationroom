@@ -3,12 +3,14 @@
 STATUS: IN PROGRESS
 
 ## Morning summary
+
 (written in U14)
 
 ## Units
+
 - [x] U1 M1 review fixes
 - [x] U2 M2 discover/seed/teardown
-- [ ] U3 M3 plugins + judge
+- [x] U3 M3 plugins + judge
 - [ ] U4 M3 gate (fixtures 100% / 0)
 - [ ] U5 W1 website
 - [ ] U6 M5 receipts, check, action
@@ -22,10 +24,13 @@ STATUS: IN PROGRESS
 - [ ] U14 Wrap-up and draft PR
 
 ## Unit notes
+
 (plans, evidence, loose ends, written per unit)
 
 ### U1 M1 review fixes
+
 Plan:
+
 - Check the four review points against the tree; commit 4e4b88b already covers most of them.
 - Fix `fixtures/README.md`, which still lists `not_tested` for `receipts-bucket` and says the flawed route uses the service-role key.
 - Add a fixture test that enforces the expected outcomes (receipts-bucket rule, no `not_tested`, valid states, contract/rules match).
@@ -33,6 +38,7 @@ Plan:
 - Run typecheck, lint, test and build; tick the unit with evidence.
 
 Done:
+
 - (a) All 8 `expected.json` files already had `receipts-bucket: not_reproduced`, except `storage-open/flawed` (`proven_fail`), and none expected `not_tested`. Commit 4e4b88b fixed the JSON; `fixtures/README.md` still said otherwise, so the summary table and the note under it now match.
 - (b) Both base API routes already accept a session from the cookie or an `Authorization: Bearer <token>` header (via `supabaseForRequest`). The `route-unauth` flawed override has no `authorization` or `getUser` call (`grep -c` returned 0) and uses the anon key, so it stays unauthenticated. The README no longer claims it uses the service-role key.
 - (c) Root `packageManager` is `pnpm@12.28.0`; `node_modules/.modules.yaml` and the lockfile's `packageManagerDependencies` both say 12.28.0. CI uses `pnpm/action-setup@v4` with no `version`, which reads `packageManager`.
@@ -40,6 +46,7 @@ Done:
 - Added `fixtures/expected.test.ts` (6 tests) so the expected outcomes are checked rather than just described. It asserts the 8 twins, the five allowed outcomes, no `not_tested`, one outcome per contract rule, the `receipts-bucket` rule above, and `proven_fail` only on seeded flaws. Wired into Vitest via `fixtures/**/*.test.ts`.
 
 Evidence:
+
 - `pnpm typecheck` — all workspaces pass.
 - `pnpm lint` — clean.
 - `pnpm test` — 2 files, 18 tests pass (12 schema, 6 fixture).
@@ -48,11 +55,14 @@ Evidence:
 - `pnpm exec prettier --check` clean for the new test and README.
 
 Loose ends:
+
 - The M1 acceptance mentions `pnpm --filter fixtures/expenses dev VARIANT=<name>`, but `fixtures/expenses` has no `package.json`; the README documents a manual `psql` plus `pnpm dev` route instead. U2 builds seeding and teardown, so it can add the scripted runner.
 - Builds recreate `*.tsbuildinfo` on disk; they stay untracked and ignored.
 
 ### U2 M2 discover/seed/teardown
+
 Plan:
+
 - Add a loopback guard (`assertLoopbackUrl`) and call it from every entry point that takes a Supabase, database or app URL; unit-test accepts and refusals.
 - Add discovery: introspect public tables, columns, primary keys, foreign keys, RLS and policies; list storage buckets and object policies; read auth settings; parse Next App Router route handlers into paths and methods. Assemble `AppModel` deterministically.
 - Add seeding: create `vr_a`, `vr_b`, `vr_admin` through the local admin API, insert marker rows into each contract table in foreign-key order, upload a marker object per storage rule. Return exactly what was created.
@@ -62,6 +72,7 @@ Plan:
 - Run typecheck, lint, test, the integration test and build; tick with evidence.
 
 Done:
+
 - Added `loopback.ts`: `isLoopbackUrl` and `assertLoopbackUrl` accept `127.0.0.1`, `::1` and `localhost` over http, https, postgres and postgresql; they reject hosted Supabase and Vercel hosts, look-alike subdomains and invalid URLs. Error messages name the host and never include credentials. Wired into `discoverApp` (Supabase and database URLs), `seedApp`, `teardownApp` and `createProbeContext` (Supabase and app URLs).
 - Added discovery under `packages/core/src/discover/`. It reads tables, columns, primary and foreign keys, RLS flags and policies from the Postgres catalogs; storage buckets and `storage.objects` policies; GoTrue settings plus an anon-key check against PostgREST; and Next App Router route handlers, turning `[id]` into `*`. Output is sorted and deterministic. `serialiseAppModel` writes the JSON shape the schema describes.
 - Added `seed/values.ts` with pure row building and foreign-key ordering, and `seed/index.ts` with the admin API, marker rows, marker objects, recorded artefacts, idempotent teardown and `withSeededApp`. `seedApp` tears down its own partial work when it fails.
@@ -69,6 +80,7 @@ Done:
 - Added `pipeline.integration.test.ts` (11 tests) covering the 8 fixture variants, the flawed/fixed model comparison, cleanup after a mid-seed failure and cleanup when the work throws. Added `pnpm test:integration` at the root and a short section in `fixtures/README.md`.
 
 Evidence:
+
 - `pnpm typecheck` — all workspaces pass.
 - `pnpm lint` — clean.
 - `pnpm test` — 6 files, 55 tests pass; the 11 gated integration tests skip without `VR_INTEGRATION=1`.
@@ -78,6 +90,7 @@ Evidence:
 - `pnpm exec prettier --check` clean for the new and changed files.
 
 Loose ends:
+
 - Docker Desktop is installed as a cask link but the app itself is missing, so local Supabase could not start at first. `colima start` provided the Docker daemon and `supabase start` then worked. Nothing was installed globally.
 - Storage policies live on `storage.objects`, not per bucket, so each discovered bucket lists the same policy set. A bucket filter in a policy is visible in its `using` text but is not evaluated during discovery.
 - No `supabase/config.toml` is committed; `supabase start` used its defaults. The fixtures runner in U4 may want one.
@@ -85,6 +98,7 @@ Loose ends:
 - The integration test drops and recreates `public.profiles` and `public.expenses` in the local database, so it is for a throwaway instance only. This is noted in `fixtures/README.md`.
 
 Decisions:
+
 - Personas are fixed at `vr_a`, `vr_b` and `vr_admin`, as U2 names them. Claims come from a same-named contract persona; `vr_admin` falls back to the contract's `admin` persona, then to `{ app_role: "admin" }`. `anon` is a client with no user account.
 - The loopback guard also applies to database URLs, which the issue only mentions for Supabase and app URLs. SPEC §12 says any non-loopback target is refused, so the extra check follows the spec.
 - Dynamic Next segments are written as `*` in `api_routes`, matching the contract's `GET /api/expenses/*`.
@@ -92,7 +106,9 @@ Decisions:
 - A single primary key per seeded table is required to record what teardown must delete. A table without one fails with a clear error rather than guessing.
 
 ### U3 M3 plugins + judge
+
 Plan:
+
 - Add the plugin contract to core (`ProbePlugin`, probe cases and observations, judgements), a context wrapper that enforces each manifest's targets, evidence redaction and the runner that gives every rule one outcome.
 - Add the four probe plugins as workspace packages under `plugins/` (isolation + role_access, anon/private, storage, route auth) with unit tests using fake persona and HTTP clients, including failure cases.
 - Add the verify orchestration in core (discover, seed, probe, judge, teardown) that writes a report and an unsigned receipt built to `spec/receipt.schema.json`.
@@ -100,16 +116,56 @@ Plan:
 - Run typecheck, lint, test and build, then a local run against one fixture variant to check the wiring; leave the full 8-variant gate to U4.
 
 Resume note (11th December, after the run-3 autosave):
+
 - Review the autosaved code above against the issue. Keep the structure (plugin types, permission wrapper, runner, four plugins, verify orchestration, CLI) and fix what is unsound.
 - Fix: isolation probes filter the owner column by persona name instead of the target persona's user id; storage never probes anon upload; route probes pick the first seeded table instead of the table the route names.
 - Fix: CLI typecheck needs the plugins to expose their source types; remove the unused import and the unused report parameter.
 - Add tests: runner and permissions, redaction, receipt/report, and a unit test per plugin including a leak and a no-leak case.
 - Registry: add the plugin test glob to Vitest, then run the checks and a single-variant local run.
 
+Done:
+
+- Reviewed the run-3 autosave and kept its structure: `ProbePlugin`, probe cases and observations, a permission wrapper, the runner, the four plugins, `verifyContract`, the report and the unsigned receipt, and the CLI. Fixed what the review found:
+  - Isolation probes filtered the owner column by the persona name (`vr_b`) instead of the target persona's user id, which PostgREST rejects for a uuid. The target row and the cross-persona select now use `target.userId`.
+  - Route probes took the first seeded table, so a dynamic expenses route could receive a profile id. They now prefer the table named in the route path.
+  - The route plugin did not declare `supabase-rest` even though it reads a seeded id through a persona client, so every dynamic route became `not_tested`. It now declares both `app-http` and `supabase-rest`.
+  - Storage now probes anon upload as well as download, list and public download.
+  - The CLI failed `pnpm typecheck` because plugin packages pointed their `types` at an unbuilt `dist/`. They now expose `src/index.ts` types, like core; the stale committed-ignored `dist` folder is gone and the unused `Rule` import is removed.
+  - The runner now refuses to let a judge pass a rule when any observation errored, rejects a judge outcome outside the four allowed states, checks evidence ids are from the same rule and plugin, overwrites a case id or persona the plugin reports wrongly, and separates a manifest refusal (`TargetRefusedError`) from other scope errors.
+- Added 93 tests across runner, redaction, receipt/report and the four plugins, including leak and no-leak cases, errored probes, a crashed judge, a bad outcome, missing evidence, undeclared targets and service-role refusal.
+- Fixed one fixture bug found by the wiring run: `isolation-broken/flawed` used `using (true)` with no role, which also opened anon reads and made `profiles-private` `proven_fail` against an expectation of `not_reproduced`. The override now says `to authenticated`, which matches its comment and keeps the seeded isolation flaw. No `expected.json` was changed.
+
+Evidence:
+
+- `pnpm typecheck` — all workspaces pass, including `packages/cli`.
+- `pnpm lint` — clean.
+- `pnpm test` — 13 files, 148 tests pass (up from 55); the 11 gated integration tests skip without `VR_INTEGRATION=1`.
+- `pnpm build` — all packages, plugins and `apps/web` build.
+- `pnpm test:integration` — 11 tests pass; one run timed out at the 5 s default on `route-unauth/flawed`, passed alone in 536 ms and passed in a full rerun.
+- Manual wiring run against the live local Supabase (temporary script, deleted): for `isolation-broken`, `anon-read` and `storage-open`, both twins, `verifyContract` returned every non-route rule exactly as `expected.json` says, including the flawed rule as `proven_fail` and the fixed twin as `not_reproduced`. `api-requires-login` was `not_tested` because no Next server was running; the route probes came back as `fetch failed`, which is the honest reading. The full 8-variant gate stays for U4.
+- `pnpm exec prettier --check` on the new and changed files.
+
+Decisions:
+
+- Plugins expose source types for typechecking (`types: ./src/index.ts`) while runtime still uses `dist`; core already did this.
+- The runner treats a probe with no response or an error as unable to support `not_reproduced`, so a plugin that swallows an error cannot silently pass a rule.
+- `ProbePlugin.permissions` are enforced per target as well as per plugin: calling a target the manifest omits marks that plugin's result `not_tested`.
+- The route judge treats any 2xx–4xx answer to anon as a bypass except 401, 403 and 405. That includes 404, because the flawed fixture route looks the row up as anon, RLS hides it and the route returns 404 — it still ran without a session.
+- The plugin `digest` in the probe result hashes the manifest (id, version, handles, permissions), not the code, for now. A code digest belongs with packaging and is left for U6/U10.
+
+Loose ends:
+
+- `role_access` plans a persona named `vr_<role>`, so only `role: admin` matches the seeded `vr_admin`. The fixtures do not use `role_access`, so the gate does not exercise it.
+- No CI `fixtures` job or `pnpm fixtures` script yet; that is U4, along with starting the Next app for the route probes.
+- The full gate (100% flaws, 0 false failures, under 60 s per variant) has not been run.
+- Receipt signing and the DSSE envelope stay in U6; this unit writes the unsigned predicate only.
+
 ## Decisions
+
 (choices made where the spec was silent)
 
 ## Note from review (11 Dec, morning)
+
 Run 3 hit the free model's usage limit partway through U3. Commit `ece54c3` ("wip: autosave after run 3") was saved by the loop script, not by the agent, and has **not** been checked: it may not compile. The next session must treat it as crashed-session work: run the checks, keep what is sound, fix or discard the rest, then carry on with U3. It also started receipt-building code (`verify/receipt.ts`) that belongs to U6. Keep it only if U3 needs it, and leave the rest for U6.
 
 ## Questions for morning

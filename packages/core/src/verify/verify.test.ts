@@ -38,7 +38,7 @@ const PROBE: ProbeRunResult = {
     {
       rule: "profiles-private",
       outcome: "not_tested",
-      reason: "No probe plugin handles the \"private\" rule type.",
+      reason: 'No probe plugin handles the "private" rule type.',
     },
   ],
   evidence: [
@@ -69,7 +69,7 @@ function receipt() {
     contract: CONTRACT,
     contractSource: "rules: []\n",
     model: MODEL,
-    modelSource: "{\"tables\":[]}",
+    modelSource: '{"tables":[]}',
     run: RUN,
     probe: PROBE,
     repo: "github.com/acme/expenses",
@@ -89,9 +89,7 @@ describe("summarise", () => {
   });
 
   it("rejects an outcome it does not know", () => {
-    expect(() =>
-      summarise([{ rule: "x", outcome: "passed" as never }]),
-    ).toThrow(/unknown outcome/);
+    expect(() => summarise([{ rule: "x", outcome: "passed" as never }])).toThrow(/unknown outcome/);
   });
 });
 

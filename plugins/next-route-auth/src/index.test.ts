@@ -110,7 +110,11 @@ function seedCase(id: string): ProbeCase {
   return found;
 }
 
-function observation(personaName: string, status: number | null, fields: Partial<ProbeObservation> = {}): ProbeObservation {
+function observation(
+  personaName: string,
+  status: number | null,
+  fields: Partial<ProbeObservation> = {},
+): ProbeObservation {
   return {
     case: `route:GET:/api/expenses/*:${personaName}`,
     persona: personaName,
@@ -154,11 +158,7 @@ describe("plan", () => {
   });
 
   it("marks a malformed route", () => {
-    const cases = nextRouteAuthPlugin.plan(
-      { ...RULE, routes: ["no-method-here"] },
-      MODEL,
-      [],
-    );
+    const cases = nextRouteAuthPlugin.plan({ ...RULE, routes: ["no-method-here"] }, MODEL, []);
 
     expect(cases[0]?.params).toMatchObject({ problem: expect.stringContaining("not written as") });
   });
@@ -200,7 +200,10 @@ describe("run", () => {
   it("fails to test when no seeded id is found", async () => {
     const { context } = contextWith({}, []);
 
-    const result = await nextRouteAuthPlugin.run(seedCase("route:GET:/api/expenses/*:anon"), context);
+    const result = await nextRouteAuthPlugin.run(
+      seedCase("route:GET:/api/expenses/*:anon"),
+      context,
+    );
 
     expect(result.status).toBeNull();
     expect(result.error).toContain("No seeded row id");
@@ -247,7 +250,9 @@ describe("judge", () => {
   });
 
   it("marks an errored anon probe as not_tested", () => {
-    const judgement = nextRouteAuthPlugin.judge(RULE, [observation("anon", null, { error: "timeout" })]);
+    const judgement = nextRouteAuthPlugin.judge(RULE, [
+      observation("anon", null, { error: "timeout" }),
+    ]);
 
     expect(judgement.outcome).toBe("not_tested");
   });

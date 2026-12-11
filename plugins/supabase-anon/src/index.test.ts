@@ -132,11 +132,7 @@ describe("plan", () => {
   });
 
   it("plans a missing table as a case that fails to test", () => {
-    const cases = supabaseAnonPlugin.plan(
-      { ...PRIVATE, tables: ["public.missing"] },
-      MODEL,
-      [],
-    );
+    const cases = supabaseAnonPlugin.plan({ ...PRIVATE, tables: ["public.missing"] }, MODEL, []);
 
     expect(cases[0]?.id).toBe("private:public.missing");
     expect(JSON.stringify(cases[0]?.params)).toContain("is not in the app model");
@@ -145,7 +141,13 @@ describe("plan", () => {
   it("returns no cases for another rule type", () => {
     expect(
       supabaseAnonPlugin.plan(
-        { id: "x", type: "isolation", table: "public.expenses", owner: "id", operations: ["select"] },
+        {
+          id: "x",
+          type: "isolation",
+          table: "public.expenses",
+          owner: "id",
+          operations: ["select"],
+        },
         MODEL,
         [],
       ),
@@ -155,10 +157,10 @@ describe("plan", () => {
 
 describe("run", () => {
   it("reads a seeded row as a persona, then requests it by primary key as anon", async () => {
-    const { context, calls } = contextWith(
-      [{ id: "exp-1", description: "VR-run-A" }],
-      { status: 200, body: [] },
-    );
+    const { context, calls } = contextWith([{ id: "exp-1", description: "VR-run-A" }], {
+      status: 200,
+      body: [],
+    });
 
     const result = await supabaseAnonPlugin.run(expensesCase(), context);
 
@@ -168,10 +170,10 @@ describe("run", () => {
   });
 
   it("keeps what anon actually received", async () => {
-    const { context } = contextWith(
-      [{ id: "exp-1", description: "VR-run-A" }],
-      { status: 200, body: [{ id: "exp-1", description: "VR-run-A" }] },
-    );
+    const { context } = contextWith([{ id: "exp-1", description: "VR-run-A" }], {
+      status: 200,
+      body: [{ id: "exp-1", description: "VR-run-A" }],
+    });
 
     const result = await supabaseAnonPlugin.run(expensesCase(), context);
 

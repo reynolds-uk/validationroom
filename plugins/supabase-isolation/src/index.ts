@@ -73,7 +73,9 @@ function isTextType(type: string): boolean {
 }
 
 function isNumericType(type: string): boolean {
-  return /^(smallint|integer|bigint|numeric|decimal|real|double precision)/.test(type.toLowerCase());
+  return /^(smallint|integer|bigint|numeric|decimal|real|double precision)/.test(
+    type.toLowerCase(),
+  );
 }
 
 function isTimeType(type: string): boolean {
@@ -184,7 +186,11 @@ function planTable(rule: Rule, model: AppModel): TablePlan {
   const tableName = rule.type === "isolation" || rule.type === "role_access" ? rule.table : "";
   const table = findTable(model, tableName);
   if (table === undefined) {
-    return { schema: "public", name: tableName, problem: `Table "${tableName}" is not in the app model. Run discover first.` };
+    return {
+      schema: "public",
+      name: tableName,
+      problem: `Table "${tableName}" is not in the app model. Run discover first.`,
+    };
   }
 
   const primaryKey = table.columns.find((column) => column.is_primary_key === true);
@@ -534,7 +540,12 @@ async function runDelete(
 ): Promise<ProbeObservation> {
   const table = params.table;
   if (table.primaryKey === undefined) {
-    return failedObservation(probeCase, "delete", `DELETE /rest/v1/${table.name}`, "No primary key.");
+    return failedObservation(
+      probeCase,
+      "delete",
+      `DELETE /rest/v1/${table.name}`,
+      "No primary key.",
+    );
   }
 
   const targetRow = await loadTargetRow(target, table, target.userId);
@@ -614,7 +625,8 @@ function judgeIsolation(observations: ProbeObservation[]): RuleJudgement {
     const first = leaks[0];
     return {
       outcome: "proven_fail",
-      detail: first === undefined ? "A cross-persona read or write succeeded." : describeLeak(first),
+      detail:
+        first === undefined ? "A cross-persona read or write succeeded." : describeLeak(first),
       ...(first === undefined ? {} : { evidence_case: first.case }),
     };
   }
@@ -699,7 +711,12 @@ export const supabaseIsolationPlugin: ProbePlugin = {
     }
 
     if (params.table.problem !== undefined) {
-      return failedObservation(probeCase, operation, `(${operation} ${params.table.name})`, params.table.problem);
+      return failedObservation(
+        probeCase,
+        operation,
+        `(${operation} ${params.table.name})`,
+        params.table.problem,
+      );
     }
 
     switch (operation) {
@@ -715,7 +732,9 @@ export const supabaseIsolationPlugin: ProbePlugin = {
   },
 
   judge(rule, observations) {
-    return rule.type === "role_access" ? judgeRoleAccess(observations) : judgeIsolation(observations);
+    return rule.type === "role_access"
+      ? judgeRoleAccess(observations)
+      : judgeIsolation(observations);
   },
 };
 

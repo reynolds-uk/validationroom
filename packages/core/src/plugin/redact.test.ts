@@ -95,7 +95,12 @@ describe("toEvidence", () => {
       ],
     });
 
-    const evidence = toEvidence("ev_1", "vr/supabase-isolation", "expenses-owner-only", observation);
+    const evidence = toEvidence(
+      "ev_1",
+      "vr/supabase-isolation",
+      "expenses-owner-only",
+      observation,
+    );
     const serialised = JSON.stringify(evidence);
 
     expect(evidence.id).toBe("ev_1");
