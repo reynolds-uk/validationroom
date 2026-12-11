@@ -79,3 +79,41 @@ A declarative check format a non-developer can write in 20 lines ("as user B,
 request this; fail if the response contains user A's marker"), loaded from a
 `checks/` folder and run by one built-in plugin. TypeScript plugins stay for
 the hard cases.
+
+## Second loop (from the evening of 11th December 2026)
+
+The passport, policy and versioned method are built (0.2.0). These come next,
+in order. F needs the owner to create the Supabase project; the rest can run
+unattended once F is live.
+
+## F. Public log live  [ ]
+
+Create the free Supabase project for the log, apply `supabase/migrations`, and
+set `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` on the
+Vercel project. The daily log-head job doubles as the project's keep-alive.
+Publish this repo's own receipt from CI, so the first public passport is ours.
+
+## G. Publish from CI by default  [ ]
+
+The GitHub Action signs and publishes on main by default, prints the passport
+URL and badge markdown, and fails the check per the contract's policy. Docs
+show making it a required check.
+
+## H. Vercel deployment check  [ ]
+
+A Vercel integration that runs as a deployment check: it reads the deployment's
+commit SHA and passes only if the repo's passport has a passing receipt for
+that commit. This is what ties a tested commit to a live deployment, so the
+passport can say "deployed commit matches tested commit" truthfully.
+
+## I. More checks  [ ]
+
+Users changing their own role, plan or price; secret keys in the browser
+bundle; views and functions that skip RLS (security definer); webhook routes
+that don't check a signature. Each with a flawed and fixed fixture.
+
+## J. Declared domain  [ ]
+
+`/.well-known/validationroom.json` on the declared production URL, pointing at
+the passport. The passport then shows "this domain links to this passport",
+which is all it can honestly say about the domain.
