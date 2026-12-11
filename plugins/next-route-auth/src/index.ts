@@ -129,7 +129,7 @@ export const nextRouteAuthPlugin: ProbePlugin = {
   id: "vr/next-route-auth",
   version: "0.1.0",
   handles: ["route_auth"],
-  permissions: { targets: ["app-http"], needsServiceRole: false },
+  permissions: { targets: ["app-http", "supabase-rest"], needsServiceRole: false },
 
   plan(rule: Rule, model: AppModel): ProbeCase[] {
     if (rule.type !== "route_auth") {

@@ -125,6 +125,10 @@ function observation(personaName: string, status: number | null, fields: Partial
 }
 
 describe("plan", () => {
+  it("declares both the app and the PostgREST target it reads ids from", () => {
+    expect(nextRouteAuthPlugin.permissions.targets).toEqual(["app-http", "supabase-rest"]);
+  });
+
   it("calls each route as anon and as each persona", () => {
     const cases = nextRouteAuthPlugin.plan(RULE, MODEL, []);
 
