@@ -347,6 +347,17 @@ Loose ends:
 - Default model ids are the cheapest known at the time of writing and may need updating; `VR_MODEL_<VENDOR>` overrides them.
 - The CLI's AI path (hypotheses, explain and independence in verify) has no end-to-end test against a live model for the same reason; its pieces are tested in `packages/ai`.
 
+### U8 M6 log, verify, registry, stats
+
+Plan:
+
+- Add the local Supabase migration: an append-only `receipts` table (chain fields, the signed bundle, a unique `prev_hash` for optimistic appends) and `log_heads`; RLS allows select only, so update and delete are denied.
+- Add the log core in `apps/web/lib/log`: canonical entry hash and chain check, repo-to-identity match, a rate limiter, an append that retries a chain conflict, and the publish, verify and stats logic as plain functions with injected stores and verifiers.
+- Add the Supabase-backed store and API routes: `POST /api/log`, `GET /api/verify`, `GET /api/registry`, `GET /api/stats`, `GET`/`POST /api/log/head`; wire `/r/[id]` and `/plugins` to the log and the registry.
+- Add the daily log-head workflow (the only scheduled job) with a timeout and concurrency, and keep `vercel.json` production-only.
+- Test: unsigned and forged receipts rejected, identity mismatch rejected, rate limit, hash-chain tamper (edited row, and a recomputed hash that breaks the next link), verify states and stats.
+- Run typecheck, lint, test and build; tick with evidence.
+
 ## Decisions
 
 (choices made where the spec was silent)
