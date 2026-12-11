@@ -2,6 +2,7 @@ packages:
   - "packages/*"
   - "apps/*"
   - "plugins/*"
+  - "examples/*"
   - "fixtures/expenses/base/app"
 allowBuilds:
   esbuild: true

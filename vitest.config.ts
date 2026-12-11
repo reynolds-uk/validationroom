@@ -15,6 +15,23 @@ export default defineConfig({
         new URL("./packages/sign/src/index.ts", import.meta.url),
       ),
       "@validationroom/ai": fileURLToPath(new URL("./packages/ai/src/index.ts", import.meta.url)),
+      // Plugins are imported by the CLI. Test their source so a clean checkout
+      // (no dist/) runs the same as a built one.
+      "@validationroom/plugin-next-route-auth": fileURLToPath(
+        new URL("./plugins/next-route-auth/src/index.ts", import.meta.url),
+      ),
+      "@validationroom/plugin-splinter": fileURLToPath(
+        new URL("./plugins/splinter/src/index.ts", import.meta.url),
+      ),
+      "@validationroom/plugin-supabase-anon": fileURLToPath(
+        new URL("./plugins/supabase-anon/src/index.ts", import.meta.url),
+      ),
+      "@validationroom/plugin-supabase-isolation": fileURLToPath(
+        new URL("./plugins/supabase-isolation/src/index.ts", import.meta.url),
+      ),
+      "@validationroom/plugin-supabase-storage": fileURLToPath(
+        new URL("./plugins/supabase-storage/src/index.ts", import.meta.url),
+      ),
     },
   },
   test: {
@@ -24,6 +41,7 @@ export default defineConfig({
       "fixtures/**/*.test.ts",
       "packages/*/src/**/*.test.ts",
       "plugins/*/src/**/*.test.ts",
+      "examples/*/src/**/*.test.ts",
       "apps/web/**/*.test.ts",
     ],
     environment: "node",
