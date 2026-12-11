@@ -18,7 +18,7 @@ STATUS: IN PROGRESS
 - [x] U8 M6 log, verify, registry, stats
 - [x] U9 M7 MCP server
 - [x] U10 M8 advisory plugin, SDK docs, threat model
-- [ ] U11 Quality pass 1 (SPEC §13)
+- [x] U11 Quality pass 1 (SPEC §13)
 - [ ] U12 Quality pass 2 (fresh eyes)
 - [ ] U13 Quality pass 3 (clean build)
 - [ ] U14 Wrap-up and draft PR
@@ -493,6 +493,46 @@ Plan:
 - Check SPEC §13 criteria 1–8 one by one against the tree and those runs, and record each as met, not met or not testable tonight with the command or reason.
 - Fix the not-met items that can be fixed tonight; known candidates are the `--app-dir` help text (it says "folder that contains app/" but discovery expects the app folder itself) and anything the criteria sweep turns up in docs, CLI or registry.
 - Re-run the checks after the fixes, record the evidence, tick the unit.
+
+Done:
+
+- Ran the full checks and both local extras (`pnpm fixtures`, plus a one-off CLI run), then checked SPEC §13 one criterion at a time:
+
+| # | Criterion | Status tonight | Evidence |
+|---|---|---|---|
+| 1 | Accuracy: 8 fixtures, every seeded flaw `proven_fail`, 0 false failures | Met | `pnpm fixtures`: 8 of 8 variants pass in 21.2 s, each rule compared with `expected.json`, and the gate fails on any `proven_fail` in a fixed twin |
+| 2 | Onboarding: ≤ 3 commands and ≤ 10 minutes to a first receipt | Partly met; the model step is not testable tonight | The real CLI ran `verify` (1.5 s: 1 proven_fail, 3 not_reproduced, 7 advisory, 0 not_tested) then `check` (exit 0, `Result: valid`) on `isolation-broken/flawed`, 3.7 s including the Next server and seeding. `init` needs keys for two vendors, so the full init → verify path was not timed |
+| 3 | Agent flow: Claude Code over MCP fixes a flaw and re-verifies | Not testable tonight | Needs a model key and a live Claude Code session. The MCP server is tested in-process (U9) and `docs/mcp.md` documents the flow |
+| 4 | Independence: any 2 of Anthropic, OpenAI and Google, `cross_vendor` recorded | Met in tests; real vendors not testable tonight | `config.test.ts` and `independence.test.ts` cover any two vendor keys, the builder detection and the receipt block with mock clients |
+| 5 | `check` validates a published receipt offline (signature) and online (log inclusion), flags stale | Met in code and tests; a real Sigstore signature is not testable tonight | `check.test.ts` covers valid, stale, expired and invalid with an ed25519 test signer; `check <id>` now prints the log inclusion from `/api/verify` and exits 1 when the chain does not include the receipt (5 new tests) |
+| 6 | Performance and cost: verify < 5 min in Actions, cached re-verify ≤ 1 model call, cost logged, target < $0.10 | Partly met; the Actions time and the dollar target are not testable tonight | Slowest fixture variant 2.7 s locally; `cached-rerun.test.ts` shows 1 hypothesis call across two runs and 1 explain call; `cost.json` is written by init and verify. No real model spend was possible |
+| 7 | Extensibility: a third-party example plugin in the registry runs end to end | Met | `examples/plugin-hello` runs through the real runner in its tests, and it is now a third-party entry in `apps/web/lib/registry.ts`, served by `/api/registry` and shown on `/plugins` |
+| 8 | Docs: quickstart, spec, plugin guide and threat model on the site | Met | `/docs`, `/spec`, `/docs/plugin-sdk` and `/docs/threat-model` all build, and the guide and threat model are linked from `/docs` |
+
+- Fixed the not-met items that could be fixed tonight:
+  - `--app-dir` now accepts the Next `app/` folder or the project folder that contains it, matching the help text (`discover/routes.ts`, one test).
+  - `check <id>` keeps the log inclusion result, prints it, and fails when the chain does not include the receipt (`check-command.ts`, `main.ts`, five tests).
+  - The example plugin is listed in the registry as a third-party entry (registry, `/plugins`, `/api/stats`, one test).
+  - The quickstart no longer says `init`, `check` and `publish` are being built.
+
+Evidence:
+
+- `pnpm typecheck` — all workspaces and the fixtures config pass.
+- `pnpm lint` — clean.
+- `pnpm test` — 46 files passed, 3 skipped; 364 tests passed, 20 skipped.
+- `pnpm build` — all packages, plugins and `apps/web` build.
+- `pnpm fixtures` — 8 of 8 variants pass in 21.2 s.
+- CLI smoke run (temporary test file, deleted): `node packages/cli/dist/cli.js verify` on `isolation-broken/flawed` exits 1 with 1 proven_fail and 0 not_tested; `check` on the written receipt exits 0 with `Result: valid`; 3.7 s in total.
+- `pnpm exec prettier --check` on the changed files.
+
+Decisions:
+
+- The CLI smoke run was not committed: it needs Supabase and a Next server, the gate already covers the pipeline, and the CLI argument handling is covered by unit tests.
+- "Met" means it was exercised tonight, "met in tests" means only a mock or test signer could stand in for a real vendor or Sigstore, and "not testable tonight" means it needs keys, GitHub or Claude Code.
+
+Loose ends:
+
+- Criteria 2 (`init` half), 3, 4 with real vendors, 5 with a real Sigstore identity and 6 on GitHub Actions and real spend still need the owner's keys, a GitHub run or a Claude Code session.
 
 ## Decisions
 
