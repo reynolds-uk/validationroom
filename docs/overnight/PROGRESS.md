@@ -1,10 +1,25 @@
 # Overnight progress
 
-STATUS: IN PROGRESS
+STATUS: ALL DONE
 
 ## Morning summary
 
-(written in U14)
+All fourteen units are done. Nothing is BLOCKED. U1 to U13 were built across several overnight sessions; this session only wrote the summary, set the status and opened the draft pull request.
+
+What is in the repo: the whole v0.1 shape from SPEC §11, all local-first. The core pipeline (discover, seed, probe, judge, teardown) with the four probe plugins and the plugin runner. The multi-vendor AI layer with a mock provider, rule merging, hypotheses, explain, caching and the cost log. DSSE/in-toto receipts with Sigstore behind an interface. The CLI (`init`, `verify`, `check`, `publish`, `mcp`), the MCP server, the GitHub Action, `vr/splinter`, `examples/plugin-hello`, the fixture suite, and the website and receipt log in `apps/web`.
+
+Final evidence (U13, two consecutive runs): `pnpm typecheck`, `pnpm lint`, `pnpm test` (377 passed, 20 skipped), `pnpm build`, `pnpm fixtures` (8 of 8 variants) and `pnpm test:integration` (11 passed) all pass.
+
+What could not be checked tonight:
+
+- Real model runs with Anthropic, OpenAI or Google keys. The AI paths are tested against a mock provider.
+- Sigstore signing against the real Fulcio and Rekor. There is no OIDC identity on this machine, so the DSSE and bundle code is tested with a test signer.
+- The MCP acceptance transcript in a live Claude Code session.
+- The GitHub Action and the daily log-head job on GitHub, and any Vercel or Supabase deployment. Nothing is deployed or published.
+
+Decisions: each unit's section below has the detail. The main ones: no hosted Supabase project was created or changed, so the M6 table is a local migration; the rate limiter is in memory; the canonical-JSON helpers stay duplicated across packages for now; local receipts are `local-unsigned`; and a 3xx answer to anon still counts as a route bypass.
+
+Questions: one is open, listed under Questions for morning at the end of this file. The origin remote here is the personal repo, so receipts made in this checkout name it rather than the validationroom org.
 
 ## Units
 
@@ -21,7 +36,7 @@ STATUS: IN PROGRESS
 - [x] U11 Quality pass 1 (SPEC §13)
 - [x] U12 Quality pass 2 (fresh eyes)
 - [x] U13 Quality pass 3 (clean build)
-- [ ] U14 Wrap-up and draft PR
+- [x] U14 Wrap-up and draft PR
 
 ## Unit notes
 
@@ -624,6 +639,24 @@ Plan:
 - Set the status line to `STATUS: ALL DONE`.
 - Run the full checks once more, then commit and push `build`.
 - Open a draft pull request from `build` to `main` with the summary as its body. Don't merge it.
+
+Done:
+
+- Wrote the morning summary at the top: what is built, the final evidence, what could not be checked tonight, the main decisions and the open question.
+- Set the status line to `STATUS: ALL DONE`.
+- Opened draft pull request #11 from `build` to `main` with the summary as its body: https://github.com/reynolds-uk/validationroom/pull/11. It is not merged.
+
+Evidence:
+
+- `pnpm typecheck` — all workspaces plus the fixtures config pass.
+- `pnpm lint` — clean.
+- `pnpm test` — 49 files passed, 3 skipped; 377 tests passed, 20 skipped.
+- `pnpm build` — all packages, plugins and `apps/web` build (11 routes).
+- `gh pr create --draft` returned pull request #11.
+
+Loose ends:
+
+- The draft PR is open for review. Merging, deploying and publishing are the owner's calls.
 
 ## Decisions
 
