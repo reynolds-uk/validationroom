@@ -24,6 +24,12 @@ export interface SigstoreSignOptions {
 export interface SigstoreVerifyOptions {
   certificateIssuer?: string;
   certificateIdentityURI?: string;
+  /**
+   * Where Sigstore caches its trust root. The default is under the home
+   * folder, which serverless hosts such as Vercel make read-only, so a server
+   * passes a folder under the system temp folder.
+   */
+  tufCachePath?: string;
 }
 
 export interface BundleIdentity {

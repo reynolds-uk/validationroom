@@ -72,8 +72,9 @@ export async function handlePublish(body: unknown, deps: PublishDeps): Promise<P
   let identity: string | undefined;
   try {
     identity = (await deps.verifier.verify(body)).identity;
-  } catch {
-    return { status: 403, body: { error: "The receipt's signature did not verify." } };
+  } catch (error) {
+    const reason = error instanceof Error && error.message.length > 0 ? `: ${error.message}` : "";
+    return { status: 403, body: { error: `The receipt's signature did not verify${reason}` } };
   }
   if (identity === undefined) {
     return {

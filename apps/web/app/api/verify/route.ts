@@ -1,3 +1,6 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { createSigstoreVerifier } from "@validationroom/sign";
 import { NextResponse } from "next/server";
 
@@ -6,7 +9,9 @@ import { getReadStore, LogNotConfiguredError } from "@/lib/log/supabase";
 
 export const dynamic = "force-dynamic";
 
-const verifier = createSigstoreVerifier();
+// Sigstore caches its trust root under the home folder by default, which is
+// read-only on Vercel, so it goes in the temp folder instead.
+const verifier = createSigstoreVerifier({ tufCachePath: join(tmpdir(), "sigstore-tuf") });
 
 /**
  * Checks one receipt: its hash-chain inclusion, its signature, its expiry and
