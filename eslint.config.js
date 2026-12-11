@@ -9,6 +9,7 @@ export default tseslint.config(
       "**/dist/**",
       "**/node_modules/**",
       "**/.next/**",
+      "**/next-env.d.ts",
       "**/generated/**",
       "**/*.mjs",
       "packages/core/src/types/**",
