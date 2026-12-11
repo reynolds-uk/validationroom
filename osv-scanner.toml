@@ -1,0 +1,44 @@
+# Known vulnerabilities OSV-Scanner reports that don't apply to how this repo
+# uses the package, each with the reason. They expire, so each one is looked at
+# again: remove an entry as soon as the dependency that brings it in is updated.
+# Everything else OSV-Scanner finds fails the "Dependencies and secrets" workflow.
+
+[[IgnoredVulns]]
+id = "GHSA-6g55-p6wh-862q"
+ignoreUntil = 2027-03-11
+reason = "postcss 8.4.31 is pinned by Next.js and only runs at build time on this repo's own CSS. The flaw needs untrusted CSS with a sourceMappingURL comment."
+
+[[IgnoredVulns]]
+id = "GHSA-fxqj-rqcc-2cmp"
+ignoreUntil = 2027-03-11
+reason = "postcss 8.4.31 is pinned by Next.js and only runs at build time on this repo's own CSS. The flaw needs untrusted CSS with a sourceMappingURL comment."
+
+[[IgnoredVulns]]
+id = "GHSA-r28c-9q8g-f849"
+ignoreUntil = 2027-03-11
+reason = "postcss 8.4.31 is pinned by Next.js and only runs at build time on this repo's own CSS. The flaw needs untrusted CSS with a sourceMappingURL comment."
+
+[[IgnoredVulns]]
+id = "GHSA-qx2v-qp2m-jg93"
+ignoreUntil = 2027-03-11
+reason = "postcss 8.4.31 is pinned by Next.js and only runs at build time on this repo's own CSS. The flaw needs CSS containing </style> from an untrusted source."
+
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+ignoreUntil = 2027-03-11
+reason = "glob 13 comes in through sigstore's HTTP cache (cacache), which globs its own cache folder with fixed patterns. The flaw needs an absolute ignore pattern under a path containing braces."
+
+[[IgnoredVulns]]
+id = "GHSA-qxr8-q827-836c"
+ignoreUntil = 2027-03-11
+reason = "glob 13 comes in through sigstore's HTTP cache (cacache), which globs its own cache folder with fixed patterns. The flaw needs attacker-controlled ignore patterns."
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+ignoreUntil = 2027-03-11
+reason = "minimatch 10 comes in through sigstore's HTTP cache (cacache) via glob, with fixed patterns. The flaw needs escape() on untrusted names."
+
+[[IgnoredVulns]]
+id = "GHSA-g3hv-75wg-m249"
+ignoreUntil = 2027-03-11
+reason = "minimatch 10 comes in through sigstore's HTTP cache (cacache) via glob, with fixed patterns. The flaw needs an attacker-supplied glob pattern."
