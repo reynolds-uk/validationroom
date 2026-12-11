@@ -65,7 +65,12 @@ const COLUMNS_SQL = `
   select n.nspname as schema, c.relname as table_name, a.attname as name,
          format_type(a.atttypid, a.atttypmod) as data_type,
          not a.attnotnull as nullable,
-         pg_get_expr(d.adbin, d.adrelid) as default_expr,
+         -- Identity columns have no pg_attrdef row but are filled by the
+         -- database, so report them as defaulted; seeding must leave them alone.
+         coalesce(
+           pg_get_expr(d.adbin, d.adrelid),
+           case when a.attidentity <> '' then 'generated as identity' end
+         ) as default_expr,
          a.attnum as position
   from pg_attribute a
   join pg_class c on c.oid = a.attrelid
