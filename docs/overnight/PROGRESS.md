@@ -20,7 +20,7 @@ STATUS: IN PROGRESS
 - [x] U10 M8 advisory plugin, SDK docs, threat model
 - [x] U11 Quality pass 1 (SPEC §13)
 - [x] U12 Quality pass 2 (fresh eyes)
-- [ ] U13 Quality pass 3 (clean build)
+- [x] U13 Quality pass 3 (clean build)
 - [ ] U14 Wrap-up and draft PR
 
 ## Unit notes
@@ -591,6 +591,30 @@ Plan:
 - Run everything a second time in a row and fix anything flaky or order-dependent it exposes.
 - Update the README Status line so it says honestly what exists now and what is still under way.
 - Commit the fixes, record the evidence here, tick the unit, push and stop.
+
+Done:
+
+- Ran the clean build the unit asks for: `git clean -xfd -e opencode.json` (node_modules, dist, `.next`, content, tsbuildinfo, Supabase temp), then `pnpm i` (543 packages, all reused from the store, 1.7 s).
+- The first clean run failed: `packages/cli/src/mcp-command.test.ts` could not resolve `@validationroom/mcp` because its runtime entry is `dist/index.js` and no build existed yet. Added the missing source alias in `vitest.config.ts`, like the ones for core, sign, ai and the plugins, so the test runs from a clean checkout without a build.
+- Updated the README Status line: it said "early development, nothing to install", which no longer describes the repo. It now says the CLI, MCP server, Action, plugins and website are built and tested here, that nothing is published (no npm package, no hosted log), and points at SPEC.md and this file.
+- No flakiness appeared in two full consecutive runs.
+
+Evidence:
+
+- Pass 1, from the cleaned tree after the alias fix: `pnpm typecheck` (all workspaces plus fixtures config), `pnpm lint` clean, `pnpm test` 49 files passed + 3 skipped, 377 tests passed + 20 skipped, `pnpm build` all packages and `apps/web` (11 routes), `pnpm fixtures` 8 of 8 variants in 20.2 s, `pnpm test:integration` 11 tests pass.
+- Pass 2, immediately after: the same suite again - typecheck, lint, test (377 passed, 20 skipped), build, `pnpm fixtures` 8 of 8 in 19.3 s and `pnpm test:integration` 11 pass.
+- Before the fix the clean run reported `Failed to resolve entry for package "@validationroom/mcp"`; after it the file runs 3 tests.
+- `pnpm exec prettier --check` clean on README.md and vitest.config.ts.
+
+Decisions:
+
+- "All green twice" means the full suite twice after the clean install. The clean install itself happened once; the second run reuses the built `dist`, which is what a developer's second run looks like.
+- The README keeps the same two-paragraph shape and only replaces the Status line, so the rest of the page stays as written.
+
+Loose ends:
+
+- `pnpm i` recreated the ignored `*.tsbuildinfo` files during the runs; they stay untracked.
+- The website and log still have no deployment, so the README says nothing is hosted.
 
 ## Decisions
 
