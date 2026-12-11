@@ -365,13 +365,13 @@ Done:
 - Added the Supabase store with an anon read client and a service-role write client. The environment is read per request, so a build needs no database.
 - Added the routes `POST /api/log`, `GET /api/verify`, `GET /api/registry`, `GET /api/stats` and `GET`/`POST /api/log/head`. `/r/[id]` now reads the log instead of the sample receipt, and `/plugins` serves the registry.
 - Added the daily log-head workflow, the only scheduled job, with a concurrency group and `timeout-minutes`. `vercel.json` already limits deployments to `main` from U5.
-- Added 37 unit tests (9 chain and append, 15 publish/identity/limiter, 9 verify, 4 stats) and one gated Supabase integration test.
+- Added 41 unit tests (9 chain and append, 15 publish/identity/limiter, 9 verify, 4 stats, 4 log env) and one gated Supabase integration test.
 
 Evidence:
 
 - `pnpm typecheck` — all workspaces plus the fixtures config pass.
 - `pnpm lint` — clean.
-- `pnpm test` — 38 files passed, 3 skipped; 315 tests passed, 20 skipped (19 integration/gate, 1 log integration).
+- `pnpm test` — 39 files passed, 3 skipped; 319 tests passed, 20 skipped (19 integration/gate, 1 log integration).
 - `pnpm build` — all packages and `apps/web` build; the API routes and `/r/[id]` are dynamic.
 - `supabase migration up` applied the migration to the local instance.
 - `VR_INTEGRATION=1` against local Supabase: concurrent appends both stored, the chain verifies, an identical republish returns its row, the head is recorded once, anon can read but not insert, and update and delete are refused for the service role.

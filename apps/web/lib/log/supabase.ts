@@ -20,17 +20,20 @@ export class LogNotConfiguredError extends Error {
 }
 
 /** Reads the log settings from the environment, or undefined when unset. */
-export function readLogEnv(env: NodeJS.ProcessEnv = process.env): LogEnv | undefined {
+export function readLogEnv(
+  env: Record<string, string | undefined> = process.env,
+): LogEnv | undefined {
   const url = env["NEXT_PUBLIC_SUPABASE_URL"] ?? env["SUPABASE_URL"];
   const anonKey = env["NEXT_PUBLIC_SUPABASE_ANON_KEY"] ?? env["SUPABASE_ANON_KEY"];
-  if (url === undefined || anonKey === undefined) {
+  // An exported but empty variable is as good as unset.
+  if (url === undefined || url === "" || anonKey === undefined || anonKey === "") {
     return undefined;
   }
   const serviceRoleKey = env["SUPABASE_SERVICE_ROLE_KEY"];
   return {
     url,
     anonKey,
-    ...(serviceRoleKey === undefined ? {} : { serviceRoleKey }),
+    ...(serviceRoleKey === undefined || serviceRoleKey === "" ? {} : { serviceRoleKey }),
   };
 }
 
