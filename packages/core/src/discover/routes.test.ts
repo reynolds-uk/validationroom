@@ -63,6 +63,10 @@ describe("discoverApiRoutes conventions", () => {
     ]);
   });
 
+  it("accepts the folder that contains app/ as well as app/ itself", () => {
+    expect(discoverApiRoutes(scratch)).toEqual(discoverApiRoutes(join(scratch, "app")));
+  });
+
   it("returns an empty list when there are no route handlers", () => {
     mkdirSync(join(scratch, "empty"), { recursive: true });
     expect(discoverApiRoutes(join(scratch, "empty"))).toEqual([]);

@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import type { ApiRoute } from "../types/app-model.js";
 
@@ -11,22 +11,35 @@ const ROUTE_FILE = /^route\.(?:ts|tsx|js|jsx|mjs)$/;
  * Reads Next.js App Router route handlers from a directory and returns the
  * paths and HTTP methods they export. Dynamic segments become `*`, matching the
  * contract convention (`GET /api/expenses/*`). No source is executed.
+ *
+ * Pass either the `app/` directory itself or the project folder that contains
+ * it; the latter is what a person types from a repo root.
  */
 export function discoverApiRoutes(appDir: string): ApiRoute[] {
+  const routeDir = resolveRouteDir(appDir);
   const files: string[] = [];
-  walk(appDir, files);
+  walk(routeDir, files);
 
   const routes = files.map((file) => {
-    const segments = routeSegments(appDir, file);
+    const segments = routeSegments(routeDir, file);
     return {
       path: `/${segments.join("/")}`,
       methods: exportedMethods(readFileSync(file, "utf-8")),
-      file: toPosix(relative(appDir, file)),
+      file: toPosix(relative(routeDir, file)),
     };
   });
 
   routes.sort((a, b) => a.path.localeCompare(b.path));
   return routes;
+}
+
+/** Accepts the `app/` folder or its parent, so both call styles work. */
+function resolveRouteDir(appDir: string): string {
+  const nested = join(appDir, "app");
+  if (existsSync(nested) && statSync(nested).isDirectory()) {
+    return nested;
+  }
+  return appDir;
 }
 
 function walk(dir: string, out: string[]): void {

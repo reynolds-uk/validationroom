@@ -11,7 +11,7 @@ export interface DiscoverOptions {
   anonKey: string;
   /** Local Postgres connection string. */
   dbUrl: string;
-  /** Next.js app directory (the folder that contains `app/`'s route files). */
+  /** The Next `app/` directory, or the project folder that contains it. */
   appDir: string;
   fetchImpl?: typeof fetch;
 }

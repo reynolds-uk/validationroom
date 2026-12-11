@@ -55,7 +55,7 @@ const USAGE = `Usage:
   validationroom mcp
 
 Init options:
-  --app-dir <dir>       Folder that contains the Next app's app/ directory (default: current folder)
+  --app-dir <dir>       Next app/ directory or the folder that contains it (default: current folder)
   --supabase-url <url>  Local Supabase API URL (default: $SUPABASE_URL or $NEXT_PUBLIC_SUPABASE_URL)
   --anon-key <key>      Local anon key (default: $NEXT_PUBLIC_SUPABASE_ANON_KEY)
   --db-url <url>        Local Postgres URL (default: $DATABASE_URL)
@@ -63,7 +63,7 @@ Init options:
   --app-name <name>     App name in the contract (default: the folder name)
 
 Verify options:
-  --app-dir <dir>       Folder that contains the Next app's app/ directory (default: current folder)
+  --app-dir <dir>       Next app/ directory or the folder that contains it (default: current folder)
   --supabase-url <url>  Local Supabase API URL (default: $SUPABASE_URL or $NEXT_PUBLIC_SUPABASE_URL)
   --anon-key <key>      Local anon key (default: $NEXT_PUBLIC_SUPABASE_ANON_KEY)
   --service-key <key>   Local service-role key, used for seeding only (default: $SUPABASE_SERVICE_ROLE_KEY)
