@@ -485,6 +485,15 @@ Loose ends:
 - Splinter can be noisy, for example one auth-RLS-init-plan warning per policy. There is no suppression list yet.
 - The real-model runs and the MCP acceptance transcript still need model keys and a live Claude Code session, as recorded in U7 and U9.
 
+### U11 Quality pass 1 (SPEC §13)
+
+Plan:
+
+- Run `pnpm typecheck && pnpm lint && pnpm test && pnpm build`, plus `pnpm fixtures` and `pnpm test:integration` since Docker and local Supabase are up, to have fresh evidence for the criteria.
+- Check SPEC §13 criteria 1–8 one by one against the tree and those runs, and record each as met, not met or not testable tonight with the command or reason.
+- Fix the not-met items that can be fixed tonight; known candidates are the `--app-dir` help text (it says "folder that contains app/" but discovery expects the app folder itself) and anything the criteria sweep turns up in docs, CLI or registry.
+- Re-run the checks after the fixes, record the evidence, tick the unit.
+
 ## Decisions
 
 (choices made where the spec was silent)
