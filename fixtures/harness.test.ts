@@ -26,10 +26,7 @@ describe("outcomeDifferences", () => {
   });
 
   it("names a rule that is missing from the receipt", () => {
-    const problems = outcomeDifferences(
-      { "receipts-bucket": "not_reproduced" },
-      {} as Record<string, undefined>,
-    );
+    const problems = outcomeDifferences({ "receipts-bucket": "not_reproduced" }, {});
 
     expect(problems).toEqual([
       "receipts-bucket: missing from the receipt, expected not_reproduced",

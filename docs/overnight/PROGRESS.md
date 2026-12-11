@@ -186,7 +186,7 @@ Evidence:
 - `pnpm lint` — clean.
 - `pnpm test` — 14 files, 152 tests pass; the 11 integration tests and 8 gate tests skip without their environment variables.
 - `pnpm build` — all packages and `apps/web` build.
-- `pnpm fixtures` — 8 of 8 variants pass. The four flawed twins report the seeded flaw as `proven_fail`, all four fixed twins report zero `proven_fail`, every rule matches `expected.json`, and no rule is `not_tested`. The whole file takes 18–19 s and the slowest variant 2.3 s, against the 60 s limit. Three consecutive full runs passed after the readiness fix.
+- `pnpm fixtures` — 8 of 8 variants pass. The four flawed twins report the seeded flaw as `proven_fail`, all four fixed twins report zero `proven_fail`, every rule matches `expected.json`, and no rule is `not_tested`. The whole file takes 18–19 s and the slowest variant 2.7 s, against the 60 s limit. Three consecutive full runs passed after the readiness fix.
 - `pnpm test:integration` — 11 tests pass after moving to the shared harness.
 - `pnpm i --frozen-lockfile` — the lockfile is up to date.
 - The fixtures job has not been observed on GitHub yet; this session only pushed `build`.
