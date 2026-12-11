@@ -289,6 +289,12 @@ importers:
         specifier: ^5.7.2
         version: 5.9.3
 
+  examples/plugin-hello:
+    dependencies:
+      '@validationroom/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
   fixtures/expenses/base/app:
     dependencies:
       '@supabase/ssr':
@@ -358,6 +364,9 @@ importers:
       '@validationroom/plugin-next-route-auth':
         specifier: workspace:*
         version: link:../../plugins/next-route-auth
+      '@validationroom/plugin-splinter':
+        specifier: workspace:*
+        version: link:../../plugins/splinter
       '@validationroom/plugin-supabase-anon':
         specifier: workspace:*
         version: link:../../plugins/supabase-anon
@@ -413,6 +422,12 @@ importers:
         version: 4.1.1(supports-color@7.2.0)
 
   plugins/next-route-auth:
+    dependencies:
+      '@validationroom/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
+  plugins/splinter:
     dependencies:
       '@validationroom/core':
         specifier: workspace:*

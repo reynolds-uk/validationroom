@@ -36,6 +36,7 @@ import { supabaseIsolationPlugin } from "@validationroom/plugin-supabase-isolati
 import { supabaseAnonPlugin } from "@validationroom/plugin-supabase-anon";
 import { supabaseStoragePlugin } from "@validationroom/plugin-supabase-storage";
 import { nextRouteAuthPlugin } from "@validationroom/plugin-next-route-auth";
+import { splinterPlugin } from "@validationroom/plugin-splinter";
 import { formatCheckOutcome, readReceiptTarget } from "./check-command.js";
 import { publishReceipt } from "./publish-command.js";
 import { gitCommit, gitRepo } from "./git.js";
@@ -393,6 +394,7 @@ export async function runVerify(
     dbUrl,
     appUrl,
     plugins: PLUGINS,
+    advisoryPlugins: [splinterPlugin],
     repo: readFlag(argv, "repo") ?? gitRepo(appDir) ?? "local",
     commit: readFlag(argv, "commit") ?? gitCommit(appDir) ?? "unknown",
     target,

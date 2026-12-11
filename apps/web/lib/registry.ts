@@ -64,7 +64,7 @@ export const firstPartyRegistry: RegistryEntry[] = [
     id: "vr/splinter",
     version: "0.1.0",
     firstParty: true,
-    status: "planned",
+    npm: "@validationroom/plugin-splinter",
     description:
       "Wraps Supabase's splinter lints and reports their findings as advisory notes. It cannot set an outcome.",
   },
