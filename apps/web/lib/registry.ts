@@ -70,7 +70,28 @@ export const firstPartyRegistry: RegistryEntry[] = [
   },
 ];
 
+/**
+ * The example plugin from `examples/plugin-hello`, listed as a third-party
+ * entry. It shows what a submitted entry looks like; it is not published.
+ */
+export const exampleRegistry: RegistryEntry[] = [
+  {
+    kind: "probe",
+    id: "example/hello",
+    version: "0.1.0",
+    firstParty: false,
+    handles: ["private"],
+    permissions: { targets: ["supabase-rest"], needsServiceRole: false },
+    description:
+      "The example plugin from examples/plugin-hello: an anonymous read check for private tables.",
+    npm: "@example/vr-plugin-hello",
+  },
+];
+
+/** Everything the registry serves: first-party plugins and the example. */
+export const registry: RegistryEntry[] = [...firstPartyRegistry, ...exampleRegistry];
+
 /** The JSON shape served by GET /api/registry. */
 export function registryDocument(): { version: string; plugins: RegistryEntry[] } {
-  return { version: "0.1", plugins: firstPartyRegistry };
+  return { version: "0.1", plugins: registry };
 }

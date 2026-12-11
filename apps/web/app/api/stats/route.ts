@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { computeLogStats } from "@/lib/log/stats";
 import { getReadStore, LogNotConfiguredError } from "@/lib/log/supabase";
-import { firstPartyRegistry } from "@/lib/registry";
+import { registry } from "@/lib/registry";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export async function GET(): Promise<NextResponse> {
   try {
     const entries = await getReadStore().list();
-    return NextResponse.json(computeLogStats(entries, firstPartyRegistry));
+    return NextResponse.json(computeLogStats(entries, registry));
   } catch (error) {
     if (error instanceof LogNotConfiguredError) {
       return NextResponse.json({ error: error.message }, { status: 503 });

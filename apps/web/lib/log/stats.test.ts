@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { firstPartyRegistry, type RegistryEntry } from "../registry";
+import { firstPartyRegistry, registry, type RegistryEntry } from "../registry";
 import { computeLogStats } from "./stats";
 import { MemoryEntryStore } from "./store";
 import { append, makeReceipt } from "./test-support";
@@ -112,5 +112,9 @@ describe("computeLogStats", () => {
     };
     const stats = computeLogStats([], [...firstPartyRegistry, thirdParty]);
     expect(stats.third_party_plugins).toBe(1);
+  });
+
+  it("counts the example plugin in the registry as third-party", () => {
+    expect(computeLogStats([], registry).third_party_plugins).toBe(1);
   });
 });
