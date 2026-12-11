@@ -27,6 +27,10 @@ export function createReadOnlyQuery(
     await client.connect();
 
     try {
+      // Set the session default as well as the transaction, so a plugin that
+      // commits inside its SQL still cannot write afterwards.
+      await client.query("set default_transaction_read_only = on");
+      await client.query(`set statement_timeout = ${timeout}`);
       await client.query("begin");
       await client.query("set transaction read only");
       await client.query(`set local statement_timeout = ${timeout}`);

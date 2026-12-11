@@ -64,7 +64,7 @@ const PROBE: ProbeRunResult = {
 
 const RUN = { id: "vr_test", at: "2026-12-10T19:00:00.000Z", runner: "local", duration_s: 12 };
 
-function receipt() {
+function receipt(extra: Partial<Parameters<typeof buildReceipt>[0]> = {}) {
   return buildReceipt({
     contract: CONTRACT,
     contractSource: "rules: []\n",
@@ -74,6 +74,7 @@ function receipt() {
     probe: PROBE,
     repo: "github.com/acme/expenses",
     commit: "9f2c",
+    ...extra,
   });
 }
 
@@ -134,6 +135,14 @@ describe("buildReceipt", () => {
     expect(built.summary.proven_fail).toBe(1);
     expect(built.summary.not_tested).toBe(1);
     expect(built.plugins).toEqual(PROBE.plugins);
+  });
+
+  it("names advisory plugins next to probe plugins", () => {
+    const built = receipt({ advisoryPlugins: [{ id: "vr/splinter", version: "0.1.0" }] });
+
+    expect(built.plugins).toHaveLength(2);
+    expect(built.plugins[1]).toMatchObject({ id: "vr/splinter", version: "0.1.0" });
+    expect(built.plugins[1]?.digest).toMatch(/^sha256:[a-f0-9]{64}$/);
   });
 
   it("contains no banned verdict wording", () => {

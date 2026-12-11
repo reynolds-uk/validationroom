@@ -88,8 +88,7 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
       : await runAdvisories({
           model,
           plugins: options.advisoryPlugins,
-          context:
-            options.advisoryContext ?? { query: createReadOnlyQuery(options.dbUrl) },
+          context: options.advisoryContext ?? { query: createReadOnlyQuery(options.dbUrl) },
         });
 
   const probe = await withSeededApp(
@@ -138,6 +137,7 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
     ...(options.attestation === undefined ? {} : { attestation: options.attestation }),
     ...(options.independence === undefined ? {} : { independence: options.independence }),
     ...(advisories.length === 0 ? {} : { advisories }),
+    ...(advisoryRun === undefined ? {} : { advisoryPlugins: advisoryRun.plugins }),
   });
 
   const report = renderReport({

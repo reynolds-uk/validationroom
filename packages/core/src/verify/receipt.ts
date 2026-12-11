@@ -24,6 +24,8 @@ export interface ReceiptInput {
   independence?: Receipt["independence"];
   /** Advisory items from the AI step. They never replace a probe outcome. */
   advisories?: { rule: string; detail: string }[];
+  /** Advisory plugins that ran, e.g. splinter. Their notes are in `advisories`. */
+  advisoryPlugins?: { id: string; version: string }[];
 }
 
 const OUTCOMES: Outcome[] = [
@@ -97,7 +99,14 @@ export function buildReceipt(input: ReceiptInput): Receipt {
       models: [],
       cross_vendor: false,
     },
-    plugins: input.probe.plugins,
+    plugins: [
+      ...input.probe.plugins,
+      ...(input.advisoryPlugins ?? []).map((plugin) => ({
+        id: plugin.id,
+        version: plugin.version,
+        digest: sha256(`${plugin.id}@${plugin.version}`),
+      })),
+    ],
     results,
     summary: summarise(results),
     valid_while: "subject.commit, schema_hash and contract_hash are unchanged",
