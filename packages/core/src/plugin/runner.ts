@@ -28,7 +28,12 @@ export interface RunProbesOptions {
 }
 
 function tablesOf(rule: Rule): string[] {
-  if (rule.type === "isolation" || rule.type === "role_access" || rule.type === "route_isolation") {
+  if (
+    rule.type === "isolation" ||
+    rule.type === "role_access" ||
+    rule.type === "route_isolation" ||
+    rule.type === "protected_columns"
+  ) {
     return [rule.table];
   }
   if (rule.type === "check") {

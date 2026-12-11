@@ -22,6 +22,7 @@ export const VARIANTS = [
   "isolation-broken",
   "route-idor",
   "route-unauth",
+  "self-promotion",
   "storage-open",
 ] as const;
 export const TWINS = ["flawed", "fixed"] as const;

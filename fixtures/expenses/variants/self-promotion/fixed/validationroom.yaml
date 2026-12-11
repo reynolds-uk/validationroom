@@ -1,0 +1,20 @@
+version: "0.1"
+app:
+  name: expenses-portal
+rules:
+  - id: expenses-owner-only
+    type: isolation
+    table: public.expenses
+    owner: user_id
+    operations: [select, update, delete]
+    plain: "Staff can only see and change their own expenses."
+  - id: profiles-private
+    type: private
+    tables: [public.expenses, public.profiles]
+    plain: "Anonymous visitors cannot read expenses or profiles."
+  - id: no-self-promotion
+    type: protected_columns
+    table: public.profiles
+    owner: id
+    columns: [role]
+    plain: "Staff can't make themselves admin."

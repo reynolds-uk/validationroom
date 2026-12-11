@@ -1,0 +1,7 @@
+{
+  "rules": {
+    "expenses-owner-only": "not_reproduced",
+    "profiles-private": "not_reproduced",
+    "no-self-promotion": "not_reproduced"
+  }
+}

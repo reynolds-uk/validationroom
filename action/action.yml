@@ -118,6 +118,8 @@ runs:
       continue-on-error: true
       env:
         APP_URL: ${{ inputs.app-url }}
+        # The receipt will go to the public log: keep failure details out of it.
+        WILL_PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && (inputs.publish == 'true' || (inputs.publish == 'auto' && github.event.repository.private == false)) }}
       run: |
         status="$(supabase status -o env)"
         export SUPABASE_SERVICE_ROLE_KEY="$(printf '%s\n' "$status" | sed -n 's/^SERVICE_ROLE_KEY="\(.*\)"$/\1/p')"
@@ -125,12 +127,20 @@ runs:
           export SUPABASE_SERVICE_ROLE_KEY="$(printf '%s\n' "$status" | sed -n 's/^SECRET_KEY="\(.*\)"$/\1/p')"
         fi
         export DATABASE_URL="$(printf '%s\n' "$status" | sed -n 's/^DB_URL="\(.*\)"$/\1/p')"
+        public_flag=""
+        if [ "$WILL_PUBLISH" = "true" ]; then
+          public_flag="--public-receipt"
+        fi
+        set +e
         ${{ inputs.cli-command }} verify \
           --contract "${{ inputs.contract }}" \
           --app-dir "${{ inputs.app-dir }}" \
           --app-url "$APP_URL" \
           --target ci \
-          --sign
+          --sign $public_flag
+        code=$?
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        exit $code
 
     - name: Comment the report on the pull request
       if: github.event_name == 'pull_request'
@@ -154,8 +164,10 @@ runs:
 
     - name: Publish the receipt
       id: publish
+      # A run that finished is published whether it passed (0) or failed (1), so
+      # the passport is an honest history. A run that crashed (2) is not.
       if: >-
-        steps.verify.outcome == 'success' &&
+        (steps.verify.outputs.exit-code == '0' || steps.verify.outputs.exit-code == '1') &&
         github.event_name == 'push' && github.ref == 'refs/heads/main' &&
         (inputs.publish == 'true' ||
           (inputs.publish == 'auto' && github.event.repository.private == false))

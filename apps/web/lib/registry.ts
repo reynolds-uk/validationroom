@@ -74,6 +74,17 @@ export const firstPartyRegistry: RegistryEntry[] = [
   },
   {
     kind: "probe",
+    id: "vr/supabase-protected-columns",
+    version: "0.1.0",
+    firstParty: true,
+    handles: ["protected_columns"],
+    permissions: { targets: ["supabase-rest"], needsServiceRole: false },
+    description:
+      "Signs in as a test user and tries to change protected columns on that user's own row, such as their role, plan, price or credits. Fails only when the new value is read back.",
+    npm: "@validationroom/plugin-supabase-isolation",
+  },
+  {
+    kind: "probe",
     id: "vr/checks",
     version: "0.2.0",
     firstParty: true,

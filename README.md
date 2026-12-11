@@ -50,7 +50,7 @@ ValidationRoom runs on itself. [validationroom.yaml](validationroom.yaml) says t
 
 The site has no user accounts or personal data, so its own contract is small. [validationroom-example](https://github.com/reynolds-uk/validationroom-example) is a small expenses app with real per-user data, tested the same way from its own repo with the published npm package. It has an open pull request with a planted flaw, where ValidationRoom's comment shows one test user reading another's expense.
 
-Other checks run on every push without any AI model involved: CodeQL for the code, OSV-Scanner for known vulnerabilities in the dependencies, Gitleaks for secrets in the git history, and OpenSSF Scorecard for how the project is run. Ten sample apps with planted flaws check that ValidationRoom finds what it should. The workflows are in [.github/workflows](.github/workflows), and [SECURITY.md](SECURITY.md) says how to report a problem.
+Other checks run on every push without any AI model involved: CodeQL for the code, OSV-Scanner for known vulnerabilities in the dependencies, Gitleaks for secrets in the git history, and OpenSSF Scorecard for how the project is run. Twelve sample apps, six with a planted flaw and six fixed, check that ValidationRoom finds what it should and nothing more. The workflows are in [.github/workflows](.github/workflows), and [SECURITY.md](SECURITY.md) says how to report a problem.
 
 ## Contributing
 

@@ -24,7 +24,7 @@ jobs:
           install-command: npm ci
 ```
 
-The action starts Supabase, starts the app, runs `validationroom verify --sign`, comments `.validationroom/report.md` on the pull request, uploads `.validationroom/receipt.json` and `.validationroom/receipt.dsse.json`, and fails when the verify exits non-zero, which is what the policy decides. On a push to `main` that passes, the signed receipt is published to the public log, and the job summary shows the passport link and the badge markdown. `publish` decides this: the default, `auto`, publishes for public repos and not for private ones, because a published receipt shows the repo's name and results to anyone. Set `true` or `false` to choose yourself.
+The action starts Supabase, starts the app, runs `validationroom verify --sign`, comments `.validationroom/report.md` on the pull request, uploads `.validationroom/receipt.json` and `.validationroom/receipt.dsse.json`, and fails when the verify exits non-zero, which is what the policy decides. On a push to `main`, the signed receipt of a run that finished is published to the public log, whether it passed or failed, so the passport is an honest history. A failed rule's outcome is public, but which request got through stays in the job's report, not in the published receipt. A run that crashed is not published. and the job summary shows the passport link and the badge markdown. `publish` decides this: the default, `auto`, publishes for public repos and not for private ones, because a published receipt shows the repo's name and results to anyone. Set `true` or `false` to choose yourself.
 
 To stop a pull request from merging when the run fails, make the job a required status check in the repo's branch protection rules (Settings, then Branches).
 

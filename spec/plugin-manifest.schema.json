@@ -28,6 +28,7 @@
           "storage_private",
           "route_auth",
           "route_isolation",
+          "protected_columns",
           "check",
           "tls"
         ]

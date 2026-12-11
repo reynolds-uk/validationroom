@@ -70,7 +70,7 @@ The agent drafts, asks the human to confirm the rules, runs a verify, reads the 
 - Comments the report on the PR.
 - Fails the job when the run doesn't meet the contract's policy; a `proven_fail` always fails.
 - Signs with GitHub OIDC (Sigstore).
-- Publishes to the log only from pushes to main. `publish: auto` (the default) publishes for public repos only, because a published receipt is public; `true` and `false` override it. The job summary shows the passport link and badge.
+- Publishes to the log only from pushes to main. `publish: auto` (the default) publishes for public repos only, because a published receipt is public; `true` and `false` override it. Runs that finished are published whether they passed or failed; a crashed run is not. A published receipt (`verify --public-receipt`) keeps each failed rule and its outcome but not which request got through, which stays in the job's report. The job summary shows the passport link and badge.
 - ValidationRoom's own repo runs it on itself (`.github/workflows/validationroom.yml`).
 
 **J4: Reader (anyone)**
@@ -136,7 +136,9 @@ out_of_scope:
   - "Payment flows"
 ```
 
-**Rule types:** `isolation`, `role_access`, `private`, `storage_private`, `route_auth`, `route_isolation`, `check`, `tls`. Each one maps to one or more probe plugins.
+**Rule types:** `isolation`, `role_access`, `private`, `storage_private`, `route_auth`, `route_isolation`, `protected_columns`, `check`, `tls`. Each one maps to one or more probe plugins.
+
+`protected_columns` (added in 0.6.0) names columns a user must not change on their own rows, such as `role`, `plan`, `price` or `credits`. Isolation rules miss this, because the row is the user's own. Test user `vr_a` tries to set each column on their own seeded row to a different value (from `values:` when the rule gives one, otherwise another enum or check-constraint value, the opposite boolean or a larger number) and reads it back. It is `proven_fail` only when the new value is read back, `not_tested` when the database refuses the value itself (HTTP 400), and the original value is put back after a failure. `init` proposes it for columns like these.
 
 `tls` (added in 0.3.0) checks how the app's public HTTPS endpoint negotiates encryption: post-quantum key exchange (X25519MLKEM768, RFC 10024), TLS 1.3, and refusing TLS 1.0 and 1.1. `require:` lists what must hold; the default is TLS 1.3 and no legacy protocols, with post-quantum key exchange opt-in. It uses passive handshakes only (§3.5) and defaults to `app.url`.
 
@@ -219,6 +221,7 @@ The runner gives plugins pre-authenticated persona clients and a scoped HTTP cli
 | `vr/supabase-anon` | `private`: what the anon key can read, and with `signed_in: true` what signed-in test users can read |
 | `vr/supabase-storage` | `storage_private`: cross-persona and anonymous object access |
 | `vr/next-route-auth` | `route_auth`: API routes called as anon and as each persona |
+| `vr/supabase-protected-columns` | `protected_columns`: a test user tries to change columns such as role, plan, price or credits on their own row |
 | `vr/next-route-isolation` | `route_isolation`: a route that takes a row id, called by test user B with A's id |
 | `vr/checks` | `check`: checks written in YAML (built into the CLI) |
 | `vr/tls` | `tls`: TLS 1.3, no TLS 1.0 or 1.1, and post-quantum key exchange on a public HTTPS address, with passive handshakes only (built into the CLI) |

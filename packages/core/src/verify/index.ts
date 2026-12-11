@@ -54,6 +54,25 @@ export interface VerifyOptions {
   explanation?: string;
   fixPrompts?: { rule: string; prompt: string }[];
   fetchImpl?: typeof fetch;
+  /**
+   * For a receipt that will go to the public log: a proven_fail keeps its rule
+   * and outcome, but its detail (which request got through) is replaced by a
+   * note. The report keeps the full detail for the app's owner.
+   */
+  withholdFailureDetails?: boolean;
+}
+
+export const WITHHELD_DETAIL =
+  "Details withheld from the public record. The app's owner has them in the run's report.";
+
+/** The receipt with each proven_fail's detail replaced, for a public log. */
+export function withholdFailureDetails(receipt: Receipt): Receipt {
+  return {
+    ...receipt,
+    results: receipt.results.map((result) =>
+      result.outcome === "proven_fail" ? { ...result, detail: WITHHELD_DETAIL } : result,
+    ),
+  };
 }
 
 export interface VerifyResult {
@@ -182,7 +201,7 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
   return {
     model,
     probe,
-    receipt,
+    receipt: options.withholdFailureDetails === true ? withholdFailureDetails(receipt) : receipt,
     report,
     runId,
     ...(teardownWarning === undefined ? {} : { teardownWarning }),

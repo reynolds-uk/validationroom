@@ -4,6 +4,7 @@ import type { Contract } from "../types/contract.js";
 import type { ProbeRunResult } from "../plugin/types.js";
 import { buildReceipt, expiresAfterThirtyDays, summarise } from "./receipt.js";
 import { renderReport } from "./report.js";
+import { WITHHELD_DETAIL, withholdFailureDetails } from "./index.js";
 
 const MODEL: AppModel = {
   tables: [],
@@ -317,5 +318,23 @@ describe("renderReport", () => {
     expect(text).toContain("## Fix prompts");
     expect(text).toContain("### expenses-owner-only");
     expect(text).toContain("Scope the select to the owner.");
+  });
+});
+
+describe("withholdFailureDetails", () => {
+  it("keeps each rule and outcome but drops which request got through", () => {
+    const base = receipt();
+    const withheld = withholdFailureDetails({
+      ...base,
+      results: [
+        { rule: "a", outcome: "proven_fail", detail: "vr_b read vr_a's row via GET /api/x/1" },
+        { rule: "b", outcome: "not_reproduced" },
+      ],
+    });
+    expect(withheld.results).toEqual([
+      { rule: "a", outcome: "proven_fail", detail: WITHHELD_DETAIL },
+      { rule: "b", outcome: "not_reproduced" },
+    ]);
+    expect(JSON.stringify(withheld)).not.toContain("GET /api/x/1");
   });
 });

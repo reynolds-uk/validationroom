@@ -78,9 +78,15 @@ rules:
   - id: api-requires-login
     type: route_auth
     routes: ["POST /api/expenses", "GET /api/expenses/*"]
+  - id: no-self-promotion
+    type: protected_columns
+    table: public.profiles
+    owner: id
+    columns: [role]
+    plain: "Staff can't make themselves admin."
 ```
 
-These are the five rule types:
+These are the nine rule types:
 
 | Type              | What it checks                                               |
 | ----------------- | ------------------------------------------------------------ |
@@ -88,6 +94,7 @@ These are the five rule types:
 | `role_access`     | A named role can reach the rows the rule names.              |
 | `private`         | Anonymous visitors cannot read the listed tables. With `signed_in: true`, signed-in users cannot either: only the server can. |
 | `route_isolation` | An app route that takes a row id returns only the caller's own row. |
+| `protected_columns` | A user can't change columns such as their own role, plan, price or credits. A test user tries, on their own row, and the result is read back. `values:` sets the value to try. |
 | `check`           | A check you write in YAML: one request as one test user, and what counts as a failure. |
 | `tls`             | The public HTTPS endpoint uses TLS 1.3, refuses TLS 1.0 and 1.1, and (if required) offers post-quantum key exchange. |
 | `storage_private` | Storage objects are private to the person who owns the path. |
@@ -180,7 +187,9 @@ app:
 When CI publishes signed receipts to the public log, the passport also has a public page at
 `/p/<owner>/<repo>` and a badge for your README. The GitHub Action publishes from pushes to `main`
 for public repos by default (`publish: auto`; set `true` or `false` to choose) and prints both in
-the job summary. [ValidationRoom's own passport](/p/reynolds-uk/validationroom) is published this
+the job summary. Failed runs are published too, so the passport shows the app's real history. The
+public receipt says which rules failed but not which request got through; that stays in the job's
+report. [ValidationRoom's own passport](/p/reynolds-uk/validationroom) is published this
 way on every push; there is also [an example with sample data](/p/example/expenses).
 
 Every report, receipt and passport ends with the same statement of what a run shows and what it
@@ -252,7 +261,7 @@ cannot change an outcome.
 
 ## Run the fixtures
 
-The repository ships eight fixture apps: four with a seeded flaw and four fixed twins.
+The repository ships twelve fixture apps: six with a seeded flaw and six fixed twins.
 
 ```bash
 pnpm fixtures

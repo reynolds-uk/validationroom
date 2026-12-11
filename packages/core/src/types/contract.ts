@@ -8,6 +8,7 @@ export type Rule =
   | StoragePrivateRule
   | RouteAuthRule
   | RouteIsolationRule
+  | ProtectedColumnsRule
   | CheckRule
   | TlsRule;
 export type Operation = "select" | "insert" | "update" | "delete";
@@ -135,6 +136,34 @@ export interface RouteIsolationRule {
    * @minItems 1
    */
   routes: [string, ...string[]];
+}
+/**
+ * Users must not change these columns on rows they own, such as their own role, plan, price or credits. A signed-in test user tries to set each column on their own row.
+ */
+export interface ProtectedColumnsRule {
+  id: string;
+  plain?: string;
+  type: "protected_columns";
+  /**
+   * The table, e.g. public.profiles.
+   */
+  table: string;
+  /**
+   * The column that ties a row to its user, e.g. user_id, or id on a profiles table.
+   */
+  owner: string;
+  /**
+   * The columns a user must not change on their own rows.
+   *
+   * @minItems 1
+   */
+  columns: [string, ...string[]];
+  /**
+   * Optional. The value to try for a column, e.g. { "role": "admin" }. Without one, ValidationRoom picks a different allowed value: another enum or check-constraint value, the opposite boolean, or a larger number.
+   */
+  values?: {
+    [k: string]: unknown;
+  };
 }
 /**
  * A check written in YAML: one request as one test user, and when it counts as a failure. See docs/checks.md.

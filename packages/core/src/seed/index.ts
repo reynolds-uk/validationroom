@@ -101,7 +101,8 @@ export function contractTables(contract: Contract): string[] {
     if (
       rule.type === "isolation" ||
       rule.type === "role_access" ||
-      rule.type === "route_isolation"
+      rule.type === "route_isolation" ||
+      rule.type === "protected_columns"
     ) {
       tables.add(rule.table);
     } else if (rule.type === "check" && rule.table !== undefined) {

@@ -7,7 +7,7 @@ This directory contains a test app — a minimal expenses portal built on Next.j
 ```
 fixtures/expenses/
 ├── base/           shared SQL migrations, storage setup, and app code
-├── variants/       four scenarios, each with a flawed and a fixed version
+├── variants/       six scenarios, each with a flawed and a fixed version
 └── README.md       the fixture suite's notes, one level up in fixtures/
 ```
 
@@ -24,6 +24,7 @@ Each variant overrides one part of the base to introduce or remove a specific fl
 | `storage-open`     | The `receipts` bucket is set to public, so any request can download receipt files.                                                    |
 | `route-unauth`     | `GET /api/expenses/[id]` skips the auth check and uses the anon key, so it answers unauthenticated requests instead of returning 401. |
 | `route-idor`       | `GET /api/expenses/[id]` checks the caller is signed in, then reads with the service-role key and no owner filter, so any signed-in user can read anyone's expense by id. |
+| `self-promotion`   | Signed-in users get table-wide UPDATE on `profiles` again (the Supabase default), so a user can set their own `role` to `admin`. Isolation still holds, because it is their own row. |
 
 Each variant directory contains:
 
@@ -65,9 +66,9 @@ Compare the output against the variant's `expected.json`.
 
 ## Checking the pipeline
 
-With local Supabase running, `VR_INTEGRATION=1 pnpm test:integration` from the repo root discovers, seeds and tears down each of the eight variants. It checks that the row counts in `profiles`, `expenses`, `storage.objects` and `auth.users` return to where they started, and that the flawed and fixed twins produce the same app model apart from policy detail.
+With local Supabase running, `VR_INTEGRATION=1 pnpm test:integration` from the repo root discovers, seeds and tears down each of the twelve fixture apps. It checks that the row counts in `profiles`, `expenses`, `storage.objects` and `auth.users` return to where they started, and that the flawed and fixed twins produce the same app model apart from policy detail.
 
-`pnpm fixtures` runs the whole no-AI pipeline against all eight variants: it resets the database, applies the variant, starts the fixture app on a free port, and compares every rule outcome with that variant's `expected.json`. The gate passes only when every seeded flaw is `proven_fail`, no fixed twin reports `proven_fail`, and each variant finishes in under 60 seconds.
+`pnpm fixtures` runs the whole no-AI pipeline against all twelve fixture apps (six variants, each flawed and fixed): it resets the database, applies the variant, starts the fixture app on a free port, and compares every rule outcome with that variant's `expected.json`. The gate passes only when every seeded flaw is `proven_fail`, no fixed twin reports `proven_fail`, and each variant finishes in under 60 seconds.
 
 Both checks drop and recreate the fixture tables in the local database, so point them only at a throwaway instance.
 

@@ -3,7 +3,10 @@ import { tlsPlugin, yamlCheckPlugin, type ProbePlugin } from "@validationroom/co
 import { nextRouteAuthPlugin, routeIsolationPlugin } from "@validationroom/plugin-next-route-auth";
 import { splinterPlugin } from "@validationroom/plugin-splinter";
 import { supabaseAnonPlugin } from "@validationroom/plugin-supabase-anon";
-import { supabaseIsolationPlugin } from "@validationroom/plugin-supabase-isolation";
+import {
+  protectedColumnsPlugin,
+  supabaseIsolationPlugin,
+} from "@validationroom/plugin-supabase-isolation";
 import { supabaseStoragePlugin } from "@validationroom/plugin-supabase-storage";
 import { firstPartyRegistry } from "../apps/web/lib/registry.js";
 
@@ -17,6 +20,7 @@ const PROBES: ProbePlugin[] = [
   supabaseStoragePlugin,
   nextRouteAuthPlugin,
   routeIsolationPlugin,
+  protectedColumnsPlugin,
   yamlCheckPlugin,
   tlsPlugin,
 ];

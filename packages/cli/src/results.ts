@@ -5,7 +5,12 @@ import { SYMBOLS, type Style } from "./style.js";
 // plain-English sentence, what happened, and what the rules don't cover.
 
 function ruleTables(rule: Rule): string[] {
-  if (rule.type === "isolation" || rule.type === "role_access" || rule.type === "route_isolation") {
+  if (
+    rule.type === "isolation" ||
+    rule.type === "role_access" ||
+    rule.type === "route_isolation" ||
+    rule.type === "protected_columns"
+  ) {
     return [rule.table];
   }
   if (rule.type === "check") {

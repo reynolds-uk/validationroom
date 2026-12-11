@@ -3,7 +3,10 @@ import { describe, expect, it, beforeAll, afterAll } from "vitest";
 import type { Client } from "pg";
 import { verifyContract, type ProbePlugin, type RuleResult } from "@validationroom/core";
 import { supabaseAnonPlugin } from "../plugins/supabase-anon/src/index.js";
-import { supabaseIsolationPlugin } from "../plugins/supabase-isolation/src/index.js";
+import {
+  protectedColumnsPlugin,
+  supabaseIsolationPlugin,
+} from "../plugins/supabase-isolation/src/index.js";
 import { supabaseStoragePlugin } from "../plugins/supabase-storage/src/index.js";
 import {
   nextRouteAuthPlugin,
@@ -27,7 +30,7 @@ import {
   type LocalSupabase,
 } from "./harness.js";
 
-// The M3 gate: runs the whole no-AI pipeline against all eight fixture
+// The M3 gate: runs the whole no-AI pipeline against all twelve fixture
 // variants and checks every rule against the variant's expected.json.
 // It needs a local Supabase instance and installed app dependencies, so it
 // only runs with VR_FIXTURES=1 (`pnpm fixtures`).
@@ -40,6 +43,7 @@ const PLUGINS: ProbePlugin[] = [
   supabaseStoragePlugin,
   nextRouteAuthPlugin,
   routeIsolationPlugin,
+  protectedColumnsPlugin,
 ];
 
 const PER_VARIANT_LIMIT_MS = 60_000;

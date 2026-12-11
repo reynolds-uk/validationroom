@@ -33,7 +33,10 @@ import {
   createSigstoreVerifier,
   signReceiptWithSigstore,
 } from "@validationroom/sign";
-import { supabaseIsolationPlugin } from "@validationroom/plugin-supabase-isolation";
+import {
+  protectedColumnsPlugin,
+  supabaseIsolationPlugin,
+} from "@validationroom/plugin-supabase-isolation";
 import { supabaseAnonPlugin } from "@validationroom/plugin-supabase-anon";
 import { supabaseStoragePlugin } from "@validationroom/plugin-supabase-storage";
 import { nextRouteAuthPlugin, routeIsolationPlugin } from "@validationroom/plugin-next-route-auth";
@@ -93,6 +96,8 @@ Verify options:
   --repo <name>         Repo name for the receipt (default: from git remote)
   --commit <sha>        Commit for the receipt (default: from git)
   --sign                Sign the receipt with Sigstore keyless (needs an OIDC identity)
+  --public-receipt      The receipt will be published: a failed rule keeps its outcome, but which
+                        request got through stays in the report, not the receipt
   --target <local|ci>   Target recorded in the receipt (default: local, or ci in GitHub Actions)
 
 Check options:
@@ -123,6 +128,7 @@ const PLUGINS: ProbePlugin[] = [
   supabaseStoragePlugin,
   nextRouteAuthPlugin,
   routeIsolationPlugin,
+  protectedColumnsPlugin,
   yamlCheckPlugin,
   tlsPlugin,
 ];
@@ -141,6 +147,7 @@ const RULE_TYPES = new Set([
   "storage_private",
   "route_auth",
   "route_isolation",
+  "protected_columns",
   "check",
   "tls",
 ]);
@@ -557,6 +564,7 @@ export async function runVerify(
     runner: target === "ci" ? "github-actions" : "local",
     attestation: sign ? "sigstore" : "local-unsigned",
     independence,
+    ...(argv.includes("--public-receipt") ? { withholdFailureDetails: true } : {}),
     ...(hypotheses.length === 0 ? {} : { hypotheses }),
     ...(advisories.length === 0 ? {} : { advisories }),
   });

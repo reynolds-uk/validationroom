@@ -72,7 +72,7 @@ const steps = [
 const status = [
   [
     "Works now",
-    "Next.js apps on Supabase. The checks above, the interactive session, AI-drafted rules (free models included), reports, the passport and the post-quantum check. The GitHub Action, with signed receipts and the public log: this site and a separate example app publish their results from every push to main. Tested against ten sample apps with planted flaws on every commit.",
+    "Next.js apps on Supabase. The checks above, the interactive session, AI-drafted rules (free models included), reports, the passport and the post-quantum check. The GitHub Action, with signed receipts and the public log: this site and a separate example app publish their results from every push to main. Tested against twelve sample apps, six with a planted flaw, on every commit.",
   ],
   [
     "Not tried outside our tests yet",

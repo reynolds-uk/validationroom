@@ -11,6 +11,7 @@ const RULE_TYPES = new Set([
   "storage_private",
   "route_auth",
   "route_isolation",
+  "protected_columns",
 ]);
 const OPERATIONS = new Set(["select", "insert", "update", "delete"]);
 
@@ -23,6 +24,7 @@ Return rules of these types only:
 - storage_private: bucket (and owner_path when the path is per user).
 - route_auth: routes as "METHOD /path" that require a session.
 - route_isolation: table and routes. An app route that takes a row id (written [id], :id or *) must only return the caller's own row, for example "GET /api/expenses/[id]" over public.expenses. Use it for routes with an id in the path that read or change rows of a table with an owner column.
+- protected_columns: table, owner and columns. Users must not change these columns on their own rows, for example role, is_admin, plan, tier, credits, balance, price or subscription_status on public.profiles. Propose it whenever a table users can update holds a column like that: an AI-built app often lets users update their own row and forgets these columns.
 Base every rule on the app model. Do not invent tables, buckets or routes. Keep each rule small and give it a short kebab-case id and a "plain" sentence: plain English, under 12 words, saying what must be true, e.g. "Only the server can read follows." or "Users only see their own expenses."`;
 
 // Every field a rule can use is declared, because some providers (Gemini)
@@ -48,17 +50,19 @@ const RULES_SCHEMA = {
               "storage_private",
               "route_auth",
               "route_isolation",
+              "protected_columns",
             ],
           },
           plain: { type: "string", description: "One plain-English sentence." },
           table: {
             type: "string",
             description:
-              "isolation, role_access and route_isolation: the table, e.g. public.expenses.",
+              "isolation, role_access, route_isolation and protected_columns: the table, e.g. public.expenses.",
           },
           owner: {
             type: "string",
-            description: "isolation: the column that holds the owning user's id, e.g. user_id.",
+            description:
+              "isolation and protected_columns: the column that holds the owning user's id, e.g. user_id.",
           },
           role: { type: "string", description: "role_access: the role name, e.g. admin." },
           operations: {
@@ -84,6 +88,11 @@ const RULES_SCHEMA = {
             type: "array",
             items: { type: "string" },
             description: 'route_auth: routes as "METHOD /path" that need a session.',
+          },
+          columns: {
+            type: "array",
+            items: { type: "string" },
+            description: "protected_columns: columns users must not change on their own rows.",
           },
         },
       },
@@ -278,6 +287,32 @@ export function readCandidate(
       }
       return { rule: { ...common, type: "route_auth", routes: routes as [string, ...string[]] } };
     }
+    case "protected_columns": {
+      const table = typeof value["table"] === "string" ? value["table"] : undefined;
+      const owner = typeof value["owner"] === "string" ? value["owner"] : undefined;
+      const columns =
+        stringList(value["columns"]) ??
+        (typeof value["column"] === "string" && value["column"].length > 0
+          ? [value["column"]]
+          : undefined);
+      if (table === undefined || table.length === 0 || owner === undefined || owner.length === 0) {
+        return {
+          reason: `protected_columns rule needs table and owner (fields sent: ${fieldsSent(value)})`,
+        };
+      }
+      if (columns === undefined) {
+        return { reason: `protected_columns rule for ${table} without columns` };
+      }
+      return {
+        rule: {
+          ...common,
+          type: "protected_columns",
+          table: qualifyTable(table, model),
+          owner,
+          columns: columns as [string, ...string[]],
+        },
+      };
+    }
     case "route_isolation": {
       const routes =
         stringList(value["routes"]) ??
@@ -435,6 +470,14 @@ function normalise(rule: Rule, model: AppModel): Rule[] {
       ];
     case "storage_private":
       return [{ ...rule, bucket: qualifyBucket(rule.bucket, model) }];
+    case "protected_columns":
+      return [
+        {
+          ...rule,
+          table: qualifyTable(rule.table, model),
+          columns: sorted(rule.columns) as [string, ...string[]],
+        },
+      ];
     default:
       return [rule];
   }
@@ -453,6 +496,8 @@ export function ruleKey(rule: Rule): string {
       return `route:${rule.routes[0]}`;
     case "route_isolation":
       return `route-isolation:${rule.routes[0]}`;
+    case "protected_columns":
+      return `protected:${rule.table}`;
     case "check":
       return `check:${rule.id}`;
     case "tls":
@@ -486,6 +531,8 @@ function describe(rule: Rule): string {
       return `${rule.routes[0]} requires a session`;
     case "route_isolation":
       return `${rule.routes[0]} only returns the caller's own ${rule.table} rows`;
+    case "protected_columns":
+      return `users can't change ${rule.columns.join(", ")} on their own ${rule.table} rows`;
     case "check":
       return `${rule.as} can't get what ${rule.request} shouldn't return`;
     case "tls":

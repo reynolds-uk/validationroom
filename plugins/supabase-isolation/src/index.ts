@@ -739,3 +739,4 @@ export const supabaseIsolationPlugin: ProbePlugin = {
 };
 
 export default supabaseIsolationPlugin;
+export { protectedColumnsPlugin, valueToTry } from "./protected-columns.js";

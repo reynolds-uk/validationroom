@@ -63,7 +63,15 @@ describe("action.yml", () => {
     expect(publish.if).toContain("inputs.publish == 'auto' && github.event.repository.private == false");
     expect(publish.if).toContain("refs/heads/main");
     expect(publish.if).toContain("github.event_name == 'push'");
-    expect(publish.if).toContain("steps.verify.outcome == 'success'");
+    expect(publish.if).toContain("steps.verify.outputs.exit-code == '0'");
+    expect(publish.if).toContain("steps.verify.outputs.exit-code == '1'");
+  });
+
+  it("keeps failure details out of a receipt it will publish", () => {
+    const verify = step("Verify");
+    expect(verify.env?.["WILL_PUBLISH"]).toContain("refs/heads/main");
+    expect(verify.run).toContain("--public-receipt");
+    expect(verify.run).toContain('echo "exit-code=$code" >> "$GITHUB_OUTPUT"');
   });
 
   it("shows the passport link and badge after publishing", () => {

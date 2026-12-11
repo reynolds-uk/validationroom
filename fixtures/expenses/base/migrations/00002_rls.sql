@@ -16,3 +16,9 @@ create policy "expenses_update_own" on public.expenses
   for update using (user_id = auth.uid());
 create policy "expenses_delete_own" on public.expenses
   for delete using (user_id = auth.uid());
+
+-- profiles: users may change their display name, but not their role. Supabase
+-- grants table-wide UPDATE to authenticated by default, so narrow it to the
+-- columns a user is allowed to change.
+revoke update on public.profiles from authenticated;
+grant update (display_name) on public.profiles to authenticated;
