@@ -132,8 +132,45 @@ Users changing their own role, plan or price; secret keys in the browser
 bundle; views and functions that skip RLS (security definer); webhook routes
 that don't check a signature. Each with a flawed and fixed fixture.
 
+Done on the 11th (0.6.0): users changing their own role, plan, price or
+credits (`protected_columns`, plugin vr/supabase-protected-columns, the
+self-promotion fixture). Still to do: migration completeness (does the repo
+rebuild match what the app expects), secret keys in the browser bundle,
+security-definer functions and views, unsigned webhooks.
+
 ## J. Declared domain  [ ]
 
 `/.well-known/validationroom.json` on the declared production URL, pointing at
 the passport. The passport then shows "this domain links to this passport",
 which is all it can honestly say about the domain.
+
+## Decided on the 11th December, from the research
+
+The research and the decisions are in the Claude Project
+(decisions-proposed-2026-12-11 and research-2026-12-11-1 to -6). Supabase
+stays the core and Lovable apps come first. These units follow H, I and J.
+
+## K. Lovable apps  [ ]
+
+Run ValidationRoom on a real Lovable repo (TanStack Start with Supabase or
+Lovable Cloud; migrations in supabase/migrations). Discover TanStack Start
+server functions and API routes. Then change the headline from "Next.js apps"
+to "apps on Supabase".
+
+## L. Permissions in the app's own code  [ ]
+
+For Postgres apps without RLS (v0's Neon, Drizzle and Better Auth stack, and
+apps built with Claude Code on plain Postgres): test users sign in through a
+recipe in the contract, and route and YAML checks run against any server.
+
+## M. Start a check from Lovable or Bolt  [ ]
+
+A remote MCP server that starts the GitHub Action in the user's own repo and
+returns the report, so people who never open a terminal can use it. No hosted
+test machines.
+
+## N. Listings  [ ]
+
+The official MCP Registry (server.json is in the repo; the owner publishes
+with mcp-publisher), Supabase's partner programme, then Claude and Cursor
+listings.

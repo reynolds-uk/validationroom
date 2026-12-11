@@ -1,0 +1,28 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.reynolds-uk/validationroom",
+  "title": "ValidationRoom",
+  "description": "Tests that users of a Next.js and Supabase app can't reach each other's data or raise their access.",
+  "websiteUrl": "https://validationroom.com",
+  "repository": {
+    "url": "https://github.com/reynolds-uk/validationroom",
+    "source": "github"
+  },
+  "version": "0.6.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "validationroom",
+      "version": "0.6.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}

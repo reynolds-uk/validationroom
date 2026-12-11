@@ -25,6 +25,7 @@ const checkGroups = [
     title: "Each user's data stays theirs",
     items: [
       "One user can't read, change or delete another user's rows.",
+      "Users can't change their own role, plan, price or credits.",
       "Visitors who aren't signed in can't read your tables.",
       "Tables only your server should touch can't be read by anyone else.",
       "Files in storage buckets can't be listed or downloaded by other users.",
@@ -54,6 +55,25 @@ const checkGroups = [
   },
 ];
 
+const differences = [
+  {
+    title: "It doesn't mark its own work",
+    text: "A coding agent that writes your app and then tests it is checking its own reading of what you asked for. ValidationRoom is a separate tool, and every result comes from a real request. An AI model helps draft the rules; it never decides whether one held.",
+  },
+  {
+    title: "It tries to break the rules",
+    text: "An agent's tests mostly check that the intended journey works. ValidationRoom's test users try what they shouldn't: reading another user's rows, calling a route with someone else's id, making themselves admin.",
+  },
+  {
+    title: "It leaves evidence",
+    text: "Each run gives a receipt tied to the commit, signed in CI, on a public log, and out of date as soon as the code changes. You can show it to a client, an investor or an IT team. \u201cMy agent tested it\u201d is harder to show.",
+  },
+  {
+    title: "It keeps checking",
+    text: "The rules live in your repo and run on every push, so the prompt that quietly breaks one next month gets caught. Claude Code, Cursor and other agents can run it through MCP and fix what it finds.",
+  },
+];
+
 const steps = [
   {
     command: "init",
@@ -79,6 +99,10 @@ const status = [
     "The MCP server inside Claude Code.",
   ],
   [
+    "Being built next",
+    "A run on a real Lovable app, with its TanStack Start routes. Checks for apps on plain Postgres (Neon, Drizzle, Better Auth) that enforce permissions in their own code. Starting a check from Lovable or Bolt, run in your own GitHub repo.",
+  ],
+  [
     "Not supported",
     "Apps that don't use Supabase, and testing anything other than the encryption of a live site. Every other check runs on a local copy. A Supabase app on another framework can run, with a note, but we haven't tested one yet.",
   ],
@@ -95,10 +119,10 @@ export default function HomePage() {
               Test that your app&rsquo;s users can only see their own data.
             </h1>
             <p className="mt-5 max-w-[34rem] text-[17px] leading-7 text-[var(--muted)]">
-              ValidationRoom makes test users in a local copy of your Next.js and Supabase app,
-              tries to reach each other&rsquo;s data through the database and your API routes, and
-              tells you what got through. It runs on your machine or in CI, and keeps a record of
-              every run.
+              ValidationRoom makes test users in a local copy of your Next.js and Supabase app. They
+              try to reach each other&rsquo;s data and to give themselves more access, through the
+              database and your API routes, and it tells you what got through. It runs on every
+              push and keeps a signed record of each run that anyone can check.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link href="#start" className="vr-btn vr-btn-primary">
@@ -145,6 +169,26 @@ export default function HomePage() {
                     </Link>
                   </p>
                 )}
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="vr-section" aria-labelledby="agent-heading">
+        <div className="vr-container">
+          <h2 id="agent-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
+            If your coding agent already writes tests
+          </h2>
+          <p className="mt-3 max-w-[42rem] text-[17px] leading-7 text-[var(--muted)]">
+            Keep them. ValidationRoom checks something different, and works alongside the agent
+            rather than instead of it.
+          </p>
+          <div className="mt-8 grid gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] md:grid-cols-2">
+            {differences.map((item) => (
+              <div key={item.title} className="bg-[var(--bg)] p-6">
+                <h3 className="font-semibold">{item.title}</h3>
+                <p className="mt-2 text-[15px] leading-6 text-[var(--muted)]">{item.text}</p>
               </div>
             ))}
           </div>
@@ -227,7 +271,7 @@ export default function HomePage() {
               Where it is
             </h2>
             <p className="mt-3 text-[17px] leading-7 text-[var(--muted)]">
-              A developer preview, version 0.5. A passing run means the rules you wrote held at that
+              A developer preview, version 0.6. A passing run means the rules you wrote held at that
               commit. It doesn&rsquo;t mean the app has no other problems.
             </p>
           </div>

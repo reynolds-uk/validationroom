@@ -6,7 +6,7 @@ ValidationRoom checks that an app's data access rules actually work. It reads yo
 
 It's aimed at apps built with AI coding tools, where the same model often writes the code and then reviews it. ValidationRoom asks AI models what to test, ideally from more than one vendor, but a rule only fails if a test reproduces the failure.
 
-Status: developer preview, version 0.5, [on npm](https://www.npmjs.com/package/validationroom). The design is in [SPEC.md](SPEC.md).
+Status: developer preview, version 0.6, [on npm](https://www.npmjs.com/package/validationroom). The design is in [SPEC.md](SPEC.md).
 
 ## What it covers
 
@@ -14,9 +14,14 @@ ValidationRoom tests Next.js apps that keep their data in Supabase, and nothing 
 
 - Next.js apps with a Supabase backend
 - Row access between users, server-only tables, anonymous access, storage buckets, API route auth, and whether the app's own routes hand one user another's rows
+- Users changing their own role, plan, price or credits, which isolation tests miss because the row is their own
 - Your own checks, written in a few lines of YAML ([docs/checks.md](docs/checks.md))
 - How your live site negotiates encryption, post-quantum key exchange included (`npx validationroom pqc your-app.com`, no setup needed). This is the only check that contacts anything outside your machine, with ordinary TLS handshakes.
 - A local copy of your app, on your machine or in CI. It won't test a live site.
+
+## If your coding agent already writes tests
+
+Keep them. ValidationRoom checks something different. The agent that writes an app and then tests it is checking its own reading of the request; ValidationRoom is a separate tool, and every result comes from a real request, never from a model. Its test users try what they shouldn't (another user's rows, someone else's id in a route, making themselves admin) rather than the intended journey. Each run leaves a receipt tied to the commit, signed in CI and on a public log, that someone else can check. And the rules live in the repo and run on every push, so a later change that breaks one is caught. Claude Code, Cursor and other agents can run it through MCP and fix what it finds.
 
 ## Quick start
 

@@ -6,7 +6,7 @@ Releases are published to npm from the owner's machine. CI must be green on
 ## 1. Bump the version
 
 Every package in `packages/` and `plugins/` shares one version. Change it in
-each `package.json` (for example `0.4.0` to `0.4.1`), and the version named on
+each `package.json` and in `server.json` (for example `0.4.0` to `0.4.1`), and the version named on
 the homepage's "Where it is" section, the README status line and the docs page
 if the minor version changed. Commit and push, and wait for CI.
 
@@ -40,7 +40,20 @@ git push -f origin v0
 The release workflow only runs for full version tags such as `v0.4.1`, so
 moving `v0` publishes nothing.
 
-## 4. Check it
+## 4. Update the MCP Registry entry
+
+`server.json` lists ValidationRoom in the official MCP Registry. A test keeps
+its version equal to the CLI's, so it changes with step 1. After npm has the
+new version:
+
+```bash
+mcp-publisher login github
+mcp-publisher publish
+```
+
+Install `mcp-publisher` once with `brew install mcp-publisher`.
+
+## 5. Check it
 
 ```bash
 cd ~

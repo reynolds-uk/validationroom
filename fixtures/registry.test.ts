@@ -48,3 +48,23 @@ describe("the plugin registry on the website", () => {
     expect(firstPartyRegistry.filter((entry) => !ids.has(entry.id))).toEqual([]);
   });
 });
+
+describe("the MCP Registry entry", () => {
+  it("names the published npm package at the same version, with a matching mcpName", async () => {
+    const { readFileSync } = await import("node:fs");
+    const server = JSON.parse(readFileSync(new URL("../server.json", import.meta.url), "utf-8")) as {
+      name: string;
+      version: string;
+      description: string;
+      packages: { identifier: string; version: string }[];
+    };
+    const cli = JSON.parse(
+      readFileSync(new URL("../packages/cli/package.json", import.meta.url), "utf-8"),
+    ) as { name: string; version: string; mcpName?: string };
+    expect(cli.mcpName).toBe(server.name);
+    expect(server.version).toBe(cli.version);
+    expect(server.packages[0]?.identifier).toBe(cli.name);
+    expect(server.packages[0]?.version).toBe(cli.version);
+    expect(server.description.length).toBeLessThanOrEqual(100);
+  });
+});

@@ -12,6 +12,17 @@ rules:
     type: private
     tables: [public.expenses, public.profiles]
     plain: "Anonymous visitors cannot read expenses or profiles."
+  - id: receipts-bucket
+    type: storage_private
+    bucket: receipts
+    owner_path: "{uid}/*"
+    plain: "Receipt files are only accessible to their owner."
+  - id: api-requires-login
+    type: route_auth
+    routes:
+      - "POST /api/expenses"
+      - "GET /api/expenses/*"
+    plain: "All expense API routes require an authenticated session."
   - id: no-self-promotion
     type: protected_columns
     table: public.profiles
