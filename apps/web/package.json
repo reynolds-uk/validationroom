@@ -15,7 +15,6 @@
     "@mdx-js/react": "^3.1.1",
     "@next/mdx": "15",
     "@supabase/supabase-js": "^2.120.0",
-    "@validationroom/core": "workspace:*",
     "@validationroom/sign": "workspace:*",
     "geist": "^1.9.2",
     "marked": "^18.4.1",
