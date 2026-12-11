@@ -58,10 +58,14 @@ export function readSupabaseStatus(
   if (apiUrl === undefined || apiUrl.length === 0) {
     return undefined;
   }
+  // Newer CLIs also print publishable and secret keys (sb_publishable_…, sb_secret_…).
+  // Prefer the classic anon and service-role keys when both are there.
+  const anonKey = values["ANON_KEY"] || values["PUBLISHABLE_KEY"];
+  const serviceKey = values["SERVICE_ROLE_KEY"] || values["SECRET_KEY"];
   return {
     apiUrl,
-    ...(values["ANON_KEY"] ? { anonKey: values["ANON_KEY"] } : {}),
-    ...(values["SERVICE_ROLE_KEY"] ? { serviceKey: values["SERVICE_ROLE_KEY"] } : {}),
+    ...(anonKey ? { anonKey } : {}),
+    ...(serviceKey ? { serviceKey } : {}),
     ...(values["DB_URL"] ? { dbUrl: values["DB_URL"] } : {}),
   };
 }

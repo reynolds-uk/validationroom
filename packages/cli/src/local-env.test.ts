@@ -51,6 +51,15 @@ describe("readSupabaseStatus", () => {
     });
   });
 
+  it("falls back to the newer publishable and secret keys", () => {
+    const status = 'API_URL="http://127.0.0.1:54321"\nPUBLISHABLE_KEY="sb_publishable_x"\nSECRET_KEY="sb_secret_y"\n';
+    expect(readSupabaseStatus("/app", runner(status))).toEqual({
+      apiUrl: "http://127.0.0.1:54321",
+      anonKey: "sb_publishable_x",
+      serviceKey: "sb_secret_y",
+    });
+  });
+
   it("returns undefined when Supabase isn't running", () => {
     expect(readSupabaseStatus("/app", runner(undefined))).toBeUndefined();
   });
