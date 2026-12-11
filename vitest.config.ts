@@ -11,11 +11,15 @@ export default defineConfig({
       "@validationroom/core": fileURLToPath(
         new URL("./packages/core/src/index.ts", import.meta.url),
       ),
+      "@validationroom/sign": fileURLToPath(
+        new URL("./packages/sign/src/index.ts", import.meta.url),
+      ),
     },
   },
   test: {
     include: [
       "spec/**/*.test.ts",
+      "action/**/*.test.ts",
       "fixtures/**/*.test.ts",
       "packages/*/src/**/*.test.ts",
       "plugins/*/src/**/*.test.ts",

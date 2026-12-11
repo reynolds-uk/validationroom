@@ -23,6 +23,7 @@
     "@validationroom/plugin-supabase-anon": "workspace:*",
     "@validationroom/plugin-supabase-isolation": "workspace:*",
     "@validationroom/plugin-supabase-storage": "workspace:*",
+    "@validationroom/sign": "workspace:*",
     "js-yaml": "^4.1.0"
   },
   "devDependencies": {
