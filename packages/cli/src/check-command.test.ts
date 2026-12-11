@@ -234,8 +234,8 @@ describe("checkPassed", () => {
   });
 
   it("fails an invalid receipt even when inclusion verified", () => {
-    expect(checkPassed({ ...OK, status: "invalid" }, { ok: true, head: "sha256:abc", count: 1 })).toBe(
-      false,
-    );
+    expect(
+      checkPassed({ ...OK, status: "invalid" }, { ok: true, head: "sha256:abc", count: 1 }),
+    ).toBe(false);
   });
 });
