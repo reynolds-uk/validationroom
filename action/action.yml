@@ -18,6 +18,10 @@ inputs:
     description: "Command that starts the app on app-url."
     required: false
     default: "pnpm dev"
+  app-service-role-key:
+    description: "Give the app the local Supabase service-role key as SUPABASE_SERVICE_ROLE_KEY, for apps whose server code uses it. It is the key of the copy in this job, not your real one."
+    required: false
+    default: "false"
   app-url:
     description: "URL the app answers on."
     required: false
@@ -87,7 +91,17 @@ runs:
       shell: bash
       env:
         APP_URL: ${{ inputs.app-url }}
+        GIVE_SERVICE_KEY: ${{ inputs.app-service-role-key }}
       run: |
+        if [ "$GIVE_SERVICE_KEY" = "true" ]; then
+          # Only the app process gets it. The local copy's key, not a real one.
+          status="$(supabase status -o env)"
+          key="$(printf '%s\n' "$status" | sed -n 's/^SERVICE_ROLE_KEY="\(.*\)"$/\1/p')"
+          if [ -z "$key" ]; then
+            key="$(printf '%s\n' "$status" | sed -n 's/^SECRET_KEY="\(.*\)"$/\1/p')"
+          fi
+          export SUPABASE_SERVICE_ROLE_KEY="$key"
+        fi
         ${{ inputs.app-start-command }} > "$RUNNER_TEMP/vr-app.log" 2>&1 &
         for attempt in $(seq 1 120); do
           if curl -s -o /dev/null "$APP_URL"; then

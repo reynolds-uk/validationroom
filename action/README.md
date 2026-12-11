@@ -32,9 +32,11 @@ The action does not set up a package manager. `install-command` defaults to `npm
 
 The app must answer on `app-url` (default `http://127.0.0.1:3000`) and read `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` from the environment, which the action exports from the local Supabase instance.
 
+If the app's server code uses the Supabase service-role key (to read data on the server, say), set `app-service-role-key: true`. The app then gets the key of the local copy in the job, so routes that use it can be tested. Without it they fail before they reach the data, and come back not tested.
+
 In a monorepo, set `app-dir` to the folder of the Next.js app, for example `apps/web`.
 
-Inputs: `publish`, `contract`, `app-dir`, `app-start-command`, `app-url`, `install-command`, `cli-command`, `log-url`, `node-version` (default 22; the CLI needs 22 or later).
+Inputs: `publish`, `contract`, `app-dir`, `app-service-role-key`, `app-start-command`, `app-url`, `install-command`, `cli-command`, `log-url`, `node-version` (default 22; the CLI needs 22 or later).
 
 This repository runs the action on itself: see [.github/workflows/validationroom.yml](../.github/workflows/validationroom.yml).
 

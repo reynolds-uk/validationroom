@@ -78,7 +78,14 @@ describe("action.yml", () => {
     expect(fail.run).toContain("exit 1");
   });
 
-  it("keeps the service-role key out of the app's environment", () => {
+  it("gives the app the local service-role key only when asked", () => {
+    expect(ACTION.inputs["app-service-role-key"]?.default).toBe("false");
+    const start = step("Start the app");
+    expect(start.env?.["GIVE_SERVICE_KEY"]).toBe("${{ inputs.app-service-role-key }}");
+    expect(start.run).toContain('if [ "$GIVE_SERVICE_KEY" = "true" ]');
+  });
+
+  it("keeps the service-role key out of the job's environment", () => {
     const exportStep = step("Export the local Supabase URL and anon key").run ?? "";
     expect(exportStep).not.toContain("SERVICE_ROLE_KEY");
     expect(exportStep).not.toContain("DB_URL");
