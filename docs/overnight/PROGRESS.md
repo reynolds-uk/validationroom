@@ -534,6 +534,18 @@ Loose ends:
 
 - Criteria 2 (`init` half), 3, 4 with real vendors, 5 with a real Sigstore identity and 6 on GitHub Actions and real spend still need the owner's keys, a GitHub run or a Claude Code session.
 
+### U12 Quality pass 2 (fresh eyes)
+
+Plan:
+
+- Fresh-eyes sweep of docs, CLI messages, package metadata and tests; fix what it finds in small commits.
+- De-duplicate `isRecord` and `trimSlash` inside the CLI, and `isRecord` inside `packages/sign`.
+- Fix the publish command: read the env var its error message names, and use `--log-url` like `check`.
+- Test the untested helpers: git remote parsing, `clientIp`, and `daysUntil` around the day boundary.
+- Correct stale docs and comments: fixtures README, launch checklist, receipt format, verify and MCP app-dir descriptions.
+- Add the Apache-2.0 licence field to the package manifests, and make `test:integration` run every integration test.
+- Run typecheck, lint, test and build, then self-review the diff.
+
 ## Decisions
 
 (choices made where the spec was silent)
