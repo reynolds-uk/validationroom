@@ -9,15 +9,15 @@ export const NPM_URL = "https://www.npmjs.com/package/validationroom";
 export const EXAMPLE_REPO_URL = "https://github.com/reynolds-uk/validationroom-example";
 export const MCP_NAME = "io.github.reynolds-uk/validationroom";
 
-export const VERSION = "0.7.1";
+export const VERSION = "0.8.0";
 /** The version as the site prints it in running text. */
 export const SHORT_VERSION = VERSION.split(".").slice(0, 2).join(".");
 
-export const SITE_TITLE = "ValidationRoom: test your Supabase app's RLS and API access";
+export const SITE_TITLE = "ValidationRoom: independent tests for Supabase apps built with AI";
 
 /** One sentence that says what ValidationRoom is. Used as the site's description. */
 export const SUMMARY =
-  "ValidationRoom is a free, open-source tool that checks whether the users of a Supabase app, such as one built with Lovable or Next.js, can reach each other's data or give themselves more access. It creates test users on a local copy of the app, tries to break its access rules through the database and its API routes, and reports what got through.";
+  "ValidationRoom is a free, open-source tool that tests whether a Supabase app built with AI, such as one made with Lovable or Claude Code, does what its owner meant. You say what the app is for and what must never happen. It drafts rules from that and the app's schema, creates test users on a local copy of the app, tries to break each rule through the database and the app's API routes, and reports what got through. Run in GitHub Actions, each result is signed and tied to the commit, so anyone can check it.";
 
 export const MCP_COMMAND = "claude mcp add validationroom -- npx -y validationroom mcp";
 
@@ -27,12 +27,17 @@ export const FAQS: Faq[] = [
   {
     question: "What is ValidationRoom?",
     answer:
-      "A free, open-source command-line tool that tests whether the users of a Supabase app can reach each other's data or give themselves more access. It creates test users on a local copy of the app, tries what they shouldn't be able to do, and reports which of your access rules held and which didn't, in plain English.",
+      "A free, open-source command-line tool that tests whether a Supabase app does what its owner meant. It asks what the app is for and what must never happen, drafts rules from your answers and the database, then creates test users on a local copy of the app and tries what they shouldn't be able to do: reach each other's data, give themselves more access, or do something twice that should only happen once. It reports which rules held and which didn't, in plain English.",
   },
   {
     question: "Who is it for?",
     answer:
       "People building apps with AI coding tools such as Lovable, Bolt, Claude Code, Cursor or Copilot, where the app keeps its data in Supabase. You don't need to be a security specialist: the rules and the results are written as plain sentences, and it tells you what to fix.",
+  },
+  {
+    question: "How does it know what my app is meant to do?",
+    answer:
+      "It asks. `init` starts with three questions: what the app is for, who uses it, and what must never happen, such as one customer seeing another's orders or a slot being booked twice. Your answers are kept in the contract, and the AI models use them with your database schema to propose rules. Some of those are journeys: checks in several steps, as different test users, for things one request can't show. You read the rules before anything runs, and a rule only fails when a real request breaks it.",
   },
   {
     question: "Why would one user be able to see another user's data?",

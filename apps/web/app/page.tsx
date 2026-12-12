@@ -19,7 +19,7 @@ import {
 export const metadata: Metadata = {
   title: { absolute: SITE_TITLE },
   description:
-    "Free, open-source tests for Supabase apps built with Lovable, Claude Code, Cursor and similar tools. Test users try to read each other's data and make themselves admin on a local copy of your app, and you get a plain-English list of what got through.",
+    "Free, open-source tests for Supabase apps built with Lovable, Claude Code, Cursor and similar tools. You say what the app must never do; test users on a local copy try to read each other's data, make themselves admin and break your rules, and you get a plain-English list of what got through, with a signed receipt.",
   alternates: { canonical: "/" },
 };
 
@@ -56,18 +56,19 @@ const checkGroups = [
     link: { href: "/pqc", label: "Check any site now, no setup" },
   },
   {
-    title: "Anything else you need",
+    title: "What you said must never happen",
     items: [
-      "Write your own check in a few lines of YAML: one request as one test user, and what counts as a failure.",
+      "Journeys: checks in several steps, as different test users, for things one request can't show, such as a slot booked twice or a refund claimed twice. init proposes them from your answers.",
+      "Your own checks in a few lines of YAML, as one request or a journey.",
     ],
-    link: { href: `${GITHUB_URL}/blob/main/docs/checks.md`, label: "How to write a check" },
+    link: { href: `${GITHUB_URL}/blob/main/docs/checks.md`, label: "How checks and journeys work" },
   },
 ];
 
 const steps = [
   {
     command: "init",
-    text: "Reads your tables, access policies and API routes, and drafts the rules your app should follow as plain sentences, such as “Staff can only see their own expenses”. You check them, and they're saved to validationroom.yaml in your repo.",
+    text: "Asks what the app is for, who uses it and what must never happen. Then it reads your tables, access policies and API routes, and drafts the rules your app should follow as plain sentences, such as “Staff can only see their own expenses”. You check them, and they're saved to validationroom.yaml in your repo.",
   },
   {
     command: "verify",
@@ -102,6 +103,10 @@ const status = [
   [
     "Works now",
     "Apps that use Supabase for sign-in, data and files. The database and storage checks work whatever the front end is; the API route checks read Next.js apps. Everything on this page, from the terminal, in GitHub Actions, and from coding agents through MCP. This site and an example app publish their results from every push.",
+  ],
+  [
+    "New in 0.8",
+    "Journeys, and init asking what the app is for. Both pass our tests against a real local Supabase, including a journey that finds a planted leak, but they haven't been used on anyone else's app yet. How good the proposed journeys are depends on the AI model.",
   ],
   [
     "Tried on real apps",
@@ -166,13 +171,17 @@ export default function HomePage() {
           <div>
             <p className="vr-eyebrow">Free and open source · For apps built on Supabase</p>
             <h1 className="vr-heading mt-4 text-[clamp(2.4rem,5.5vw,4rem)] font-semibold leading-[1.05]">
-              Check that your app&rsquo;s users can&rsquo;t see each other&rsquo;s data.
+              Test your AI-built app against what you meant it to do.
             </h1>
             <p className="mt-5 max-w-[34rem] text-[17px] leading-7 text-[var(--muted)]">
-              ValidationRoom is for apps built with Lovable, Claude Code, Cursor and similar tools.
-              It works out who should be allowed to see and change what, then creates test users on
-              a local copy of your app and tries to break those rules. You get a plain-English list
-              of what got through, and what to fix.
+              Tell ValidationRoom what your app is for and what must never happen. It turns that,
+              and your database, into rules, then creates test users on a local copy of the app and
+              tries to break each one. A rule only fails when a real request breaks it, and each run
+              leaves a receipt tied to that version of the app that anyone can check.
+            </p>
+            <p className="mt-4 max-w-[34rem] text-[15px] leading-6 text-[var(--muted)]">
+              Today it covers apps built on Supabase with Lovable, Claude Code, Cursor and similar
+              tools: who can see and change which data, and the journeys you describe.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link href="#start" className="vr-btn vr-btn-primary">

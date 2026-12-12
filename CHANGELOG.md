@@ -2,7 +2,7 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
-## Unreleased
+## 0.8.0
 
 - Journeys: checks in several steps, as one or more test users, with values carried between steps. They cover things one request can't show, such as a slot being booked twice. Plugin vr/journeys 0.1.0.
 - `init` asks what the app is for, who uses it and what must never happen (or takes `--purpose`, `--users` and `--never`), keeps the answers in the contract as `app.intent`, and gives them to the models, which can propose journeys from them. `vr_init` takes the same answers.
