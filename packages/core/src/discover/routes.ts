@@ -8,7 +8,8 @@ type HttpMethod = (typeof HTTP_METHODS)[number];
 const ROUTE_FILE = /^route\.(?:ts|tsx|js|jsx|mjs)$/;
 
 /**
- * Reads Next.js App Router route handlers from a directory and returns the
+ * Reads Next.js App Router route handlers, and TanStack Start server routes
+ * (see below), from a project folder and returns the
  * paths and HTTP methods they export. Dynamic segments become `*`, matching the
  * contract convention (`GET /api/expenses/*`). No source is executed.
  *
@@ -16,24 +17,132 @@ const ROUTE_FILE = /^route\.(?:ts|tsx|js|jsx|mjs)$/;
  * it; the latter is what a person types from a repo root.
  */
 export function discoverApiRoutes(appDir: string): ApiRoute[] {
+  const routes: ApiRoute[] = [];
   const routeDir = resolveRouteDir(appDir);
-  if (routeDir === undefined) {
-    return [];
+  if (routeDir !== undefined) {
+    const files: string[] = [];
+    walk(routeDir, files);
+    for (const file of files) {
+      const segments = routeSegments(routeDir, file);
+      routes.push({
+        path: `/${segments.join("/")}`,
+        methods: exportedMethods(readFileSync(file, "utf-8")),
+        file: toPosix(relative(routeDir, file)),
+      });
+    }
   }
-  const files: string[] = [];
-  walk(routeDir, files);
+  routes.push(...discoverTanStackRoutes(appDir));
 
-  const routes = files.map((file) => {
-    const segments = routeSegments(routeDir, file);
-    return {
-      path: `/${segments.join("/")}`,
-      methods: exportedMethods(readFileSync(file, "utf-8")),
-      file: toPosix(relative(routeDir, file)),
-    };
-  });
+  // One entry per path; a path found twice keeps every method either found.
+  const byPath = new Map<string, ApiRoute>();
+  for (const route of routes) {
+    const seen = byPath.get(route.path);
+    if (seen === undefined) {
+      byPath.set(route.path, route);
+    } else {
+      seen.methods = HTTP_METHODS.filter(
+        (method) => seen.methods.includes(method) || route.methods.includes(method),
+      );
+    }
+  }
+  return [...byPath.values()].sort((a, b) => a.path.localeCompare(b.path));
+}
 
-  routes.sort((a, b) => a.path.localeCompare(b.path));
+// TanStack Start (what newer Lovable apps use) declares server routes in
+// file-based route modules under src/routes (app/routes before v1.121):
+//   createFileRoute("/api/notes/$id")({ server: { handlers: { GET, POST } } })
+// and, in older versions, createServerFileRoute("/api/notes/$id").methods({...})
+// or createAPIFileRoute("/api/notes/$id")({ GET, POST }). The route's path is
+// read from the string in the file, which is the URL TanStack serves; files
+// with no server handlers are pages and are skipped. No source is executed.
+
+const TANSTACK_ROUTE_FILE = /\.(?:ts|tsx|js|jsx|mjs)$/;
+const TANSTACK_CALL =
+  /\b(createFileRoute|createServerFileRoute|createAPIFileRoute)\s*\(\s*(["'`])([^"'`]*)\2\s*\)/;
+
+/** Server routes declared by TanStack Start route modules in the folder. */
+export function discoverTanStackRoutes(appDir: string): ApiRoute[] {
+  const routes: ApiRoute[] = [];
+  for (const routesDir of [join(appDir, "src", "routes"), join(appDir, "app", "routes")]) {
+    if (!existsSync(routesDir) || !statSync(routesDir).isDirectory()) {
+      continue;
+    }
+    const files: string[] = [];
+    walkAll(routesDir, files);
+    for (const file of files) {
+      const route = tanStackRoute(readFileSync(file, "utf-8"));
+      if (route !== undefined) {
+        routes.push({ ...route, file: toPosix(relative(appDir, file)) });
+      }
+    }
+  }
   return routes;
+}
+
+function walkAll(dir: string, out: string[]): void {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      if (entry.name !== "node_modules" && !entry.name.startsWith(".")) {
+        walkAll(join(dir, entry.name), out);
+      }
+    } else if (TANSTACK_ROUTE_FILE.test(entry.name) && !entry.name.startsWith("-")) {
+      out.push(join(dir, entry.name));
+    }
+  }
+}
+
+/** The URL path and methods of one TanStack Start route module, if it has server handlers. */
+export function tanStackRoute(source: string): Pick<ApiRoute, "path" | "methods"> | undefined {
+  const call = TANSTACK_CALL.exec(source);
+  if (call === null) {
+    return undefined;
+  }
+  const [, kind, , rawPath = ""] = call;
+  // A page route has no server block; only API-style modules count.
+  const body = source.slice(call.index);
+  const handlers =
+    kind === "createFileRoute"
+      ? /\bserver\s*:\s*\{/.test(body)
+        ? /\bhandlers\s*:/.exec(body)
+        : null
+      : kind === "createServerFileRoute"
+        ? /\.methods\s*\(/.exec(body)
+        : /\)\s*\(\s*\{/.exec(body);
+  if (handlers === null) {
+    return undefined;
+  }
+  const methods = handlerMethods(body.slice(handlers.index));
+  if (methods.length === 0) {
+    return undefined;
+  }
+  return { path: tanStackPath(rawPath), methods };
+}
+
+/** Methods named as handler keys: `GET: ...`, `GET(...)`, `async GET(...)`; ANY means all. */
+function handlerMethods(source: string): HttpMethod[] {
+  const found = new Set<string>();
+  for (const match of source.matchAll(/(?:^|[\s{,])(?:async\s+)?["']?(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|ANY)["']?\s*(?::|\()/g)) {
+    found.add(match[1] as string);
+  }
+  if (found.has("ANY")) {
+    return ["GET", "POST", "PUT", "PATCH", "DELETE"];
+  }
+  return HTTP_METHODS.filter((method) => found.has(method));
+}
+
+/**
+ * A TanStack route path as a URL pattern: `$id`, `$` and `{-$id}` become `*`,
+ * pathless `_layout` segments are dropped, a trailing `_` (which only changes
+ * nesting) is removed, and `[.]` escapes become the character.
+ */
+export function tanStackPath(path: string): string {
+  const segments = path
+    .split("/")
+    .filter((segment) => segment.length > 0 && !segment.startsWith("_"))
+    .map((segment) => segment.replace(/\[(.)\]/g, "$1"))
+    .map((segment) => (segment.endsWith("_") ? segment.slice(0, -1) : segment))
+    .map((segment) => (/^\$|^\{-?\$/.test(segment) ? "*" : segment));
+  return `/${segments.join("/")}`;
 }
 
 /**

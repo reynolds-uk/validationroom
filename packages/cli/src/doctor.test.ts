@@ -140,6 +140,24 @@ describe("runChecks", () => {
     expect(byName(checks, "App")?.level).toBe("warn");
     expect(byName(checks, "App")?.detail).toBe("vite-app: Supabase, but not a Next.js App Router app");
   });
+
+  it("passes a TanStack Start app with a routes folder", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "vr-doctor-"));
+    dirs.push(dir);
+    writeFileSync(
+      join(dir, "package.json"),
+      JSON.stringify({
+        name: "start-app",
+        dependencies: { "@supabase/supabase-js": "2.0.0", "@tanstack/react-start": "1.0.0" },
+      }),
+    );
+    mkdirSync(join(dir, "src", "routes"), { recursive: true });
+    const checks = await runChecks({ cwd: dir, env: {}, run: allUp, fetchImpl: up });
+    expect(byName(checks, "App")?.level).toBe("ok");
+    expect(byName(checks, "App")?.detail).toBe(
+      `start-app: TanStack Start with Supabase (${join("src", "routes")}/)`,
+    );
+  });
 });
 
 describe("renderChecks", () => {

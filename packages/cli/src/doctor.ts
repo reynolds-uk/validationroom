@@ -77,6 +77,12 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
         : `no package.json or supabase/ folder in ${project.dir}`,
       fix: `${SUPPORTED_STACK} If your app is in another folder, run ValidationRoom there or pass --app-dir.`,
     });
+  } else if (project.tanStackRoutesFolder !== undefined) {
+    checks.push({
+      name: "App",
+      level: "ok",
+      detail: `${label}: TanStack Start with Supabase (${project.tanStackRoutesFolder}/)`,
+    });
   } else if (!project.hasNext || project.nextAppFolder === undefined) {
     checks.push({
       name: "App",

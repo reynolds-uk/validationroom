@@ -72,7 +72,7 @@ describe("preflight", () => {
         run: noCli,
       }),
     );
-    expect(message).toContain("ValidationRoom tests Next.js apps that keep their data in Supabase");
+    expect(message).toContain("ValidationRoom tests Next.js and TanStack Start apps that keep their data in Supabase");
     expect(message).toContain(`No Supabase project was found in ${dir}`);
     expect(message).not.toContain("SUPABASE_URL");
     expect(message).not.toContain("No contract");
@@ -143,6 +143,20 @@ describe("preflight", () => {
     expect(result.notes).toEqual([
       expect.stringContaining(`${dir} isn't a Next.js App Router app`),
     ]);
+  });
+
+  it("lets a TanStack Start app through with a note about server functions", () => {
+    const dir = folder(
+      {
+        "package.json": JSON.stringify({
+          dependencies: { "@supabase/supabase-js": "2.0.0", "@tanstack/react-start": "1.0.0" },
+        }),
+      },
+      ["src/routes"],
+    );
+    const result = preflight({ command: "init", appDir: dir, supabaseFound: true });
+    expect(result.project.tanStackRoutesFolder).toBe(join("src", "routes"));
+    expect(result.notes).toEqual([expect.stringContaining("is a TanStack Start app")]);
   });
 
   it("trusts a Supabase URL that was passed in, even with no Supabase files in the folder", () => {

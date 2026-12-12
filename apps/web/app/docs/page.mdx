@@ -33,12 +33,14 @@ valid), `publish` and `mcp`.
 - Node 22 or later.
 - Docker, for local Supabase.
 - The Supabase CLI.
-- A Next.js App Router app that uses Supabase Auth, Postgres and Storage.
+- A Next.js App Router or TanStack Start app that uses Supabase Auth, Postgres and Storage.
 
 Supabase is required. On a project with no Supabase, `doctor`, `init` and `verify` say so first
-and stop. A Supabase app that isn't Next.js, such as a Lovable app built on Vite or TanStack
-Start, runs with a note: the database and storage checks go to Supabase directly, but `init`
-can't find its API routes yet. We've run it this way on 25 public Lovable apps; 20 ran from start
+and stop. `init` finds the API routes of a
+TanStack Start app (what newer Lovable apps use) from the server routes in `src/routes`, but
+not yet its server functions. A Supabase app on another front end, such as a Lovable app built
+on plain Vite, runs with a note: the database and storage checks go to Supabase directly, but
+`init` can't find its API routes. We've run it this way on 25 public Lovable apps; 20 ran from start
 to finish. The
 post-quantum check works for any public website.
 

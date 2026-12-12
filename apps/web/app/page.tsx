@@ -102,7 +102,7 @@ const differences = [
 const status = [
   [
     "Works now",
-    "Apps that use Supabase for sign-in, data and files. The database and storage checks work whatever the front end is; the API route checks read Next.js apps. Everything on this page, from the terminal, in GitHub Actions, and from coding agents through MCP. This site and an example app publish their results from every push.",
+    "Apps that use Supabase for sign-in, data and files. The database and storage checks work whatever the front end is; the API route checks read Next.js and TanStack Start apps. Everything on this page, from the terminal, in GitHub Actions, and from coding agents through MCP. This site and an example app publish their results from every push.",
   ],
   [
     "New in 0.9",
@@ -118,7 +118,7 @@ const status = [
   ],
   [
     "Being built next",
-    "Reading the server routes of newer Lovable apps (TanStack Start), so their own API gets the route checks too. Apps on plain Postgres (Neon, Drizzle, Better Auth) that check permissions in their own code. Starting a check from Lovable or Bolt, run in your own GitHub repo.",
+    "Reading the server functions of newer Lovable apps (TanStack Start); their server routes are read already. Apps on plain Postgres (Neon, Drizzle, Better Auth) that check permissions in their own code. Starting a check from Lovable or Bolt, run in your own GitHub repo.",
   ],
   [
     "Not supported",

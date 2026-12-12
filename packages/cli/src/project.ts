@@ -9,7 +9,7 @@ import { runCommand, type CommandRunner } from "./local-env.js";
 // rarely obvious to the person or agent using it.
 
 export const SUPPORTED_STACK =
-  "ValidationRoom tests Next.js apps that keep their data in Supabase. Other stacks aren't supported yet.";
+  "ValidationRoom tests Next.js and TanStack Start apps that keep their data in Supabase. Other stacks aren't supported yet.";
 
 export interface ProjectInfo {
   /** The project folder: where package.json is, or the folder given when there is none. */
@@ -19,6 +19,8 @@ export interface ProjectInfo {
   hasNext: boolean;
   /** "app" or "src/app" when the project has a Next.js App Router folder. */
   nextAppFolder?: string;
+  /** "src/routes" or "app/routes" when the project is a TanStack Start app with a routes folder. */
+  tanStackRoutesFolder?: string;
   hasSupabasePackage: boolean;
   /** A supabase/ folder with config.toml or migrations. */
   hasSupabaseFolder: boolean;
@@ -79,12 +81,17 @@ export function describeProject(appDir: string): ProjectInfo {
   const deps = dependencyNames(pkg);
   const nextAppFolder = ["app", join("src", "app")].find((folder) => isDirectory(join(dir, folder)));
   const name = typeof pkg?.["name"] === "string" ? pkg["name"] : undefined;
+  const hasTanStackStart = [...deps].some((dep) => /^@tanstack\/(?:react-|solid-)?start$/.test(dep));
+  const tanStackRoutesFolder = hasTanStackStart
+    ? [join("src", "routes"), join("app", "routes")].find((folder) => isDirectory(join(dir, folder)))
+    : undefined;
   return {
     dir,
     hasPackageJson: pkg !== undefined,
     ...(name === undefined ? {} : { name }),
     hasNext: deps.has("next"),
     ...(nextAppFolder === undefined ? {} : { nextAppFolder }),
+    ...(tanStackRoutesFolder === undefined ? {} : { tanStackRoutesFolder }),
     hasSupabasePackage: [...deps].some((dep) => dep.startsWith("@supabase/")),
     hasSupabaseFolder:
       existsSync(join(dir, "supabase", "config.toml")) ||
@@ -134,7 +141,13 @@ export function preflight(options: PreflightOptions): PreflightResult {
     );
   }
 
-  if (!project.hasNext || project.nextAppFolder === undefined) {
+  if (project.tanStackRoutesFolder !== undefined) {
+    notes.push(
+      `${dir} is a TanStack Start app. ValidationRoom reads the server routes in ` +
+        `${project.tanStackRoutesFolder}/ but not server functions (createServerFn), and it has been ` +
+        "tested on fewer of these apps than on Next.js ones.",
+    );
+  } else if (!project.hasNext || project.nextAppFolder === undefined) {
     notes.push(
       `${dir} isn't a Next.js App Router app. The database and storage checks go to Supabase ` +
         "directly and should still work, but ValidationRoom has only been tested on Next.js apps, " +

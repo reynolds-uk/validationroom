@@ -47,7 +47,7 @@ export const FAQS: Faq[] = [
   {
     question: "Does it work with Lovable apps?",
     answer:
-      "Yes, for the database and storage checks. Lovable apps keep their data in Supabase, with the access policies in the repo's migrations, so once the GitHub repo is on your machine and `npx validationroom start` has built the database from them, ValidationRoom can test it, with or without an AI key. Many Lovable apps have migrations that `supabase start` can't replay on a fresh database; `validationroom start` works round them and says which tables, if any, may not match the live app. We've run it on 25 public Lovable apps: all 25 got a local copy and 20 ran from start to finish. It doesn't yet read the server routes of newer Lovable apps (TanStack Start), so the API route checks don't apply to them.",
+      "Yes, for the database and storage checks. Lovable apps keep their data in Supabase, with the access policies in the repo's migrations, so once the GitHub repo is on your machine and `npx validationroom start` has built the database from them, ValidationRoom can test it, with or without an AI key. Many Lovable apps have migrations that `supabase start` can't replay on a fresh database; `validationroom start` works round them and says which tables, if any, may not match the live app. We've run it on 25 public Lovable apps: all 25 got a local copy and 20 ran from start to finish. For newer Lovable apps, built on TanStack Start, it reads the server routes in src/routes so the API route checks cover them too. It doesn't yet read server functions (createServerFn).",
   },
   {
     question: "Does it touch my live site or real data?",

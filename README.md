@@ -10,7 +10,7 @@ Status: developer preview, version 0.9, [on npm](https://www.npmjs.com/package/v
 
 ## What it covers
 
-ValidationRoom tests apps that keep their data in Supabase, and nothing else yet. If a project has no Supabase, it says so and stops. The database and storage checks work whatever the front end is: we've run them on 25 public Lovable apps, built on Vite and on TanStack Start. The API route checks read Next.js apps only so far. When a repo's migrations can't rebuild its database (the most common problem on those Lovable apps), `npx validationroom doctor` says why and how to fix it. The encryption check (`npx validationroom pqc`) works for any public website.
+ValidationRoom tests apps that keep their data in Supabase, and nothing else yet. If a project has no Supabase, it says so and stops. The database and storage checks work whatever the front end is: we've run them on 25 public Lovable apps, built on Vite and on TanStack Start. `init` finds API routes in Next.js apps (route handlers) and in TanStack Start apps (server routes, not yet server functions). When a repo's migrations can't rebuild its database (the most common problem on those Lovable apps), `npx validationroom doctor` says why and how to fix it. The encryption check (`npx validationroom pqc`) works for any public website.
 
 - Next.js apps with a Supabase backend
 - Row access between users, server-only tables, anonymous access, storage buckets, API route auth, and whether the app's own routes hand one user another's rows

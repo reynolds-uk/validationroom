@@ -164,7 +164,10 @@ migrations. That led to: schema-only drafting (no AI key needed), seeding
 that fills the rules' owner columns and reuses rows made by sign-up triggers,
 self-referencing tables, doctor's migration checks and explanations, the guard
 that keeps route probes off an app pointed at its hosted database, and the
-headline change. Still to do: TanStack Start server routes; a probe for
+headline change. On the 12th: TanStack Start server routes (`createFileRoute` with
+server handlers, and the older `createServerFileRoute` and `createAPIFileRoute`)
+are discovered, so `init` drafts route rules for them. Still to do: TanStack
+Start server functions; a probe for
 tables with no column to change; storage listing that returned HTTP 400 on
 one app; Lovable Cloud projects.
 
