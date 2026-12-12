@@ -109,6 +109,10 @@ describe("main", () => {
 
     const dir = mkdtempSync(join(tmpdir(), "vr-main-"));
     dirs.push(dir);
+    writeFileSync(
+      join(dir, "validationroom.yaml"),
+      "version: '0.1'\napp: { name: notes }\nrules:\n  - { id: r1, type: private, tables: [public.notes] }\n",
+    );
     const target = capture();
     const code = await main(
       [
