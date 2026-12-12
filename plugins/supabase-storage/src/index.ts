@@ -99,7 +99,7 @@ function describeLeak(observation: ProbeObservation): string {
 
 export const supabaseStoragePlugin: ProbePlugin = {
   id: "vr/supabase-storage",
-  version: "0.1.0",
+  version: "0.1.1",
   handles: ["storage_private"],
   permissions: { targets: ["supabase-storage"], needsServiceRole: false },
 

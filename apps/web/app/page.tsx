@@ -105,12 +105,12 @@ const status = [
     "Apps that use Supabase for sign-in, data and files. The database and storage checks work whatever the front end is; the API route checks read Next.js apps. Everything on this page, from the terminal, in GitHub Actions, and from coding agents through MCP. This site and an example app publish their results from every push.",
   ],
   [
-    "New in 0.8",
-    "Journeys, and init asking what the app is for. Both pass our tests against a real local Supabase, including a journey that finds a planted leak, but they haven't been used on anyone else's app yet. How good the proposed journeys are depends on the AI model.",
+    "New in 0.9",
+    "validationroom start, which builds the local copy of your app's database even when its migrations don't replay on a fresh database, as with most of the AI-built apps we tried. It says which tables, if any, may not match your live app, and the report marks the results on them. Journeys and init asking what the app is for came in 0.8; they haven't been used on anyone else's app yet.",
   ],
   [
     "Tried on real apps",
-    "We ran it on 25 public Lovable apps, with rules drafted from each app's schema. 8 ran from start to finish. 3 had no table tied to a user, so there was nothing to draft without an AI key. 14 couldn't rebuild their own database from the migrations in their repo, usually because a table was made in the Supabase dashboard, a migration inserts a real user's id, or something is created twice. The setup check now spots these and says how to fix each.",
+    "We ran it on 25 public Lovable apps, with rules drafted from each app's schema. validationroom start built a local copy of all 25, working round migrations that don't replay on a fresh database in 13 of them. 20 ran from start to finish. 2 had no table tied to a user, so there was nothing to draft without an AI key. In 3, Supabase couldn't create test users because the app's sign-up trigger needs a table that was made in the dashboard.",
   ],
   [
     "Not yet used outside our tests",
@@ -291,8 +291,11 @@ export default function HomePage() {
               Try it
             </h2>
             <p className="mt-3 text-[17px] leading-7 text-[var(--muted)]">
-              In your app&rsquo;s folder, start Supabase with{" "}
-              <code className="font-mono text-[15px]">supabase start</code>, then run the command.
+              In your app&rsquo;s folder, run{" "}
+              <code className="font-mono text-[15px]">npx validationroom start</code>, which starts
+              local Supabase and builds the database from your migrations, even ones that{" "}
+              <code className="font-mono text-[15px]">supabase start</code> can&rsquo;t replay.
+              Then run the command.
               It checks your setup, tells you what&rsquo;s missing, and opens a session where you
               type <code className="font-mono text-[15px]">/init</code> to draft the rules and{" "}
               <code className="font-mono text-[15px]">/verify</code> to test them. It finds your

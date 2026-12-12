@@ -6,7 +6,7 @@ ValidationRoom checks that an app's data access rules actually work. It reads yo
 
 It's aimed at apps built with AI coding tools, where the same model often writes the code and then reviews it. ValidationRoom asks AI models what to test, ideally from more than one vendor, but a rule only fails if a test reproduces the failure.
 
-Status: developer preview, version 0.8, [on npm](https://www.npmjs.com/package/validationroom). The design is in [SPEC.md](SPEC.md).
+Status: developer preview, version 0.9, [on npm](https://www.npmjs.com/package/validationroom). The design is in [SPEC.md](SPEC.md).
 
 ## What it covers
 
@@ -25,13 +25,16 @@ Keep them. ValidationRoom checks something different. The agent that writes an a
 
 ## Quick start
 
-From your app's folder, with local Supabase running (`supabase start`):
+From your app's folder:
 
 ```bash
+npx validationroom start   # local Supabase, built from your migrations
 npx validationroom
 ```
 
-That checks your setup and opens a session with slash commands: `/init`, `/verify`, `/report`, `/passport`, `/models`, `/connect` (add an AI key, free OpenRouter and OpenCode Zen models included), `/repos` (pick one of your GitHub repos, clone it and start its Supabase), `/cd` and `/exit`. The same commands work without the session (`npx validationroom verify`), for CI and agents.
+`start` starts local Supabase and builds the database from the migrations in your repo. Many apps built with AI tools have migrations that `supabase start` can't replay on a fresh database (a row for a user that only exists in the live project, a policy created twice, a table made in the dashboard). `start` works round these, changes none of your files, and says which tables, if any, may not match your live app; the report repeats it next to each result it affects. If you'd rather use `supabase start` yourself, that works too.
+
+The second command checks your setup and opens a session with slash commands: `/start`, `/init`, `/verify`, `/report`, `/passport`, `/models`, `/connect` (add an AI key, free OpenRouter and OpenCode Zen models included), `/repos` (pick one of your GitHub repos, clone it and start its Supabase), `/cd` and `/exit`. The same commands work without the session (`npx validationroom verify`), for CI and agents.
 
 `init` first asks what the app is for, who uses it and what must never happen. It then reads the app and drafts the rules it should follow, asking you about any it isn't sure of, and writes them to `validationroom.yaml`. Some rules are journeys: checks in several steps, for things like a slot being booked twice. `verify` runs the checks and prints what got through, with a report and a receipt in `.validationroom/`. You can run the setup check on its own with `npx validationroom doctor`, and see word for word what would be sent to AI models with `npx validationroom prompts` (it sends nothing).
 
@@ -45,7 +48,7 @@ It also runs as a GitHub Action, and as an MCP server so coding agents can use i
 claude mcp add validationroom -- npx -y validationroom mcp
 ```
 
-The MCP tools are `vr_doctor` (start here: does the project fit, and what's missing), `vr_init`, `vr_answer_question`, `vr_verify`, `vr_get_report` and `vr_get_fix_prompts`. They work on the folder the server was started in unless you pass `app_dir`, and every result names the folder it used.
+The MCP tools are `vr_doctor` (start here: does the project fit, and what's missing), `vr_start` (local Supabase, built from the migrations), `vr_init`, `vr_answer_question`, `vr_verify`, `vr_get_report` and `vr_get_fix_prompts`. They work on the folder the server was started in unless you pass `app_dir`, and every result names the folder it used.
 
 You need Node 22, Docker and the Supabase CLI. An AI key is optional: without one, `init` drafts the rules from the database schema alone (tables with a column holding the signed-in user's id, columns such as `role` or `plan`, private storage buckets), and `init --no-ai` does the same when you have a key. With a key, the draft also covers API routes; OpenRouter and OpenCode Zen have free models, and Anthropic, OpenAI and Google work too. The [quickstart](https://validationroom.com/docs) has the details.
 

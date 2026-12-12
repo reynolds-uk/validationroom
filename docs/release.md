@@ -31,7 +31,7 @@ npm holds new versions for a short review before they install, usually 10 to
 ## 3. Tag the release and move the action's tag
 
 ```bash
-git tag v0.8.2 && git push origin v0.8.2
+git tag v0.9.0 && git push origin v0.9.0
 git tag -f v0 && git push -f origin v0
 ```
 

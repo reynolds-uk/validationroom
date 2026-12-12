@@ -85,10 +85,13 @@ export default function AccuracyPage() {
         <h2 className="mt-10 text-lg font-semibold text-[var(--fg)]">Real apps we didn&rsquo;t write</h2>
         <p className="mt-3">
           We ran it on {REAL_APPS.tried} public apps built with Lovable, with rules drafted from each
-          app&rsquo;s schema and no AI model. {REAL_APPS.ranEndToEnd} ran from start to finish.{" "}
-          {REAL_APPS.noUserTable} had no table tied to a user, so nothing could be drafted without an
-          AI key. {REAL_APPS.couldNotRebuild} couldn&rsquo;t rebuild their own database from the
-          migrations in their repo; the setup check now says why and how to fix each cause.
+          app&rsquo;s schema and no AI model. <code>validationroom start</code> built a local copy of
+          every one. For {REAL_APPS.workedRound} of them that meant working round migrations that
+          don&rsquo;t replay on a fresh database, which stopped <code>supabase start</code>.{" "}
+          {REAL_APPS.ranEndToEnd} ran from start to finish. {REAL_APPS.noUserTable} had no table tied
+          to a user, so nothing could be drafted without an AI key. In {REAL_APPS.testUsersRefused},
+          Supabase couldn&rsquo;t create test users, because the app&rsquo;s sign-up trigger needs a
+          table that was made in the dashboard and isn&rsquo;t in any migration.
         </p>
         <p className="mt-4">
           Across the {REAL_APPS.ranEndToEnd} that ran, {REAL_APPS.rules} rules were tested:{" "}
@@ -96,7 +99,9 @@ export default function AccuracyPage() {
           be tested, each with a reason. A failure only counts when a real request got through, so
           each of the {REAL_APPS.failed} is a request that did something the rule says it
           shouldn&rsquo;t. We haven&rsquo;t yet checked each one with the app&rsquo;s owner, so we
-          don&rsquo;t claim a false-alarm rate. We don&rsquo;t say which apps failed, or how.
+          don&rsquo;t claim a false-alarm rate. In {REAL_APPS.mayDiffer} of the apps that ran, the
+          local copy of some tables may not match the live app, and those apps&rsquo; reports mark
+          the results on them. We don&rsquo;t say which apps failed, or how.
         </p>
 
         <h2 className="mt-10 text-lg font-semibold text-[var(--fg)]">What this doesn&rsquo;t show</h2>

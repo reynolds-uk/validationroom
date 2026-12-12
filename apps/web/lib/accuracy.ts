@@ -52,14 +52,22 @@ export const SAMPLE_APPS: SampleApp[] = [
   },
 ];
 
-/** Totals from the real-apps run, failures counted across apps only. */
+/**
+ * Totals from the real-apps run of the 12th December 2026 (validationroom
+ * start, init --no-ai, verify), failures counted across apps only.
+ */
 export const REAL_APPS = {
   tried: 25,
-  ranEndToEnd: 8,
-  noUserTable: 3,
-  couldNotRebuild: 14,
-  rules: 150,
-  held: 109,
-  failed: 18,
-  notTested: 23,
+  /** Apps whose migrations didn't all replay as written, which start worked round. */
+  workedRound: 13,
+  ranEndToEnd: 20,
+  noUserTable: 2,
+  /** Apps where Supabase Auth couldn't create test users on the local copy. */
+  testUsersRefused: 3,
+  /** Of the apps that ran, those with a table whose local copy may differ from the live app. */
+  mayDiffer: 9,
+  rules: 371,
+  held: 259,
+  failed: 62,
+  notTested: 50,
 } as const;

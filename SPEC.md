@@ -31,7 +31,7 @@ ValidationRoom is an open-source framework that **independently verifies that an
 ## 4. Scope
 
 ### In scope now
-- **Target stack:** Next.js (App Router) + Supabase (Auth, Postgres/RLS, PostgREST, Storage), run **locally** via `supabase start` plus `next build && next start`, either on a laptop or inside GitHub Actions.
+- **Target stack:** Next.js (App Router) + Supabase (Auth, Postgres/RLS, PostgREST, Storage), run **locally** via `validationroom start` (or `supabase start`) plus `next build && next start`, either on a laptop or inside GitHub Actions.
 - **Property family:** **data access control**, meaning who can read, write and delete what, through the database and through the app's own API routes. Plus one passive check of the live site's encryption (the `tls` rule, §3.5).
 - **Interfaces:** CLI, MCP server, GitHub Action.
 - **Outputs:** the contract file (`validationroom.yaml`), a receipt (JSON, signed in CI), a human-readable report (Markdown), fix prompts, and the app's passport (§8a).
@@ -81,6 +81,7 @@ The agent drafts, asks the human to confirm the rules, runs a verify, reads the 
 
 | # | Step | Done by | Output |
 |---|---|---|---|
+| 0 | **Build the local copy** | Deterministic | `validationroom start`: local Supabase started without the app's migrations, which are then applied in order. A file that fails on a fresh database is applied a statement at a time: failed row inserts are skipped, something created twice keeps its first version, changes only Supabase may make are skipped, and anything else is retried after the later migrations. `.validationroom/local-copy.json` lists every statement that didn't apply as written (its kind, table and the first line of the error, never its values), and the report marks results on tables whose structure or policies may differ from the live app. Optional: a local Supabase the user started is used as it is. |
 | 1 | **Discover** | Deterministic | `app-model.json`: tables, columns, RLS policies, storage buckets, auth settings, Next API routes and their HTTP methods, all introspected from the local DB and the source. No data rows. |
 | 2 | **Propose rules** | 2–3 models from different vendors, in parallel | Candidate rules in contract format. The merge step keeps the rules everyone agreed on and turns conflicts into plain-English questions for the human. |
 | 3 | **Confirm** | Human (CLI prompt or MCP question) | `validationroom.yaml` committed to the repo. Later runs only ask about *new* tables and routes. |

@@ -44,7 +44,7 @@ export const firstPartyRegistry: RegistryEntry[] = [
   {
     kind: "probe",
     id: "vr/supabase-storage",
-    version: "0.1.0",
+    version: "0.1.1",
     firstParty: true,
     handles: ["storage_private"],
     permissions: { targets: ["supabase-storage"], needsServiceRole: false },

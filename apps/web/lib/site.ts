@@ -9,7 +9,7 @@ export const NPM_URL = "https://www.npmjs.com/package/validationroom";
 export const EXAMPLE_REPO_URL = "https://github.com/reynolds-uk/validationroom-example";
 export const MCP_NAME = "io.github.reynolds-uk/validationroom";
 
-export const VERSION = "0.8.2";
+export const VERSION = "0.9.0";
 /** The version as the site prints it in running text. */
 export const SHORT_VERSION = VERSION.split(".").slice(0, 2).join(".");
 
@@ -47,7 +47,7 @@ export const FAQS: Faq[] = [
   {
     question: "Does it work with Lovable apps?",
     answer:
-      "Yes, for the database and storage checks. Lovable apps keep their data in Supabase, with the access policies in the repo's migrations, so once the GitHub repo is on your machine and `supabase start` has rebuilt the database, ValidationRoom can test it, with or without an AI key. We've run it on 25 public Lovable apps. Many couldn't rebuild their database from their own migrations at first; the setup check (`npx validationroom doctor`) says why and how to fix it. It doesn't yet read the server routes of newer Lovable apps (TanStack Start), so the API route checks don't apply to them.",
+      "Yes, for the database and storage checks. Lovable apps keep their data in Supabase, with the access policies in the repo's migrations, so once the GitHub repo is on your machine and `npx validationroom start` has built the database from them, ValidationRoom can test it, with or without an AI key. Many Lovable apps have migrations that `supabase start` can't replay on a fresh database; `validationroom start` works round them and says which tables, if any, may not match the live app. We've run it on 25 public Lovable apps: all 25 got a local copy and 20 ran from start to finish. It doesn't yet read the server routes of newer Lovable apps (TanStack Start), so the API route checks don't apply to them.",
   },
   {
     question: "Does it touch my live site or real data?",

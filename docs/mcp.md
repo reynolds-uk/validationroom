@@ -13,6 +13,7 @@ The server exposes six tools:
 | Tool                 | What it does                                                                                 |
 | -------------------- | -------------------------------------------------------------------------------------------- |
 | `vr_doctor`          | Checks the project and the machine, says what is missing and what to do next. Start here.   |
+| `vr_start`           | Starts local Supabase and builds the database from the app's migrations, working round ones that don't replay. |
 | `vr_init`            | Discovers the app, drafts rules and returns one question.                                    |
 | `vr_answer_question` | Sends your answer to the waiting question and returns the next one, or the finished summary. |
 | `vr_verify`          | Runs the deterministic probes and writes the report and receipt.                             |

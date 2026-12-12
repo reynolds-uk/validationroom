@@ -23,7 +23,7 @@ drafts the rules from the database schema alone: tables with a column that holds
 user's id, columns such as `role` or `plan` on those rows, and private storage buckets. A table
 whose own policies let everyone read it only gets its writes checked. `verify` never needs a key.
 
-This is version 0.8, a developer preview, [on npm](https://www.npmjs.com/package/validationroom).
+This is version 0.9, a developer preview, [on npm](https://www.npmjs.com/package/validationroom).
 The other commands are `doctor` (the setup check on its own), `pqc` (the encryption check),
 `repos` (clone one of your GitHub repos and start its Supabase), `check` (is a receipt still
 valid), `publish` and `mcp`.
@@ -38,19 +38,23 @@ valid), `publish` and `mcp`.
 Supabase is required. On a project with no Supabase, `doctor`, `init` and `verify` say so first
 and stop. A Supabase app that isn't Next.js, such as a Lovable app built on Vite or TanStack
 Start, runs with a note: the database and storage checks go to Supabase directly, but `init`
-can't find its API routes yet. We've run it this way on 25 public Lovable apps. The
+can't find its API routes yet. We've run it this way on 25 public Lovable apps; 20 ran from start
+to finish. The
 post-quantum check works for any public website.
 
-If `supabase start` can't rebuild the database from the repo's migrations, run
-`npx validationroom doctor`. It spots the usual causes and says how to fix each: two migrations
-with one version, a migration that changes `storage.objects` or inserts a real user's id,
-version files cached from the hosted project in `supabase/.temp`, and a `.env` line the Supabase
-CLI can't read. A table that a migration uses before any migration creates it was usually made
-in the Supabase dashboard: `supabase db pull` captures it as a migration.
+Many apps built with AI tools have migrations that don't replay on a fresh database, so
+`supabase start` stops part way. `npx validationroom start` works round the usual causes (see
+below) and says which tables, if any, may not match your live app. To fix the migrations for
+good, `npx validationroom doctor` names each problem and its fix: two migrations with one version,
+a migration that changes `storage.objects` or inserts a real user's id, version files cached
+from the hosted project in `supabase/.temp`, and a `.env` line the Supabase CLI can't read. A
+table that a migration uses before any migration creates it was usually made in the Supabase
+dashboard: `supabase db pull` captures it as a migration.
 
 Coding agents such as Claude Code and Cursor can use the same commands through the MCP server
 (`claude mcp add validationroom -- npx -y validationroom mcp`; it's in the MCP Registry as
-`io.github.reynolds-uk/validationroom`). Its `vr_doctor` tool is the place to start. The tools
+`io.github.reynolds-uk/validationroom`). Its `vr_doctor` tool is the place to start, and
+`vr_start` starts local Supabase when it isn't running. The tools
 work on the server's folder unless given `app_dir`, and name the folder they used. See
 [docs/mcp.md](https://github.com/reynolds-uk/validationroom/blob/main/docs/mcp.md).
 
@@ -60,13 +64,28 @@ Supabase or app URL.
 ## 1. Start Supabase locally
 
 ```bash
-supabase start
+npx validationroom start
 ```
 
-Run it in your app's folder. ValidationRoom reads the API URL, the keys and the database URL from
-`supabase status` itself, so you don't need to copy them. The service-role key is used for seeding
-and teardown only. It is never passed to a plugin
-or a model.
+Run it in your app's folder. It starts local Supabase in Docker and builds the database from
+the migrations in `supabase/migrations`. Each migration is applied whole where it can be, as
+`supabase start` would. One that fails on a fresh database is applied a statement at a time: a
+row that can't be inserted (often for a user that only exists in your live project) is skipped,
+since ValidationRoom makes its own test rows; something an earlier migration already created
+keeps its first version; a change only Supabase may make, such as to `storage.objects`, is
+skipped; and anything else is tried again after the later migrations, in case it needs something
+they create. Your files aren't changed, and nothing contacts your live project.
+
+Everything that didn't apply as written is listed in `.validationroom/local-copy.json`, with the
+kind of statement, its table and the first line of the error. When that touches a table's
+structure or policies, the report says so in a section of its own and next to each result on
+that table, because the local copy of that table may not match your live app. Running
+`supabase start` yourself also works; ValidationRoom then uses that database as it is.
+
+ValidationRoom reads the API URL, the keys and the database URL from `supabase status` itself,
+so you don't need to copy them. The service-role key is used for seeding and teardown only. It
+is never passed to a plugin or a model. Coding agents can do this step with the MCP server's
+`vr_start` tool.
 
 ## 2. Write the contract
 

@@ -185,3 +185,20 @@ test machines.
 The official MCP Registry (server.json is in the repo; the owner publishes
 with mcp-publisher), Supabase's partner programme, then Claude and Cursor
 listings.
+
+## O. Local copies of apps whose migrations don't replay  [x]
+
+From the 12th. On 25 public Lovable apps, 14 couldn't be tested because
+`supabase start` stops at the first migration that fails on a fresh database.
+`validationroom start` starts Supabase without the migrations and applies them
+itself (packages/core/src/rebuild), working round the common causes and
+recording what didn't apply as written. The report marks results on tables that
+may differ from the live app. Done when CI is green, the fixture test on real
+Postgres passes, and the real-apps run shows most of the 25 getting to verify.
+
+Done on the 12th: on the same 25 apps, `validationroom start` built a local
+copy of all 25 (13 needed working round), and 20 ran end to end, up from 8.
+Of the other 5, 2 have no user-owned table (nothing to draft without AI) and
+in 3 Supabase can't create test users because a sign-up trigger needs a table
+made in the dashboard.
+

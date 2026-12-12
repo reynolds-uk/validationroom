@@ -20,7 +20,8 @@ const sections: { id: string; title: string; body: React.ReactNode }[] = [
       <>
         <p>
           ValidationRoom only tests a copy of your app on your own machine or in your own CI: the
-          local Supabase that <code>supabase start</code> runs, and your app&rsquo;s dev server. It
+          local Supabase that <code>validationroom start</code> or <code>supabase start</code> runs,
+          and your app&rsquo;s dev server. It
           refuses any Supabase or app address that isn&rsquo;t local, so it can&rsquo;t send a test
           request to your live site or your hosted database. The one exception is the encryption
           check, which makes the same TLS handshake a browser makes with a public address you give
