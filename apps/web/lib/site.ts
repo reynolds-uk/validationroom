@@ -9,7 +9,7 @@ export const NPM_URL = "https://www.npmjs.com/package/validationroom";
 export const EXAMPLE_REPO_URL = "https://github.com/reynolds-uk/validationroom-example";
 export const MCP_NAME = "io.github.reynolds-uk/validationroom";
 
-export const VERSION = "0.6.0";
+export const VERSION = "0.7.0";
 /** The version as the site prints it in running text. */
 export const SHORT_VERSION = VERSION.split(".").slice(0, 2).join(".");
 

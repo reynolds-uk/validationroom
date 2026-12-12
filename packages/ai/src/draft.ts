@@ -89,10 +89,46 @@ export function ownerColumn(table: TableModel, keyed: Set<string>): string | und
   if (viaProfile !== undefined) {
     return viaProfile.name;
   }
+  const fromPolicy = policyOwner(table);
+  if (fromPolicy !== undefined) {
+    return fromPolicy;
+  }
   const named = OWNER_NAMES.map((name) =>
     table.columns.find((column) => column.name === name && UUID_TYPES.has(column.data_type)),
   ).find((column) => column !== undefined);
   return named?.name;
+}
+
+/**
+ * The column a policy compares with the signed-in user's id, as in
+ * `auth.uid() = coach_id` or `(SELECT auth.uid()) = coach_id`: the table's own
+ * statement of who owns a row, whatever the column is called.
+ */
+export function policyOwner(table: TableModel): string | undefined {
+  const names = new Set(table.columns.map((column) => column.name));
+  const uid = String.raw`\(?\s*(?:select\s+)?auth\.uid\(\)(?:\s+as\s+uid)?\s*\)?`;
+  const column = String.raw`"?([a-z_][a-z0-9_]*)"?`;
+  const patterns = [
+    new RegExp(`${uid}\\s*=\\s*${column}`, "gi"),
+    new RegExp(`${column}\\s*=\\s*${uid}`, "gi"),
+  ];
+  const counts = new Map<string, number>();
+  for (const policy of table.policies) {
+    for (const text of [policy.using, policy.with_check]) {
+      if (text === undefined) {
+        continue;
+      }
+      for (const pattern of patterns) {
+        for (const match of text.matchAll(pattern)) {
+          const name = match[1]?.toLowerCase();
+          if (name !== undefined && names.has(name) && name !== "uid") {
+            counts.set(name, (counts.get(name) ?? 0) + 1);
+          }
+        }
+      }
+    }
+  }
+  return [...counts.entries()].sort((left, right) => right[1] - left[1])[0]?.[0];
 }
 
 const SIGNED_IN_ONLY = new Set([

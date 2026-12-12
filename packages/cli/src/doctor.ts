@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { remoteDataSettings } from "./app-env.js";
+import { migrationProblems } from "./migrations.js";
 import { readSupabaseStatus, runCommand, type CommandRunner, type Env } from "./local-env.js";
 import { describeProject, SUPPORTED_STACK } from "./project.js";
 import { SYMBOLS, type Style } from "./style.js";
@@ -159,6 +160,20 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
           fix: "Start your app (npm run dev) before verify. Set APP_URL if it uses another port.",
         },
   );
+
+  // Things in the repo that stop its migrations rebuilding the database.
+  const problems = migrationProblems(cwd);
+  if (problems.length > 0) {
+    const first = problems[0];
+    checks.push({
+      name: "Migrations",
+      level: "warn",
+      detail:
+        `${first?.file ?? ""} ${first?.problem ?? ""}` +
+        (problems.length > 1 ? ` (and ${problems.length - 1} more)` : ""),
+      fix: problems.map((item) => `${item.file}: ${item.fix}`).join(" "),
+    });
+  }
 
   // An app started with its usual settings may talk to its hosted database.
   // Route tests would then reach real data, so verify skips them.

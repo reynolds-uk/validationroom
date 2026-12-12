@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { AppModel, ColumnModel, RlsPolicy, TableModel } from "@validationroom/core";
-import { draftRulesFromSchema, ownerColumn, readScope, SCHEMA_DRAFT_NOTE } from "./draft.js";
+import { draftRulesFromSchema, ownerColumn, policyOwner, readScope, SCHEMA_DRAFT_NOTE } from "./draft.js";
 import { runInit } from "./init.js";
 
 function table(
@@ -143,6 +143,20 @@ describe("reading who a table's policies let read it", () => {
       "owner",
     );
     expect(readScope(withPolicy({ name: "p", command: "INSERT", with_check: "true" }))).toBe("owner");
+  });
+
+  it("takes the owner from a policy that compares a column with the signed-in user", () => {
+    const sessions = table(
+      "sessions",
+      [uuid("id", { is_primary_key: true }), uuid("coach_id"), uuid("gym_id")],
+      [
+        { name: "own", command: "SELECT", using: "(auth.uid() = coach_id)" },
+        { name: "edit", command: "UPDATE", using: "(( SELECT auth.uid() AS uid) = coach_id)" },
+        { name: "admin", command: "DELETE", using: "has_role(auth.uid(), 'admin'::app_role)" },
+      ],
+    );
+    expect(policyOwner(sessions)).toBe("coach_id");
+    expect(ownerColumn(sessions, new Set())).toBe("coach_id");
   });
 
   it("finds no owner on a table with no user column", () => {

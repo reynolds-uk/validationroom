@@ -15,6 +15,7 @@
 set -uo pipefail
 
 CLI="${CLI:-$PWD/packages/cli/dist/cli.js}"
+MIGRATIONS_JS="$(dirname "$CLI")/migrations.js"
 WORK="${RUNNER_TEMP:-/tmp}/real-apps"
 RESULTS="$WORK/results.jsonl"
 rm -rf "$WORK" && mkdir -p "$WORK"
@@ -62,9 +63,20 @@ for repo in "$@"; do
   rm -rf supabase/.temp
   for env in .env .env.local; do [ -f "$env" ] && mv "$env" "$env.vr-moved"; done
 
+  # What ValidationRoom would tell the person, before and after supabase start.
+  found=$(node --input-type=module -e "
+    const { migrationProblems } = await import(process.argv[1]);
+    console.log(migrationProblems(process.cwd()).map((p) => p.problem).join(' | '));
+  " "$MIGRATIONS_JS" 2>/dev/null)
+
   if ! timeout 600 supabase start > "$WORK/$label-start.log" 2>&1; then
+    why=$(node --input-type=module -e "
+      const { explainStartError } = await import(process.argv[1]);
+      const fs = await import('node:fs');
+      console.log(explainStartError(fs.readFileSync(process.argv[2], 'utf-8')) ?? '');
+    " "$MIGRATIONS_JS" "$WORK/$label-start.log" 2>/dev/null)
     record "$label" supabase_start "repo=$repo" "framework=$framework" "migrations=$migrations" \
-      "error=$(last_error "$WORK/$label-start.log")"
+      "error=$(last_error "$WORK/$label-start.log")" "found=$found" "why=$why"
     supabase stop --no-backup > /dev/null 2>&1
     cd "$WORK"; echo "::endgroup::"; continue
   fi
@@ -97,6 +109,10 @@ for repo in "$@"; do
         // Kept only for the totals below, never printed per app.
         _failed: tested.filter((r) => r.outcome === "proven_fail").length,
         _held: tested.filter((r) => r.outcome === "not_reproduced").length,
+        // The kind of rule that failed, from its id, for the totals only.
+        _failedKinds: tested.filter((r) => r.outcome === "proven_fail").map((r) =>
+          /-not-public$/.test(r.rule) ? "private" : /-protected-columns$/.test(r.rule) ? "protected_columns" :
+          /-bucket-private$/.test(r.rule) ? "storage_private" : /-owner-only$/.test(r.rule) ? "isolation" : "other"),
       }) + "\n");
     ' "$label" "$repo" "$framework" "$migrations" "$WORK/$label-out/receipt.json" validationroom.yaml "$RESULTS"
   fi
@@ -118,10 +134,19 @@ node -e '
   }
   const sum = (key) => done.reduce((n, r) => n + (r[key] || 0), 0);
   lines.push("", `Finished: ${done.length} of ${rows.length}. Across those apps together: ${sum("rules")} rules, ${sum("_held")} held, ${sum("_failed")} failed, ${sum("not_tested")} not tested.`);
+  const kinds = {};
+  for (const kind of done.flatMap((r) => r._failedKinds || [])) kinds[kind] = (kinds[kind] || 0) + 1;
+  if (Object.keys(kinds).length > 0) {
+    lines.push("", "Failed rules by kind, across all the apps: " + Object.entries(kinds).map(([k, n]) => `${k} ${n}`).join(", ") + ".");
+  }
   const stopped = rows.filter((r) => r.stage !== "done");
   if (stopped.length > 0) {
     lines.push("", "### Where runs stopped", "");
-    for (const r of stopped) lines.push(`- ${r.label}, at ${r.stage}: ${r.error}`);
+    for (const r of stopped) {
+      lines.push(`- ${r.label}, at ${r.stage}: ${r.error}`);
+      if (r.found) lines.push(`  - doctor would have said: ${r.found}`);
+      if (r.why) lines.push(`  - ValidationRoom explains: ${r.why}`);
+    }
   }
   const reasons = done.flatMap((r) => r.reasons.map((reason) => `${r.label} ${reason}`));
   if (reasons.length > 0) {

@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { migrationProblems } from "./migrations.js";
 import { existsSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -177,9 +178,19 @@ export async function startSupabase(
     write("Its local Supabase is already running.");
     return true;
   }
+  // Problems that stop a repo's migrations rebuilding its database, said
+  // before Supabase tries, so its error makes sense when it comes.
+  const problems = migrationProblems(folder);
+  for (const item of problems) {
+    write(`Heads up: ${item.file} ${item.problem}. ${item.fix}`);
+  }
   write("Starting its local Supabase (the first time takes a minute or two)…");
   if (exec.show("supabase", ["start"], folder)) {
     return true;
+  }
+  if (problems.length > 0) {
+    write("supabase start failed, most likely for the reasons above.");
+    return false;
   }
   if (choose === undefined) {
     write("supabase start failed. If another project's Supabase is running, stop it first.");
