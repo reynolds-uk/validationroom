@@ -12,6 +12,13 @@ name: Release
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  # Run by hand for a tag that's already pushed, to make or remake its release.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Version tag to release, such as v0.7.1"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -27,8 +34,15 @@ jobs:
     permissions:
       contents: write # create the GitHub release
       id-token: write # Sigstore keyless signing, and npm trusted publishing when on
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
+      - name: Check the tag is a version tag
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "Not a version tag: $TAG"; exit 1; fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: refs/tags/${{ env.TAG }}
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -41,18 +55,29 @@ jobs:
       - run: pnpm typecheck && pnpm lint && pnpm test && pnpm build
       - name: Check the tag matches the package versions
         run: |
-          tag="${GITHUB_REF_NAME#v}"
-          bad=$(node -e 'const fs=require("fs");const t=process.argv[1];for(const d of ["packages","plugins"])for(const p of fs.readdirSync(d)){const j=JSON.parse(fs.readFileSync(`${d}/${p}/package.json`));if(j.version!==t)console.log(`${j.name}@${j.version}`)}' "$tag")
-          if [ -n "$bad" ]; then echo "These packages don't match tag $tag:"; echo "$bad"; exit 1; fi
+          bad=$(node -e '
+            const fs = require("fs");
+            const want = process.argv[1].slice(1);
+            for (const d of ["packages", "plugins"]) {
+              for (const p of fs.readdirSync(d)) {
+                const file = `${d}/${p}/package.json`;
+                if (!fs.existsSync(file)) continue;
+                const j = JSON.parse(fs.readFileSync(file, "utf-8"));
+                if (j.version !== want) console.log(`${j.name}@${j.version}`);
+              }
+            }' "$TAG")
+          if [ -n "$bad" ]; then echo "These packages don't match $TAG:"; echo "$bad"; exit 1; fi
       - name: Pack every package
         run: |
           mkdir -p "$RUNNER_TEMP/release"
           for dir in packages/* plugins/*; do
+            [ -f "$dir/package.json" ] || continue
             (cd "$dir" && pnpm pack --pack-destination "$RUNNER_TEMP/release")
           done
           ls -l "$RUNNER_TEMP/release"
       - name: Sign the release
-        run: node scripts/sign-release.mjs "$RUNNER_TEMP/release" "$GITHUB_REF_NAME"
+        # The commit recorded is the tag's, also when this was run by hand from main.
+        run: GITHUB_SHA="$(git rev-parse HEAD)" node scripts/sign-release.mjs "$RUNNER_TEMP/release" "$TAG"
       - name: Publish to npm (trusted publishing)
         if: vars.NPM_TRUSTED_PUBLISHING == 'true'
         run: pnpm -r publish --access public --no-git-checks
@@ -60,6 +85,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/release/* \
-            --verify-tag --title "$GITHUB_REF_NAME" \
-            --notes "Packages built from the $GITHUB_REF_NAME tag. validationroom-$GITHUB_REF_NAME.intoto.jsonl is a Sigstore-signed SLSA provenance statement naming every tarball by its SHA-256, signed by this repository's release workflow; SHA256SUMS lists the same digests."
+          gh release create "$TAG" "$RUNNER_TEMP"/release/* \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" \
+            --notes "Packages built from the $TAG tag. See CHANGELOG.md for what changed. validationroom-$TAG.intoto.jsonl is a Sigstore-signed SLSA provenance statement naming every tarball by its SHA-256, signed by this repository's release workflow; SHA256SUMS lists the same digests."
