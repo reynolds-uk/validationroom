@@ -2,6 +2,12 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.8.1
+
+- Every prompt is checked just before it is sent to an AI model; one that looks like it holds a key, a token, a database password or test data is refused and nothing is sent.
+- `validationroom prompts` prints, word for word, what would be sent to AI models for an app, and sends nothing.
+- CI now proves on every change that a full run only opens connections to the machine it runs on, and property tests try thousands of generated inputs against the local-only guard, the app data check and the prompt guard.
+
 ## 0.8.0
 
 - Journeys: checks in several steps, as one or more test users, with values carried between steps. They cover things one request can't show, such as a slot being booked twice. Plugin vr/journeys 0.1.0.
