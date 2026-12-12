@@ -1,4 +1,4 @@
-import { stripTrailingSlashes } from "../loopback.js";
+import { assertLoopbackUrl, stripTrailingSlashes } from "../loopback.js";
 import type { AuthSettings } from "../types/app-model.js";
 
 interface AuthSettingsResponse {
@@ -16,6 +16,8 @@ export interface DiscoverAuthOptions {
  * against PostgREST. No rows are read.
  */
 export async function discoverAuth(options: DiscoverAuthOptions): Promise<AuthSettings> {
+  // The anon key only ever goes to the Supabase on this machine.
+  assertLoopbackUrl(options.supabaseUrl, "Supabase URL");
   const base = stripTrailingSlashes(options.supabaseUrl);
   const fetchImpl = options.fetchImpl ?? fetch;
 
