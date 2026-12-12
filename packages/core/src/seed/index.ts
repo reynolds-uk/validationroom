@@ -41,6 +41,8 @@ export interface SeedResult {
   rows: SeededRow[];
   objects: SeededObject[];
   skipped: SkippedTable[];
+  /** The content type each seeded bucket accepts, for probes that upload. */
+  contentTypes?: Record<string, string>;
 }
 
 export interface SeedOptions {
@@ -227,8 +229,17 @@ async function createPersona(
   });
 
   if (created.status >= 300) {
+    // Auth's own "Database error" means the database refused the new user,
+    // nearly always because a trigger on auth.users failed.
+    const trigger =
+      created.status >= 500
+        ? " The database refused the new user, usually because a trigger on auth.users (one that " +
+          "makes a profile row, say) fails on this local copy. If `validationroom start` listed " +
+          "statements it couldn't apply, the trigger probably needs one of them; " +
+          ".validationroom/local-copy.json has the list."
+        : "";
     throw new SeedError(
-      `Could not create persona "${spec.name}" (HTTP ${created.status}${errorDetail(created.body)}).`,
+      `Could not create persona "${spec.name}" (HTTP ${created.status}${errorDetail(created.body)}).${trigger}`,
     );
   }
 
@@ -313,6 +324,57 @@ async function findPersonaRow(
     : undefined;
 }
 
+const TEXT = "text/plain; charset=utf-8";
+
+/**
+ * A content type a bucket accepts, from its allowed_mime_types. Buckets with
+ * no list take anything, and get text. A bucket for images gets image/png:
+ * storage checks the declared type, and the probes only look for the marker.
+ */
+export function contentTypeFor(allowed: unknown): string {
+  if (!Array.isArray(allowed)) {
+    return TEXT;
+  }
+  const types = allowed
+    .filter((type): type is string => typeof type === "string")
+    .map((type) => type.trim().toLowerCase())
+    .filter((type) => type.length > 0);
+  const first = types[0];
+  if (first === undefined) {
+    return TEXT;
+  }
+  if (types.some((type) => type === "*/*" || type === "*" || type === "text/*" || type === "text/plain")) {
+    return "text/plain";
+  }
+  if (first.endsWith("/*")) {
+    const major = first.slice(0, -2);
+    const concrete: Record<string, string> = {
+      image: "image/png",
+      video: "video/mp4",
+      audio: "audio/mpeg",
+      application: "application/octet-stream",
+    };
+    return concrete[major] ?? `${major}/octet-stream`;
+  }
+  return first;
+}
+
+async function bucketContentType(
+  base: string,
+  options: SeedOptions,
+  fetchImpl: typeof fetch,
+  bucket: string,
+): Promise<string> {
+  const response = await callLocal(fetchImpl, `${base}/storage/v1/bucket/${encodeURIComponent(bucket)}`, {
+    method: "GET",
+    headers: serviceHeaders(options.serviceKey),
+  });
+  if (response.status >= 300 || typeof response.body !== "object" || response.body === null) {
+    return TEXT;
+  }
+  return contentTypeFor((response.body as Record<string, unknown>)["allowed_mime_types"]);
+}
+
 async function uploadMarkerObject(
   base: string,
   options: SeedOptions,
@@ -320,6 +382,7 @@ async function uploadMarkerObject(
   bucket: string,
   path: string,
   marker: string,
+  contentType: string = TEXT,
 ): Promise<void> {
   const response = await callLocal(
     fetchImpl,
@@ -328,7 +391,7 @@ async function uploadMarkerObject(
       method: "POST",
       headers: {
         ...serviceHeaders(options.serviceKey),
-        "Content-Type": "text/plain; charset=utf-8",
+        "Content-Type": contentType,
         "x-upsert": "true",
       },
       body: marker,
@@ -431,6 +494,10 @@ export async function seedApp(options: SeedOptions): Promise<SeedResult> {
     }
 
     for (const bucket of buckets) {
+      const contentType = await bucketContentType(base, options, fetchImpl, bucket);
+      if (contentType !== TEXT) {
+        result.contentTypes = { ...result.contentTypes, [bucket]: contentType };
+      }
       for (const persona of result.personas) {
         const path = `${persona.userId}/${markerFor(options.runId, persona)}.txt`;
         await uploadMarkerObject(
@@ -440,6 +507,7 @@ export async function seedApp(options: SeedOptions): Promise<SeedResult> {
           bucket,
           path,
           markerFor(options.runId, persona),
+          contentType,
         );
         result.objects.push({ bucket, path });
       }

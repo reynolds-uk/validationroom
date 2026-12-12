@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "pg";
 import { assertLoopbackUrl } from "../loopback.js";
-import { describeStatement, type StatementSummary } from "./describe.js";
+import { describeStatement, objectEvent, type StatementSummary } from "./describe.js";
 import { splitSql } from "./split.js";
 
 export * from "./describe.js";
@@ -31,6 +31,8 @@ export type RebuildOutcome =
   | "skipped_exists"
   /** A change only Supabase itself may make (such as to storage.objects). */
   | "skipped_not_allowed"
+  /** It failed in place, and a later migration drops or replaces what it creates. */
+  | "skipped_superseded"
   /** It failed in place but worked after the later migrations ran. */
   | "applied_late"
   /** It never applied. */
@@ -99,6 +101,8 @@ function classify(summary: StatementSummary, code: string | undefined): RebuildO
 interface Pending {
   file: string;
   index: number;
+  /** Where it comes in the whole history, to compare with later statements. */
+  order: number;
   sql: string;
   summary: StatementSummary;
   code?: string;
@@ -130,7 +134,30 @@ export async function applyMigrations(
   let clean = 0;
   let statements = 0;
 
-  const step = (item: Omit<Pending, "sql">, outcome: RebuildOutcome): void => {
+  // Every named object each statement creates or drops, in order, so a failed
+  // statement isn't applied late on top of a later migration's version.
+  const events: { order: number; key: string }[] = [];
+  const split = new Map<string, ReturnType<typeof splitSql>>();
+  let order = 0;
+  for (const file of files) {
+    const parts = splitSql(read(file));
+    split.set(file, parts);
+    for (const part of parts) {
+      order += 1;
+      const event = objectEvent(part.sql);
+      if (event !== undefined) {
+        events.push({ order, key: event.key });
+      }
+    }
+  }
+  const firstOrder = new Map<string, number>();
+  order = 0;
+  for (const file of files) {
+    firstOrder.set(file, order);
+    order += split.get(file)?.length ?? 0;
+  }
+
+  const step = (item: Omit<Pending, "sql" | "order">, outcome: RebuildOutcome): void => {
     steps.push({
       file: item.file,
       statement: item.index,
@@ -156,7 +183,7 @@ export async function applyMigrations(
       await run("RESET ALL");
     }
 
-    const parts = splitSql(text);
+    const parts = split.get(file) ?? splitSql(text);
     for (const [position, part] of parts.entries()) {
       const summary = describeStatement(part.sql);
       if (summary.transaction) {
@@ -176,11 +203,24 @@ export async function applyMigrations(
         };
         const outcome = classify(summary, code);
         if (outcome === "retry") {
-          pending.push({ ...item, sql: part.sql });
+          pending.push({ ...item, order: (firstOrder.get(file) ?? 0) + position + 1, sql: part.sql });
         } else {
           step(item, outcome);
         }
       }
+    }
+  }
+
+  // A failed statement whose object a later migration drops or makes again is
+  // left out: the later version is the one the live database has.
+  for (const item of [...pending]) {
+    const event = objectEvent(item.sql);
+    if (
+      event?.action === "create" &&
+      events.some((later) => later.key === event.key && later.order > item.order)
+    ) {
+      step(item, "skipped_superseded");
+      pending.splice(pending.indexOf(item), 1);
     }
   }
 

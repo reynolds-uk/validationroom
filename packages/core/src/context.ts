@@ -37,6 +37,11 @@ export interface ProbeContextOptions {
    * local, so a request through the app could change real data.
    */
   appBlocked?: string;
+  /**
+   * The content type to upload with, by bucket, for buckets that only accept
+   * some types (images only, say). Others get text/plain.
+   */
+  uploadContentTypes?: Record<string, string>;
   fetchImpl?: typeof fetch;
 }
 
@@ -124,6 +129,7 @@ function createStorageClient(
   anonKey: string,
   accessToken: string | undefined,
   fetchImpl: typeof fetch,
+  contentTypes: Record<string, string> = {},
 ): StorageClient {
   const headers: Record<string, string> = { apikey: anonKey };
   if (accessToken !== undefined) {
@@ -171,7 +177,7 @@ function createStorageClient(
     async upload(bucket, path, body) {
       const response = await fetchImpl(objectUrl(bucket, path, false), {
         method: "POST",
-        headers: { ...headers, "Content-Type": "text/plain; charset=utf-8" },
+        headers: { ...headers, "Content-Type": contentTypes[bucket] ?? "text/plain; charset=utf-8" },
         body,
         signal: AbortSignal.timeout(10_000),
       });
@@ -194,6 +200,7 @@ function createPersonaClient(
   anonKey: string,
   fetchImpl: typeof fetch,
   session: PersonaSession & { role: PersonaClient["role"] },
+  contentTypes: Record<string, string> = {},
 ): PersonaClient {
   if (session.role === "authenticated" && session.accessToken === undefined) {
     throw new Error(`Persona "${session.name}" has no session token.`);
@@ -233,7 +240,7 @@ function createPersonaClient(
       return { status: response.status, body: await readBody(response) };
     },
 
-    storage: createStorageClient(supabaseUrl, anonKey, session.accessToken, fetchImpl),
+    storage: createStorageClient(supabaseUrl, anonKey, session.accessToken, fetchImpl, contentTypes),
   };
 }
 
@@ -389,10 +396,13 @@ export function createProbeContext(options: ProbeContextOptions): ProbeContext {
   const personas: Record<string, PersonaClient> = {};
   const tokens = new Map<string, HttpSession>();
   for (const session of options.personas) {
-    personas[session.name] = createPersonaClient(supabaseUrl, options.anonKey, fetchImpl, {
-      ...session,
-      role: "authenticated",
-    });
+    personas[session.name] = createPersonaClient(
+      supabaseUrl,
+      options.anonKey,
+      fetchImpl,
+      { ...session, role: "authenticated" },
+      options.uploadContentTypes,
+    );
     if (session.accessToken !== undefined) {
       tokens.set(session.name, {
         token: session.accessToken,
@@ -401,11 +411,13 @@ export function createProbeContext(options: ProbeContextOptions): ProbeContext {
     }
   }
 
-  const anon = createPersonaClient(supabaseUrl, options.anonKey, fetchImpl, {
-    name: "anon",
-    userId: "",
-    role: "anon",
-  });
+  const anon = createPersonaClient(
+    supabaseUrl,
+    options.anonKey,
+    fetchImpl,
+    { name: "anon", userId: "", role: "anon" },
+    options.uploadContentTypes,
+  );
 
   return {
     personas,

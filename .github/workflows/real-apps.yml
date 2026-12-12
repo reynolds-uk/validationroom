@@ -21,7 +21,7 @@ concurrency:
 jobs:
   try:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
       SUPABASE_TELEMETRY_DISABLED: "true"
       REPOS: ${{ inputs.repos }}

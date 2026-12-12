@@ -31,6 +31,8 @@ function fakeDatabase(): { run: SqlRunner; objects: Set<string>; rows: string[];
       if (!objects.has(`table ${match[2]}`)) fail("42P01", `relation "${match[2]}" does not exist`);
       if (objects.has(`policy ${match[1]}`)) fail("42710", `policy "${match[1]}" already exists`);
       objects.add(`policy ${match[1]}`);
+    } else if ((match = /^drop policy if exists (\w+) on (\w+)/.exec(text))) {
+      objects.delete(`policy ${match[1]}`);
     } else if ((match = /^insert into (\w+)/.exec(text))) {
       if (!objects.has(`table ${match[1]}`)) fail("42P01", `relation "${match[1]}" does not exist`);
       if (text.includes("missing-user")) {
@@ -196,6 +198,18 @@ describe("applyMigrations", () => {
   it("resets session settings before each file", async () => {
     const { db } = await apply({ "001.sql": "select 1", "002.sql": "select 1" });
     expect(db.log.filter((sql) => sql === "RESET ALL")).toHaveLength(2);
+  });
+
+  it("leaves out a failed statement when a later migration drops or replaces its object", async () => {
+    const { result, db } = await apply({
+      "001.sql": "create policy old on later; select 1;",
+      "002.sql": "create table later; drop policy if exists old on later; create policy newer on later;",
+    });
+    expect(result.steps).toMatchObject([
+      { file: "001.sql", statement: 1, kind: "CREATE POLICY", outcome: "skipped_superseded", code: "42P01" },
+    ]);
+    expect([...db.objects].sort()).toEqual(["policy newer", "table later"]);
+    expect(tablesThatMayDiffer(result)).toEqual([]);
   });
 
   it("classifies a retried statement by its final error", async () => {

@@ -73,6 +73,7 @@ const RESULT: RebuildResult = {
     { file: "002.sql", statement: 3, kind: "CREATE POLICY", table: "public.items", outcome: "skipped_exists", code: "42710", error: "exists" },
     { file: "003.sql", statement: 1, kind: "ALTER TABLE", table: "storage.objects", outcome: "skipped_not_allowed", code: "42501", error: "owner" },
     { file: "003.sql", statement: 2, kind: "CREATE POLICY", table: "public.profiles", outcome: "applied_late" },
+    { file: "003.sql", statement: 4, kind: "CREATE TRIGGER", table: "auth.users", outcome: "skipped_superseded", code: "42P01", error: "gone" },
     { file: "003.sql", statement: 3, kind: "CREATE POLICY", table: "public.dash", outcome: "not_applied", code: "42P01", error: "missing" },
   ],
 };
@@ -121,7 +122,7 @@ describe("startLocalCopy", () => {
       clean: 1,
       tablesThatMayDiffer: ["public.dash", "public.items", "public.profiles"],
     });
-    expect(record?.steps).toHaveLength(5);
+    expect(record?.steps).toHaveLength(6);
     // The app's own files are left alone.
     expect(readFileSync(join(folder, "supabase", "seed.sql"), "utf-8")).toContain("insert");
   });
@@ -218,6 +219,7 @@ describe("describeRebuild", () => {
     expect(text).toContain("1 change was skipped that only Supabase may make");
     expect(text).toContain("because it needed something");
     expect(text).toContain("because it uses something");
+    expect(text).toContain("1 statement was left out because a later migration drops or replaces what it creates.");
   });
 
   it("shortens a long list of tables", () => {

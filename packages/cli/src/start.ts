@@ -101,6 +101,12 @@ export function describeRebuild(result: RebuildResult): string[] {
         "The earlier version is kept.",
     );
   }
+  const superseded = count("skipped_superseded");
+  if (superseded > 0) {
+    lines.push(
+      `  ${plural(superseded, "statement was", "statements were")} left out because a later migration drops or replaces what ${superseded === 1 ? "it creates" : "they create"}.`,
+    );
+  }
   const notAllowed = count("skipped_not_allowed");
   if (notAllowed > 0) {
     lines.push(

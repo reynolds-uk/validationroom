@@ -82,14 +82,33 @@ for repo in "$@"; do
       const c = JSON.parse(fs.readFileSync(".validationroom/local-copy.json", "utf-8"));
       const n = (o) => c.steps.filter((s) => s.outcome === o).length;
       console.log(`${c.clean}/${c.migrations} clean; data ${n("skipped_data")}, exists ${n("skipped_exists")}, ` +
-        `not allowed ${n("skipped_not_allowed")}, late ${n("applied_late")}, not applied ${n("not_applied")}; ` +
-        `tables that may differ ${c.tablesThatMayDiffer.length}`);
+        `not allowed ${n("skipped_not_allowed")}, superseded ${n("skipped_superseded")}, late ${n("applied_late")}, ` +
+        `not applied ${n("not_applied")}; tables that may differ ${c.tablesThatMayDiffer.length}`);
     } catch { console.log("all clean"); }
+  ' 2>/dev/null)
+  # The commonest reasons statements never applied (error first lines, no values).
+  copy_errors=$(node -e '
+    const fs = require("fs");
+    try {
+      const c = JSON.parse(fs.readFileSync(".validationroom/local-copy.json", "utf-8"));
+      const counts = {};
+      for (const s of c.steps.filter((s) => s.outcome === "not_applied")) {
+        const key = (s.error || s.code || "unknown").replace(/"[^"]*"/g, "\"…\"");
+        counts[key] = (counts[key] || 0) + 1;
+      }
+      const first = {};
+      for (const s of c.steps.filter((s) => s.outcome === "not_applied")) {
+        const key = (s.error || s.code || "unknown").replace(/"[^"]*"/g, "\"…\"");
+        first[key] = first[key] || s.error;
+      }
+      console.log(Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 3)
+        .map(([k, n]) => `${n}× ${first[k]}`).join(" | "));
+    } catch { console.log(""); }
   ' 2>/dev/null)
 
   if ! timeout 300 node "$CLI" init --no-ai --app-name "$label" > "$WORK/$label-init.log" 2>&1; then
     record "$label" init "repo=$repo" "framework=$framework" "migrations=$migrations" \
-      "copy=$copy" "error=$(last_error "$WORK/$label-init.log")"
+      "copy=$copy" "copyErrors=$copy_errors" "error=$(last_error "$WORK/$label-init.log")"
     supabase stop --no-backup > /dev/null 2>&1
     cd "$WORK"; echo "::endgroup::"; continue
   fi
@@ -98,18 +117,18 @@ for repo in "$@"; do
   code=$?
   if [ "$code" -ge 2 ] || [ ! -f "$WORK/$label-out/receipt.json" ]; then
     record "$label" verify "repo=$repo" "framework=$framework" "migrations=$migrations" \
-      "copy=$copy" "error=$(last_error "$WORK/$label-verify.log")"
+      "copy=$copy" "copyErrors=$copy_errors" "error=$(last_error "$WORK/$label-verify.log")"
   else
     # Only what was drafted and what couldn't be tested is kept per app.
     node -e '
       const fs = require("fs");
-      const [label, repo, framework, migrations, receiptPath, contractPath, out, copy] = process.argv.slice(1);
+      const [label, repo, framework, migrations, receiptPath, contractPath, out, copy, copyErrors] = process.argv.slice(1);
       const receipt = JSON.parse(fs.readFileSync(receiptPath, "utf-8"));
       const rules = (fs.readFileSync(contractPath, "utf-8").match(/^  - id: /gm) || []).length;
       const notTested = receipt.results.filter((r) => r.outcome === "not_tested");
       const tested = receipt.results.filter((r) => r.outcome === "proven_fail" || r.outcome === "not_reproduced");
       fs.appendFileSync(out, JSON.stringify({
-        label, stage: "done", repo, framework, migrations, copy, rules,
+        label, stage: "done", repo, framework, migrations, copy, copyErrors, rules,
         not_tested: notTested.length,
         reasons: notTested.map((r) => `${r.rule}: ${(r.reason || r.detail || "").slice(0, 300)}`),
         // Kept only for the totals below, never printed per app.
@@ -120,7 +139,7 @@ for repo in "$@"; do
           /-not-public$/.test(r.rule) ? "private" : /-protected-columns$/.test(r.rule) ? "protected_columns" :
           /-bucket-private$/.test(r.rule) ? "storage_private" : /-owner-only$/.test(r.rule) ? "isolation" : "other"),
       }) + "\n");
-    ' "$label" "$repo" "$framework" "$migrations" "$WORK/$label-out/receipt.json" validationroom.yaml "$RESULTS" "$copy"
+    ' "$label" "$repo" "$framework" "$migrations" "$WORK/$label-out/receipt.json" validationroom.yaml "$RESULTS" "$copy" "$copy_errors"
   fi
 
   supabase stop --no-backup > /dev/null 2>&1
@@ -152,6 +171,11 @@ node -e '
       lines.push(`- ${r.label}, at ${r.stage}: ${r.error}`);
       if (r.found) lines.push(`  - doctor would have said: ${r.found}`);
     }
+  }
+  const rebuilt = rows.filter((r) => r.copyErrors);
+  if (rebuilt.length > 0) {
+    lines.push("", "### Statements the local copy could not apply, commonest first", "");
+    for (const r of rebuilt) lines.push(`- ${r.label}: ${r.copyErrors}`);
   }
   const reasons = done.flatMap((r) => r.reasons.map((reason) => `${r.label} ${reason}`));
   if (reasons.length > 0) {

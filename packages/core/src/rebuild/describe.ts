@@ -122,3 +122,104 @@ export function describeStatement(sql: string): StatementSummary {
       : (words[0] ?? "");
   return { kind: kind.length > 0 ? kind : "STATEMENT", data: false, transaction: false };
 }
+
+export interface ObjectEvent {
+  /** Such as "policy:own rows:public.items" or "function:public.touch". */
+  key: string;
+  action: "create" | "drop";
+}
+
+function identifier(raw: string): string {
+  return raw.startsWith('"') ? raw.slice(1, -1).replace(/""/g, '"') : raw.toLowerCase();
+}
+
+const OBJECT_PATTERNS: { type: string; action: ObjectEvent["action"]; pattern: RegExp; onTable: boolean }[] = [
+  {
+    type: "policy",
+    action: "create",
+    pattern: new RegExp(String.raw`^create\s+policy\s+(${NAME})\s+on\s+(${NAME})`, "i"),
+    onTable: true,
+  },
+  {
+    type: "policy",
+    action: "drop",
+    pattern: new RegExp(String.raw`^drop\s+policy\s+(?:if\s+exists\s+)?(${NAME})\s+on\s+(${NAME})`, "i"),
+    onTable: true,
+  },
+  {
+    type: "trigger",
+    action: "create",
+    pattern: new RegExp(
+      String.raw`^create\s+(?:or\s+replace\s+)?(?:constraint\s+)?trigger\s+(${NAME})[\s\S]*?\bon\s+(${NAME})`,
+      "i",
+    ),
+    onTable: true,
+  },
+  {
+    type: "trigger",
+    action: "drop",
+    pattern: new RegExp(String.raw`^drop\s+trigger\s+(?:if\s+exists\s+)?(${NAME})\s+on\s+(${NAME})`, "i"),
+    onTable: true,
+  },
+  {
+    type: "function",
+    action: "create",
+    pattern: new RegExp(String.raw`^create\s+(?:or\s+replace\s+)?(?:function|procedure)\s+(${NAME})`, "i"),
+    onTable: false,
+  },
+  {
+    type: "function",
+    action: "drop",
+    pattern: new RegExp(String.raw`^drop\s+(?:function|procedure)\s+(?:if\s+exists\s+)?(${NAME})`, "i"),
+    onTable: false,
+  },
+  {
+    type: "view",
+    action: "create",
+    pattern: new RegExp(
+      String.raw`^create\s+(?:or\s+replace\s+)?(?:materialized\s+)?view\s+(?:if\s+not\s+exists\s+)?(${NAME})`,
+      "i",
+    ),
+    onTable: false,
+  },
+  {
+    type: "view",
+    action: "drop",
+    pattern: new RegExp(String.raw`^drop\s+(?:materialized\s+)?view\s+(?:if\s+exists\s+)?(${NAME})`, "i"),
+    onTable: false,
+  },
+  {
+    type: "table",
+    action: "create",
+    pattern: new RegExp(
+      String.raw`^create\s+(?:(?:global|local)\s+)?(?:(?:temporary|temp|unlogged)\s+)?table\s+(?:if\s+not\s+exists\s+)?(${NAME})`,
+      "i",
+    ),
+    onTable: false,
+  },
+  {
+    type: "table",
+    action: "drop",
+    pattern: new RegExp(String.raw`^drop\s+table\s+(?:if\s+exists\s+)?(${NAME})`, "i"),
+    onTable: false,
+  },
+];
+
+/**
+ * The named object a statement creates or drops, so a statement that failed
+ * can be left out when a later migration drops or replaces the same thing.
+ */
+export function objectEvent(sql: string): ObjectEvent | undefined {
+  const text = stripComments(sql).trim();
+  for (const { type, action, pattern, onTable } of OBJECT_PATTERNS) {
+    const match = pattern.exec(text);
+    if (match === null || match[1] === undefined) {
+      continue;
+    }
+    if (onTable) {
+      return { key: `${type}:${identifier(match[1])}:${cleanName(match[2]) ?? ""}`, action };
+    }
+    return { key: `${type}:${cleanName(match[1]) ?? ""}`, action };
+  }
+  return undefined;
+}

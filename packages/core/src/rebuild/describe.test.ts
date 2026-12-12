@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeStatement } from "./describe.js";
+import { describeStatement, objectEvent } from "./describe.js";
 
 describe("describeStatement", () => {
   it("names the kind and table of the statements migrations use most", () => {
@@ -44,3 +44,38 @@ describe("describeStatement", () => {
     expect(describeStatement("begin atomic select 1; end").transaction).toBe(false);
   });
 });
+
+describe("objectEvent", () => {
+  it("names what a statement creates or drops, the same way for both", () => {
+    expect(objectEvent('CREATE POLICY "Own rows" ON public.items FOR SELECT USING (true)')).toEqual({
+      key: "policy:Own rows:public.items",
+      action: "create",
+    });
+    expect(objectEvent('drop policy if exists "Own rows" on items')).toEqual({
+      key: "policy:Own rows:public.items",
+      action: "drop",
+    });
+    expect(objectEvent("create trigger on_signup after insert on auth.users for each row execute function f()")).toEqual({
+      key: "trigger:on_signup:auth.users",
+      action: "create",
+    });
+    expect(objectEvent("DROP TRIGGER IF EXISTS on_signup ON auth.users")).toEqual({
+      key: "trigger:on_signup:auth.users",
+      action: "drop",
+    });
+    expect(objectEvent("create or replace function public.handle_new_user() returns trigger as $$ begin end $$ language plpgsql")).toEqual({
+      key: "function:public.handle_new_user",
+      action: "create",
+    });
+    expect(objectEvent("drop function if exists handle_new_user()")).toEqual({
+      key: "function:public.handle_new_user",
+      action: "drop",
+    });
+    expect(objectEvent("create or replace view v as select 1")).toEqual({ key: "view:public.v", action: "create" });
+    expect(objectEvent("drop materialized view if exists v")).toEqual({ key: "view:public.v", action: "drop" });
+    expect(objectEvent("create table if not exists t (id int)")).toEqual({ key: "table:public.t", action: "create" });
+    expect(objectEvent("drop table t")).toEqual({ key: "table:public.t", action: "drop" });
+    expect(objectEvent("insert into t values (1)")).toBeUndefined();
+  });
+});
+

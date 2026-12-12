@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { listRepos, parseGhRepos, runReposCommand, startSupabase, type Exec } from "./repos.js";
+import { fetchRepo, listRepos, parseGhRepos, runReposCommand, startSupabase, type Exec } from "./repos.js";
 
 const dirs: string[] = [];
 function tempDir(): string {
@@ -93,5 +93,91 @@ describe("repos", () => {
     const lines: string[] = [];
     await runReposCommand(["repos", "../etc"], {}, (line) => lines.push(line), undefined, fakeExec());
     expect(lines[0]).toMatch(/isn't an owner\/repo name/);
+  });
+
+  it("lists repos with a token when there's no gh, newest first", async () => {
+    const calls: { url: string; auth: string | undefined }[] = [];
+    const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(url), auth: (init?.headers as Record<string, string>)["Authorization"] });
+      return new Response(
+        JSON.stringify([
+          { full_name: "a/old", private: false, pushed_at: "2025-01-01" },
+          { full_name: "a/new", private: true, pushed_at: "2026-01-01" },
+          { nope: true },
+          null,
+        ]),
+      );
+    }) as typeof fetch;
+    const repos = await listRepos({ GITHUB_TOKEN: "test-token" }, fakeExec(), fetchImpl);
+    expect(Array.isArray(repos) && repos.map((repo) => repo.name)).toEqual(["a/new", "a/old"]);
+    expect(calls[0]?.auth).toBe("Bearer test-token");
+
+    const refused = (async () => new Response("", { status: 401 })) as typeof fetch;
+    expect(await listRepos({ GH_TOKEN: "test-token" }, fakeExec(), refused)).toBe(
+      "GitHub refused the token (HTTP 401).",
+    );
+    expect(parseGhRepos("{}")).toEqual([]);
+  });
+
+  it("prints the list when there's no way to choose, and says when there are none", async () => {
+    const lines: string[] = [];
+    await runReposCommand(["repos"], {}, (line) => lines.push(line), undefined, fakeExec({ "gh repo": GH_JSON }));
+    expect(lines).toEqual(["me/new (private)", "me/old", "Open one with: validationroom repos owner/name"]);
+
+    lines.length = 0;
+    await runReposCommand(["repos"], {}, (line) => lines.push(line), undefined, fakeExec({ "gh repo": "[]" }));
+    expect(lines).toEqual(["No repos found for this GitHub login."]);
+
+    lines.length = 0;
+    await runReposCommand(["repos"], {}, (line) => lines.push(line), undefined, fakeExec());
+    expect(lines[0]).toMatch(/Sign in to GitHub/);
+  });
+
+  it("does nothing when the choice is cancelled", async () => {
+    const shown: string[] = [];
+    const folder = await runReposCommand(
+      ["repos"],
+      {},
+      () => undefined,
+      async () => undefined,
+      fakeExec({ "gh repo": GH_JSON }, shown),
+    );
+    expect(folder).toBeUndefined();
+    expect(shown).toEqual([]);
+  });
+
+  it("updates a repo it already has, and clones with git and a token when there's no gh", () => {
+    const reposDir = tempDir();
+    mkdirSync(join(reposDir, "me", "app", ".git"), { recursive: true });
+    const shown: string[] = [];
+    const lines: string[] = [];
+    expect(fetchRepo("me/app", { VR_REPOS_DIR: reposDir }, (line) => lines.push(line), fakeExec({}, shown))).toBe(
+      join(reposDir, "me", "app"),
+    );
+    expect(shown).toEqual(["git pull --ff-only --quiet"]);
+
+    shown.length = 0;
+    fetchRepo("me/other", { VR_REPOS_DIR: reposDir, GITHUB_TOKEN: "test-token" }, () => undefined, fakeExec({}, shown));
+    expect(shown[0]).toContain("git -c http.extraHeader=Authorization: Bearer test-token clone");
+    expect(shown[0]).toContain("https://github.com/me/other.git");
+  });
+
+  it("says when a clone fails, or Supabase doesn't start", async () => {
+    const lines: string[] = [];
+    const failing: Exec = { capture: () => undefined, show: () => false };
+    expect(fetchRepo("me/app", { VR_REPOS_DIR: tempDir() }, (line) => lines.push(line), failing)).toBeUndefined();
+    expect(lines.at(-1)).toBe("Couldn't clone me/app.");
+
+    const reposDir = tempDir();
+    lines.length = 0;
+    const folder = await runReposCommand(
+      ["repos", "me/new"],
+      { VR_REPOS_DIR: reposDir },
+      (line) => lines.push(line),
+      undefined,
+      fakeExec({ "gh --version": "gh 2" }),
+    );
+    expect(folder).toBe(join(reposDir, "me", "new"));
+    expect(lines.at(-1)).toMatch(/but its local Supabase isn't running/);
   });
 });

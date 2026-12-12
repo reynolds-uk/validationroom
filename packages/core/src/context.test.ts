@@ -42,6 +42,22 @@ describe("createProbeContext", () => {
     ).toThrow(LoopbackRefusedError);
   });
 
+  it("uploads with the content type the bucket accepts", async () => {
+    const { calls, impl } = recordingFetch();
+    const context = createProbeContext({
+      supabaseUrl: "http://127.0.0.1:54321",
+      anonKey: ANON_KEY,
+      appUrl: "http://127.0.0.1:3000",
+      personas: [{ name: "vr_a", userId: "user-a", accessToken: TOKEN }],
+      uploadContentTypes: { photos: "image/png" },
+      fetchImpl: impl,
+    });
+    await context.personas["vr_a"]?.storage.upload("photos", "a/b.txt", "VR-PROBE");
+    await context.anon.storage.upload("notes", "a/b.txt", "VR-PROBE");
+    const types = calls.map((call) => (call.init?.headers as Record<string, string>)["Content-Type"]);
+    expect(types).toEqual(["image/png", "text/plain; charset=utf-8"]);
+  });
+
   it("sends nothing to the app when the app's settings point at real data", async () => {
     let calls = 0;
     const context = createProbeContext({

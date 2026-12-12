@@ -12,7 +12,7 @@
     "build": "pnpm -r build",
     "test": "vitest run",
     "coverage": "vitest run --coverage",
-    "coverage:full": "VR_FIXTURES=1 VR_INTEGRATION=1 vitest run --coverage --no-file-parallelism",
+    "coverage:full": "VR_FIXTURES=1 VR_INTEGRATION=1 vitest run --coverage --no-file-parallelism --coverage.thresholds.statements=85",
     "test:integration": "VR_INTEGRATION=1 vitest run integration",
     "fixtures": "VR_FIXTURES=1 vitest run --no-file-parallelism fixtures/gate.test.ts fixtures/rebuild.test.ts fixtures/cli.test.ts",
     "lint": "eslint . --ext .ts,.tsx",

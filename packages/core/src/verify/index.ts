@@ -141,6 +141,7 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
           return host === undefined ? [] : [host];
         }),
         ...(options.appBlocked === undefined ? {} : { appBlocked: options.appBlocked }),
+        ...(seed.contentTypes === undefined ? {} : { uploadContentTypes: seed.contentTypes }),
         ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
       });
 
