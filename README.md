@@ -59,7 +59,7 @@ Other checks run on every push without any AI model involved: CodeQL for the cod
 
 ## Contributing
 
-The simplest contribution is a check written in YAML: see [docs/checks.md](docs/checks.md). Bigger checks are TypeScript plugins; the interface is in SPEC.md §9 and [docs/plugin-sdk.md](docs/plugin-sdk.md). Planned work is in [docs/next/PLAN.md](docs/next/PLAN.md).
+The simplest contribution is a check written in YAML: see [docs/checks.md](docs/checks.md). Bigger checks are TypeScript plugins; the interface is in SPEC.md §9 and [docs/plugin-sdk.md](docs/plugin-sdk.md). Planned work is in [docs/next/PLAN.md](docs/next/PLAN.md). [CONTRIBUTING.md](CONTRIBUTING.md) says how to send a change, and [CHANGELOG.md](CHANGELOG.md) lists what each version changed.
 
 ## Licence
 

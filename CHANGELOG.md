@@ -1,0 +1,43 @@
+# Changelog
+
+Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
+
+## 0.7.1
+
+- `validationroom use-local` writes the local Supabase settings to `.env.development.local`, so the app's dev server uses local data. `doctor` and `verify` point to it.
+- Version tags build signed GitHub releases.
+
+## 0.7.0
+
+- `init` works without an AI key: it drafts rules from the database schema, and falls back to that when every AI vendor fails.
+- Tests that go through the app don't run when the app's `.env` files point at a hosted database, so nothing can reach real data.
+- `doctor` spots repos whose migrations can't rebuild their database, and says how to fix each cause.
+- Seeding fills the rules' owner columns, reuses rows made by sign-up triggers and handles tables that point at themselves.
+- Keys saved with `/connect` beat the app's own `.env` files.
+- vr/supabase-isolation 0.2.0: select probes use the seed record when the owner can't read back.
+
+## 0.6.0
+
+- `protected_columns`: users can't change their own role, plan, price or credits.
+- The GitHub Action publishes failed runs too, without the failure details.
+- Listed in the MCP Registry as `io.github.reynolds-uk/validationroom`.
+
+## 0.5.0
+
+- Says first when a project is out of scope, checks the setup in order, and `vr_doctor` over MCP.
+
+## 0.4.0 and 0.4.1
+
+- Reports lead with what broke. An example repo with a planted flaw. Corrected plugin versions.
+
+## 0.3.0
+
+- The post-quantum check: the `tls` rule, `validationroom pqc` and the checker on the site.
+
+## 0.2.0
+
+- Passports, policies and a versioned method statement.
+
+## 0.1.x
+
+- First releases: the interactive session, free models, the GitHub repo picker, route and YAML checks, and the setup check.
