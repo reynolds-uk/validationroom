@@ -302,9 +302,10 @@ export const journeyPlugin: ProbePlugin = {
     });
 
     // Only flow control here; the judge decides the outcome from the same facts.
-    if (step.expect !== undefined && !conditionMet(step.expect, observation)) {
+    const seen = { status: response.status, body: response.body, markers: observation.markers };
+    if (step.expect !== undefined && !conditionMet(step.expect, seen)) {
       state.stopped = `didn't do what the journey needs (${label})`;
-    } else if (step.fail_if !== undefined && conditionMet(step.fail_if, observation)) {
+    } else if (step.fail_if !== undefined && conditionMet(step.fail_if, seen)) {
       state.stopped = `already showed the rule broken (${label})`;
     } else if (step.save !== undefined) {
       const row = rowsOf(response.body)[0];
