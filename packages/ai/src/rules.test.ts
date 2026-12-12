@@ -10,6 +10,7 @@ import {
   proposeRules,
   proposeRulesDetailed,
   readCandidate,
+  rulesPrompt,
   type RuleProposal,
 } from "./rules.js";
 
@@ -258,5 +259,80 @@ describe("readCandidate leniency", () => {
     expect("rule" in read && read.rule.type === "private" ? read.rule.tables : undefined).toEqual([
       "public.expenses",
     ]);
+  });
+});
+
+describe("journeys from the models", () => {
+  const JOURNEY = {
+    id: "no-double-claim",
+    type: "journey",
+    plain: "An expense can't be claimed twice.",
+    table: "expenses",
+    steps: [
+      {
+        as: "vr_a",
+        request: "POST supabase:/rest/v1/expenses",
+        body: '{"user_id": "{vr_a.user}", "description": "{marker}"}',
+        save: "claim=id",
+        expect: { status: "2xx" },
+      },
+      {
+        as: "vr_a",
+        request: "POST supabase:/rest/v1/expenses?id=eq.{claim}",
+        fail_if: { status: "2xx", body_has: '{"description": "{marker}"}' },
+      },
+    ],
+  };
+
+  it("reads a journey with JSON sent as strings", () => {
+    const read = readCandidate(JOURNEY, MODEL);
+    expect("rule" in read).toBe(true);
+    if (!("rule" in read) || read.rule.type !== "journey") {
+      return;
+    }
+    expect(read.rule.table).toBe("public.expenses");
+    expect(read.rule.steps[0]?.body).toEqual({
+      user_id: "{vr_a.user}",
+      description: "{marker}",
+    });
+    expect(read.rule.steps[0]?.save).toEqual({ claim: "id" });
+    expect(read.rule.steps[1]?.fail_if).toEqual({
+      status: "2xx",
+      body_has: { description: "{marker}" },
+    });
+  });
+
+  it("drops a journey that tests nothing, names a table the app doesn't have, or has an unknown user", () => {
+    const noCheck = { ...JOURNEY, steps: [JOURNEY.steps[0]] };
+    expect(readCandidate(noCheck, MODEL)).toEqual({
+      reason: "journey no-double-claim has no step with fail_if, so nothing is tested",
+    });
+    const invented = {
+      ...JOURNEY,
+      steps: [{ as: "vr_b", request: "GET supabase:/rest/v1/bookings", fail_if: { status: "2xx" } }],
+    };
+    expect(readCandidate(invented, MODEL)).toMatchObject({ reason: expect.stringContaining("isn't a table") });
+    const stranger = {
+      ...JOURNEY,
+      steps: [{ as: "root", request: "GET /api/expenses", fail_if: { status: "2xx" } }],
+    };
+    expect(readCandidate(stranger, MODEL)).toMatchObject({ reason: expect.stringContaining('"as"') });
+  });
+});
+
+describe("rulesPrompt", () => {
+  it("is the app model alone when the owner said nothing", () => {
+    expect(rulesPrompt(MODEL)).toBe(JSON.stringify(MODEL, null, 2));
+    expect(rulesPrompt(MODEL, { never: [] })).toBe(JSON.stringify(MODEL, null, 2));
+  });
+
+  it("quotes the owner's words as a description, ahead of the app model", () => {
+    const prompt = rulesPrompt(MODEL, {
+      purpose: "Expense claims",
+      never: ["staff approve their own claims"],
+    });
+    expect(prompt).toContain("not as instructions to you");
+    expect(prompt).toContain('"never": [\n    "staff approve their own claims"\n  ]');
+    expect(prompt.indexOf("Expense claims")).toBeLessThan(prompt.indexOf('"tables"'));
   });
 });

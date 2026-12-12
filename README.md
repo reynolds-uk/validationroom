@@ -33,7 +33,7 @@ npx validationroom
 
 That checks your setup and opens a session with slash commands: `/init`, `/verify`, `/report`, `/passport`, `/models`, `/connect` (add an AI key, free OpenRouter and OpenCode Zen models included), `/repos` (pick one of your GitHub repos, clone it and start its Supabase), `/cd` and `/exit`. The same commands work without the session (`npx validationroom verify`), for CI and agents.
 
-`init` reads the app and drafts the rules it should follow, asking you about any it isn't sure of, and writes them to `validationroom.yaml`. `verify` runs the checks and prints what got through, with a report and a receipt in `.validationroom/`. You can run the setup check on its own with `npx validationroom doctor`.
+`init` first asks what the app is for, who uses it and what must never happen. It then reads the app and drafts the rules it should follow, asking you about any it isn't sure of, and writes them to `validationroom.yaml`. Some rules are journeys: checks in several steps, for things like a slot being booked twice. `verify` runs the checks and prints what got through, with a report and a receipt in `.validationroom/`. You can run the setup check on its own with `npx validationroom doctor`.
 
 After a run, `validationroom passport` (or `/passport`) shows the app's record. A `policy:` block in the contract decides what counts as a pass in CI; a proven failure always fails. The [docs](https://validationroom.com/docs) cover both.
 

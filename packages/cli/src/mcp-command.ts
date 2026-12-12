@@ -58,6 +58,15 @@ export function createCliWorkspace(
       if (options.appName !== undefined) {
         argv.push("--app-name", options.appName);
       }
+      if (options.purpose !== undefined) {
+        argv.push("--purpose", options.purpose);
+      }
+      if (options.users !== undefined) {
+        argv.push("--users", options.users);
+      }
+      for (const item of options.never ?? []) {
+        argv.push("--never", item);
+      }
       await commands.init(argv, settings(env, options.appDir), log, async (question) =>
         ask(toMcpQuestion(question)),
       );

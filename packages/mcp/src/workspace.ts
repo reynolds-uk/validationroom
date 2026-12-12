@@ -19,6 +19,10 @@ export interface InitOptions {
   appDir?: string;
   contract?: string;
   appName?: string;
+  /** The owner's own answers: what the app is for, who uses it, what must never happen. */
+  purpose?: string;
+  users?: string;
+  never?: string[];
 }
 
 /** Runs init. `ask` parks until the agent answers through vr_answer_question. */

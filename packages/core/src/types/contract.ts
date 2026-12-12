@@ -40,6 +40,10 @@ export interface Contract {
      * The kind of data the app holds.
      */
     data?: "none" | "internal" | "personal" | "sensitive";
+    /**
+     * What the owner says the app is for, in their own words. Rules are drafted from it; it is never a test on its own.
+     */
+    intent?: AppIntent;
   };
   personas?: {
     [k: string]: Persona;
@@ -269,4 +273,24 @@ export interface TlsRule {
    * What the endpoint must do. Defaults to tls13 and no_legacy_protocols. Add pq_key_exchange to require post-quantum key exchange.
    */
   require?: ("pq_key_exchange" | "tls13" | "no_legacy_protocols")[];
+}
+
+/**
+ * What the owner says the app is for, in their own words.
+ */
+export interface AppIntent {
+  /**
+   * What the app is for.
+   */
+  purpose?: string;
+  /**
+   * Who uses it, and the kinds of user it has.
+   */
+  users?: string;
+  /**
+   * Things that must never happen, one per item.
+   *
+   * @maxItems 20
+   */
+  never?: string[];
 }

@@ -3,6 +3,7 @@ import { basename, dirname, join } from "node:path";
 import {
   discoverApp,
   serialiseAppModel,
+  type AppIntent,
   type AppModel,
   type Contract,
   type Rule,
@@ -14,13 +15,14 @@ import { draftRulesFromSchema, SCHEMA_DRAFT_NOTE } from "./draft.js";
 import {
   applyAnswers,
   filterCovered,
+  hasIntent,
   mergeRules,
   describeOutcome,
   proposeRulesDetailed,
   type MergeResult,
   type RuleQuestion,
 } from "./rules.js";
-import { sha256Hex } from "./util.js";
+import { sha256Hex, stableJson } from "./util.js";
 
 export type DiscoverFunction = (options: {
   supabaseUrl: string;
@@ -45,6 +47,11 @@ export interface InitOptions {
   cacheDir?: string;
   appName?: string;
   existingContract?: Contract;
+  /**
+   * What the owner says the app is for. Given to the models with the app
+   * model, and kept in the contract. Defaults to the existing contract's.
+   */
+  intent?: AppIntent;
   /** For tests; defaults to the real discovery. */
   discover?: DiscoverFunction;
   fetchImpl?: typeof fetch;
@@ -62,6 +69,11 @@ export interface InitResult {
 }
 
 type RulesCache = Record<string, MergeResult>;
+
+const NEVER_WITHOUT_AI =
+  "What you said must never happen is kept in the contract, but turning it into checks " +
+  "needs an AI model. Add a key (validationroom, then /connect) and run init again, or " +
+  "write a journey for each one yourself (see docs/checks.md).";
 
 function readRulesCache(path: string): RulesCache {
   let value: unknown;
@@ -114,7 +126,15 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
     ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
   });
 
-  const appModelHash = sha256Hex(serialiseAppModel(model));
+  const intent = hasIntent(options.intent)
+    ? options.intent
+    : hasIntent(options.existingContract?.app.intent)
+      ? options.existingContract?.app.intent
+      : undefined;
+  // The owner's words change what the models propose, so they're part of the key.
+  const appModelHash = sha256Hex(
+    serialiseAppModel(model) + (intent === undefined ? "" : `\n${stableJson(intent)}`),
+  );
   const rulesCache = readRulesCache(rulesCachePath);
   let merge = rulesCache[appModelHash];
   const cached = merge !== undefined;
@@ -134,6 +154,9 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
     proposed = drafted.length;
     merge = { rules: drafted, questions: [], dropped: [] };
     warnings.push(SCHEMA_DRAFT_NOTE);
+    if ((intent?.never ?? []).length > 0) {
+      warnings.push(NEVER_WITHOUT_AI);
+    }
   }
 
   if (merge === undefined) {
@@ -141,6 +164,7 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
       appModel: model,
       clients: options.clients,
       cache,
+      ...(intent === undefined ? {} : { intent }),
     });
     // A vendor counts as answering when its call worked and its reply could be
     // read. An empty list is a valid answer; a list of unreadable rules is not.
@@ -212,15 +236,16 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
   }
 
   const contract: Contract = {
+    ...(options.existingContract ?? {}),
     version: "0.1",
     app: {
+      // Keep everything the owner wrote about the app: builder, url, owner, data.
+      ...(options.existingContract?.app ?? {}),
       name:
         options.appName ??
         options.existingContract?.app.name ??
         basename(options.cwd).replace(/[^a-zA-Z0-9-]+/g, "-"),
-      ...(options.existingContract?.app.builder === undefined
-        ? {}
-        : { builder: options.existingContract.app.builder }),
+      ...(intent === undefined ? {} : { intent }),
     },
     ...(options.existingContract?.personas === undefined
       ? {}

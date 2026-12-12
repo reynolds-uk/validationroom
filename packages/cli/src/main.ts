@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { appBlockedReason, contractCallsApp, remoteDataSettings } from "./app-env.js";
+import { askIntent, intentFromArgs } from "./intent.js";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import yaml from "js-yaml";
@@ -84,6 +85,10 @@ Init options:
   --app-name <name>     App name in the contract (default: the folder name)
   --no-ai               Draft the rules from the database schema alone, without an AI model
                         (also what happens when no AI key is set)
+  --purpose <text>      What the app is for, in your own words
+  --users <text>        Who uses it, and the kinds of user it has
+  --never <text>        Something that must never happen; repeat for each one
+                        On a terminal, init asks these three when the contract doesn't have them.
 
 Init and verify read the local Supabase URL and keys from \`supabase status\` when
 they aren't set, and AI keys from .env.local or .env in the app folder.
@@ -350,6 +355,15 @@ function aiSetup(
   return { config, models, cache, clients };
 }
 
+async function terminalPrompt(question: string): Promise<string> {
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return await rl.question(`${question}\n  (press Enter to skip): `);
+  } finally {
+    rl.close();
+  }
+}
+
 async function terminalAsk(question: RuleQuestion): Promise<string> {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
@@ -366,6 +380,8 @@ export async function runInitCommand(
   env: CliEnv,
   write: (line: string) => void,
   ask: (question: RuleQuestion) => Promise<string> = terminalAsk,
+  /** Asks an open question. Defaults to the terminal when init runs on one; agents pass the answers as flags instead. */
+  prompt?: (question: string) => Promise<string>,
 ): Promise<number> {
   const cwd = process.cwd();
   const appDir = resolve(readFlag(argv, "app-dir") ?? cwd);
@@ -409,6 +425,16 @@ export async function runInitCommand(
     : undefined;
   const appName = readFlag(argv, "app-name");
 
+  // What the owner says the app is for. Flags first; on a terminal, ask when
+  // the contract doesn't already say. Agents pass it through vr_init.
+  let intent = intentFromArgs(argv);
+  const promptOwner =
+    prompt ?? (ask === terminalAsk && process.stdin.isTTY === true ? terminalPrompt : undefined);
+  if (intent === undefined && existingContract?.app.intent === undefined && promptOwner !== undefined) {
+    write("Three questions about the app first. Your answers help the models choose the rules.");
+    intent = await askIntent(promptOwner);
+  }
+
   const result = await runInit({
     appDir,
     supabaseUrl,
@@ -420,6 +446,7 @@ export async function runInitCommand(
     contractPath,
     existingContract,
     ...(appName === undefined ? {} : { appName }),
+    ...(intent === undefined ? {} : { intent }),
   });
 
   writeFileSync(
@@ -869,7 +896,8 @@ async function startShell(env: CliEnv): Promise<number> {
     style: styleFor(env),
     commands: {
       doctor: runDoctor,
-      init: (argv, settings, write, ask) => runInitCommand(argv, settings, write, ask),
+      init: (argv, settings, write, ask, prompt) =>
+        runInitCommand(argv, settings, write, ask, prompt),
       verify: runVerify,
       repos: runReposCommand,
       passport: runPassport,

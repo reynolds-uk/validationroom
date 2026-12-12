@@ -19,7 +19,13 @@ type Ask = (question: RuleQuestion) => Promise<string>;
 
 export interface ShellCommands {
   doctor: (argv: string[], env: Env, write: Write) => Promise<number>;
-  init: (argv: string[], env: Env, write: Write, ask: Ask) => Promise<number>;
+  init: (
+    argv: string[],
+    env: Env,
+    write: Write,
+    ask: Ask,
+    prompt?: (question: string) => Promise<string>,
+  ) => Promise<number>;
   verify: (argv: string[], env: Env, write: Write) => Promise<number>;
   /** Unit C: list and open GitHub repos. Returns the folder to move into. */
   repos?: (argv: string[], env: Env, write: Write, choose: Choose) => Promise<string | undefined>;
@@ -124,7 +130,9 @@ export async function runShell(options: ShellOptions): Promise<number> {
         const { runUseLocal } = await import("./use-local.js");
         runUseLocal(process.cwd(), write);
       } else if (name === "/init") {
-        await commands.init(["init", ...args], settings(env), write, ask);
+        await commands.init(["init", ...args], settings(env), write, ask, async (question) =>
+          (await readLine(`${question}\n  (press Enter to skip): `)) ?? "",
+        );
       } else if (name === "/verify") {
         await commands.verify(["verify", ...args], settings(env), write);
       } else if (name === "/pqc") {

@@ -35,7 +35,8 @@ export const SCOPE =
 const INSTRUCTIONS =
   `ValidationRoom checks that an app's users can only see and change their own data. ${SCOPE} ` +
   "Call vr_doctor first: it says whether the project fits, what is missing and what to do next. " +
-  "Then vr_init drafts the rules (ask the user every question it returns), and vr_verify runs them. " +
+  "Then ask the user what the app is for, who uses it and what must never happen, and pass their " +
+  "answers to vr_init, which drafts the rules (ask the user every question it returns). vr_verify runs them. " +
   "Pass app_dir when the app isn't in the server's own folder; every result names the folder it used.";
 
 function errorMessage(error: unknown): string {
@@ -120,7 +121,7 @@ export function createServer(workspace: McpWorkspace, options: ServerOptions = {
     {
       title: "Draft a ValidationRoom contract",
       description:
-        `Discovers the app and drafts rules with the configured models. Returns one plain-English question at a time; answer it with vr_answer_question. It never answers a question itself. Needs one AI key. ${SCOPE}`,
+        `Discovers the app and drafts rules with the configured models. Before calling it, ask the user what the app is for, who uses it, and what must never happen, and pass their answers in their own words; leave out any they don't give. Returns one plain-English question at a time; answer it with vr_answer_question. It never answers a question itself. Works without an AI key, from the schema alone. ${SCOPE}`,
       inputSchema: {
         app_dir: appDirInput,
         contract: z
@@ -128,13 +129,31 @@ export function createServer(workspace: McpWorkspace, options: ServerOptions = {
           .optional()
           .describe("Contract file to write. Defaults to validationroom.yaml."),
         app_name: z.string().optional().describe("App name in the contract."),
+        purpose: z
+          .string()
+          .max(500)
+          .optional()
+          .describe("What the app is for, in the user's own words."),
+        users: z
+          .string()
+          .max(500)
+          .optional()
+          .describe("Who uses the app and the kinds of user it has, in the user's words."),
+        never: z
+          .array(z.string().min(1).max(300))
+          .max(20)
+          .optional()
+          .describe("Things the user says must never happen, one per item."),
       },
     },
-    async ({ app_dir, contract, app_name }) => {
+    async ({ app_dir, contract, app_name, purpose, users, never }) => {
       const initOptions: InitOptions = {
         ...(app_dir === undefined ? {} : { appDir: app_dir }),
         ...(contract === undefined ? {} : { contract }),
         ...(app_name === undefined ? {} : { appName: app_name }),
+        ...(purpose === undefined ? {} : { purpose }),
+        ...(users === undefined ? {} : { users }),
+        ...(never === undefined ? {} : { never }),
       };
       if (session === undefined || session.isFinished) {
         session = new InitSession((ask, log) => workspace.init(initOptions, ask, log));

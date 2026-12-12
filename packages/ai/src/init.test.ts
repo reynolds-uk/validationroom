@@ -179,4 +179,71 @@ describe("runInit", () => {
     expect(asked).toEqual([]);
     expect(result.contract.rules.map((rule) => rule.id)).toEqual(["old-rule"]);
   });
+
+  it("gives the owner's words to the models, keeps them in the contract and caches by them", async () => {
+    const cwd = tempDir();
+    const prompts: string[] = [];
+    const recording = (vendor: Vendor): ModelClient => ({
+      spec: { vendor, model: `${vendor}-cheap` },
+      generate: async (request) => {
+        prompts.push(request.prompt);
+        return { text: JSON.stringify({ rules: [RULE] }), usage: { inputTokens: 1, outputTokens: 1 } };
+      },
+    });
+    const clients = [recording("anthropic"), recording("openai")];
+    const intent = { purpose: "Expense claims", never: ["staff see each other's claims"] };
+
+    const first = await runInit({ ...baseOptions(cwd, clients, async () => ""), intent });
+    expect(first.contract.app.intent).toEqual(intent);
+    expect(prompts).toHaveLength(2);
+    expect(prompts[0]).toContain("staff see each other's claims");
+
+    // Different words, different proposals: the cache doesn't answer for them.
+    await runInit({ ...baseOptions(cwd, clients, async () => ""), intent: { purpose: "Payroll" } });
+    expect(prompts).toHaveLength(4);
+  });
+
+  it("keeps the existing contract's app fields, policy and intent on a re-run", async () => {
+    const cwd = tempDir();
+    const calls = { count: 0 };
+    const existing: Contract = {
+      version: "0.1",
+      app: {
+        name: "expenses",
+        url: "https://expenses.example",
+        data: "personal",
+        intent: { purpose: "Expense claims" },
+      },
+      policy: { fail_on_not_tested: true },
+      rules: [
+        {
+          id: "old-rule",
+          type: "isolation",
+          table: "public.expenses",
+          owner: "user_id",
+          operations: ["select"],
+        },
+      ],
+    };
+    const result = await runInit({
+      ...baseOptions(
+        cwd,
+        [client("anthropic", [RULE], calls), client("openai", [RULE], calls)],
+        async () => "",
+      ),
+      existingContract: existing,
+    });
+    expect(result.contract.app).toEqual(existing.app);
+    expect(result.contract.policy).toEqual(existing.policy);
+  });
+
+  it("says when what must never happen can't be drafted without a model", async () => {
+    const cwd = tempDir();
+    const result = await runInit({
+      ...baseOptions(cwd, [], async () => ""),
+      intent: { never: ["a slot is booked twice"] },
+    });
+    expect(result.contract.app.intent?.never).toEqual(["a slot is booked twice"]);
+    expect(result.warnings.join("\n")).toContain("needs an AI model");
+  });
 });

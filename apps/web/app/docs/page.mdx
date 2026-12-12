@@ -74,9 +74,20 @@ The contract lists the access rules you want checked. Commit it to the repo. You
 hand, or draft it with `validationroom init`, which reads the app, proposes rules with one or more
 model vendors and asks plain-English questions before it writes the file.
 
+On a terminal, `init` first asks what the app is for, who uses it and what must never happen. You
+can give the answers as flags instead: `--purpose`, `--users` and `--never` (once for each thing).
+They go into the contract under `app.intent`, and the models use them to choose rules, including
+journeys for things that take more than one request to show. Your answers describe the app; they
+never decide whether a rule passes. Without an AI key they are kept in the contract, but nothing is
+drafted from them.
+
 ```yaml
 version: 0.1
-app: { name: expenses-portal }
+app:
+  name: expenses-portal
+  intent:
+    purpose: Staff claim expenses and managers approve them.
+    never: ["A member of staff sees someone else's expenses.", "Staff approve their own claims."]
 personas:
   member: { role: authenticated }
   admin: { role: authenticated, claims: { app_role: admin } }

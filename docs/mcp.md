@@ -19,6 +19,13 @@ The server exposes six tools:
 | `vr_get_report`      | Returns the Markdown report from the last verify.                                            |
 | `vr_get_fix_prompts` | Returns the summary and one fix prompt per `proven_fail` rule.                               |
 
+Before `vr_init`, the agent asks you three things: what the app is for, who uses
+it, and what must never happen. It passes your answers as `purpose`, `users` and
+`never` (a list), and they are kept in the contract under `app.intent`. The
+models use them to choose rules, including journeys for things that take more
+than one request to show, such as a slot being booked twice. Your answers are
+only ever a description of the app: they never decide whether a rule passes.
+
 `vr_init` never answers a question itself. It returns the question, and the
 agent has to ask you. An empty answer is rejected, so the default is only used
 when you type it.
@@ -125,7 +132,9 @@ Every URL must be loopback. The runner refuses anything else.
 This is an example of the tool flow, not a recorded run.
 
 ```text
-agent: vr_init {}
+agent: vr_init { "purpose": "Staff claim expenses and managers approve them",
+                 "never": ["a member of staff sees someone else's expenses",
+                           "staff approve their own claims"] }
 server: Init is waiting for an answer.
         Question q_public_profiles_keep: Keep the private rule on public.profiles?
         Options: yes / no

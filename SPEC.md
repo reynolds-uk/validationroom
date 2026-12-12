@@ -103,6 +103,10 @@ app:
   url: https://expenses.acme.example   # declared, never tested
   owner: Finance operations            # declared
   data: personal                       # none | internal | personal | sensitive
+  intent:                              # the owner's own words; never a test on its own
+    purpose: Staff claim expenses and managers approve them.
+    users: Staff, and managers who approve claims.
+    never: ["A member of staff sees someone else's expenses.", "Staff approve their own claims."]
 policy:
   fail_on_not_tested: true             # a proven failure always fails
   min_coverage: 0.8                    # share of tables with a rule
@@ -136,7 +140,9 @@ out_of_scope:
   - "Payment flows"
 ```
 
-**Rule types:** `isolation`, `role_access`, `private`, `storage_private`, `route_auth`, `route_isolation`, `protected_columns`, `check`, `tls`. Each one maps to one or more probe plugins.
+**Rule types:** `isolation`, `role_access`, `private`, `storage_private`, `route_auth`, `route_isolation`, `protected_columns`, `check`, `journey`, `tls`. Each one maps to one or more probe plugins.
+
+`app.intent` (added in 0.8.0) is what the owner says the app is for: `purpose`, `users`, and `never`, a list of things that must never happen. `init` asks for it on a terminal, takes it as `--purpose`, `--users` and `--never`, and over MCP as `vr_init`'s `purpose`, `users` and `never`. It is sent to each model with the app model, quoted as the owner's description rather than as instructions, and it is part of the rules cache key. Models may propose `journey` rules from it. It never sets an outcome (§3.1): every rule drafted from it is still decided by a probe's `judge()`. Without a model it is kept in the contract and nothing is drafted from it. A re-run of `init` keeps it, and keeps every other field of `app`, `policy` and the rest of the existing contract.
 
 With no AI key, or with `init --no-ai`, the rules are drafted deterministically from the schema (added in 0.7.0): an `isolation` rule and an anonymous `private` rule for each `public` table with a column that holds the signed-in user's id (a foreign key to `auth.users`, directly or through a table keyed by it, or an id column named like `user_id`), a `protected_columns` rule for columns such as `role`, `plan` or `credits` on those tables, and a `storage_private` rule with `owner_path: "{uid}/*"` for each private bucket. A table whose own read policy is `true` for everyone gets only `update` and `delete` checked and no `private` rule; one readable by any signed-in user keeps the `private` rule. No route rules are drafted this way. No model is involved, so the draft is the same every time for the same schema.
 
