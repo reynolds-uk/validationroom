@@ -53,6 +53,11 @@ export interface SeedOptions {
   contract: Contract;
   model: AppModel;
   fetchImpl?: typeof fetch;
+  /**
+   * Called when Supabase Auth refuses a new user with a database error, to
+   * find the reason on the local copy. Returns plain sentences, or undefined.
+   */
+  diagnoseSignUp?: () => Promise<string | undefined>;
 }
 
 type TeardownOptions = Pick<SeedOptions, "supabaseUrl" | "serviceKey" | "fetchImpl">;
@@ -231,13 +236,22 @@ async function createPersona(
   if (created.status >= 300) {
     // Auth's own "Database error" means the database refused the new user,
     // nearly always because a trigger on auth.users failed.
-    const trigger =
-      created.status >= 500
-        ? " The database refused the new user, usually because a trigger on auth.users (one that " +
-          "makes a profile row, say) fails on this local copy. If `validationroom start` listed " +
-          "statements it couldn't apply, the trigger probably needs one of them; " +
-          ".validationroom/local-copy.json has the list."
-        : "";
+    let trigger = "";
+    if (created.status >= 500) {
+      let found: string | undefined;
+      try {
+        found = await options.diagnoseSignUp?.();
+      } catch {
+        found = undefined;
+      }
+      trigger =
+        found !== undefined
+          ? ` ${found}`
+          : " The database refused the new user, usually because a trigger on auth.users (one that " +
+            "makes a profile row, say) fails on this local copy. If `validationroom start` listed " +
+            "statements it couldn't apply, the trigger probably needs one of them; " +
+            ".validationroom/local-copy.json has the list.";
+    }
     throw new SeedError(
       `Could not create persona "${spec.name}" (HTTP ${created.status}${errorDetail(created.body)}).${trigger}`,
     );

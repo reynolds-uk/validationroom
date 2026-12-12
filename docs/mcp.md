@@ -3,7 +3,7 @@
 `validationroom mcp` starts a stdio MCP server so a coding agent can draft a
 contract, answer its questions with you, run a verify and read the results.
 
-It is for Next.js apps that keep their data in Supabase. The server's
+It is for Next.js and TanStack Start apps that keep their data in Supabase. The server's
 instructions and the descriptions of `vr_doctor`, `vr_init` and `vr_verify` say
 so, so an agent can tell you straight away when a project is out of scope
 instead of trying to set it up.

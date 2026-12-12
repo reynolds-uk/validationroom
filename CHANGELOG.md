@@ -5,6 +5,7 @@ Each version is on npm as `validationroom`, with the matching `@validationroom/*
 ## Unreleased
 
 - `init` and discovery find the server routes of TanStack Start apps (what newer Lovable apps use), so the API route checks cover them too. Server functions (`createServerFn`) aren't read yet. `doctor` passes a TanStack Start app with a routes folder instead of warning.
+- When Supabase Auth can't create a test user, verify now finds the reason on the local copy: it tries one synthetic sign-up inside a transaction, as the role Supabase Auth uses, reads the error Postgres gives and rolls it back. The message names the failing table, column or function and the trigger that needs it, or lists the triggers that make the same row twice, and says how to bring the live project's version into a migration.
 - The release workflow lists each new version in the MCP Registry itself, once npm serves it, so a release no longer needs `mcp-publisher` run by hand.
 
 ## 0.9.0

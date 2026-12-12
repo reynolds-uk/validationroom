@@ -946,9 +946,9 @@ async function runWelcome(env: CliEnv, write: (line: string) => void): Promise<n
   for (const line of logo(style, cliVersion())) {
     write(line);
   }
-  write("  For Next.js apps that keep their data in Supabase. It makes test users in your");
-  write("  local Supabase, tries to read and change each other's data, and reports what got");
-  write("  through. Nothing touches your live site.");
+  write("  For Next.js and TanStack Start apps that keep their data in Supabase. It makes");
+  write("  test users in your local Supabase, tries to read and change each other's data,");
+  write("  and reports what got through. Nothing touches your live site.");
   write("");
 
   if (isInteractive(env)) {

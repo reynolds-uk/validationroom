@@ -6,6 +6,7 @@ export * from "./loopback.js";
 export * from "./discover/index.js";
 export * from "./seed/index.js";
 export * from "./seed/values.js";
+export * from "./seed/signup.js";
 export * from "./context.js";
 export * from "./tls.js";
 export * from "./plugin/index.js";

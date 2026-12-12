@@ -107,7 +107,7 @@ describe("runChecks", () => {
     const app = byName(checks, "App");
     expect(app?.level).toBe("fail");
     expect(app?.detail).toBe(`dashboard: no Supabase project in ${dir}`);
-    expect(app?.fix).toContain("Next.js apps that keep their data in Supabase");
+    expect(app?.fix).toContain("Next.js and TanStack Start apps that keep their data in Supabase");
     expect(checks.findIndex((check) => check.name === "App")).toBeLessThan(
       checks.findIndex((check) => check.name === "Docker"),
     );

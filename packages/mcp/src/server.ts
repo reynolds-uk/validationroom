@@ -28,7 +28,7 @@ function text(text: string, isError = false): TextResult {
 
 /** What every tool description and the server's instructions say about scope. */
 export const SCOPE =
-  "For Next.js apps that keep their data in Supabase, tested against a local copy on this machine " +
+  "For Next.js and TanStack Start apps that keep their data in Supabase, tested against a local copy on this machine " +
   "(local Supabase in Docker, and the app running locally). Not for other stacks: if the project " +
   "has no Supabase, say ValidationRoom doesn't apply rather than trying to set it up.";
 

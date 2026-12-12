@@ -8,6 +8,7 @@ import { createReadOnlyQuery } from "../plugin/query.js";
 import type { Hypothesis, ProbePlugin, ProbeRunResult } from "../plugin/types.js";
 import { runProbes, tablesOf } from "../plugin/runner.js";
 import { newRunId, withSeededApp, type SeedResult } from "../seed/index.js";
+import { diagnoseSignUp, explainSignUpFailure } from "../seed/signup.js";
 import type { AppModel } from "../types/app-model.js";
 import type { Contract } from "../types/contract.js";
 import type { Receipt } from "../types/receipt.js";
@@ -128,6 +129,10 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
       contract: options.contract,
       model,
       ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
+      diagnoseSignUp: async () => {
+        const failure = await diagnoseSignUp(options.dbUrl);
+        return failure === undefined ? undefined : explainSignUpFailure(failure);
+      },
     },
     async (seed: SeedResult) => {
       const context: ProbeContext = createProbeContext({
