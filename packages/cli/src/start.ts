@@ -75,6 +75,27 @@ function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
+/** The things statements that never applied needed most, from Postgres's errors: up to three. */
+export function missingObjects(steps: RebuildStep[]): string[] {
+  const counts = new Map<string, number>();
+  for (const step of steps) {
+    if (step.outcome !== "not_applied" || step.error === undefined) {
+      continue;
+    }
+    const match = /^(relation|type|function|schema) "?([^"]+?)"? does not exist/.exec(step.error);
+    if (match?.[2] === undefined) {
+      continue;
+    }
+    const kind = match[1] === "relation" ? "table" : match[1];
+    const name = `${kind} ${match[2].replace(/\(.*$/, "")}`;
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 3)
+    .map(([name]) => name);
+}
+
 /** Plain words for what the rebuild did, for the person who ran it. */
 export function describeRebuild(result: RebuildResult): string[] {
   const total = result.files.length;
@@ -123,6 +144,13 @@ export function describeRebuild(result: RebuildResult): string[] {
   if (missing > 0) {
     lines.push(
       `  ${plural(missing, "statement", "statements")} couldn't be applied, usually because ${missing === 1 ? "it uses" : "they use"} something made in the Supabase dashboard that no migration creates.`,
+    );
+  }
+  const needed = missingObjects(result.steps);
+  if (needed.length > 0) {
+    lines.push(
+      `Most of ${missing === 1 ? "it needs" : "them need"} ${needed.join(", ")}, which no migration creates. ` +
+        "That's usually something made in the Supabase dashboard; `supabase db pull` against your hosted project saves it as a migration.",
     );
   }
   const tables = tablesThatMayDiffer(result);

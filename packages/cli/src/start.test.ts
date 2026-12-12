@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { RebuildResult } from "@validationroom/core";
 import {
   describeRebuild,
+  missingObjects,
   readLocalCopy,
   startLocalCopy,
   workFolder,
@@ -233,6 +234,31 @@ describe("describeRebuild", () => {
     const text = describeRebuild({ files: ["a.sql"], clean: 0, statements: 0, steps }).join("\n");
     expect(text).toContain("and 2 more");
     expect(text).toContain("10 statements couldn't be applied");
+  });
+});
+
+describe("missingObjects", () => {
+  it("names what the statements that never applied needed most", () => {
+    const step = (error: string) => ({
+      file: "a.sql",
+      statement: 1,
+      kind: "CREATE POLICY",
+      outcome: "not_applied" as const,
+      error,
+    });
+    const steps = [
+      step('relation "public.profiles" does not exist'),
+      step('relation "public.profiles" does not exist'),
+      step('type "time_slot" does not exist'),
+      step("function public.is_admin(uuid) does not exist"),
+      step("function public.is_admin(uuid) does not exist"),
+      step('schema "billing" does not exist'),
+      step("syntax error at or near \"NOT\""),
+      { ...step('relation "public.ignored" does not exist'), outcome: "applied_late" as const },
+    ];
+    expect(missingObjects(steps)).toEqual(["function public.is_admin", "table public.profiles", "schema billing"]);
+    const text = describeRebuild({ files: ["a.sql"], clean: 0, statements: 0, steps }).join("\n");
+    expect(text).toContain("Most of them need function public.is_admin, table public.profiles, schema billing, which no migration creates.");
   });
 });
 
