@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { journeyPlugin, tlsPlugin, yamlCheckPlugin, type ProbePlugin } from "@validationroom/core";
+import {
+  clientSecretsPlugin,
+  journeyPlugin,
+  tlsPlugin,
+  yamlCheckPlugin,
+  type ProbePlugin,
+} from "@validationroom/core";
 import { nextRouteAuthPlugin, routeIsolationPlugin } from "@validationroom/plugin-next-route-auth";
 import { splinterPlugin } from "@validationroom/plugin-splinter";
 import { supabaseAnonPlugin } from "@validationroom/plugin-supabase-anon";
@@ -24,6 +30,7 @@ const PROBES: ProbePlugin[] = [
   yamlCheckPlugin,
   journeyPlugin,
   tlsPlugin,
+  clientSecretsPlugin,
 ];
 
 describe("the plugin registry on the website", () => {
