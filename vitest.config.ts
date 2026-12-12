@@ -53,6 +53,8 @@ export default defineConfig({
       include: ["packages/*/src/**/*.ts", "plugins/*/src/**/*.ts"],
       exclude: ["**/*.test.ts", "**/types/**", "**/index.ts"],
       reporter: [["text", { skipFull: true }], "text-summary", "json-summary"],
+      // CI fails if statement coverage drops below 80%.
+      thresholds: { statements: 80 },
     },
   },
 });
