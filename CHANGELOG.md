@@ -2,6 +2,10 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.8.2
+
+- The first release published to npm by the release workflow, with npm trusted publishing and provenance, instead of from a laptop. The packages on npm are the same files as the signed GitHub release. No change to what ValidationRoom does.
+
 ## 0.8.1
 
 - Every prompt is checked just before it is sent to an AI model; one that looks like it holds a key, a token, a database password or test data is refused and nothing is sent.

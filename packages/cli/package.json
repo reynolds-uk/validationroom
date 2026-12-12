@@ -1,6 +1,6 @@
 {
   "name": "validationroom",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "Tests that users of a Next.js and Supabase app can't reach each other's data or raise their access. Runs test users against a local copy and keeps a signed record.",
   "keywords": [
     "supabase",
