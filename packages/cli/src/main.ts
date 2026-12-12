@@ -18,7 +18,14 @@ import {
   buildIndependence,
   createAiClients,
   detectBuilderVendor,
+  EXPLAIN_SYSTEM,
+  explainPrompt,
   explainResults,
+  findSecrets,
+  HYPOTHESES_SYSTEM,
+  hypothesesPrompt,
+  RULES_SYSTEM,
+  rulesPrompt,
   modelRoles,
   PromptCache,
   proposeHypotheses,
@@ -72,6 +79,7 @@ const USAGE = `Usage:
   validationroom pqc <site>   How a public site negotiates encryption, post-quantum first
   validationroom init [options]
   validationroom verify [options]
+  validationroom prompts      Print, word for word, what would be sent to AI models; sends nothing
   validationroom check <receipt.json|receipt.dsse.json|id> [options]
   validationroom publish --receipt <receipt.dsse.json> [options]
   validationroom mcp
@@ -471,6 +479,94 @@ export async function runInitCommand(
   write("");
   write("Read the rules in that file and change any that are wrong; it's yours to edit.");
   write("Next: start your app (npm run dev), then run: npx validationroom verify");
+  return 0;
+}
+
+/**
+ * Prints every prompt ValidationRoom would send to an AI model for this app,
+ * word for word, and checks each for keys, tokens and test-row data. It makes
+ * no model call.
+ */
+export async function runPromptsCommand(
+  argv: string[],
+  env: CliEnv,
+  write: (line: string) => void,
+): Promise<number> {
+  const appDir = resolve(readFlag(argv, "app-dir") ?? process.cwd());
+  const contractPath = resolve(readFlag(argv, "contract") ?? "validationroom.yaml");
+  const receiptPath = resolve(readFlag(argv, "receipt") ?? join(".validationroom", "receipt.json"));
+  const model = await discoverApp({
+    supabaseUrl: required(
+      readSetting(argv, "supabase-url", env, ["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]),
+      "--supabase-url",
+      "SUPABASE_URL",
+    ),
+    anonKey: required(
+      readSetting(argv, "anon-key", env, ["NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_ANON_KEY"]),
+      "--anon-key",
+      "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+    ),
+    dbUrl: required(readSetting(argv, "db-url", env, ["DATABASE_URL"]), "--db-url", "DATABASE_URL"),
+    appDir,
+  });
+  const contract = existsSync(contractPath)
+    ? readContract(readFileSync(contractPath, "utf-8"), contractPath)
+    : undefined;
+
+  const sections: { title: string; system: string; prompt: string }[] = [
+    {
+      title: "Drafting rules (init), sent to each AI vendor you have set up",
+      system: RULES_SYSTEM,
+      prompt: rulesPrompt(model, contract?.app.intent),
+    },
+  ];
+  if (contract !== undefined) {
+    sections.push({
+      title: "Suggesting extra test cases (verify), sent to each AI vendor",
+      system: HYPOTHESES_SYSTEM,
+      prompt: hypothesesPrompt(contract, model),
+    });
+  }
+  if (existsSync(receiptPath)) {
+    const receipt = JSON.parse(readFileSync(receiptPath, "utf-8")) as {
+      results?: Parameters<typeof explainPrompt>[1];
+    };
+    if (Array.isArray(receipt.results)) {
+      sections.push({
+        title: "Writing the summary and fix prompts (verify), sent to one AI vendor",
+        system: EXPLAIN_SYSTEM,
+        prompt: explainPrompt(contract?.app.name ?? "app", receipt.results),
+      });
+    }
+  }
+
+  write("What ValidationRoom sends to AI models for this app, word for word.");
+  write("This command sent nothing. A model only ever gets these texts, and never decides a result.");
+  let found = false;
+  sections.forEach((section, index) => {
+    write("");
+    write(`${index + 1}. ${section.title}`);
+    write("");
+    write("Instructions:");
+    write(section.system);
+    write("");
+    write("Prompt:");
+    write(section.prompt);
+    const secrets = findSecrets(`${section.system}\n${section.prompt}`);
+    if (secrets.length > 0) {
+      found = true;
+      write(`! This prompt looks like it contains ${secrets.join(" and ")}, so it would not be sent.`);
+    }
+  });
+  write("");
+  write(
+    found
+      ? "Something in these prompts looks like a secret or test data. ValidationRoom refuses to send a prompt like that; please report it."
+      : "Checked every prompt for keys, tokens, passwords and test-row data: none found.",
+  );
+  if (contract === undefined) {
+    write("Run init first to see the prompts verify sends; they need the contract.");
+  }
   return 0;
 }
 
@@ -967,6 +1063,9 @@ export async function main(
         : env;
     if (command === "init") {
       return await runInitCommand(argv, settings, write);
+    }
+    if (command === "prompts") {
+      return await runPromptsCommand(argv, withLocalDefaults(env, appDir).env, write);
     }
     if (command === "verify") {
       return await runVerify(argv, settings, write);

@@ -5,6 +5,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 import type { LanguageModel } from "ai";
 import type { AiConfig } from "./config.js";
 import { GATEWAY_VENDORS, OPENAI_COMPATIBLE } from "./model.js";
+import { assertPromptClean } from "./prompt-guard.js";
 import type { ModelClient, ModelRequest, ModelResponse, ModelSpec, ModelUsage } from "./model.js";
 
 function readUsage(usage: {
@@ -69,6 +70,8 @@ export function aiSdkClientForModel(spec: ModelSpec, model: LanguageModel): Mode
   return {
     spec,
     async generate(request: ModelRequest): Promise<ModelResponse> {
+      // The last point before anything leaves the machine.
+      assertPromptClean(request, spec.vendor);
       if (request.schema !== undefined) {
         try {
           const result = await generateObject({

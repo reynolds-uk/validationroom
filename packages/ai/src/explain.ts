@@ -4,7 +4,8 @@ import { withPromptCache } from "./cache.js";
 import type { ModelClient } from "./model.js";
 import { parseJsonObject } from "./util.js";
 
-const SYSTEM = `You explain a finished ValidationRoom run. You never decide or change an outcome: the outcomes were produced by deterministic probes and are final.
+/** The instructions the explaining model gets. */
+export const EXPLAIN_SYSTEM = `You explain a finished ValidationRoom run. You never decide or change an outcome: the outcomes were produced by deterministic probes and are final.
 Write a short plain-English summary and one fix prompt for each rule whose outcome is proven_fail. The fix prompt is addressed to the developer or coding agent that will fix the app.
 Use only the results you are given. Do not mention response bodies, secrets or test data. No "secure", "safe" or "certified" wording.`;
 
@@ -34,6 +35,23 @@ export interface Explanation {
   fixes: { rule: string; prompt: string }[];
 }
 
+/** What the explaining model is sent: the judged results, never evidence bodies. */
+export function explainPrompt(appName: string, results: RuleResult[]): string {
+  return JSON.stringify(
+    {
+      app: appName,
+      results: results.map((result) => ({
+        rule: result.rule,
+        outcome: result.outcome,
+        detail: result.detail,
+        reason: result.reason,
+      })),
+    },
+    null,
+    2,
+  );
+}
+
 /**
  * One cheap model writes the summary and the fix prompts. It only sees the
  * judged results, never evidence bodies, and its output is prose: it cannot
@@ -45,24 +63,12 @@ export async function explainResults(options: {
   client: ModelClient;
   cache: PromptCache;
 }): Promise<Explanation> {
-  const prompt = JSON.stringify(
-    {
-      app: options.appName,
-      results: options.results.map((result) => ({
-        rule: result.rule,
-        outcome: result.outcome,
-        detail: result.detail,
-        reason: result.reason,
-      })),
-    },
-    null,
-    2,
-  );
+  const prompt = explainPrompt(options.appName, options.results);
 
   const client = withPromptCache(options.client, options.cache);
   const response = await client.generate({
     role: "explain",
-    system: SYSTEM,
+    system: EXPLAIN_SYSTEM,
     prompt,
     schema: SCHEMA,
   });

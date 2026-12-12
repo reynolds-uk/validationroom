@@ -4,7 +4,8 @@ import { withPromptCache } from "./cache.js";
 import type { ModelClient, Vendor } from "./model.js";
 import { isRecord, parseJsonObject, stableJson } from "./util.js";
 
-const SYSTEM = `You suggest extra probe cases for a ValidationRoom contract.
+/** The instructions every vendor gets with the hypotheses prompt. */
+export const HYPOTHESES_SYSTEM = `You suggest extra probe cases for a ValidationRoom contract.
 A probe case is a JSON object, written as a string, of extra parameters for one rule's probe, for example a different persona, operation, route or target id.
 Only suggest cases that map to an existing rule id and to the probe the plugin already runs. Do not invent rules.
 Also list any concern that cannot be expressed as a probe case as a short sentence. You never decide an outcome.`;
@@ -70,20 +71,18 @@ export interface HypothesisValidation {
   dropped: { vendor: string; rule?: string; reason: string }[];
 }
 
+/** What each vendor is sent: the app model and the contract's rules, nothing else. */
+export function hypothesesPrompt(contract: Contract, appModel: AppModel): string {
+  return JSON.stringify({ app_model: appModel, rules: contract.rules }, null, 2);
+}
+
 export async function proposeHypotheses(options: {
   contract: Contract;
   appModel: AppModel;
   clients: ModelClient[];
   cache: PromptCache;
 }): Promise<{ hypotheses: HypothesisProposal[]; concerns: ConcernProposal[] }> {
-  const prompt = JSON.stringify(
-    {
-      app_model: options.appModel,
-      rules: options.contract.rules,
-    },
-    null,
-    2,
-  );
+  const prompt = hypothesesPrompt(options.contract, options.appModel);
 
   const hypotheses: HypothesisProposal[] = [];
   const concerns: ConcernProposal[] = [];
@@ -93,7 +92,7 @@ export async function proposeHypotheses(options: {
       const client = withPromptCache(rawClient, options.cache);
       const response = await client.generate({
         role: "hypotheses",
-        system: SYSTEM,
+        system: HYPOTHESES_SYSTEM,
         prompt,
         schema: SCHEMA,
       });

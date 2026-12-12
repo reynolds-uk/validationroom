@@ -81,6 +81,13 @@ journeys for things that take more than one request to show. Your answers descri
 never decide whether a rule passes. Without an AI key they are kept in the contract, but nothing is
 drafted from them.
 
+`validationroom prompts` prints, word for word, everything that would be sent to an AI model for
+your app: the instructions and the prompt for drafting rules, for suggesting extra test cases and
+for writing the summary. It sends nothing. The models get your database's structure (tables,
+columns, access policies, storage buckets and API routes), the contract and your answers above.
+They never get rows, keys or passwords. Every prompt is also checked just before it is sent, and
+one that looks like it holds a key, a token, a database password or test data is refused.
+
 ```yaml
 version: 0.1
 app:

@@ -1,3 +1,4 @@
+import { Socket } from "node:net";
 import { join } from "node:path";
 import { describe, expect, it, beforeAll, afterAll } from "vitest";
 import type { Client } from "pg";
@@ -54,6 +55,40 @@ const PLUGINS: ProbePlugin[] = [
 
 const PER_VARIANT_LIMIT_MS = 60_000;
 
+/**
+ * Every host the run opens a connection to. A network connection always goes
+ * through Socket.prototype.connect, whichever library makes it (pg, fetch), so
+ * this sees all of them. SPEC §3.2: active probes only ever reach this machine.
+ */
+const contacted = new Set<string>();
+const originalConnect = Socket.prototype.connect;
+
+function hostOf(args: unknown[]): string {
+  const [first, second] = args;
+  if (typeof first === "object" && first !== null) {
+    const options = first as { host?: string; path?: string };
+    if (options.path !== undefined) {
+      return "unix-socket";
+    }
+    return options.host ?? "localhost";
+  }
+  if (typeof first === "string" && !/^\d+$/.test(first)) {
+    return "unix-socket";
+  }
+  return typeof second === "string" ? second : "localhost";
+}
+
+function isLoopbackHost(host: string): boolean {
+  return (
+    host === "unix-socket" ||
+    host === "localhost" ||
+    host === "::1" ||
+    host === "[::1]" ||
+    /^127\.\d+\.\d+\.\d+$/.test(host) ||
+    host.endsWith(".localhost")
+  );
+}
+
 interface RunRecord {
   variant: string;
   twin: string;
@@ -69,10 +104,20 @@ describe.skipIf(!enabled)("fixture gate: every variant matches expected.json", (
   beforeAll(async () => {
     supabase = readLocalSupabase();
     client = await connectDatabase(supabase.dbUrl);
+    Socket.prototype.connect = function (this: Socket, ...args: unknown[]) {
+      contacted.add(hostOf(args));
+      return (originalConnect as (...a: unknown[]) => Socket).apply(this, args);
+    } as typeof Socket.prototype.connect;
   });
 
   afterAll(async () => {
+    Socket.prototype.connect = originalConnect;
     await client.end();
+
+    // The whole pipeline ran for every variant; nothing left this machine.
+    const remote = [...contacted].filter((host) => !isLoopbackHost(host));
+    expect(remote, "a run opened a connection to a host that isn't this machine").toEqual([]);
+    expect(contacted.size, "the network guard saw no connections at all").toBeGreaterThan(0);
 
     const falseFailures = runs
       .filter((run) => run.twin === "fixed")

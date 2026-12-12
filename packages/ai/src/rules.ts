@@ -24,7 +24,8 @@ const RULE_TYPES = new Set([
 ]);
 const OPERATIONS = new Set(["select", "insert", "update", "delete"]);
 
-const SYSTEM = `You propose data-access rules for a ValidationRoom contract.
+/** The instructions every vendor gets with the rules prompt. */
+export const RULES_SYSTEM = `You propose data-access rules for a ValidationRoom contract.
 You only see a discovered app model: tables, columns, RLS policies, storage buckets and API routes. You never see rows or secrets.
 Return rules of these types only:
 - isolation: table, owner (the column holding the owning user's id, e.g. user_id), operations. A user may only touch their own rows.
@@ -539,7 +540,7 @@ export async function proposeRulesDetailed(options: {
       const attempt = async (): Promise<unknown[]> => {
         const response = await client.generate({
           role: "rules",
-          system: SYSTEM,
+          system: RULES_SYSTEM,
           prompt,
           schema: RULES_SCHEMA,
         });
