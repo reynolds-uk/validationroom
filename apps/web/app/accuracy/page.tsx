@@ -90,8 +90,9 @@ export default function AccuracyPage() {
           don&rsquo;t replay on a fresh database, which stopped <code>supabase start</code>.{" "}
           {REAL_APPS.ranEndToEnd} ran from start to finish. {REAL_APPS.noUserTable} had no table tied
           to a user, so nothing could be drafted without an AI key. In {REAL_APPS.testUsersRefused},
-          Supabase couldn&rsquo;t create test users, because the app&rsquo;s sign-up trigger needs a
-          table that was made in the dashboard and isn&rsquo;t in any migration.
+          Supabase couldn&rsquo;t create test users, because the app&rsquo;s sign-up trigger fails
+          on the local copy: in two it needs a table that was made in the dashboard and isn&rsquo;t
+          in any migration, and in one it tries to make the same profile row twice.
         </p>
         <p className="mt-4">
           Across the {REAL_APPS.ranEndToEnd} that ran, {REAL_APPS.rules} rules were tested:{" "}

@@ -110,7 +110,7 @@ const status = [
   ],
   [
     "Tried on real apps",
-    "We ran it on 25 public Lovable apps, with rules drafted from each app's schema. validationroom start built a local copy of all 25, working round migrations that don't replay on a fresh database in 13 of them. 20 ran from start to finish. 2 had no table tied to a user, so there was nothing to draft without an AI key. In 3, Supabase couldn't create test users because the app's sign-up trigger needs a table that was made in the dashboard.",
+    "We ran it on 25 public Lovable apps, with rules drafted from each app's schema. validationroom start built a local copy of all 25, working round migrations that don't replay on a fresh database in 13 of them. 20 ran from start to finish. 2 had no table tied to a user, so there was nothing to draft without an AI key. In 3, Supabase couldn't create test users because the app's sign-up trigger fails on the local copy, in two of them because it needs a table that was made in the dashboard.",
   ],
   [
     "Not yet used outside our tests",

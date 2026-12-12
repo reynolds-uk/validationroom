@@ -199,6 +199,7 @@ Postgres passes, and the real-apps run shows most of the 25 getting to verify.
 Done on the 12th: on the same 25 apps, `validationroom start` built a local
 copy of all 25 (13 needed working round), and 20 ran end to end, up from 8.
 Of the other 5, 2 have no user-owned table (nothing to draft without AI) and
-in 3 Supabase can't create test users because a sign-up trigger needs a table
-made in the dashboard.
+in 3 Supabase can't create test users because the sign-up trigger fails on the
+local copy (two need a table made in the dashboard; one inserts the same
+profile row twice).
 
