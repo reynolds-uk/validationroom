@@ -141,9 +141,10 @@ const SIGNED_IN_ONLY = new Set([
 ]);
 
 /**
- * Who the table's own policies say may read every row: "everyone" when a read
- * policy is simply `true` for anonymous visitors too, "signed_in" when any
- * signed-in user may, and "owner" otherwise. A deliberately shared table only
+ * Who the table's own policies say may read rows that aren't theirs:
+ * "everyone" when a read policy is `true`, or a condition that doesn't depend
+ * on who is asking, for anonymous visitors too; "signed_in" when any signed-in
+ * user may; and "owner" otherwise. A deliberately shared table only
  * gets the checks its policies don't already rule out.
  */
 export function readScope(table: TableModel): "everyone" | "signed_in" | "owner" {
@@ -154,9 +155,14 @@ export function readScope(table: TableModel): "everyone" | "signed_in" | "owner"
     }
     const using = (policy.using ?? "").replace(/[()\s]/g, "").toLowerCase();
     const roles = policy.roles ?? [];
-    if (using === "true") {
-      const anonymous =
-        roles.length === 0 || roles.includes("public") || roles.includes("anon");
+    const anonymous = roles.length === 0 || roles.includes("public") || roles.includes("anon");
+    // A condition that doesn't involve who is asking (is_public = true,
+    // status = 'published') shares the rows it matches on purpose. The draft
+    // leaves those reads alone rather than call intended sharing a failure.
+    const aboutTheCaller = /auth\.|current_user|session_user|has_role|is_admin|is_member|request\.jwt/.test(
+      using,
+    );
+    if (using === "true" || (using.length > 0 && !aboutTheCaller)) {
       if (anonymous) {
         return "everyone";
       }

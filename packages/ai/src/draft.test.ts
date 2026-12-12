@@ -143,6 +143,23 @@ describe("reading who a table's policies let read it", () => {
       "owner",
     );
     expect(readScope(withPolicy({ name: "p", command: "INSERT", with_check: "true" }))).toBe("owner");
+    expect(readScope(withPolicy({ name: "p", command: "SELECT", using: "(is_public = true)" }))).toBe(
+      "everyone",
+    );
+    expect(
+      readScope(
+        withPolicy({ name: "p", command: "SELECT", roles: ["authenticated"], using: "(status = 'published'::text)" }),
+      ),
+    ).toBe("signed_in");
+    expect(
+      readScope(
+        withPolicy({
+          name: "p",
+          command: "SELECT",
+          using: "((auth.uid() = user_id) OR has_role(auth.uid(), 'admin'::app_role))",
+        }),
+      ),
+    ).toBe("owner");
   });
 
   it("takes the owner from a policy that compares a column with the signed-in user", () => {

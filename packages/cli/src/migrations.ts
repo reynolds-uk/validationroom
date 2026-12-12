@@ -98,7 +98,13 @@ export function migrationProblems(appDir: string): MigrationProblem[] {
           problem: "turns on row level security for storage.objects, which only Supabase itself may change",
           fix: "Delete that line: Supabase already has it on.",
         });
-      } else if (/^insert\s+into/i.test(statement) && UUID.test(statement)) {
+      } else if (
+        /^insert\s+into/i.test(statement) &&
+        UUID.test(statement) &&
+        /user_roles|profiles|members|\b(user_id|owner_id|created_by|profile_id|author_id|admin_id)\b/i.test(
+          statement,
+        )
+      ) {
         problems.push({
           file: `supabase/migrations/${file}`,
           problem:

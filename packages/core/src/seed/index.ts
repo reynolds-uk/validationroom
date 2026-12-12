@@ -520,9 +520,19 @@ async function seedRowFor(
     // A table keyed by the user's own id (a profiles table, say) often gets its
     // row from the app's own sign-up trigger as soon as the persona is created.
     // That row belongs to the persona already, so use it.
-    const existing = primaryKey.name === "id" || ownerColumns?.has(primaryKey.name) === true
-      ? await findPersonaRow(base, options, fetchImpl, table, primaryKey.name, persona.userId)
-      : undefined;
+    // Look it up by the primary key, then by each owner column the rules name
+    // (a profiles table keyed by its own id with a unique user_id, say).
+    let existing: Record<string, unknown> | undefined;
+    for (const column of [primaryKey.name, ...(ownerColumns ?? [])]) {
+      const keyed = column === primaryKey.name;
+      if (keyed && primaryKey.name !== "id" && ownerColumns?.has(column) !== true) {
+        continue;
+      }
+      existing = await findPersonaRow(base, options, fetchImpl, table, column, persona.userId);
+      if (existing !== undefined) {
+        break;
+      }
+    }
     if (existing !== undefined) {
       inserted = existing;
     } else {

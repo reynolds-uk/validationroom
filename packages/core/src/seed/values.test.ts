@@ -162,6 +162,50 @@ describe("orderTablesForSeeding", () => {
 
     expect(() => orderTablesForSeeding([a, b])).toThrow(/cycle/);
   });
+
+  it("seeds a table that points at itself, and breaks a cycle at a nullable key", () => {
+    const people: TableModel = {
+      schema: "public",
+      name: "people",
+      rls_enabled: true,
+      policies: [],
+      columns: [
+        { name: "id", data_type: "uuid", nullable: false, is_primary_key: true },
+        {
+          name: "referred_by",
+          data_type: "uuid",
+          nullable: true,
+          foreign_key: { table: "public.people", column: "id" },
+        },
+        {
+          name: "team_id",
+          data_type: "uuid",
+          nullable: true,
+          foreign_key: { table: "public.teams", column: "id" },
+        },
+      ],
+    };
+    const teams: TableModel = {
+      schema: "public",
+      name: "teams",
+      rls_enabled: true,
+      policies: [],
+      columns: [
+        { name: "id", data_type: "uuid", nullable: false, is_primary_key: true },
+        {
+          name: "owner_id",
+          data_type: "uuid",
+          nullable: false,
+          foreign_key: { table: "public.people", column: "id" },
+        },
+      ],
+    };
+    expect(orderTablesForSeeding([people]).map((table) => table.name)).toEqual(["people"]);
+    expect(orderTablesForSeeding([teams, people]).map((table) => table.name)).toEqual([
+      "people",
+      "teams",
+    ]);
+  });
 });
 
 describe("contractTables", () => {

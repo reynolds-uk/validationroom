@@ -186,6 +186,21 @@ function isTextType(type: string): boolean {
  * a cycle, which the generic seeder cannot satisfy.
  */
 export function orderTablesForSeeding(tables: TableModel[]): TableModel[] {
+  // A table that points at itself (a referred_by column, say) needs nothing
+  // seeded first. When tables point at each other, a nullable key can wait:
+  // its column is left empty, so it's ignored in the order before giving up.
+  return (
+    orderBy(tables, true) ??
+    orderBy(tables, false) ??
+    (() => {
+      throw new SeedError(
+        `Cannot seed: foreign key cycle between ${tables.map(qualified).sort().join(", ")}.`,
+      );
+    })()
+  );
+}
+
+function orderBy(tables: TableModel[], includeNullable: boolean): TableModel[] | undefined {
   const byName = new Map<string, TableModel>();
   for (const table of tables) {
     byName.set(qualified(table), table);
@@ -196,7 +211,13 @@ export function orderTablesForSeeding(tables: TableModel[]): TableModel[] {
     const targets = new Set<string>();
     for (const column of table.columns) {
       const target = column.foreign_key?.table;
-      if (target !== undefined && target !== "auth.users" && byName.has(target)) {
+      if (
+        target !== undefined &&
+        target !== "auth.users" &&
+        target !== name &&
+        byName.has(target) &&
+        (includeNullable || !column.nullable)
+      ) {
         targets.add(target);
       }
     }
@@ -212,9 +233,7 @@ export function orderTablesForSeeding(tables: TableModel[]): TableModel[] {
       .sort();
 
     if (ready.length === 0) {
-      throw new SeedError(
-        `Cannot seed: foreign key cycle between ${[...remaining].sort().join(", ")}.`,
-      );
+      return undefined;
     }
 
     for (const name of ready) {
