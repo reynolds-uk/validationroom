@@ -4,12 +4,21 @@
  * a signing identity.
  */
 export function normaliseRepo(repo: string): string {
-  return repo
-    .trim()
-    .toLowerCase()
-    .replace(/^https?:\/\//, "")
-    .replace(/\/+$/, "")
-    .replace(/\.git$/, "");
+  return withoutTrailingSlashes(
+    repo
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, ""),
+  ).replace(/\.git$/, "");
+}
+
+/** A loop, not a regular expression, so a long run of slashes can't slow it down. */
+function withoutTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return value.slice(0, end);
 }
 
 /**

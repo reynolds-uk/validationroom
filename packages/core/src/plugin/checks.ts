@@ -89,7 +89,12 @@ export function parseStatus(expected: string | number): StatusPattern | undefine
   if (negate) {
     text = text.slice(4).trim();
   }
-  const parts = text.split(/\s*(?:,|\bor\b)\s*/).filter((part) => part.length > 0);
+  // Split on commas and the word "or", then trim: no regex with surrounding
+  // whitespace, so the time taken grows only with the length of the text.
+  const parts = text
+    .split(/,|\bor\b/)
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
   if (parts.length === 0 || parts.some((part) => !/^[1-5](?:xx|[0-9]{2})$/.test(part))) {
     return undefined;
   }

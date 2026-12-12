@@ -37,6 +37,8 @@ interface Handshake {
   error?: string;
   /** The error came from this client's own settings, not the endpoint. */
   local?: boolean;
+  /** The endpoint answered, but its certificate didn't verify. */
+  untrusted?: boolean;
   certificate?: TlsFacts["certificate"];
 }
 
@@ -44,6 +46,15 @@ interface Handshake {
 export function isLocalTlsError(message: string): boolean {
   return /failed to set ecdh curve|no protocols available|unsupported protocol|no ciphers available|no suitable|invalid ecdh/i.test(
     message,
+  );
+}
+
+/** Node's codes for a certificate that didn't verify. */
+export function isCertificateError(code: string | undefined): boolean {
+  return (
+    code !== undefined &&
+    (/^(CERT_|UNABLE_TO_(GET|VERIFY)|DEPTH_ZERO_SELF_SIGNED|SELF_SIGNED_CERT)/.test(code) ||
+      code === "ERR_TLS_CERT_ALTNAME_INVALID")
   );
 }
 
@@ -68,8 +79,8 @@ function handshake(
         host: address ?? host,
         port,
         ...(isIP(host) === 0 ? { servername: host } : {}),
-        // Inspecting, not trusting: the chain is reported, not required.
-        rejectUnauthorized: false,
+        // Certificates are always verified. An endpoint whose certificate
+        // doesn't verify is reported as such, and nothing more is inspected.
         ...options,
       });
     } catch (error) {
@@ -103,8 +114,13 @@ function handshake(
       });
       socket.end();
     });
-    socket.once("error", (error: Error) => {
-      finish({ ok: false, error: error.message, local: isLocalTlsError(error.message) });
+    socket.once("error", (error: Error & { code?: string }) => {
+      finish({
+        ok: false,
+        error: error.message,
+        local: isLocalTlsError(error.message),
+        untrusted: isCertificateError(error.code),
+      });
     });
   });
 }
@@ -129,6 +145,16 @@ export async function inspectTls(
   };
 
   const standard = await handshake(host, port, options.address, {}, timeoutMs);
+  if (!standard.ok && standard.untrusted === true) {
+    // It answered, but a browser wouldn't trust it, so nothing else is checked.
+    return {
+      ...base,
+      reachable: true,
+      error: `The certificate doesn't verify: ${standard.error ?? "unknown reason"}`,
+      pqKeyExchange: null,
+      legacyAccepted: null,
+    };
+  }
   if (!standard.ok) {
     return {
       ...base,

@@ -81,7 +81,9 @@ export function renderReport(input: ReportInput): string {
   const failed = ruleResults.filter((result) => result.outcome === "proven_fail");
   const held = ruleResults.filter((result) => result.outcome === "not_reproduced");
   const said = (rule: string) => input.plain?.[rule]?.replace(/\.$/, "") ?? rule;
-  const cell = (text: string) => text.replace(/\|/g, "\\|").replace(/\n/g, " ");
+  // Backslashes first, so an escaped pipe can't be turned back into a column break.
+  const cell = (text: string) =>
+    text.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
 
   lines.push("# ValidationRoom report");
   lines.push("");

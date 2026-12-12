@@ -428,9 +428,9 @@ export async function runInitCommand(
     ? []
     : createAiClients(config).map((client) => withCostLog(client, join(costDir, "cost.json")));
 
-  const existingContract = existsSync(contractPath)
-    ? readContract(readFileSync(contractPath, "utf-8"), contractPath)
-    : undefined;
+  const existingText = readIfPresent(contractPath);
+  const existingContract =
+    existingText === undefined ? undefined : readContract(existingText, contractPath);
   const appName = readFlag(argv, "app-name");
 
   // What the owner says the app is for. Flags first; on a terminal, ask when
@@ -1091,5 +1091,20 @@ export async function main(
       writeError("Run `validationroom --help` for every option.");
     }
     return 2;
+  }
+}
+
+/**
+ * A file's text, or undefined when it doesn't exist. Reading and catching,
+ * rather than checking first, leaves no gap for the file to change between.
+ */
+function readIfPresent(path: string): string | undefined {
+  try {
+    return readFileSync(path, "utf-8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return undefined;
+    }
+    throw error;
   }
 }

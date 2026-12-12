@@ -24,7 +24,23 @@ const OTHER = SEED_PERSONA_NAMES[1];
 const OWNER_TAG = "-A";
 
 /** [id], :id or * — the first one is replaced by the row id. */
-const PLACEHOLDER = /\[[^\]/]+\]|:[A-Za-z_][\w]*|\*/;
+/** A dynamic segment of a route: [id], :id or *. Matched one whole segment at a time. */
+const PLACEHOLDER_SEGMENT = /^(?:\[[^\]/]+\]|:[A-Za-z_]\w*|\*)$/;
+
+/** True when the route has a dynamic segment. */
+function hasPlaceholder(template: string): boolean {
+  return template.split("/").some((segment) => PLACEHOLDER_SEGMENT.test(segment));
+}
+
+/** The route with its first dynamic segment replaced by the value. */
+function fillPlaceholder(template: string, value: string): string {
+  const segments = template.split("/");
+  const index = segments.findIndex((segment) => PLACEHOLDER_SEGMENT.test(segment));
+  if (index >= 0) {
+    segments[index] = value;
+  }
+  return segments.join("/");
+}
 
 interface Plan {
   method: string;
@@ -54,7 +70,7 @@ function planRoute(route: string, table: string): Omit<Plan, "role"> {
       problem: `Only GET routes are tested in 0.1, so "${route}" was left alone.`,
     };
   }
-  if (!PLACEHOLDER.test(template)) {
+  if (!hasPlaceholder(template)) {
     return {
       method,
       template,
@@ -140,14 +156,14 @@ export const routeIsolationPlugin: ProbePlugin = {
 
     const response = await context.http.as(probeCase.persona).request({
       method: plan.method,
-      path: plan.template.replace(PLACEHOLDER, encodeURIComponent(id)),
+      path: fillPlaceholder(plan.template, encodeURIComponent(id)),
       headers: { Accept: "application/json" },
     });
 
     return makeObservation({
       probeCase,
       operation: plan.method,
-      request: `${plan.method} ${plan.template.replace(PLACEHOLDER, `<${OWNER}'s id>`)}`,
+      request: `${plan.method} ${fillPlaceholder(plan.template, `<${OWNER}'s id>`)}`,
       status: response.status,
       body: parseBody(response.body),
     });

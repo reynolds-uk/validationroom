@@ -1,5 +1,5 @@
 import { inspectTls, type TlsFacts } from "./tls.js";
-import { assertLoopbackUrl } from "./loopback.js";
+import { assertLoopbackUrl, stripTrailingSlashes } from "./loopback.js";
 
 /** Raised when a probe tries to call a host outside the app's own origin. */
 export class ScopeError extends Error {
@@ -383,7 +383,7 @@ export function createProbeContext(options: ProbeContextOptions): ProbeContext {
   assertLoopbackUrl(options.supabaseUrl, "Supabase URL");
   assertLoopbackUrl(options.appUrl, "app URL");
 
-  const supabaseUrl = options.supabaseUrl.replace(/\/+$/, "");
+  const supabaseUrl = stripTrailingSlashes(options.supabaseUrl);
   const fetchImpl = options.fetchImpl ?? fetch;
 
   const personas: Record<string, PersonaClient> = {};

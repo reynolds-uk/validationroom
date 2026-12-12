@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { remoteDataSettings } from "./app-env.js";
@@ -37,11 +37,11 @@ function localValueFor(
 function settingNames(appDir: string): string[] {
   const names: string[] = [];
   for (const file of [".env", ".env.local", ".env.development"]) {
-    const path = join(appDir, file);
-    if (!existsSync(path)) {
+    const text = readIfPresent(join(appDir, file));
+    if (text === undefined) {
       continue;
     }
-    for (const line of readFileSync(path, "utf-8").split(/\r?\n/)) {
+    for (const line of text.split(/\r?\n/)) {
       const match = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line);
       if (match?.[1] !== undefined && !names.includes(match[1])) {
         names.push(match[1]);
@@ -72,7 +72,7 @@ export function writeLocalSettings(
   const wanted = names.length > 0 ? names : ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY"];
 
   const path = join(appDir, FILE);
-  const existing = existsSync(path) ? readFileSync(path, "utf-8").split(/\r?\n/) : [];
+  const existing = readIfPresent(path)?.split(/\r?\n/) ?? [];
   const kept = existing.filter((line) => {
     const name = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line)?.[1];
     return name === undefined || !wanted.includes(name);
@@ -128,4 +128,19 @@ export function runUseLocal(appDir: string, write: (line: string) => void): numb
   }
   write("Restart the app (npm run dev) so it picks up the change, then run verify.");
   return 0;
+}
+
+/**
+ * A file's text, or undefined when it doesn't exist. Reading and catching,
+ * rather than checking first, leaves no gap for the file to change between.
+ */
+function readIfPresent(path: string): string | undefined {
+  try {
+    return readFileSync(path, "utf-8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return undefined;
+    }
+    throw error;
+  }
 }

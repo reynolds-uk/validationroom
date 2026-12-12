@@ -1,11 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { hostOf, isLocalTlsError, isPublicAddress } from "./tls.js";
+import { hostOf, isCertificateError, isLocalTlsError, isPublicAddress } from "./tls.js";
 import { tlsPlugin } from "./plugin/checks-tls.js";
 import type { ProbeObservation } from "./plugin/types.js";
 import type { AppModel } from "./types/app-model.js";
 import type { Rule } from "./types/contract.js";
 
 describe("tls helpers", () => {
+  it("recognises a certificate that didn't verify", () => {
+    for (const code of [
+      "CERT_HAS_EXPIRED",
+      "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+      "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+      "DEPTH_ZERO_SELF_SIGNED_CERT",
+      "SELF_SIGNED_CERT_IN_CHAIN",
+      "ERR_TLS_CERT_ALTNAME_INVALID",
+    ]) {
+      expect(isCertificateError(code), code).toBe(true);
+    }
+    expect(isCertificateError("ECONNREFUSED")).toBe(false);
+    expect(isCertificateError(undefined)).toBe(false);
+  });
+
   it("reads hosts from URLs and bare names", () => {
     expect(hostOf("https://app.example.com/login")).toBe("app.example.com");
     expect(hostOf("example.com")).toBe("example.com");

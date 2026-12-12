@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from "../loopback.js";
 import type { AuthSettings } from "../types/app-model.js";
 
 interface AuthSettingsResponse {
@@ -15,7 +16,7 @@ export interface DiscoverAuthOptions {
  * against PostgREST. No rows are read.
  */
 export async function discoverAuth(options: DiscoverAuthOptions): Promise<AuthSettings> {
-  const base = options.supabaseUrl.replace(/\/+$/, "");
+  const base = stripTrailingSlashes(options.supabaseUrl);
   const fetchImpl = options.fetchImpl ?? fetch;
 
   const settingsResponse = await fetchImpl(`${base}/auth/v1/settings`, {

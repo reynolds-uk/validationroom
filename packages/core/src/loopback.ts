@@ -60,3 +60,15 @@ export function assertLoopbackUrl(value: string, label: string): URL {
   }
   return new URL(value);
 }
+
+/**
+ * The value without slashes at its end. A loop, not a regular expression, so
+ * the time it takes grows only with the length of the value.
+ */
+export function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}

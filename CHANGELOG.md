@@ -2,6 +2,11 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## Unreleased
+
+- The TLS and encryption checks now verify certificates. An endpoint whose certificate doesn't verify is reported as such, and isn't inspected further.
+- Fixes for findings from CodeQL: trailing slashes, status lists and route placeholders are handled without regular expressions that could take quadratic time on long input; report table cells escape backslashes; settings files are read without a check-then-read gap.
+
 ## 0.8.2
 
 - The first release published to npm by the release workflow, with npm trusted publishing and provenance, instead of from a laptop. The packages on npm are the same files as the signed GitHub release. No change to what ValidationRoom does.

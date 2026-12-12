@@ -1,6 +1,11 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { assertLoopbackUrl, isLoopbackUrl, LoopbackRefusedError } from "./loopback.js";
+import {
+  assertLoopbackUrl,
+  isLoopbackUrl,
+  LoopbackRefusedError,
+  stripTrailingSlashes,
+} from "./loopback.js";
 
 // Property tests: thousands of generated addresses against the local-only guard
 // (SPEC §3.2). If any remote address got through, a probe could reach it.
@@ -74,5 +79,21 @@ describe("the local-only guard, on generated addresses", () => {
         }
       }),
     );
+  });
+});
+
+describe("stripTrailingSlashes", () => {
+  it("removes exactly the slashes at the end, in time that grows only with the length", () => {
+    fc.assert(
+      fc.property(fc.string(), fc.integer({ min: 0, max: 50 }), (value, slashes) => {
+        const input = value + "/".repeat(slashes);
+        const expected = input.replace(/\/+$/, "");
+        expect(stripTrailingSlashes(input)).toBe(expected);
+      }),
+    );
+    const long = `http://127.0.0.1${"/".repeat(100_000)}x`;
+    const started = Date.now();
+    expect(stripTrailingSlashes(long)).toBe(long);
+    expect(Date.now() - started).toBeLessThan(100);
   });
 });

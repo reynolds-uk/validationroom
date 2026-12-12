@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { assertLoopbackUrl } from "../loopback.js";
+import { assertLoopbackUrl, stripTrailingSlashes } from "../loopback.js";
 import type { AppModel, TableModel } from "../types/app-model.js";
 import type { Contract } from "../types/contract.js";
 import {
@@ -355,7 +355,7 @@ export async function seedApp(options: SeedOptions): Promise<SeedResult> {
     );
   }
 
-  const base = options.supabaseUrl.replace(/\/+$/, "");
+  const base = stripTrailingSlashes(options.supabaseUrl);
   const fetchImpl = options.fetchImpl ?? fetch;
 
   const result: SeedResult = {
@@ -574,7 +574,7 @@ function isMissing(status: number, body: unknown): boolean {
  */
 export async function teardownApp(options: TeardownOptions, seed: SeedResult): Promise<void> {
   assertLoopbackUrl(options.supabaseUrl, "Supabase URL");
-  const base = options.supabaseUrl.replace(/\/+$/, "");
+  const base = stripTrailingSlashes(options.supabaseUrl);
   const fetchImpl = options.fetchImpl ?? fetch;
   const failures: string[] = [];
 
