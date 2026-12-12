@@ -40,6 +40,13 @@ export function SiteFooter() {
           <Link className="hover:text-[var(--fg)]" href="/legal">
             Legal
           </Link>
+          <a
+            className="hover:text-[var(--fg)]"
+            href="https://www.bestpractices.dev/projects/18053"
+            rel="noreferrer noopener"
+          >
+            OpenSSF Best Practices: passing
+          </a>
         </nav>
       </div>
     </footer>

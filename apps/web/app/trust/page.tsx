@@ -130,7 +130,15 @@ const sections: { id: string; title: string; body: React.ReactNode }[] = [
           >
             OpenSSF Scorecard
           </a>
-          , and how well it finds problems on the{" "}
+, and its{" "}
+          <a
+            className={linkClass}
+            href="https://www.bestpractices.dev/projects/18053"
+            rel="noreferrer noopener"
+          >
+            OpenSSF Best Practices
+          </a>{" "}
+          entry, where it has the passing badge. How well it finds problems is on the{" "}
           <Link className={linkClass} href="/accuracy">
             accuracy page
           </Link>

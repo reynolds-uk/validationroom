@@ -46,5 +46,13 @@ export default defineConfig({
       "apps/web/**/*.test.ts",
     ],
     environment: "node",
+    // `pnpm coverage` measures the shipped code only: package and plugin
+    // sources, not tests, types or the website.
+    coverage: {
+      provider: "v8",
+      include: ["packages/*/src/**/*.ts", "plugins/*/src/**/*.ts"],
+      exclude: ["**/*.test.ts", "**/types/**", "**/index.ts"],
+      reporter: ["text-summary", "json-summary"],
+    },
   },
 });
