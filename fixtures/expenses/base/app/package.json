@@ -6,7 +6,7 @@
     "dev": "next dev"
   },
   "dependencies": {
-    "@supabase/ssr": "^0.5.2",
+    "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.47.3",
     "next": "15.5.29",
     "react": "^19.0.0",
