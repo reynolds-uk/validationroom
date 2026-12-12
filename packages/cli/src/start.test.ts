@@ -217,6 +217,9 @@ describe("describeRebuild", () => {
     expect(describeRebuild({ files: ["a", "b"], clean: 2, statements: 0, steps: [] })).toEqual([
       "All 2 migrations applied as written.",
     ]);
+    expect(describeRebuild({ files: ["a"], clean: 1, statements: 0, steps: [] })).toEqual([
+      "The migration applied as written.",
+    ]);
   });
 
   it("uses the singular for one of each", () => {

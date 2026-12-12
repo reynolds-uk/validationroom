@@ -115,7 +115,7 @@ export function missingObjects(steps: RebuildStep[]): string[] {
 export function describeRebuild(result: RebuildResult): string[] {
   const total = result.files.length;
   if (result.steps.length === 0) {
-    return [`All ${plural(total, "migration", "migrations")} applied as written.`];
+    return [total === 1 ? "The migration applied as written." : `All ${total} migrations applied as written.`];
   }
   const count = (outcome: RebuildStep["outcome"]): number =>
     result.steps.filter((step) => step.outcome === outcome).length;
