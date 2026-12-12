@@ -56,9 +56,13 @@ its version equal to the CLI's, so it changes with step 1. After npm has the
 new version:
 
 ```bash
-mcp-publisher login github
-mcp-publisher publish
+mcp-publisher login github && mcp-publisher publish
 ```
+
+Run the two together, and only once `npm view validationroom version` shows the
+new version. The registry's login expires within minutes, so a login followed
+by a wait for npm ends in "Invalid or expired Registry JWT token"; logging in
+again fixes it.
 
 Install `mcp-publisher` once with `brew install mcp-publisher`.
 
