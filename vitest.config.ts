@@ -53,8 +53,9 @@ export default defineConfig({
       include: ["packages/*/src/**/*.ts", "plugins/*/src/**/*.ts"],
       exclude: ["**/*.test.ts", "**/types/**", "**/index.ts"],
       reporter: [["text", { skipFull: true, maxCols: 1000 }], "text-summary", "json-summary"],
-      // CI fails if statement coverage drops below 80%.
-      thresholds: { statements: 80 },
+      // The unit tests alone. The fixtures job runs every test against a local
+      // Supabase and holds statements to 89% and branches to 79% (package.json).
+      thresholds: { statements: 84 },
     },
   },
 });

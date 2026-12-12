@@ -14,7 +14,7 @@ What we plan to work on over the next year, roughly in order. Plans change as pe
 - API routes in TanStack Start apps, which newer Lovable projects use.
 - Plain Postgres apps, not only Supabase.
 - Journeys proposed from more kinds of owner intent, and checked against more real apps.
-- 80% and then 90% statement coverage by the tests, measured in CI.
+- Keep test coverage where it is now (90% of statements and 80% of branches across all the tests, measured in CI on every push) and raise the branch coverage further.
 
 ## Within the year
 
