@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { createServer, type AddressInfo, type Server } from "node:net";
+import { createServer, type AddressInfo, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer as createTlsServer } from "node:tls";
@@ -9,8 +9,13 @@ import { inspectTls } from "./tls.js";
 
 // Every server here listens on this machine only.
 const servers: Server[] = [];
+const sockets = new Set<Socket>();
 
 afterEach(async () => {
+  for (const socket of sockets) {
+    socket.destroy();
+  }
+  sockets.clear();
   await Promise.all(
     servers.splice(0).map((server) => new Promise<void>((resolve) => server.close(() => resolve()))),
   );
@@ -18,6 +23,10 @@ afterEach(async () => {
 
 function listen(server: Server): Promise<number> {
   servers.push(server);
+  server.on("connection", (socket: Socket) => {
+    sockets.add(socket);
+    socket.on("error", () => undefined);
+  });
   return new Promise((resolve) => {
     server.listen(0, "127.0.0.1", () => resolve((server.address() as AddressInfo).port));
   });
