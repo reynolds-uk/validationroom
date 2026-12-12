@@ -28,18 +28,26 @@ package.
 npm holds new versions for a short review before they install, usually 10 to
 20 minutes. `npm view validationroom version` shows when the new one is live.
 
-## 3. Move the action's tag
-
-People use the GitHub Action as `reynolds-uk/validationroom/action@v0`. Point
-`v0` at the release commit, so they get the same version as npm:
+## 3. Tag the release and move the action's tag
 
 ```bash
-git tag -f v0
-git push -f origin v0
+git tag v0.7.1 && git push origin v0.7.1
+git tag -f v0 && git push -f origin v0
 ```
 
-The release workflow only runs for full version tags such as `v0.4.1`, so
-moving `v0` publishes nothing.
+The first line (with the new version) runs `.github/workflows/release.yml`. It
+builds and tests that commit, packs every package, signs one SLSA provenance
+statement over all the tarballs with Sigstore keyless from the workflow's
+GitHub identity, and attaches the tarballs, the signed statement and
+SHA256SUMS to a GitHub release. Anyone can check a package came from this
+repository's workflow at that tag.
+
+The second line moves `v0`, which people use the GitHub Action by
+(`reynolds-uk/validationroom/action@v0`), to the release commit. The release
+workflow only runs for full version tags, so moving `v0` releases nothing.
+
+Run these only after step 2 worked: each line runs whether or not the one
+before it did, so a failed publish would still move `v0`.
 
 ## 4. Update the MCP Registry entry
 
@@ -62,10 +70,11 @@ npx validationroom@latest --version
 npx validationroom@latest pqc vercel.com
 ```
 
-## Later: release from CI
+## Later: publish to npm from CI
 
-`.github/workflows/release.yml` publishes on a version tag with npm's trusted
-publishing, so no npm token or login is needed. It needs each of the ten
-packages set up on npmjs.com (package settings, trusted publisher: GitHub
-Actions, repository `reynolds-uk/validationroom`, workflow `release.yml`).
-After that a release is `git tag v0.4.1 && git push origin v0.4.1`, then step 3.
+The release workflow can also publish to npm, with npm's provenance and no
+npm token or login. It needs each of the ten packages set up on npmjs.com
+(package settings, trusted publisher: GitHub Actions, repository
+`reynolds-uk/validationroom`, workflow `release.yml`), then the repository
+variable `NPM_TRUSTED_PUBLISHING` set to `true`. After that, step 2 is no
+longer needed: step 3's tag publishes.

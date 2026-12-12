@@ -126,7 +126,7 @@ describe("runChecks", () => {
     const data = byName(checks, "App data");
     expect(data?.level).toBe("warn");
     expect(data?.detail).toBe("NEXT_PUBLIC_SUPABASE_URL in .env.local points at abcdefgh.supabase.co");
-    expect(data?.fix).toContain(".env.development.local");
+    expect(data?.fix).toContain("validationroom use-local");
   });
 
   it("warns, without stopping, on a Supabase app that isn't Next.js", async () => {

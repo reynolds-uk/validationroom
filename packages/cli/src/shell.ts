@@ -43,6 +43,7 @@ export interface ShellOptions {
 
 export const SHELL_COMMANDS: [string, string][] = [
   ["/doctor", "check your setup"],
+  ["/use-local", "point the app's dev server at the local Supabase"],
   ["/init", "read the app and draft its rules"],
   ["/verify", "run the checks (add --require-complete for CI-style strictness)"],
   ["/report", "show the last run's results again"],
@@ -119,6 +120,9 @@ export async function runShell(options: ShellOptions): Promise<number> {
         printHelp(write, style);
       } else if (name === "/doctor") {
         await commands.doctor(["doctor", ...args], settings(env), write);
+      } else if (name === "/use-local") {
+        const { runUseLocal } = await import("./use-local.js");
+        runUseLocal(process.cwd(), write);
       } else if (name === "/init") {
         await commands.init(["init", ...args], settings(env), write, ask);
       } else if (name === "/verify") {

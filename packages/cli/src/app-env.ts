@@ -100,9 +100,9 @@ export function appBlockedReason(remote: RemoteSetting[]): string {
   return (
     `Not run, so nothing reaches real data: the app's settings point it at a database that isn't on ` +
     `this machine (${where}${remote.length > 1 ? `, and ${remote.length - 1} more` : ""}), so a ` +
-    "request through the app could change real data. Put the local Supabase URL and keys in " +
-    ".env.development.local, which the dev server reads before .env.local, restart the app and run " +
-    "verify again. If you started the app with local settings some other way, add " +
+    "request through the app could change real data. Run `npx validationroom use-local`, which " +
+    "writes the local Supabase settings to .env.development.local (read before .env.local), " +
+    "restart the app and run verify again. If you started the app with local settings some other way, add " +
     "--app-uses-local-supabase."
   );
 }

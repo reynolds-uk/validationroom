@@ -1,25 +1,32 @@
 name: Release
-# Publishes every package to npm when a full version tag (v0.4.0, v0.4.1, ...) is
-# pushed. The moving major tag (v0), which the GitHub Action is used by, doesn't
-# match, so moving it publishes nothing.
-# Uses npm trusted publishing: GitHub proves which repo and workflow built the
-# packages, npm records that as provenance, and no npm token is stored anywhere.
+# Runs when a full version tag (v0.7.1, ...) is pushed. The moving major tag
+# (v0), which the GitHub Action is used by, doesn't match.
+#
+# It builds and tests the tagged commit, packs every package, signs one SLSA
+# provenance statement over all the tarballs with Sigstore keyless (the GitHub
+# Actions identity, the same way receipts are signed) and attaches the
+# tarballs, the signed statement and SHA256SUMS to a GitHub release. When the
+# repository variable NPM_TRUSTED_PUBLISHING is "true" (after npm trusted
+# publishing is set up for each package), it also publishes to npm from here,
+# with npm's own provenance, and no npm token is stored anywhere.
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
 
 permissions:
   contents: read
-  id-token: write # npm trusted publishing
 
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
-  publish:
+  release:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    permissions:
+      contents: write # create the GitHub release
+      id-token: write # Sigstore keyless signing, and npm trusted publishing when on
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
@@ -37,4 +44,22 @@ jobs:
           tag="${GITHUB_REF_NAME#v}"
           bad=$(node -e 'const fs=require("fs");const t=process.argv[1];for(const d of ["packages","plugins"])for(const p of fs.readdirSync(d)){const j=JSON.parse(fs.readFileSync(`${d}/${p}/package.json`));if(j.version!==t)console.log(`${j.name}@${j.version}`)}' "$tag")
           if [ -n "$bad" ]; then echo "These packages don't match tag $tag:"; echo "$bad"; exit 1; fi
-      - run: pnpm -r publish --access public --no-git-checks
+      - name: Pack every package
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          for dir in packages/* plugins/*; do
+            (cd "$dir" && pnpm pack --pack-destination "$RUNNER_TEMP/release")
+          done
+          ls -l "$RUNNER_TEMP/release"
+      - name: Sign the release
+        run: node scripts/sign-release.mjs "$RUNNER_TEMP/release" "$GITHUB_REF_NAME"
+      - name: Publish to npm (trusted publishing)
+        if: vars.NPM_TRUSTED_PUBLISHING == 'true'
+        run: pnpm -r publish --access public --no-git-checks
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/release/* \
+            --verify-tag --title "$GITHUB_REF_NAME" \
+            --notes "Packages built from the $GITHUB_REF_NAME tag. validationroom-$GITHUB_REF_NAME.intoto.jsonl is a Sigstore-signed SLSA provenance statement naming every tarball by its SHA-256, signed by this repository's release workflow; SHA256SUMS lists the same digests."

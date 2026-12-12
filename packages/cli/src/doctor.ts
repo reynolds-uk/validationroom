@@ -186,8 +186,8 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
           level: "warn",
           detail: `${remote[0]?.variable ?? ""} in ${remote[0]?.file ?? ""} points at ${remote[0]?.host ?? ""}`,
           fix:
-            "Put the local Supabase URL and keys in .env.development.local and restart the app. " +
-            "Until then verify skips the tests that go through the app, so nothing reaches real data.",
+            "Run: npx validationroom use-local, then restart the app. Until then verify skips " +
+            "the tests that go through the app, so nothing reaches real data.",
         },
   );
 

@@ -64,6 +64,7 @@ const USAGE = `Usage:
   validationroom              Welcome screen and setup check
   validationroom shell        Interactive session with /commands (the default on a terminal)
   validationroom doctor       Check that everything a run needs is in place
+  validationroom use-local    Point the app's dev server at the local Supabase
   validationroom repos        Pick one of your GitHub repos, clone it and start its Supabase
   validationroom passport     The app's record: identity, current status and every run
   validationroom pqc <site>   How a public site negotiates encryption, post-quantum first
@@ -781,6 +782,7 @@ function isInteractive(env: CliEnv): boolean {
 const COMMANDS = [
   ["shell", "the interactive session (what you get with no command)"],
   ["doctor", "check your setup"],
+  ["use-local", "point the app's dev server at the local Supabase (.env.development.local)"],
   ["init", "read your app and draft the rules it should follow (best with an AI key)"],
   ["verify", "run the checks against local test users and write a report and receipt"],
   ["passport", "the app's record: who it is, where it stands and every run"],
@@ -917,6 +919,10 @@ export async function main(
     }
     if (command === "passport") {
       return runPassport(argv, env, write);
+    }
+    if (command === "use-local") {
+      const { runUseLocal } = await import("./use-local.js");
+      return runUseLocal(projectDir(resolve(readFlag(argv, "app-dir") ?? process.cwd())), write);
     }
     if (command === "repos") {
       const { runReposCommand } = await import("./repos.js");
