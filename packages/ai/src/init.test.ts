@@ -180,6 +180,47 @@ describe("runInit", () => {
     expect(result.contract.rules.map((rule) => rule.id)).toEqual(["old-rule"]);
   });
 
+  it("keeps the app's details and policy from an existing contract", async () => {
+    const cwd = tempDir();
+    const calls = { count: 0 };
+    const existing: Contract = {
+      version: "0.1",
+      app: {
+        name: "expenses",
+        url: "https://expenses.example.com",
+        owner: "Example Ltd",
+        data: "personal",
+      },
+      rules: [
+        {
+          id: "old-rule",
+          type: "isolation",
+          table: "public.expenses",
+          owner: "user_id",
+          operations: ["select"],
+        },
+      ],
+      policy: { fail_on_not_tested: true },
+    };
+
+    const result = await runInit({
+      ...baseOptions(
+        cwd,
+        [client("anthropic", [RULE], calls), client("openai", [RULE], calls)],
+        async () => "",
+      ),
+      existingContract: existing,
+    });
+
+    expect(result.contract.app).toMatchObject({
+      name: "expenses",
+      url: "https://expenses.example.com",
+      owner: "Example Ltd",
+      data: "personal",
+    });
+    expect(result.contract.policy).toEqual({ fail_on_not_tested: true });
+  });
+
   it("gives the owner's words to the models, keeps them in the contract and caches by them", async () => {
     const cwd = tempDir();
     const prompts: string[] = [];

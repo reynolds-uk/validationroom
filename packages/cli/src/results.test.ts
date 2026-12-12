@@ -67,6 +67,41 @@ describe("coverage of checks", () => {
   });
 });
 
+describe("coverage of journeys", () => {
+  it("counts the tables a journey's steps call, or the table it names", () => {
+    const withJourneys: Contract = {
+      ...contract,
+      rules: [
+        ...contract.rules,
+        {
+          id: "invoice-journey",
+          type: "journey",
+          steps: [
+            { as: "vr_a", request: "POST supabase:/rest/v1/invoices", save: { invoice: "id" } },
+            { as: "vr_b", request: "GET supabase:/rest/v1/invoices?id=eq.{invoice}" },
+            { as: "vr_b", request: "GET /api/health" },
+          ],
+        },
+      ],
+    };
+    expect(coverage(withJourneys, model).uncovered).toEqual([]);
+
+    const named: Contract = {
+      ...contract,
+      rules: [
+        ...contract.rules,
+        {
+          id: "invoice-journey",
+          type: "journey",
+          table: "public.invoices",
+          steps: [{ as: "vr_a", request: "GET /api/invoices" }],
+        },
+      ],
+    };
+    expect(coverage(named, model).uncovered).toEqual([]);
+  });
+});
+
 describe("renderResults", () => {
   it("leads with the problem in plain English", () => {
     const lines = renderResults({
