@@ -31,6 +31,12 @@ export function SiteFooter() {
           <Link className="hover:text-[var(--fg)]" href="/plugins">
             Plugins
           </Link>
+          <Link className="hover:text-[var(--fg)]" href="/trust">
+            Trust
+          </Link>
+          <Link className="hover:text-[var(--fg)]" href="/accuracy">
+            Accuracy
+          </Link>
           <Link className="hover:text-[var(--fg)]" href="/legal">
             Legal
           </Link>

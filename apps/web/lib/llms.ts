@@ -38,6 +38,8 @@ Each rule ends in one of five outcomes: proven_fail, not_reproduced, advisory, n
 - [Plugins](${SITE_URL}/plugins): the plugins that run each rule type, with versions and permissions
 - [Specification](${SITE_URL}/spec): the design and principles
 - [Threat model](${SITE_URL}/docs/threat-model): what the tool touches and the local-only guard
+- [Trust](${SITE_URL}/trust): what it touches on your machine, what AI models see, where keys are kept and what gets published
+- [Accuracy](${SITE_URL}/accuracy): the sample apps it is tested against on every change, and results on 25 real Lovable apps
 
 ## Code and packages
 

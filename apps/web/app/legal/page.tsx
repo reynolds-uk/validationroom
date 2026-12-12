@@ -48,16 +48,23 @@ export default function LegalPage() {
 
         <h2 className="mt-10 text-lg font-semibold text-[var(--fg)]">Reporting a problem</h2>
         <p className="mt-3">
-          Report bugs and security issues in ValidationRoom through{" "}
+          Report bugs in ValidationRoom through{" "}
           <a
             className="underline hover:text-[var(--fg)]"
             href="https://github.com/reynolds-uk/validationroom/issues"
             rel="noreferrer noopener"
           >
-            GitHub
+            GitHub issues
           </a>
-          . Please don&apos;t post details of a security issue publicly; open an issue asking for a
-          private contact instead.
+          . Please report a security problem privately, through{" "}
+          <a
+            className="underline hover:text-[var(--fg)]"
+            href="https://github.com/reynolds-uk/validationroom/security/advisories/new"
+            rel="noreferrer noopener"
+          >
+            GitHub&apos;s private reporting
+          </a>
+          , not in a public issue.
         </p>
       </div>
     </div>
