@@ -214,12 +214,12 @@ describe("applyMigrations", () => {
 
   it("classifies a retried statement by its final error", async () => {
     const files: Record<string, string> = {
-      "001.sql": "create policy p on later; select 1;",
-      "002.sql": "create table later; create policy p on later;",
+      "001.sql": "insert into later values ('missing-user'); select 1;",
+      "002.sql": "create table later",
     };
     const db = fakeDatabase();
     const result = await applyMigrations(Object.keys(files).sort(), (file) => files[file] as string, db.run);
-    expect(result.steps).toMatchObject([{ file: "001.sql", outcome: "skipped_exists", code: "42710" }]);
+    expect(result.steps).toMatchObject([{ file: "001.sql", kind: "INSERT", outcome: "skipped_data", code: "23503" }]);
   });
 });
 
