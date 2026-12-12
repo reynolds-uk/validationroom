@@ -185,6 +185,56 @@ describe("readCandidate", () => {
   });
 });
 
+describe("readCandidate, every rule type", () => {
+  const read = (value: unknown) => readCandidate(value, MODEL);
+
+  it("reads each type's usual shape, and the shapes models often send instead", () => {
+    expect(read({ id: "a", type: "role_access", table: "expenses", role: "admin", operations: ["delete"] })).toMatchObject({
+      rule: { type: "role_access", table: "public.expenses", role: "admin", operations: ["delete"] },
+    });
+    expect(read({ id: "p", type: "private", table: "profiles", signed_in: "true" })).toMatchObject({
+      rule: { type: "private", tables: ["public.profiles"], signed_in: true },
+    });
+    expect(read({ id: "p", type: "private", tables: "profiles" })).toMatchObject({
+      rule: { type: "private", tables: ["public.profiles"] },
+    });
+    expect(read({ id: "s", type: "storage_private", bucket: "receipts", owner_path: "{user_id}/" })).toMatchObject({
+      rule: { type: "storage_private", bucket: "receipts", owner_path: "{user_id}/" },
+    });
+    expect(read({ id: "r", type: "route_auth", route: "/api/expenses" })).toMatchObject({
+      rule: { type: "route_auth", routes: ["/api/expenses"] },
+    });
+    expect(read({ id: "c", type: "protected_columns", table: "profiles", owner: "id", column: "role" })).toMatchObject({
+      rule: { type: "protected_columns", table: "public.profiles", owner: "id", columns: ["role"] },
+    });
+    expect(read({ id: "i", type: "route_isolation", table: "expenses", route: "/api/expenses/[id]" })).toMatchObject({
+      rule: { type: "route_isolation", table: "public.expenses", routes: ["/api/expenses/[id]"] },
+    });
+    expect(read({ id: "x", type: "isolation", table: "expenses", owner: "user_id", operations: ["select"], plain: "  Own rows only.  " })).toMatchObject({
+      rule: { plain: "Own rows only." },
+    });
+  });
+
+  it("drops a rule that's missing what it needs, and says what", () => {
+    const reasons: [unknown, RegExp][] = [
+      ["text", /not an object/],
+      [{ id: "a", type: "role_access", role: "admin", operations: ["delete"] }, /role_access rule without a table/],
+      [{ id: "a", type: "role_access", table: "expenses", operations: ["delete"] }, /without a role/],
+      [{ id: "a", type: "role_access", table: "expenses", role: "admin", operations: ["fly"] }, /without operations/],
+      [{ id: "p", type: "private" }, /private rule without tables/],
+      [{ id: "s", type: "storage_private" }, /without a bucket/],
+      [{ id: "r", type: "route_auth" }, /route_auth rule without routes/],
+      [{ id: "c", type: "protected_columns", table: "profiles" }, /needs table and owner/],
+      [{ id: "c", type: "protected_columns", table: "profiles", owner: "id" }, /without columns/],
+      [{ id: "i", type: "route_isolation", routes: ["/api/x"] }, /needs table and routes/],
+    ];
+    for (const [value, reason] of reasons) {
+      const result = read(value);
+      expect("reason" in result && result.reason, JSON.stringify(value)).toMatch(reason);
+    }
+  });
+});
+
 describe("filterCovered", () => {
   it("removes proposals for targets the contract already covers", () => {
     const merge = mergeRules(
