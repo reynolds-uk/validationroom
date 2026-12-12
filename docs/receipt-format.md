@@ -67,4 +67,4 @@ No keys, tokens, request bodies, response values or personal data. Evidence is a
 npx validationroom check receipt.dsse.json --commit <sha>
 ```
 
-The page at `/r/<id>` shows the same fields, the chain inclusion and the signing identity, and links to the live signature check. The signature check needs the Sigstore trust root, which is why the page links out rather than fetching it on every view.
+The page at `/r/<id>` shows the same fields, the chain inclusion and the signing identity, and runs the full check (signature, identity, expiry, staleness) as it loads, in plain words. `/verify` takes a receipt id or link, or a receipt file, and checks a file with `POST /api/verify`: the file is checked on the server and not stored, and the answer says whether the same receipt is in the public log.

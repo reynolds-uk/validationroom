@@ -1,3 +1,7 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { createSigstoreVerifier } from "@validationroom/sign";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -7,8 +11,44 @@ import { formatOrdinalDate } from "@/lib/format";
 import { sampleReceipt, sampleReceiptId, sampleRuleText } from "@/lib/sample-receipt";
 import { verifyChain, type LogEntry } from "@/lib/log/chain";
 import { getReadStore, LogNotConfiguredError } from "@/lib/log/supabase";
+import { verifyLogEntry } from "@/lib/log/verify";
+import { explainVerify, type Level, type VerifyExplanation } from "@/lib/verify-explain";
 
 export const dynamic = "force-dynamic";
+
+const verifier = createSigstoreVerifier({ tufCachePath: join(tmpdir(), "sigstore-tuf") });
+
+const MARK: Record<Level, { symbol: string; className: string }> = {
+  pass: { symbol: "✓", className: "text-[var(--not-reproduced)]" },
+  note: { symbol: "!", className: "text-[var(--advisory)]" },
+  fail: { symbol: "✗", className: "text-[var(--proven-fail)]" },
+};
+
+/** The full check of one log entry, in plain words, or undefined if it couldn't run. */
+async function checkEntry(
+  id: string,
+  entries: LogEntry[],
+): Promise<VerifyExplanation | undefined> {
+  try {
+    const result = await verifyLogEntry({ id, entries, verifier });
+    if (result === undefined) {
+      return undefined;
+    }
+    return explainVerify({
+      status: result.status,
+      signed: result.signature.ok,
+      hasBundle: true,
+      ...(result.signature.identity === undefined ? {} : { identity: result.signature.identity }),
+      inLog: { id: result.id, chainOk: result.inclusion.ok },
+      expiresAt: result.expiry.expires_at,
+      problems: result.problems,
+      notes: result.notes,
+    });
+  } catch (error) {
+    console.error("Checking receipt failed:", error);
+    return undefined;
+  }
+}
 
 type PageProps = {
   params: Promise<{ id: string }>;
@@ -77,6 +117,7 @@ export default async function ReceiptPage({ params }: PageProps) {
   }
 
   const chain = verifyChain(entries);
+  const checked = await checkEntry(entry.id, entries);
 
   return (
     <div className="vr-container py-12 sm:py-16">
@@ -87,6 +128,25 @@ export default async function ReceiptPage({ params }: PageProps) {
           {entry.repo} at commit <span className="font-mono">{entry.commit.slice(0, 7)}</span>,
           published {formatOrdinalDate(entry.createdAt)}.
         </p>
+
+        {checked === undefined ? null : (
+          <section className="vr-card mt-8 p-5 sm:p-6" aria-label="Checked just now">
+            <p className="text-xs text-[var(--muted)]">Checked as this page loaded</p>
+            <p className={`mt-1 text-lg font-semibold ${MARK[checked.level].className}`}>
+              {checked.headline}
+            </p>
+            <ul className="mt-4 space-y-2 text-sm leading-6">
+              {checked.lines.map((line) => (
+                <li key={line.text} className="flex gap-2">
+                  <span aria-hidden className={MARK[line.level].className}>
+                    {MARK[line.level].symbol}
+                  </span>
+                  <span>{line.text}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <div className="mt-8">
           <ReceiptView receipt={entry.receipt} />
@@ -117,11 +177,11 @@ export default async function ReceiptPage({ params }: PageProps) {
             </div>
           </dl>
           <p className="mt-4 text-[13px] leading-6 text-[var(--muted)]">
-            The signature, expiry and staleness are checked on request at{" "}
+            The same check as JSON, for scripts and <code>npx validationroom check</code>:{" "}
             <a className="vr-link" href={`/api/verify?id=${encodeURIComponent(entry.id)}`}>
               /api/verify?id={entry.id}
             </a>
-            .
+            . To check a receipt file, use <a className="vr-link" href="/verify">/verify</a>.
           </p>
         </section>
       </div>

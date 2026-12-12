@@ -37,6 +37,9 @@ export function SiteFooter() {
           <Link className="hover:text-[var(--fg)]" href="/accuracy">
             Accuracy
           </Link>
+          <Link className="hover:text-[var(--fg)]" href="/verify">
+            Check a receipt
+          </Link>
           <Link className="hover:text-[var(--fg)]" href="/legal">
             Legal
           </Link>

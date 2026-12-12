@@ -272,6 +272,9 @@ A file check verifies the signature when there is one, the 30-day expiry and the
 receipt is for. An id check reads the receipt from the log and also reports the log's hash-chain
 inclusion. The command exits `1` when the receipt is stale, expired or invalid.
 
+Without installing anything, [/verify](/verify) does the same checks: paste a receipt id or link,
+or choose a receipt file. A file is checked on the server and not kept.
+
 ## What happens during a run
 
 1. **Discover.** Read tables, columns, RLS policies, storage buckets and API routes from the local
