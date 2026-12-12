@@ -4,7 +4,12 @@ import type { Rule } from "../types/contract.js";
 import type { RuleResult } from "../types/receipt.js";
 
 export type RuleType = Rule["type"];
-export type TargetKind = "supabase-rest" | "supabase-storage" | "app-http" | "public-tls";
+export type TargetKind =
+  | "supabase-rest"
+  | "supabase-storage"
+  | "app-http"
+  | "public-tls"
+  | "app-files";
 
 /**
  * Model-generated extra parameters for a probe case. M4 fills these; the runner

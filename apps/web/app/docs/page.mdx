@@ -144,7 +144,7 @@ rules:
     plain: "Staff can't make themselves admin."
 ```
 
-These are the ten rule types:
+These are the eleven rule types:
 
 | Type              | What it checks                                               |
 | ----------------- | ------------------------------------------------------------ |
@@ -156,6 +156,7 @@ These are the ten rule types:
 | `check`           | A check you write in YAML: one request as one test user, and what counts as a failure. |
 | `journey`         | A check in several steps, as one or more test users, with values carried between steps: for rules such as "a slot can't be booked twice". |
 | `tls`             | The public HTTPS endpoint uses TLS 1.3, refuses TLS 1.0 and 1.1, and (if required) offers post-quantum key exchange. |
+| `client_secrets`  | No secret key, such as the Supabase service-role key, reaches the browser. Read from the built bundle, if the app has been built, and the source. Key values are never shown. `init` adds this rule. |
 | `storage_private` | Storage objects are private to the person who owns the path. |
 | `route_auth`      | The listed API routes reject a caller with no session.       |
 

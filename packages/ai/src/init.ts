@@ -12,6 +12,13 @@ import type { PromptCache } from "./cache.js";
 import { PromptCache as Cache } from "./cache.js";
 import type { ModelClient } from "./model.js";
 import { draftRulesFromSchema, SCHEMA_DRAFT_NOTE } from "./draft.js";
+
+/** The rule init adds to every new contract. */
+export const CLIENT_SECRETS_RULE: Rule = {
+  id: "no-secret-keys-in-browser",
+  type: "client_secrets",
+  plain: "No secret key, such as the Supabase service-role key, reaches the browser.",
+};
 import {
   applyAnswers,
   filterCovered,
@@ -233,6 +240,12 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
   const rules = [...existingRules, ...newRules];
   if (rules.length === 0) {
     throw new Error("No rules were agreed, so no contract was written.");
+  }
+  // Every app should keep secret keys out of the browser, whatever it is for,
+  // so this rule is added unless the contract already has one. The owner can
+  // take it out of the contract.
+  if (!rules.some((rule) => rule.type === "client_secrets")) {
+    rules.push(CLIENT_SECRETS_RULE);
   }
 
   const contract: Contract = {

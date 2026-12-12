@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { AppModel, Contract } from "@validationroom/core";
-import { runInit, type DiscoverFunction } from "./init.js";
+import { CLIENT_SECRETS_RULE, runInit, type DiscoverFunction } from "./init.js";
 import type { ModelClient, Vendor } from "./model.js";
 import type { RuleQuestion } from "./rules.js";
 
@@ -87,7 +87,8 @@ describe("runInit", () => {
       }),
     );
 
-    expect(first.contract.rules).toHaveLength(1);
+    expect(first.contract.rules).toHaveLength(2);
+    expect(first.contract.rules[1]).toEqual(CLIENT_SECRETS_RULE);
     expect(first.cached).toBe(false);
     expect(asked).toEqual([]);
     expect(calls.count).toBe(2);
@@ -99,7 +100,7 @@ describe("runInit", () => {
     );
 
     expect(second.cached).toBe(true);
-    expect(second.contract.rules).toHaveLength(1);
+    expect(second.contract.rules).toHaveLength(2);
     expect(calls.count).toBe(2);
   });
 
@@ -117,7 +118,7 @@ describe("runInit", () => {
     );
 
     expect(question?.kind).toBe("keep");
-    expect(result.contract.rules).toHaveLength(1);
+    expect(result.contract.rules).toHaveLength(2);
     expect(result.answers[question?.id ?? ""]).toBe("yes");
   });
 
@@ -142,7 +143,7 @@ describe("runInit", () => {
 
     // The two vendors disagree on the owner, so the default (the first
     // vendor's value) keeps the rule.
-    expect(result.contract.rules).toHaveLength(1);
+    expect(result.contract.rules).toHaveLength(2);
     expect(result.contract.rules[0]).toMatchObject({ owner: "user_id" });
   });
 
@@ -177,7 +178,7 @@ describe("runInit", () => {
     });
 
     expect(asked).toEqual([]);
-    expect(result.contract.rules.map((rule) => rule.id)).toEqual(["old-rule"]);
+    expect(result.contract.rules.map((rule) => rule.id)).toEqual(["old-rule", "no-secret-keys-in-browser"]);
   });
 
   it("keeps the app's details and policy from an existing contract", async () => {

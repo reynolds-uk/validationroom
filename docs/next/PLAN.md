@@ -135,8 +135,10 @@ that don't check a signature. Each with a flawed and fixed fixture.
 Done on the 11th (0.6.0): users changing their own role, plan, price or
 credits (`protected_columns`, plugin vr/supabase-protected-columns, the
 self-promotion fixture). Still to do: migration completeness (does the repo
-rebuild match what the app expects), secret keys in the browser bundle,
-security-definer functions and views, unsigned webhooks.
+rebuild match what the app expects), security-definer functions and views,
+unsigned webhooks. On the 12th: secret keys in the browser (`client_secrets`,
+plugin vr/client-secrets, added by `init` to every new contract), tested with
+flawed and fixed app folders in its unit tests rather than a fixture app.
 
 ## J. Declared domain  [ ]
 

@@ -102,7 +102,7 @@ const differences = [
 const status = [
   [
     "Works now",
-    "Apps that use Supabase for sign-in, data and files. The database and storage checks work whatever the front end is; the API route checks read Next.js and TanStack Start apps. Everything on this page, from the terminal, in GitHub Actions, and from coding agents through MCP. This site and an example app publish their results from every push.",
+    "Apps that use Supabase for sign-in, data and files. The database and storage checks work whatever the front end is; the API route checks read Next.js and TanStack Start apps. Every new contract also checks that no secret key, such as the Supabase service-role key, reaches the browser. Everything on this page, from the terminal, in GitHub Actions, and from coding agents through MCP. This site and an example app publish their results from every push.",
   ],
   [
     "New in 0.9",

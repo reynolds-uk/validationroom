@@ -11,7 +11,8 @@ export type Rule =
   | ProtectedColumnsRule
   | CheckRule
   | JourneyRule
-  | TlsRule;
+  | TlsRule
+  | ClientSecretsRule;
 export type Operation = "select" | "insert" | "update" | "delete";
 
 /**
@@ -273,6 +274,14 @@ export interface TlsRule {
    * What the endpoint must do. Defaults to tls13 and no_legacy_protocols. Add pq_key_exchange to require post-quantum key exchange.
    */
   require?: ("pq_key_exchange" | "tls13" | "no_legacy_protocols")[];
+}
+/**
+ * No secret key reaches the browser. Checked by reading the app's built browser bundle, when there is one, and its source on this machine.
+ */
+export interface ClientSecretsRule {
+  id: string;
+  plain?: string;
+  type: "client_secrets";
 }
 
 /**

@@ -209,7 +209,8 @@ describe("init without an AI key", () => {
   it("writes the schema draft, asks nothing and says how the rules were made", async () => {
     const result = await runInit(options(MODEL));
     expect(result.questions).toEqual([]);
-    expect(result.proposed).toBe(result.contract.rules.length);
+    // init adds the client_secrets rule to what was proposed.
+    expect(result.proposed).toBe(result.contract.rules.length - 1);
     expect(result.contract.rules.map((rule) => rule.id)).toContain("orders-owner-only");
     expect(result.warnings).toContain(SCHEMA_DRAFT_NOTE);
   });

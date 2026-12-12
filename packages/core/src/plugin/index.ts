@@ -8,3 +8,4 @@ export * from "./runner.js";
 export * from "./checks.js";
 export * from "./journeys.js";
 export * from "./checks-tls.js";
+export * from "./checks-client-secrets.js";

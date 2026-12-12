@@ -42,7 +42,14 @@ export interface ProbeContextOptions {
    * some types (images only, say). Others get text/plain.
    */
   uploadContentTypes?: Record<string, string>;
+  /** The app's folder on this machine, for checks that read its files. */
+  appDir?: string;
   fetchImpl?: typeof fetch;
+}
+
+/** Read access to the app's own files on this machine. */
+export interface AppFiles {
+  readonly appDir: string;
 }
 
 /** Passive TLS inspection, limited to the hosts the contract names. */
@@ -110,6 +117,7 @@ export interface ProbeContext {
   /** The rows the seed step created, so a plugin can target one without reading it first. */
   readonly seeded?: readonly SeededRowRef[];
   readonly tls?: TlsInspector;
+  readonly files?: AppFiles;
 }
 
 async function readBody(response: Response): Promise<unknown> {
@@ -427,5 +435,6 @@ export function createProbeContext(options: ProbeContextOptions): ProbeContext {
     ...(options.tlsHosts === undefined || options.tlsHosts.length === 0
       ? {}
       : { tls: createTlsInspector(options.tlsHosts) }),
+    ...(options.appDir === undefined ? {} : { files: { appDir: options.appDir } }),
   };
 }

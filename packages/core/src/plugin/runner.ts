@@ -58,7 +58,13 @@ interface Judged {
 
 const PLUGIN_ID = /^[a-z0-9-]+\/[a-z0-9-]+$/;
 const PLUGIN_VERSION = /^[0-9]+\.[0-9]+\.[0-9]+$/;
-const TARGETS = new Set(["supabase-rest", "supabase-storage", "app-http", "public-tls"]);
+const TARGETS = new Set([
+  "supabase-rest",
+  "supabase-storage",
+  "app-http",
+  "public-tls",
+  "app-files",
+]);
 const PROBE_OUTCOMES = new Set<ProbeOutcome>([
   "proven_fail",
   "not_reproduced",

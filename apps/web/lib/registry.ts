@@ -117,6 +117,17 @@ export const firstPartyRegistry: RegistryEntry[] = [
     npm: "@validationroom/core",
   },
   {
+    kind: "probe",
+    id: "vr/client-secrets",
+    version: "0.1.0",
+    firstParty: true,
+    handles: ["client_secrets"],
+    permissions: { targets: ["app-files"], needsServiceRole: false },
+    description:
+      "Reads the app's built browser bundle, when there is one, and its source on this machine for secret keys: a Supabase service-role or secret key, live Stripe keys, AI and cloud keys, and browser-prefixed variables named as secrets. Reports the kind of key, the file and the line, never the value. Built into the CLI.",
+    npm: "@validationroom/core",
+  },
+  {
     kind: "advisory",
     id: "vr/splinter",
     version: "0.1.0",

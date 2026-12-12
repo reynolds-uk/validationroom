@@ -10,6 +10,7 @@ import {
   yamlCheckPlugin,
   journeyPlugin,
   tlsPlugin,
+  clientSecretsPlugin,
   type Contract,
   type Hypothesis,
   type ProbePlugin,
@@ -157,6 +158,7 @@ const PLUGINS: ProbePlugin[] = [
   yamlCheckPlugin,
   journeyPlugin,
   tlsPlugin,
+  clientSecretsPlugin,
 ];
 
 class UsageError extends Error {
@@ -177,6 +179,7 @@ const RULE_TYPES = new Set([
   "check",
   "journey",
   "tls",
+  "client_secrets",
 ]);
 
 /** Fails early on the shapes the pipeline cannot use, with a plain message. */

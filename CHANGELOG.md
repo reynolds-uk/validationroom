@@ -4,6 +4,7 @@ Each version is on npm as `validationroom`, with the matching `@validationroom/*
 
 ## Unreleased
 
+- A new rule, `client_secrets`: no secret key reaches the browser. It reads the app's built browser bundle, when the app has been built here, and its source, for keys such as the Supabase service-role key, `sb_secret_` keys, live Stripe keys and AI and cloud keys, and for browser-prefixed variables such as `VITE_SUPABASE_SERVICE_ROLE_KEY`. Findings give the kind of key, the file and the line, never the value. `init` adds the rule to every new contract. Plugin vr/client-secrets 0.1.0, built in.
 - `init` and discovery find the server routes of TanStack Start apps (what newer Lovable apps use), so the API route checks cover them too. Server functions (`createServerFn`) aren't read yet. `doctor` passes a TanStack Start app with a routes folder instead of warning.
 - When Supabase Auth can't create a test user, verify now finds the reason on the local copy: it tries one synthetic sign-up inside a transaction, as the role Supabase Auth uses, reads the error Postgres gives and rolls it back. The message names the failing table, column or function and the trigger that needs it, or lists the triggers that make the same row twice, and says how to bring the live project's version into a migration.
 - The release workflow lists each new version in the MCP Registry itself, once npm serves it, so a release no longer needs `mcp-publisher` run by hand.

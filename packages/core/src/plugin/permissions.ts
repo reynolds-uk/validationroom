@@ -116,5 +116,8 @@ export function restrictContext(
     ...(context.tls === undefined || !permissions.targets.includes("public-tls")
       ? {}
       : { tls: context.tls }),
+    ...(context.files === undefined || !permissions.targets.includes("app-files")
+      ? {}
+      : { files: context.files }),
   };
 }

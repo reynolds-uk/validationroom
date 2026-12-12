@@ -25,6 +25,7 @@ export interface PluginManifest {
       | "check"
       | "journey"
       | "tls"
+      | "client_secrets"
     ),
     ...(
       | "isolation"
@@ -37,10 +38,11 @@ export interface PluginManifest {
       | "check"
       | "journey"
       | "tls"
+      | "client_secrets"
     )[]
   ];
   permissions: {
-    targets: ("supabase-rest" | "supabase-storage" | "app-http" | "public-tls")[];
+    targets: ("supabase-rest" | "supabase-storage" | "app-http" | "public-tls" | "app-files")[];
     needsServiceRole: boolean;
   };
   description?: string;

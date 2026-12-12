@@ -141,7 +141,7 @@ out_of_scope:
   - "Payment flows"
 ```
 
-**Rule types:** `isolation`, `role_access`, `private`, `storage_private`, `route_auth`, `route_isolation`, `protected_columns`, `check`, `journey`, `tls`. Each one maps to one or more probe plugins.
+**Rule types:** `isolation`, `role_access`, `private`, `storage_private`, `route_auth`, `route_isolation`, `protected_columns`, `check`, `journey`, `tls`, `client_secrets`. Each one maps to one or more probe plugins.
 
 Every prompt passes one last check before it is sent (added in 0.8.1): if the instructions or prompt look like they hold a JSON Web Token, a Supabase, AI-vendor, GitHub or AWS key, a private key, a database URL with a password, a bearer token or a seed marker, the request is refused and nothing is sent. `validationroom prompts` prints every prompt for an app, word for word, without sending anything. The fixture gate also records every network connection a full run opens and fails if any goes anywhere but this machine (§3.2).
 
@@ -156,6 +156,8 @@ A `journey` (added in 0.8.0) is a check in up to 20 steps, run in order as one o
 `protected_columns` (added in 0.6.0) names columns a user must not change on their own rows, such as `role`, `plan`, `price` or `credits`. Isolation rules miss this, because the row is the user's own. Test user `vr_a` tries to set each column on their own seeded row to a different value (from `values:` when the rule gives one, otherwise another enum or check-constraint value, the opposite boolean or a larger number) and reads it back. It is `proven_fail` only when the new value is read back, `not_tested` when the database refuses the value itself (HTTP 400), and the original value is put back after a failure. `init` proposes it for columns like these.
 
 `tls` (added in 0.3.0) checks how the app's public HTTPS endpoint negotiates encryption: post-quantum key exchange (X25519MLKEM768, RFC 10024), TLS 1.3, and refusing TLS 1.0 and 1.1. `require:` lists what must hold; the default is TLS 1.3 and no legacy protocols, with post-quantum key exchange opt-in. It uses passive handshakes only (§3.5) and defaults to `app.url`.
+
+`client_secrets` (added in 0.10.0) checks that no secret key reaches the browser. It reads files on this machine only: the built browser bundle when the app has been built (`.next/static`, `dist` without its server folder, `build`, `out`, `.output/public`) and the source. It looks for keys by their shape (a Supabase key whose role is `service_role`, `sb_secret_` keys, live Stripe keys, Anthropic and OpenAI keys, AWS access keys, GitHub tokens and private key blocks) and for environment variables with a browser prefix (`NEXT_PUBLIC_`, `VITE_` and the like) whose names say they are secret, which the framework copies into the bundle. A finding in the bundle or in browser code is `proven_fail`; one in code that only runs on the server is mentioned but doesn't decide the rule. Values are never recorded, only the kind of key, the file and the line. `init` adds this rule to every new contract.
 
 `route_isolation` (added in 0.1.4) tests the app's own server code: test user B calls a route that takes a row id with test user A's id, after A has shown the route returns A's own row. `check` (added in 0.1.4) is a check written in YAML: one request as one test user and when it counts as a failure; see docs/checks.md. Since 0.4.0 a check can send a `body`, and `fail_if.status` takes lists and `not` (`not 401, 403`), so a check can say what a refusal must look like. A `PATCH` to Supabase without a body comes back `not_tested`, because PostgREST does nothing with an empty one.
 
@@ -241,6 +243,7 @@ The runner gives plugins pre-authenticated persona clients and a scoped HTTP cli
 | `vr/checks` | `check`: checks written in YAML (built into the CLI) |
 | `vr/journeys` | `journey`: checks in several steps, as one or more test users, with values carried between steps (built into the CLI; added in 0.8.0) |
 | `vr/tls` | `tls`: TLS 1.3, no TLS 1.0 or 1.1, and post-quantum key exchange on a public HTTPS address, with passive handshakes only (built into the CLI) |
+| `vr/client-secrets` | `client_secrets`: no secret key in the browser bundle or browser code, read from the app's files on this machine (built into the CLI) |
 | `vr/splinter` (advisory) | Wraps Supabase's open-source splinter lints. Outputs `advisory` only. |
 
 **Plugin versions:** each plugin has its own version, separate from the npm package version, and a receipt records it. It changes when what the plugin tests or how it judges changes, so two receipts with the same plugin version were judged the same way. A plugin at 0.1.0 hasn't changed since it was first published.

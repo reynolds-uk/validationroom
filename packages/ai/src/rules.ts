@@ -709,6 +709,8 @@ export function ruleKey(rule: Rule): string {
       return `journey:${rule.id}`;
     case "tls":
       return `tls:${rule.url ?? "app"}`;
+    case "client_secrets":
+      return "client-secrets";
   }
 }
 
@@ -746,6 +748,8 @@ function describe(rule: Rule): string {
       return `the ${rule.steps.length}-step journey ${rule.id} holds`;
     case "tls":
       return `${rule.url ?? "the app's URL"} negotiates modern TLS`;
+    case "client_secrets":
+      return "no secret key reaches the browser";
   }
 }
 

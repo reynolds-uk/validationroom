@@ -4,7 +4,7 @@ What we plan to work on over the next year, roughly in order. Plans change as pe
 
 ## Next
 
-- Checks for things an app does that its owner didn't ask for: keys left in the browser bundle, tables and routes no rule covers reported as findings, webhooks that don't check signatures, and debug routes left switched on.
+- Checks for things an app does that its owner didn't ask for: tables and routes no rule covers reported as findings, webhooks that don't check signatures, and debug routes left switched on. Secret keys in the browser are checked already.
 - A page where anyone can check a receipt without installing anything, with a plain summary of what it shows and what it doesn't.
 - Running on a GitHub repository with no setup, for people who build with Lovable and similar tools and have never used a terminal.
 - More of the apps we tried in the wild running end to end, starting with apps whose migrations don't rebuild cleanly.

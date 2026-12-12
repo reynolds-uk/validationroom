@@ -119,7 +119,8 @@
         { "$ref": "#/definitions/ProtectedColumnsRule" },
         { "$ref": "#/definitions/CheckRule" },
         { "$ref": "#/definitions/JourneyRule" },
-        { "$ref": "#/definitions/TlsRule" }
+        { "$ref": "#/definitions/TlsRule" },
+        { "$ref": "#/definitions/ClientSecretsRule" }
       ]
     },
     "IsolationRule": {
@@ -366,6 +367,18 @@
           "minimum": 0,
           "description": "The response holds more than this many rows."
         }
+      }
+    },
+    "ClientSecretsRule": {
+      "title": "ClientSecretsRule",
+      "description": "No secret key reaches the browser. Checked by reading the app's built browser bundle, when there is one, and its source on this machine.",
+      "type": "object",
+      "required": ["id", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "plain": { "type": "string" },
+        "type": { "type": "string", "const": "client_secrets" }
       }
     },
     "TlsRule": {
