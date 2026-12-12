@@ -65,7 +65,13 @@ runs:
       shell: bash
       env:
         SUPABASE_TELEMETRY_DISABLED: "true"
-      run: supabase start
+      # validationroom start builds the database from the migrations even when
+      # some don't replay on a fresh database. A CLI older than 0.9.0 doesn't
+      # have it, so fall back to supabase start.
+      run: |
+        if ! ${{ inputs.cli-command }} start; then
+          supabase status > /dev/null 2>&1 || supabase start
+        fi
 
     - name: Export the local Supabase URL and anon key
       shell: bash

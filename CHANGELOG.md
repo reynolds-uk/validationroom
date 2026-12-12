@@ -7,7 +7,7 @@ Each version is on npm as `validationroom`, with the matching `@validationroom/*
 ## 0.9.0
 
 - `validationroom start` (and `/start`, and `vr_start` for coding agents) starts local Supabase and builds the app's database from its migrations, working round the migrations that stop `supabase start` on a fresh database: rows for users that only exist in the live project, things created twice, tables made in the dashboard, changes only Supabase may make. It changes none of the app's files. `.validationroom/local-copy.json` lists what didn't apply as written, and the report marks the results on any table whose structure or policies may differ from the live app.
-- Messages that said to run `supabase start` now point to `npx validationroom start`.
+- Messages that said to run `supabase start` now point to `npx validationroom start`, and the GitHub Action starts Supabase with it too (falling back to `supabase start` with an older CLI).
 - Storage buckets that only take some file types (images, say) can now be tested: test files are uploaded with a type the bucket accepts, so a refused type can no longer look like a policy holding. Plugin vr/supabase-storage 0.1.1.
 - When a test user can't be created because a trigger on `auth.users` fails, the error says so.
 - validationroom.com sends security headers on every page.
