@@ -742,9 +742,7 @@ function describe(rule: Rule): string {
     case "check":
       return `${rule.as} can't get what ${rule.request} shouldn't return`;
     case "journey":
-      return rule.plain === undefined
-        ? `the ${rule.steps.length}-step journey ${rule.id} holds`
-        : `"${rule.plain.replace(/\.$/, "")}" (a ${rule.steps.length}-step journey)`;
+      return `the ${rule.steps.length}-step journey ${rule.id} holds`;
     case "tls":
       return `${rule.url ?? "the app's URL"} negotiates modern TLS`;
   }
