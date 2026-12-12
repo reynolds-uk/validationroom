@@ -74,11 +74,25 @@ npx validationroom@latest --version
 npx validationroom@latest pqc vercel.com
 ```
 
-## Later: publish to npm from CI
+## Publishing to npm from CI
 
-The release workflow can also publish to npm, with npm's provenance and no
-npm token or login. It needs each of the ten packages set up on npmjs.com
-(package settings, trusted publisher: GitHub Actions, repository
-`reynolds-uk/validationroom`, workflow `release.yml`), then the repository
-variable `NPM_TRUSTED_PUBLISHING` set to `true`. After that, step 2 is no
-longer needed: step 3's tag publishes.
+The release workflow can publish to npm itself, with npm's provenance and no
+npm token or login anywhere. It publishes the same tarballs the signed
+statement names, so npm and the GitHub release hold the same bytes, and it
+skips any version already on npm, so running it again is harmless.
+
+To turn it on, once, from your own machine:
+
+1. Update npm if it's older than 11.15.0: `npm install -g npm@latest`.
+2. `npm login` if `npm whoami` doesn't show you.
+3. `bash scripts/setup-trusted-publishing.sh`. It tells npm that
+   `reynolds-uk/validationroom`'s `release.yml` may publish each of the ten
+   packages. npm asks you to confirm in the browser once; tick the option to
+   skip two-factor checks for five minutes and the rest go through.
+4. `gh variable set NPM_TRUSTED_PUBLISHING -R reynolds-uk/validationroom -b true`
+
+From then on, step 2 above isn't needed: pushing the tag in step 3 publishes.
+Check the first one on npmjs.com, where each package shows a provenance
+badge. Once that works, you can set each package to require two-factor
+authentication and disallow tokens (package settings, publishing access), so
+the workflow is the only way to publish.
