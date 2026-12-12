@@ -52,7 +52,7 @@ export default defineConfig({
       provider: "v8",
       include: ["packages/*/src/**/*.ts", "plugins/*/src/**/*.ts"],
       exclude: ["**/*.test.ts", "**/types/**", "**/index.ts"],
-      reporter: ["text-summary", "json-summary"],
+      reporter: [["text", { skipFull: true }], "text-summary", "json-summary"],
     },
   },
 });
