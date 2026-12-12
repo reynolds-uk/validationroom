@@ -1,0 +1,245 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import type { RebuildResult } from "@validationroom/core";
+import {
+  describeRebuild,
+  readLocalCopy,
+  startLocalCopy,
+  workFolder,
+  type StartDeps,
+  type StartExec,
+} from "./start.js";
+
+const dirs: string[] = [];
+function tempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), "vr-start-"));
+  dirs.push(dir);
+  return dir;
+}
+afterEach(() => {
+  for (const dir of dirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+const DB_URL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+
+function app(): string {
+  const folder = tempDir();
+  mkdirSync(join(folder, "supabase", "migrations"), { recursive: true });
+  mkdirSync(join(folder, "supabase", "functions", "hello"), { recursive: true });
+  mkdirSync(join(folder, "supabase", ".temp"), { recursive: true });
+  writeFileSync(join(folder, "supabase", "config.toml"), 'project_id = "expenses"\n');
+  writeFileSync(join(folder, "supabase", "seed.sql"), "insert into t values (1);\n");
+  writeFileSync(join(folder, "supabase", "functions", "hello", "index.ts"), "export {};\n");
+  writeFileSync(join(folder, "supabase", ".temp", "postgres-version"), "15\n");
+  writeFileSync(
+    join(folder, "supabase", "migrations", "20250101000000_init.sql"),
+    "create table items (id uuid);\n",
+  );
+  return folder;
+}
+
+interface FakeExecOptions {
+  docker?: boolean;
+  running?: boolean;
+  startOk?: boolean[];
+}
+
+function fakeExec(shown: string[], options: FakeExecOptions = {}): StartExec {
+  const results = [...(options.startOk ?? [true])];
+  return {
+    capture: (command, args) => {
+      if (command === "docker") return options.docker === false ? undefined : "27";
+      if (command === "supabase" && args[0] === "status") return options.running === true ? "API_URL=x" : undefined;
+      return undefined;
+    },
+    show: (command, args) => {
+      shown.push(`${command} ${args.join(" ")}`);
+      if (command === "supabase" && args[0] === "start") return results.shift() ?? false;
+      return true;
+    },
+  };
+}
+
+const RESULT: RebuildResult = {
+  files: ["001.sql", "002.sql", "003.sql"],
+  clean: 1,
+  statements: 4,
+  steps: [
+    { file: "002.sql", statement: 2, kind: "INSERT", table: "public.user_roles", outcome: "skipped_data", code: "23503", error: "fk" },
+    { file: "002.sql", statement: 3, kind: "CREATE POLICY", table: "public.items", outcome: "skipped_exists", code: "42710", error: "exists" },
+    { file: "003.sql", statement: 1, kind: "ALTER TABLE", table: "storage.objects", outcome: "skipped_not_allowed", code: "42501", error: "owner" },
+    { file: "003.sql", statement: 2, kind: "CREATE POLICY", table: "public.profiles", outcome: "applied_late" },
+    { file: "003.sql", statement: 3, kind: "CREATE POLICY", table: "public.dash", outcome: "not_applied", code: "42P01", error: "missing" },
+  ],
+};
+
+function deps(root: string, result: RebuildResult = RESULT, seen: string[] = []): StartDeps {
+  return {
+    workRoot: root,
+    status: () => ({ apiUrl: "http://127.0.0.1:54321", dbUrl: DB_URL }),
+    rebuild: async (options) => {
+      seen.push(options.dbUrl, options.migrationsDir);
+      return result;
+    },
+    now: () => new Date("2026-12-12T12:00:00Z"),
+  };
+}
+
+describe("startLocalCopy", () => {
+  it("starts Supabase from a copy without migrations or seed files, then rebuilds and records it", async () => {
+    const folder = app();
+    const root = tempDir();
+    const shown: string[] = [];
+    const lines: string[] = [];
+    const seen: string[] = [];
+
+    const ok = await startLocalCopy(folder, (line) => lines.push(line), undefined, fakeExec(shown), deps(root, RESULT, seen));
+
+    expect(ok).toBe(true);
+    const work = workFolder(folder, root);
+    expect(shown).toEqual([`supabase start --workdir ${work}`]);
+    expect(existsSync(join(work, "supabase", "config.toml"))).toBe(true);
+    expect(existsSync(join(work, "supabase", "functions", "hello", "index.ts"))).toBe(true);
+    expect(existsSync(join(work, "supabase", "migrations"))).toBe(false);
+    expect(existsSync(join(work, "supabase", "seed.sql"))).toBe(false);
+    expect(existsSync(join(work, "supabase", ".temp"))).toBe(false);
+    expect(seen).toEqual([DB_URL, join(folder, "supabase", "migrations")]);
+
+    const text = lines.join("\n");
+    expect(text).toContain("Building its database from 1 migration…");
+    expect(text).toContain("1 of 3 migrations applied as written.");
+    expect(text).toContain("public.dash, public.items, public.profiles");
+
+    const record = readLocalCopy(folder);
+    expect(record).toMatchObject({
+      builtAt: "2026-12-12T12:00:00.000Z",
+      migrations: 3,
+      clean: 1,
+      tablesThatMayDiffer: ["public.dash", "public.items", "public.profiles"],
+    });
+    expect(record?.steps).toHaveLength(5);
+    // The app's own files are left alone.
+    expect(readFileSync(join(folder, "supabase", "seed.sql"), "utf-8")).toContain("insert");
+  });
+
+  it("uses a Supabase that's already running as it is", async () => {
+    const lines: string[] = [];
+    const shown: string[] = [];
+    const ok = await startLocalCopy(app(), (line) => lines.push(line), undefined, fakeExec(shown, { running: true }), deps(tempDir()));
+    expect(ok).toBe(true);
+    expect(shown).toEqual([]);
+    expect(lines[0]).toMatch(/already running/);
+  });
+
+  it("uses a database Supabase kept from last time as it is", async () => {
+    const folder = app();
+    const lines: string[] = [];
+    const ok = await startLocalCopy(
+      folder,
+      (line) => lines.push(line),
+      undefined,
+      fakeExec([]),
+      deps(tempDir(), { files: ["001.sql"], clean: 0, statements: 0, steps: [], reused: true }),
+    );
+    expect(ok).toBe(true);
+    expect(lines.join("\n")).toMatch(/kept this app's database/);
+    expect(readLocalCopy(folder)).toBeUndefined();
+  });
+
+  it("says what's missing before starting anything", async () => {
+    const noMigrations = tempDir();
+    const lines: string[] = [];
+    expect(await startLocalCopy(noMigrations, (line) => lines.push(line), undefined, fakeExec([]), deps(tempDir()))).toBe(false);
+    expect(lines[0]).toMatch(/no supabase\/migrations/);
+
+    const noConfig = app();
+    rmSync(join(noConfig, "supabase", "config.toml"));
+    lines.length = 0;
+    expect(await startLocalCopy(noConfig, (line) => lines.push(line), undefined, fakeExec([]), deps(tempDir()))).toBe(false);
+    expect(lines[0]).toMatch(/supabase init/);
+
+    lines.length = 0;
+    expect(await startLocalCopy(app(), (line) => lines.push(line), undefined, fakeExec([], { docker: false }), deps(tempDir()))).toBe(false);
+    expect(lines[0]).toMatch(/Docker isn't running/);
+  });
+
+  it("offers to stop other projects when start fails, and retries", async () => {
+    const shown: string[] = [];
+    const ok = await startLocalCopy(app(), () => undefined, async () => 0, fakeExec(shown, { startOk: [false, true] }), deps(tempDir()));
+    expect(ok).toBe(true);
+    expect(shown[1]).toBe("supabase stop --all");
+  });
+
+  it("gives up when start fails", async () => {
+    const lines: string[] = [];
+    const ok = await startLocalCopy(app(), (line) => lines.push(line), undefined, fakeExec([], { startOk: [false] }), deps(tempDir()));
+    expect(ok).toBe(false);
+    expect(lines.at(-1)).toMatch(/supabase start failed/);
+  });
+
+  it("stops when the database address can't be read", async () => {
+    const lines: string[] = [];
+    const ok = await startLocalCopy(app(), (line) => lines.push(line), undefined, fakeExec([]), {
+      ...deps(tempDir()),
+      status: () => ({ apiUrl: "http://127.0.0.1:54321" }),
+    });
+    expect(ok).toBe(false);
+    expect(lines.at(-1)).toMatch(/database address/);
+  });
+
+  it("warns about migration problems it will work round", async () => {
+    const folder = app();
+    writeFileSync(
+      join(folder, "supabase", "migrations", "20250102000000_roles.sql"),
+      "insert into public.user_roles (user_id) values ('11111111-2222-3333-4444-555555555555');\n",
+    );
+    const lines: string[] = [];
+    await startLocalCopy(folder, (line) => lines.push(line), undefined, fakeExec([]), deps(tempDir()));
+    expect(lines[0]).toMatch(/^Heads up: supabase\/migrations\/20250102000000_roles\.sql inserts a row/);
+    expect(lines[0]).toContain("ValidationRoom works round this locally");
+  });
+});
+
+describe("describeRebuild", () => {
+  it("says so plainly when everything applied", () => {
+    expect(describeRebuild({ files: ["a", "b"], clean: 2, statements: 0, steps: [] })).toEqual([
+      "All 2 migrations applied as written.",
+    ]);
+  });
+
+  it("uses the singular for one of each", () => {
+    const text = describeRebuild({ ...RESULT, files: ["a"] }).join("\n");
+    expect(text).toContain("1 row change was skipped");
+    expect(text).toContain("1 statement was skipped because");
+    expect(text).toContain("1 change was skipped that only Supabase may make");
+    expect(text).toContain("because it needed something");
+    expect(text).toContain("because it uses something");
+  });
+
+  it("shortens a long list of tables", () => {
+    const steps = Array.from({ length: 10 }, (_, index) => ({
+      file: "a.sql",
+      statement: index + 1,
+      kind: "CREATE POLICY",
+      table: `public.t${index}`,
+      outcome: "not_applied" as const,
+    }));
+    const text = describeRebuild({ files: ["a.sql"], clean: 0, statements: 0, steps }).join("\n");
+    expect(text).toContain("and 2 more");
+    expect(text).toContain("10 statements couldn't be applied");
+  });
+});
+
+describe("readLocalCopy", () => {
+  it("ignores a missing or malformed record", () => {
+    const folder = tempDir();
+    expect(readLocalCopy(folder)).toBeUndefined();
+    mkdirSync(join(folder, ".validationroom"));
+    writeFileSync(join(folder, ".validationroom", "local-copy.json"), "{}");
+    expect(readLocalCopy(folder)).toBeUndefined();
+  });
+});

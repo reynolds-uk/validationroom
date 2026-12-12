@@ -1,10 +1,10 @@
 import { spawnSync } from "node:child_process";
-import { migrationProblems } from "./migrations.js";
 import { existsSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Env } from "./credentials.js";
 import type { Choose } from "./shell.js";
+import { startLocalCopy, type StartDeps } from "./start.js";
 
 // Pick one of your GitHub repos, clone it, start its local Supabase and test it,
 // without cd-ing anywhere or copying keys. Uses the gh CLI's login when there is
@@ -154,58 +154,17 @@ export function fetchRepo(
 }
 
 /**
- * Starts the repo's local Supabase. If another project's Supabase holds the
- * ports, offers to stop it first.
+ * Starts the repo's local Supabase and builds its database from its
+ * migrations, working round the ones that don't replay cleanly (start.ts).
  */
 export async function startSupabase(
   folder: string,
   write: Write,
   choose: Choose | undefined,
   exec: Exec = realExec,
+  deps: StartDeps = {},
 ): Promise<boolean> {
-  if (!existsSync(join(folder, "supabase", "migrations"))) {
-    write(
-      "This repo has no supabase/migrations folder, so there's no schema to rebuild locally. " +
-        "ValidationRoom needs the migrations in git.",
-    );
-    return false;
-  }
-  if (exec.capture("docker", ["info", "--format", "{{.ServerVersion}}"]) === undefined) {
-    write("Docker isn't running. Start Docker Desktop or OrbStack, then try again.");
-    return false;
-  }
-  if (exec.capture("supabase", ["status", "-o", "env"], folder) !== undefined) {
-    write("Its local Supabase is already running.");
-    return true;
-  }
-  // Problems that stop a repo's migrations rebuilding its database, said
-  // before Supabase tries, so its error makes sense when it comes.
-  const problems = migrationProblems(folder);
-  for (const item of problems) {
-    write(`Heads up: ${item.file} ${item.problem}. ${item.fix}`);
-  }
-  write("Starting its local Supabase (the first time takes a minute or two)…");
-  if (exec.show("supabase", ["start"], folder)) {
-    return true;
-  }
-  if (problems.length > 0) {
-    write("supabase start failed, most likely for the reasons above.");
-    return false;
-  }
-  if (choose === undefined) {
-    write("supabase start failed. If another project's Supabase is running, stop it first.");
-    return false;
-  }
-  const answer = await choose(
-    "supabase start failed, often because another project's Supabase holds the ports. " +
-      "Stop all local Supabase projects and try again?",
-    ["Yes, stop them and retry", "No"],
-  );
-  if (answer !== 0) {
-    return false;
-  }
-  exec.show("supabase", ["stop", "--all"], folder);
-  return exec.show("supabase", ["start"], folder);
+  return startLocalCopy(folder, write, choose, exec, deps);
 }
 
 /**
@@ -218,6 +177,7 @@ export async function runReposCommand(
   write: Write,
   choose?: Choose,
   exec: Exec = realExec,
+  deps: StartDeps = {},
 ): Promise<string | undefined> {
   let name = argv[1];
   if (name === undefined) {
@@ -252,7 +212,7 @@ export async function runReposCommand(
   if (folder === undefined) {
     return undefined;
   }
-  const started = await startSupabase(folder, write, choose, exec);
+  const started = await startSupabase(folder, write, choose, exec, deps);
   write(
     started
       ? `Ready: ${folder}. Next: /init, then /verify.`

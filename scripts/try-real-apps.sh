@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs ValidationRoom on real apps from public GitHub repos, the way a new user
-# would: clone, `supabase start` from the repo's own migrations, `init --no-ai`,
-# `verify`. Everything runs against local Supabase on this machine, with test
+# would: clone, `validationroom start` (local Supabase built from the repo's own
+# migrations), `init --no-ai`, `verify`. Everything runs against local Supabase on this machine, with test
 # users and test rows the run creates and deletes. Nothing contacts the apps'
 # live sites or projects.
 #
@@ -69,21 +69,27 @@ for repo in "$@"; do
     console.log(migrationProblems(process.cwd()).map((p) => p.problem).join(' | '));
   " "$MIGRATIONS_JS" 2>/dev/null)
 
-  if ! timeout 600 supabase start > "$WORK/$label-start.log" 2>&1; then
-    why=$(node --input-type=module -e "
-      const { explainStartError } = await import(process.argv[1]);
-      const fs = await import('node:fs');
-      console.log(explainStartError(fs.readFileSync(process.argv[2], 'utf-8')) ?? '');
-    " "$MIGRATIONS_JS" "$WORK/$label-start.log" 2>/dev/null)
-    record "$label" supabase_start "repo=$repo" "framework=$framework" "migrations=$migrations" \
-      "error=$(last_error "$WORK/$label-start.log")" "found=$found" "why=$why"
+  if ! timeout 900 node "$CLI" start > "$WORK/$label-start.log" 2>&1; then
+    record "$label" start "repo=$repo" "framework=$framework" "migrations=$migrations" \
+      "error=$(last_error "$WORK/$label-start.log")" "found=$found"
     supabase stop --no-backup > /dev/null 2>&1
     cd "$WORK"; echo "::endgroup::"; continue
   fi
+  # How the local copy was built: counts only.
+  copy=$(node -e '
+    const fs = require("fs");
+    try {
+      const c = JSON.parse(fs.readFileSync(".validationroom/local-copy.json", "utf-8"));
+      const n = (o) => c.steps.filter((s) => s.outcome === o).length;
+      console.log(`${c.clean}/${c.migrations} clean; data ${n("skipped_data")}, exists ${n("skipped_exists")}, ` +
+        `not allowed ${n("skipped_not_allowed")}, late ${n("applied_late")}, not applied ${n("not_applied")}; ` +
+        `tables that may differ ${c.tablesThatMayDiffer.length}`);
+    } catch { console.log("all clean"); }
+  ' 2>/dev/null)
 
   if ! timeout 300 node "$CLI" init --no-ai --app-name "$label" > "$WORK/$label-init.log" 2>&1; then
     record "$label" init "repo=$repo" "framework=$framework" "migrations=$migrations" \
-      "error=$(last_error "$WORK/$label-init.log")"
+      "copy=$copy" "error=$(last_error "$WORK/$label-init.log")"
     supabase stop --no-backup > /dev/null 2>&1
     cd "$WORK"; echo "::endgroup::"; continue
   fi
@@ -92,18 +98,18 @@ for repo in "$@"; do
   code=$?
   if [ "$code" -ge 2 ] || [ ! -f "$WORK/$label-out/receipt.json" ]; then
     record "$label" verify "repo=$repo" "framework=$framework" "migrations=$migrations" \
-      "error=$(last_error "$WORK/$label-verify.log")"
+      "copy=$copy" "error=$(last_error "$WORK/$label-verify.log")"
   else
     # Only what was drafted and what couldn't be tested is kept per app.
     node -e '
       const fs = require("fs");
-      const [label, repo, framework, migrations, receiptPath, contractPath, out] = process.argv.slice(1);
+      const [label, repo, framework, migrations, receiptPath, contractPath, out, copy] = process.argv.slice(1);
       const receipt = JSON.parse(fs.readFileSync(receiptPath, "utf-8"));
       const rules = (fs.readFileSync(contractPath, "utf-8").match(/^  - id: /gm) || []).length;
       const notTested = receipt.results.filter((r) => r.outcome === "not_tested");
       const tested = receipt.results.filter((r) => r.outcome === "proven_fail" || r.outcome === "not_reproduced");
       fs.appendFileSync(out, JSON.stringify({
-        label, stage: "done", repo, framework, migrations, rules,
+        label, stage: "done", repo, framework, migrations, copy, rules,
         not_tested: notTested.length,
         reasons: notTested.map((r) => `${r.rule}: ${(r.reason || r.detail || "").slice(0, 300)}`),
         // Kept only for the totals below, never printed per app.
@@ -114,7 +120,7 @@ for repo in "$@"; do
           /-not-public$/.test(r.rule) ? "private" : /-protected-columns$/.test(r.rule) ? "protected_columns" :
           /-bucket-private$/.test(r.rule) ? "storage_private" : /-owner-only$/.test(r.rule) ? "isolation" : "other"),
       }) + "\n");
-    ' "$label" "$repo" "$framework" "$migrations" "$WORK/$label-out/receipt.json" validationroom.yaml "$RESULTS"
+    ' "$label" "$repo" "$framework" "$migrations" "$WORK/$label-out/receipt.json" validationroom.yaml "$RESULTS" "$copy"
   fi
 
   supabase stop --no-backup > /dev/null 2>&1
@@ -127,10 +133,10 @@ node -e '
   const done = rows.filter((r) => r.stage === "done");
   const lines = [];
   lines.push(`## ValidationRoom on ${rows.length} real apps`, "");
-  lines.push("| App | Repo | Framework | Migrations | Got to | Rules drafted | Not tested |");
-  lines.push("| --- | --- | --- | --- | --- | --- | --- |");
+  lines.push("| App | Repo | Framework | Migrations | Local copy | Got to | Rules drafted | Not tested |");
+  lines.push("| --- | --- | --- | --- | --- | --- | --- | --- |");
   for (const r of rows) {
-    lines.push(`| ${r.label} | ${r.repo} | ${r.framework ?? ""} | ${r.migrations ?? ""} | ${r.stage} | ${r.rules ?? ""} | ${r.not_tested ?? ""} |`);
+    lines.push(`| ${r.label} | ${r.repo} | ${r.framework ?? ""} | ${r.migrations ?? ""} | ${r.copy ?? ""} | ${r.stage} | ${r.rules ?? ""} | ${r.not_tested ?? ""} |`);
   }
   const sum = (key) => done.reduce((n, r) => n + (r[key] || 0), 0);
   lines.push("", `Finished: ${done.length} of ${rows.length}. Across those apps together: ${sum("rules")} rules, ${sum("_held")} held, ${sum("_failed")} failed, ${sum("not_tested")} not tested.`);
@@ -145,7 +151,6 @@ node -e '
     for (const r of stopped) {
       lines.push(`- ${r.label}, at ${r.stage}: ${r.error}`);
       if (r.found) lines.push(`  - doctor would have said: ${r.found}`);
-      if (r.why) lines.push(`  - ValidationRoom explains: ${r.why}`);
     }
   }
   const reasons = done.flatMap((r) => r.reasons.map((reason) => `${r.label} ${reason}`));

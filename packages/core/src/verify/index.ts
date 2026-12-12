@@ -6,13 +6,13 @@ import type { AdvisoryContext, AdvisoryPlugin } from "../plugin/advisory.js";
 import { runAdvisories } from "../plugin/advisory.js";
 import { createReadOnlyQuery } from "../plugin/query.js";
 import type { Hypothesis, ProbePlugin, ProbeRunResult } from "../plugin/types.js";
-import { runProbes } from "../plugin/runner.js";
+import { runProbes, tablesOf } from "../plugin/runner.js";
 import { newRunId, withSeededApp, type SeedResult } from "../seed/index.js";
 import type { AppModel } from "../types/app-model.js";
 import type { Contract } from "../types/contract.js";
 import type { Receipt } from "../types/receipt.js";
 import { buildReceipt } from "./receipt.js";
-import { renderReport } from "./report.js";
+import { renderReport, type LocalCopyNote } from "./report.js";
 
 export interface VerifyOptions {
   /** The Next `app/` directory, or the project folder that contains it. */
@@ -55,6 +55,8 @@ export interface VerifyOptions {
   /** Model-written prose for the report. It never changes a result. */
   explanation?: string;
   fixPrompts?: { rule: string; prompt: string }[];
+  /** How the local database was built, when `validationroom start` worked round its migrations. */
+  localCopy?: LocalCopyNote;
   fetchImpl?: typeof fetch;
   /**
    * For a receipt that will go to the public log: a proven_fail keeps its rule
@@ -199,6 +201,8 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
     ...(options.fixPrompts === undefined ? {} : { fixPrompts: options.fixPrompts }),
     plain: Object.fromEntries(options.contract.rules.map((rule) => [rule.id, rule.plain])),
     checksPublicTls: options.contract.rules.some((rule) => rule.type === "tls"),
+    ...(options.localCopy === undefined ? {} : { localCopy: options.localCopy }),
+    ruleTables: Object.fromEntries(options.contract.rules.map((rule) => [rule.id, tablesOf(rule)])),
   });
 
   return {
@@ -212,5 +216,5 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
 }
 
 export { buildReceipt, expiresAfterThirtyDays, sha256, summarise } from "./receipt.js";
-export { renderReport } from "./report.js";
+export { renderReport, type LocalCopyNote } from "./report.js";
 export * from "./methodology.js";

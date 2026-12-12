@@ -85,7 +85,7 @@ describe("runChecks", () => {
       fetchImpl: down,
       nodeVersion: "22.0.0",
     });
-    expect(byName(checks, "Supabase")?.fix).toMatch(/supabase start/);
+    expect(byName(checks, "Supabase")?.fix).toMatch(/validationroom start/);
   });
 
   it("points to init once the setup works but there is no contract", async () => {

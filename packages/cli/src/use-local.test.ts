@@ -67,6 +67,6 @@ describe("use-local", () => {
 
   it("says what to do when local Supabase isn't running", () => {
     const dir = app({});
-    expect(() => writeLocalSettings(dir, () => undefined, ignored)).toThrow(/supabase start/);
+    expect(() => writeLocalSettings(dir, () => undefined, ignored)).toThrow(/validationroom start/);
   });
 });

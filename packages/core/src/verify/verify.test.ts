@@ -277,6 +277,45 @@ describe("renderReport", () => {
     expect(text).toContain("Apart from ordinary TLS handshakes");
   });
 
+  it("says when the local copy was built round the app's migrations, and which results that touches", () => {
+    const base = {
+      appName: "expenses-portal",
+      contractPath: "validationroom.yaml",
+      runId: "vr_test",
+      at: RUN.at,
+      target: "local",
+      durationS: 1,
+      results: [
+        { rule: "expenses-owner-only", outcome: "proven_fail" as const, detail: "vr_b read vr_a's row." },
+        { rule: "notes-owner-only", outcome: "not_reproduced" as const },
+      ],
+      evidence: [],
+      receipt: receipt(),
+      ruleTables: { "expenses-owner-only": ["public.expenses"], "notes-owner-only": ["public.notes"] },
+    };
+    const text = renderReport({
+      ...base,
+      localCopy: { builtAt: "2026-12-12T12:00:00Z", differences: 3, tablesThatMayDiffer: ["public.expenses"] },
+    });
+    expect(text).toContain("## The local copy");
+    expect(text).toContain("3 statements didn't apply as written");
+    expect(text).toContain("may differ from the live app, and so may results on them: `public.expenses`.");
+    expect(text).toContain(
+      "| expenses-owner-only | proven_fail | vr_b read vr_a's row. The local copy of this rule's table may differ from the live app. |",
+    );
+    expect(text).toContain("| notes-owner-only | not_reproduced |  |");
+    expect(text).toMatch(/Rule `expenses-owner-only`\. The local copy of this rule's table may differ/);
+
+    const dataOnly = renderReport({
+      ...base,
+      localCopy: { builtAt: "2026-12-12T12:00:00Z", differences: 1, tablesThatMayDiffer: [] },
+    });
+    expect(dataOnly).toContain("1 statement didn't apply as written");
+    expect(dataOnly).toContain("so the results aren't affected.");
+
+    expect(renderReport(base)).not.toContain("## The local copy");
+  });
+
   it("escapes a pipe in a detail so the table survives", () => {
     const text = renderReport({
       appName: "expenses-portal",

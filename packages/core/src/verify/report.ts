@@ -21,6 +21,18 @@ export interface ReportInput {
   plain?: Record<string, string | undefined>;
   /** True when the contract has tls rules, which make passive handshakes with public hosts. */
   checksPublicTls?: boolean;
+  /** How the local database was built, when `validationroom start` had to work round its migrations. */
+  localCopy?: LocalCopyNote;
+  /** The tables each rule tests, by rule id. */
+  ruleTables?: Record<string, string[]>;
+}
+
+export interface LocalCopyNote {
+  builtAt: string;
+  /** Statements that didn't apply as written. */
+  differences: number;
+  /** Tables whose structure or policies may differ from the live app's. */
+  tablesThatMayDiffer: string[];
 }
 
 function code(value: string): string {
@@ -84,6 +96,11 @@ export function renderReport(input: ReportInput): string {
   // Backslashes first, so an escaped pipe can't be turned back into a column break.
   const cell = (text: string) =>
     text.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+  const mayDiffer = new Set(input.localCopy?.tablesThatMayDiffer ?? []);
+  const differs = (rule: string): boolean =>
+    (input.ruleTables?.[rule] ?? []).some((table) => mayDiffer.has(table));
+  const caveat = (rule: string): string =>
+    differs(rule) ? " The local copy of this rule's table may differ from the live app." : "";
 
   lines.push("# ValidationRoom report");
   lines.push("");
@@ -101,7 +118,7 @@ export function renderReport(input: ReportInput): string {
     lines.push("");
     for (const result of failed) {
       const detail = result.detail === undefined ? "" : ` ${result.detail}`;
-      lines.push(`- ${said(result.rule)}.${detail} Rule ${code(result.rule)}.`);
+      lines.push(`- ${said(result.rule)}.${detail} Rule ${code(result.rule)}.${caveat(result.rule)}`);
     }
     lines.push("");
   } else {
@@ -119,10 +136,27 @@ export function renderReport(input: ReportInput): string {
   lines.push("| Rule | Outcome | Detail |");
   lines.push("| --- | --- | --- |");
   for (const result of ruleResults) {
-    const detail = result.detail ?? result.reason ?? "";
+    const detail = `${result.detail ?? result.reason ?? ""}${caveat(result.rule)}`.trim();
     lines.push(`| ${result.rule} | ${result.outcome} | ${cell(detail)} |`);
   }
   lines.push("");
+
+  if (input.localCopy !== undefined && input.localCopy.differences > 0) {
+    const copy = input.localCopy;
+    lines.push("## The local copy");
+    lines.push("");
+    lines.push(
+      `This app's migrations don't all replay on a fresh database, so \`validationroom start\` built the local copy ` +
+        `a statement at a time (${copy.builtAt}). ${copy.differences} ` +
+        `${copy.differences === 1 ? "statement" : "statements"} didn't apply as written; ` +
+        `${code(".validationroom/local-copy.json")} lists them.` +
+        (copy.tablesThatMayDiffer.length === 0
+          ? " None of them change a table's structure or policies, so the results aren't affected."
+          : ` The structure or policies of these tables may differ from the live app, and so may results on them: ` +
+            `${copy.tablesThatMayDiffer.map(code).join(", ")}.`),
+    );
+    lines.push("");
+  }
 
   const summary = input.receipt.summary;
   lines.push(

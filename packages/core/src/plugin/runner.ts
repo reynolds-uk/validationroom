@@ -27,7 +27,8 @@ export interface RunProbesOptions {
   skippedTables?: Record<string, string>;
 }
 
-function tablesOf(rule: Rule): string[] {
+/** The tables a rule tests. Storage rules test storage.objects. */
+export function tablesOf(rule: Rule): string[] {
   if (
     rule.type === "isolation" ||
     rule.type === "role_access" ||
@@ -41,6 +42,9 @@ function tablesOf(rule: Rule): string[] {
   }
   if (rule.type === "private") {
     return [...rule.tables];
+  }
+  if (rule.type === "storage_private") {
+    return ["storage.objects"];
   }
   return [];
 }

@@ -101,7 +101,7 @@ describe("preflight", () => {
       preflight({ command: "init", appDir: dir, supabaseFound: false, run: noCli }),
     );
     expect(message).toContain("The Supabase CLI isn't installed");
-    expect(message).toContain(`run \`supabase start\` in ${dir}`);
+    expect(message).toContain(`run \`npx validationroom start\` in ${dir}`);
   });
 
   it("names Docker when the CLI is there but Docker isn't running", () => {
@@ -118,7 +118,7 @@ describe("preflight", () => {
       preflight({ command: "init", appDir: dir, supabaseFound: false, run: allUp }),
     );
     expect(message).toBe(
-      `Local Supabase isn't running in ${dir}. Run \`supabase start\` there, ` +
+      `Local Supabase isn't running in ${dir}. Run \`npx validationroom start\` there, ` +
         "or pass --supabase-url, --anon-key and --db-url.",
     );
   });

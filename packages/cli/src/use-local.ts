@@ -64,7 +64,7 @@ export function writeLocalSettings(
 ): UseLocalResult {
   const local = readSupabaseStatus(appDir, run);
   if (local === undefined) {
-    throw new Error(`Local Supabase isn't running in ${appDir}. Run supabase start there first.`);
+    throw new Error(`Local Supabase isn't running in ${appDir}. Run npx validationroom start there first.`);
   }
 
   // The settings the app already has, plus the usual ones if it has none.

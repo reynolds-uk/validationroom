@@ -120,7 +120,7 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
       name: "Supabase",
       level: "fail",
       detail: "not running in this folder",
-      fix: "Run: supabase start  (in your app's folder)",
+      fix: "Run: npx validationroom start  (in your app's folder)",
     });
   } else {
     checks.push({ name: "Supabase", level: "ok", detail: `running at ${supabase.apiUrl}` });

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -33,6 +33,7 @@ function fakeExec(overrides: Partial<Record<string, string | undefined>> = {}, s
         const folder = args[3] ?? "";
         mkdirSync(join(folder, ".git"), { recursive: true });
         mkdirSync(join(folder, "supabase", "migrations"), { recursive: true });
+        writeFileSync(join(folder, "supabase", "config.toml"), 'project_id = "test"\n');
       }
       return cwd !== "fail";
     },
@@ -69,10 +70,15 @@ describe("repos", () => {
       (line) => lines.push(line),
       async () => 0,
       exec,
+      {
+        workRoot: tempDir(),
+        status: () => ({ apiUrl: "http://127.0.0.1:54321", dbUrl: "postgresql://postgres:postgres@127.0.0.1:54322/postgres" }),
+        rebuild: async () => ({ files: [], clean: 0, statements: 0, steps: [] }),
+      },
     );
     expect(folder).toBe(join(reposDir, "me", "new"));
     expect(shown[0]).toContain("gh repo clone me/new");
-    expect(shown).toContain("supabase start");
+    expect(shown.some((line) => line.startsWith("supabase start --workdir "))).toBe(true);
     expect(lines.join("\n")).toContain("Next: /init, then /verify.");
   });
 

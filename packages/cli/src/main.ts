@@ -60,6 +60,7 @@ import { withLocalDefaults } from "./local-env.js";
 import { withCredentials } from "./credentials.js";
 import { nextStep, renderChecks, runChecks } from "./doctor.js";
 import { preflight, projectDir } from "./project.js";
+import { readLocalCopy } from "./start.js";
 import { coverage, renderResults, type Coverage } from "./results.js";
 import { evaluatePolicy, loadPassport, recordRun, renderPassport } from "./passport.js";
 
@@ -73,6 +74,8 @@ const USAGE = `Usage:
   validationroom              Welcome screen and setup check
   validationroom shell        Interactive session with /commands (the default on a terminal)
   validationroom doctor       Check that everything a run needs is in place
+  validationroom start        Start a local copy of the app's database from its migrations,
+                              working round migrations that don't replay on a fresh database
   validationroom use-local    Point the app's dev server at the local Supabase
   validationroom repos        Pick one of your GitHub repos, clone it and start its Supabase
   validationroom passport     The app's record: identity, current status and every run
@@ -308,7 +311,7 @@ function required(value: string | undefined, flag: string, envName: string): str
     if (SUPABASE_SETTINGS.has(envName)) {
       throw new UsageError(
         `Couldn't find ${envName}. Start local Supabase in your app's folder ` +
-          `(supabase start) and ValidationRoom will read it from there, or pass ${flag}. ` +
+          `(npx validationroom start) and ValidationRoom will read it from there, or pass ${flag}. ` +
           "Run `npx validationroom doctor` to see what's missing.",
       );
     }
@@ -647,6 +650,24 @@ export async function runVerify(
     }
   }
 
+  // When `validationroom start` had to work round the app's migrations, the
+  // report says which tables' results may not match the live app.
+  const copy = readLocalCopy(appDir);
+  const localCopy =
+    copy === undefined
+      ? undefined
+      : {
+          builtAt: copy.builtAt,
+          differences: copy.steps.length,
+          tablesThatMayDiffer: copy.tablesThatMayDiffer,
+        };
+  if (localCopy !== undefined && localCopy.tablesThatMayDiffer.length > 0) {
+    write(
+      `Note: the local copy was built round migrations that don't replay cleanly; results for ` +
+        `${localCopy.tablesThatMayDiffer.length === 1 ? "1 table" : `${localCopy.tablesThatMayDiffer.length} tables`} may not match the live app. The report lists them.`,
+    );
+  }
+
   const ai = aiSetup(env, outDir);
   const builder = detectBuilderVendor({ cwd: appDir, contract });
   let independence = buildIndependence(builder, ai.models);
@@ -715,6 +736,7 @@ export async function runVerify(
     ...(argv.includes("--public-receipt") ? { withholdFailureDetails: true } : {}),
     ...(hypotheses.length === 0 ? {} : { hypotheses }),
     ...(advisories.length === 0 ? {} : { advisories }),
+    ...(localCopy === undefined ? {} : { localCopy }),
   });
 
   let explanation: Explanation | undefined;
@@ -1050,6 +1072,12 @@ export async function main(
     if (command === "use-local") {
       const { runUseLocal } = await import("./use-local.js");
       return runUseLocal(projectDir(resolve(readFlag(argv, "app-dir") ?? process.cwd())), write);
+    }
+    if (command === "start") {
+      const { startLocalCopy } = await import("./start.js");
+      const { realExec } = await import("./repos.js");
+      const folder = projectDir(resolve(readFlag(argv, "app-dir") ?? process.cwd()));
+      return (await startLocalCopy(folder, write, undefined, realExec)) ? 0 : 1;
     }
     if (command === "repos") {
       const { runReposCommand } = await import("./repos.js");
