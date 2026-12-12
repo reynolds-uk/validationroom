@@ -930,6 +930,7 @@ function isInteractive(env: CliEnv): boolean {
 const COMMANDS = [
   ["shell", "the interactive session (what you get with no command)"],
   ["doctor", "check your setup"],
+  ["start", "start a local copy of the app's database from its migrations"],
   ["use-local", "point the app's dev server at the local Supabase (.env.development.local)"],
   ["init", "read your app and draft the rules it should follow (best with an AI key)"],
   ["verify", "run the checks against local test users and write a report and receipt"],

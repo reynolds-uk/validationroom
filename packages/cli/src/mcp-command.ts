@@ -21,9 +21,26 @@ interface Commands {
   init: typeof runInitCommand;
   verify: typeof runVerify;
   doctor: typeof runDoctor;
+  /** Starts the app's local copy; true when it's running. */
+  start?: (folder: string, write: (line: string) => void) => Promise<boolean>;
 }
 
-const REAL_COMMANDS: Commands = { init: runInitCommand, verify: runVerify, doctor: runDoctor };
+/**
+ * Starts the local copy with the commands' own output kept off stdout, which
+ * carries the MCP messages.
+ */
+async function startQuietly(folder: string, write: (line: string) => void): Promise<boolean> {
+  const { startLocalCopy } = await import("./start.js");
+  const { quietExec } = await import("./repos.js");
+  return startLocalCopy(folder, write, undefined, quietExec);
+}
+
+const REAL_COMMANDS: Commands = {
+  init: runInitCommand,
+  verify: runVerify,
+  doctor: runDoctor,
+  start: startQuietly,
+};
 
 /**
  * The settings for one tool call. The MCP server starts in whatever folder the
@@ -91,6 +108,18 @@ export function createCliWorkspace(
       );
       return { exitCode, output };
     },
+    ...(commands.start === undefined
+      ? {}
+      : {
+          start: async (options: { appDir?: string }) => {
+            const output: string[] = [];
+            const folder = projectDir(resolve(options.appDir ?? process.cwd()));
+            const ok = await (commands.start as NonNullable<Commands["start"]>)(folder, (line) =>
+              output.push(line),
+            );
+            return { exitCode: ok ? 0 : 1, output };
+          },
+        }),
     doctor: async (options) => {
       const argv = ["doctor"];
       if (options.appDir !== undefined) {

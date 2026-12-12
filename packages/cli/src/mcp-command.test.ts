@@ -153,6 +153,37 @@ describe("MCP workspace wiring", () => {
     expect(result).toEqual({ exitCode: 1, output: ["ValidationRoom doctor: /projects/expenses"] });
   });
 
+  it("starts the local copy for the named app, and only offers it when it can", async () => {
+    const seen: string[] = [];
+    const workspace = createCliWorkspace(
+      {},
+      {
+        init: async () => 0,
+        verify: async () => 0,
+        doctor: async () => 0,
+        start: async (folder, write) => {
+          seen.push(folder);
+          write("All 3 migrations applied as written.");
+          return true;
+        },
+      },
+      (env) => env,
+    );
+    expect(await workspace.start?.({ appDir: "/projects/expenses" })).toEqual({
+      exitCode: 0,
+      output: ["All 3 migrations applied as written."],
+    });
+    expect(seen).toEqual(["/projects/expenses"]);
+
+    const without = createCliWorkspace(
+      {},
+      { init: async () => 0, verify: async () => 0, doctor: async () => 0 },
+      (env) => env,
+    );
+    expect(without.start).toBeUndefined();
+    expect(createCliWorkspace({}, undefined, (env) => env).start).toBeDefined();
+  });
+
   it("says which folder an app_dir means", () => {
     const workspace = createCliWorkspace({}, undefined, (env) => env);
     expect(workspace.folder("/projects/expenses")).toBe("/projects/expenses");

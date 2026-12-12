@@ -35,6 +35,7 @@ export const SCOPE =
 const INSTRUCTIONS =
   `ValidationRoom checks that an app's users can only see and change their own data. ${SCOPE} ` +
   "Call vr_doctor first: it says whether the project fits, what is missing and what to do next. " +
+  "If local Supabase isn't running, vr_start starts it and builds the database from the app's migrations. " +
   "Then ask the user what the app is for, who uses it and what must never happen, and pass their " +
   "answers to vr_init, which drafts the rules (ask the user every question it returns). vr_verify runs them. " +
   "Pass app_dir when the app isn't in the server's own folder; every result names the folder it used.";
@@ -115,6 +116,27 @@ export function createServer(workspace: McpWorkspace, options: ServerOptions = {
       }
     },
   );
+
+  const start = workspace.start;
+  if (start !== undefined) {
+    server.registerTool(
+      "vr_start",
+      {
+        title: "Start a local copy of the app's database",
+        description:
+          `Starts local Supabase for the app and builds its database from the app's migrations, working round migrations that don't replay on a fresh database (rows for users that only exist in the live project, things created twice, tables made in the dashboard). Use it when vr_doctor says local Supabase isn't running. It changes none of the app's files and never contacts the live project. Says which tables, if any, may differ from the live app. Takes a minute or two the first time. ${SCOPE}`,
+        inputSchema: { app_dir: appDirInput },
+      },
+      async ({ app_dir }) => {
+        try {
+          const result = await start(app_dir === undefined ? {} : { appDir: app_dir });
+          return text(result.output.join("\n"), result.exitCode !== 0);
+        } catch (error) {
+          return text(`vr_start failed in ${workspace.folder(app_dir)}: ${errorMessage(error)}`, true);
+        }
+      },
+    );
+  }
 
   server.registerTool(
     "vr_init",

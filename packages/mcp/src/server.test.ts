@@ -94,6 +94,35 @@ describe("MCP server tools", () => {
     ]);
   });
 
+  it("offers vr_start when the workspace can start a local copy, and reports a failure as an error", async () => {
+    const seen: (string | undefined)[] = [];
+    const { client } = await connect(
+      fakeWorkspace({
+        start: async (options) => {
+          seen.push(options.appDir);
+          return { exitCode: 1, output: ["Docker isn't running."] };
+        },
+      }),
+    );
+    const tools = (await client.listTools()).tools.map((tool) => tool.name);
+    expect(tools).toContain("vr_start");
+    const result = textOf(
+      await client.callTool({ name: "vr_start", arguments: { app_dir: "/projects/dashboard" } }),
+    );
+    expect(seen).toEqual(["/projects/dashboard"]);
+    expect(result).toEqual({ text: "Docker isn't running.", isError: true });
+
+    const { client: throwing } = await connect(
+      fakeWorkspace({
+        start: async () => {
+          throw new Error("boom");
+        },
+      }),
+    );
+    const failed = textOf(await throwing.callTool({ name: "vr_start", arguments: {} }));
+    expect(failed).toEqual({ text: "vr_start failed in /projects/server-folder: boom", isError: true });
+  });
+
   it("says what it's for in the tools an agent calls first, and names the default folder", async () => {
     const { client } = await connect(fakeWorkspace());
     const tools = (await client.listTools()).tools;

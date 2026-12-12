@@ -50,4 +50,6 @@ export interface McpWorkspace {
   init: InitDriver;
   verify: (options: VerifyOptions) => Promise<VerifyResult>;
   doctor: (options: DoctorOptions) => Promise<VerifyResult>;
+  /** Starts a local copy of the app's database from its migrations. */
+  start?: (options: DoctorOptions) => Promise<VerifyResult>;
 }

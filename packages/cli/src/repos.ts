@@ -19,6 +19,22 @@ export interface Exec {
   show: (command: string, args: string[], cwd?: string) => boolean;
 }
 
+/**
+ * Like realExec, but nothing reaches this process's stdout or stderr: for the
+ * MCP server, whose stdout carries the protocol.
+ */
+export const quietExec: Exec = {
+  capture: (command, args, cwd) => realExec.capture(command, args, cwd),
+  show(command, args, cwd) {
+    const result = spawnSync(command, args, {
+      cwd,
+      stdio: ["ignore", "ignore", "ignore"],
+      timeout: 15 * 60_000,
+    });
+    return result.status === 0;
+  },
+};
+
 export const realExec: Exec = {
   capture(command, args, cwd) {
     const result = spawnSync(command, args, {
