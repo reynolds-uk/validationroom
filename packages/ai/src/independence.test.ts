@@ -77,6 +77,39 @@ describe("detectBuilderVendor", () => {
     expect(builder).toEqual({ vendor: "anthropic", source: "agent-files" });
   });
 
+  it("reads a 'Generated with' line when there's no trailer", () => {
+    const builder = detectBuilderVendor({
+      cwd: tempDir(),
+      contract: CONTRACT,
+      readGitLog: () => "fix\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)",
+    });
+    expect(builder).toEqual({ vendor: "anthropic", source: "commit-trailers" });
+  });
+
+  it("reads the other agents' files", () => {
+    const cases: [string, string, string][] = [
+      [".cursor", "", "cursor"],
+      [".lovable", "", "lovable"],
+      ["AGENTS.md", "Built with OpenAI Codex.", "openai"],
+      ["AGENTS.md", "Gemini CLI notes", "google"],
+      ["AGENTS.md", "Claude Code notes", "anthropic"],
+    ];
+    for (const [name, content, vendor] of cases) {
+      const dir = tempDir();
+      writeFileSync(join(dir, name), content);
+      expect(
+        detectBuilderVendor({ cwd: dir, contract: CONTRACT, readGitLog: () => "" }),
+        name + content,
+      ).toEqual({ vendor, source: "agent-files" });
+    }
+    const plain = tempDir();
+    writeFileSync(join(plain, "AGENTS.md"), "Rules for contributors.");
+    expect(detectBuilderVendor({ cwd: plain, contract: CONTRACT, readGitLog: () => "" })).toEqual({
+      vendor: "unknown",
+      source: "unknown",
+    });
+  });
+
   it("says unknown when there is no evidence", () => {
     const builder = detectBuilderVendor({
       cwd: tempDir(),

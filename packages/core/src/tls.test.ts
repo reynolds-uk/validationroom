@@ -94,3 +94,55 @@ describe("tls rule", () => {
     expect(JSON.stringify(probeCase?.params)).toContain("set url on the rule or app.url");
   });
 });
+
+describe("tls rule, end to end with a stand-in inspector", () => {
+  const rule: Rule = { id: "tls", type: "tls", url: "https://example.com/app" };
+
+  function context(inspect?: (host: string) => Promise<typeof FACTS & { error?: string }>) {
+    return {
+      personas: {},
+      anon: {} as never,
+      http: {} as never,
+      ...(inspect === undefined ? {} : { tls: { inspect } }),
+    } as unknown as Parameters<typeof tlsPlugin.run>[1];
+  }
+
+  it("runs one handshake case for the rule's host and judges it", async () => {
+    const [probeCase] = tlsPlugin.plan(rule, MODEL, []);
+    expect(probeCase?.id).toBe("tls:example.com");
+    const hosts: string[] = [];
+    const seen = await tlsPlugin.run(probeCase!, context(async (host) => {
+      hosts.push(host);
+      return FACTS;
+    }));
+    expect(hosts).toEqual(["example.com"]);
+    expect(seen.status).toBe(200);
+    expect(tlsPlugin.judge(rule, [seen])).toMatchObject({ outcome: "not_reproduced", detail: expect.stringContaining("TLSv1.3") });
+  });
+
+  it("isn't tested when the host can't be reached, or the run may not make handshakes", async () => {
+    const [probeCase] = tlsPlugin.plan(rule, MODEL, []);
+    const unreachable = await tlsPlugin.run(probeCase!, context(async () => ({ ...FACTS, reachable: false, error: "refused" })));
+    expect(tlsPlugin.judge(rule, [unreachable])).toEqual({ outcome: "not_tested", reason: "refused" });
+
+    const blocked = await tlsPlugin.run(probeCase!, context());
+    expect(tlsPlugin.judge(rule, [blocked]).reason).toMatch(/wasn't allowed to make TLS handshakes/);
+
+    const [noHost] = tlsPlugin.plan({ id: "tls", type: "tls" }, MODEL, []);
+    const nothing = await tlsPlugin.run(noHost!, context(async () => FACTS));
+    expect(tlsPlugin.judge(rule, [nothing]).reason).toMatch(/set url on the rule/);
+  });
+
+  it("names what's missing, and judges only tls rules", () => {
+    const legacy = tlsPlugin.judge(rule, [observation({ ...FACTS, protocol: "TLSv1.2", legacyAccepted: true })]);
+    expect(legacy.outcome).toBe("proven_fail");
+    expect(legacy.detail).toContain("Missing: TLS 1.3, refusing TLS 1.0 and 1.1");
+    const pqOffered = tlsPlugin.judge(rule, [observation({ ...FACTS, pqKeyExchange: true })]);
+    expect(pqOffered.detail).toContain("offers post-quantum key exchange");
+    expect(tlsPlugin.judge(rule, [observation({ ...FACTS, protocol: undefined })]).outcome).toBe("not_tested");
+    expect(tlsPlugin.judge(rule, []).outcome).toBe("not_tested");
+    expect(tlsPlugin.judge({ id: "x", type: "private", tables: ["public.t"] }, []).outcome).toBe("not_tested");
+    expect(tlsPlugin.plan({ id: "x", type: "private", tables: ["public.t"] }, MODEL, [])).toEqual([]);
+  });
+});
+
