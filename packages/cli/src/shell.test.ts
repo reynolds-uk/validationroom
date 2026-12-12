@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
@@ -45,6 +45,7 @@ async function session(
   lines: string[],
   env: Record<string, string> = {},
   terminal = false,
+  extra: Partial<ShellCommands> = {},
 ) {
   const input = new PassThrough();
   const output = new PassThrough();
@@ -52,7 +53,7 @@ async function session(
   output.on("data", (chunk: Buffer) => {
     text += chunk.toString();
   });
-  const fake = commands();
+  const fake = Object.assign(commands(), extra);
   const done = runShell({
     env: { VR_CONFIG_DIR: tempDir(), ...env },
     commands: fake,
@@ -122,6 +123,127 @@ describe("runShell", () => {
     );
     expect(text).toContain("Saved ANTHROPIC_API_KEY (…4321)");
     expect(text).not.toContain("sk-ant-terminal-secret");
+  });
+
+  it("moves between app folders with /cd", async () => {
+    const start = process.cwd();
+    const folder = realpathSync(tempDir());
+    try {
+      const { text } = await session([`/cd ${folder}`, "/cd", "/cd /no/such/folder", "/exit"]);
+      expect(text).toContain(`Now testing ${folder}`);
+      expect(text).toContain(`Testing ${folder}`);
+      expect(text).toContain("No folder at /no/such/folder.");
+    } finally {
+      process.chdir(start);
+    }
+  });
+
+  it("shows the last run with /report, or says there isn't one", async () => {
+    const start = process.cwd();
+    const folder = realpathSync(tempDir());
+    try {
+      process.chdir(folder);
+      const none = await session(["/report", "/exit"]);
+      expect(none.text).toContain("No run here yet. Use /verify first.");
+
+      mkdirSync(join(folder, ".validationroom"));
+      writeFileSync(
+        join(folder, ".validationroom", "receipt.json"),
+        JSON.stringify({ results: [{ rule: "notes-owner-only", outcome: "proven_fail", detail: "vr_b read vr_a's note." }] }),
+      );
+      writeFileSync(join(folder, "validationroom.yaml"), "version: '0.1'\n");
+      const shown = await session(["/report", "/exit"], {}, false, {
+        readContract: () => ({
+          version: "0.1",
+          app: { name: "notes" },
+          rules: [
+            {
+              id: "notes-owner-only",
+              type: "isolation",
+              table: "public.notes",
+              owner: "user_id",
+              operations: ["select"],
+              plain: "People only see their own notes.",
+            },
+          ],
+        }),
+      });
+      expect(shown.text).toContain("People only see their own notes");
+      expect(shown.text).toContain("Full report: .validationroom/report.md");
+    } finally {
+      process.chdir(start);
+    }
+  });
+
+  it("runs /init, /start, /passport and /repos through the commands it's given", async () => {
+    const start = process.cwd();
+    const folder = realpathSync(tempDir());
+    const seen: string[] = [];
+    try {
+      const { text, calls } = await session(
+        ["/init --no-ai", "/start", "/passport", "/repos me/app", "/exit"],
+        {},
+        false,
+        {
+          start: async (where, write) => {
+            seen.push(`start ${where}`);
+            write("All 2 migrations applied as written.");
+            return true;
+          },
+          passport: (argv, _env, write) => {
+            seen.push(argv.join(" "));
+            write("Passport for notes");
+            return 0;
+          },
+          repos: async (argv) => {
+            seen.push(argv.join(" "));
+            return folder;
+          },
+        },
+      );
+      expect(calls).toEqual(["init --no-ai"]);
+      expect(seen).toEqual([`start ${start}`, "passport", "repos me/app"]);
+      expect(text).toContain("All 2 migrations applied as written.");
+      expect(text).toContain("Passport for notes");
+      expect(text).toContain(`Now testing ${folder}`);
+    } finally {
+      process.chdir(start);
+    }
+  });
+
+  it("says when a build has no passport or repo picker", async () => {
+    const { text } = await session(["/passport", "/repos", "/exit"]);
+    expect(text).toContain("The passport isn't available in this build.");
+    expect(text).toContain("Repo picking isn't available in this build.");
+  });
+
+  it("prints a command's error and carries on", async () => {
+    const { text, code } = await session(["/doctor", "/exit"], {}, false, {
+      doctor: async () => {
+        throw new Error("Docker isn't running.");
+      },
+    });
+    expect(text).toContain("Docker isn't running.");
+    expect(code).toBe(0);
+  });
+
+  it("says how many vendors check each other with /models", async () => {
+    const none = await session(["/models", "/exit"]);
+    expect(none.text).toContain("No model is connected. Use /connect.");
+    const two = await session(["/models", "/exit"], {
+      ANTHROPIC_API_KEY: "sk-ant-test-1111",
+      OPENAI_API_KEY: "sk-test-2222",
+    });
+    expect(two.text).toContain("2 vendors draft and check each other's rules.");
+  });
+
+  it("changes nothing when /connect is cancelled or given no key", async () => {
+    const dir = tempDir();
+    const cancelled = await session(["/connect", "", "/exit"], { VR_CONFIG_DIR: dir });
+    expect(cancelled.text).toContain("Nothing changed.");
+    const empty = await session(["/connect", "1", "", "/exit"], { VR_CONFIG_DIR: dir });
+    expect(empty.text).toContain("Nothing changed.");
+    expect(loadCredentials({ VR_CONFIG_DIR: dir })).toEqual({});
   });
 
   it("ends when input ends, as Ctrl-D does", async () => {

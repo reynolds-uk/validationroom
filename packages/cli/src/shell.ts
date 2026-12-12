@@ -31,6 +31,8 @@ export interface ShellCommands {
   repos?: (argv: string[], env: Env, write: Write, choose: Choose) => Promise<string | undefined>;
   /** Prints the app's passport. */
   passport?: (argv: string[], env: Env, write: Write) => number;
+  /** Starts the local copy of the app's database (start.ts). */
+  start?: (folder: string, write: Write, choose: Choose) => Promise<boolean>;
   /** Reads a contract file the same way the CLI does. */
   readContract: (path: string) => Contract;
 }
@@ -128,9 +130,13 @@ export async function runShell(options: ShellOptions): Promise<number> {
       } else if (name === "/doctor") {
         await commands.doctor(["doctor", ...args], settings(env), write);
       } else if (name === "/start") {
-        const { startLocalCopy } = await import("./start.js");
-        const { realExec } = await import("./repos.js");
-        await startLocalCopy(process.cwd(), write, choose, realExec);
+        if (commands.start === undefined) {
+          const { startLocalCopy } = await import("./start.js");
+          const { realExec } = await import("./repos.js");
+          await startLocalCopy(process.cwd(), write, choose, realExec);
+        } else {
+          await commands.start(process.cwd(), write, choose);
+        }
       } else if (name === "/use-local") {
         const { runUseLocal } = await import("./use-local.js");
         runUseLocal(process.cwd(), write);
