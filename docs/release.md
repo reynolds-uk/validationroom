@@ -49,22 +49,26 @@ workflow only runs for full version tags, so moving `v0` releases nothing.
 Run these only after step 2 worked: each line runs whether or not the one
 before it did, so a failed publish would still move `v0`.
 
-## 4. Update the MCP Registry entry
+## 4. The MCP Registry entry
 
 `server.json` lists ValidationRoom in the official MCP Registry. A test keeps
-its version equal to the CLI's, so it changes with step 1. After npm has the
-new version:
+its version equal to the CLI's, so it changes with step 1. The release
+workflow lists the new version itself: its last job waits until npm serves
+the new version (npm holds a new version for a short review, usually 10 to 20
+minutes, and the registry checks npm first), then signs in to the registry as
+the repository through GitHub's OIDC token and publishes. There is no login to
+keep.
+
+If that job fails, the release still stands. List the version by hand once
+`npm view validationroom version` shows it:
 
 ```bash
-mcp-publisher login github && mcp-publisher publish
+mcp-publisher login github
+mcp-publisher publish
 ```
 
-Run the two together, and only once `npm view validationroom version` shows the
-new version. The registry's login expires within minutes, so a login followed
-by a wait for npm ends in "Invalid or expired Registry JWT token"; logging in
-again fixes it.
-
-Install `mcp-publisher` once with `brew install mcp-publisher`.
+Run the two together: the registry's login expires within minutes. Install
+`mcp-publisher` once with `brew install mcp-publisher`.
 
 ## 5. Check it
 

@@ -4,6 +4,8 @@ Each version is on npm as `validationroom`, with the matching `@validationroom/*
 
 ## Unreleased
 
+- The release workflow lists each new version in the MCP Registry itself, once npm serves it, so a release no longer needs `mcp-publisher` run by hand.
+
 ## 0.9.0
 
 - `validationroom start` (and `/start`, and `vr_start` for coding agents) starts local Supabase and builds the app's database from its migrations, working round the migrations that stop `supabase start` on a fresh database: rows for users that only exist in the live project, things created twice, tables made in the dashboard, changes only Supabase may make. It changes none of the app's files. `.validationroom/local-copy.json` lists what didn't apply as written, and the report marks the results on any table whose structure or policies may differ from the live app.
