@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { RebuildResult } from "@validationroom/core";
 import {
+  defaultProjectId,
   describeRebuild,
   missingObjects,
   readLocalCopy,
@@ -128,6 +129,17 @@ describe("startLocalCopy", () => {
     expect(readFileSync(join(folder, "supabase", "seed.sql"), "utf-8")).toContain("insert");
   });
 
+  it("names the copy's project after the app's folder when the app has no config.toml", async () => {
+    const folder = app();
+    rmSync(join(folder, "supabase", "config.toml"));
+    const root = tempDir();
+    expect(await startLocalCopy(folder, () => undefined, undefined, fakeExec([]), deps(root))).toBe(true);
+    const config = readFileSync(join(workFolder(folder, root), "supabase", "config.toml"), "utf-8");
+    expect(config).toBe(`project_id = "${defaultProjectId(folder)}"\n`);
+    expect(defaultProjectId("/work/my app (2)")).toBe("my_app__2_");
+    expect(existsSync(join(folder, "supabase", "config.toml"))).toBe(false);
+  });
+
   it("uses a Supabase that's already running as it is", async () => {
     const lines: string[] = [];
     const shown: string[] = [];
@@ -157,12 +169,6 @@ describe("startLocalCopy", () => {
     const lines: string[] = [];
     expect(await startLocalCopy(noMigrations, (line) => lines.push(line), undefined, fakeExec([]), deps(tempDir()))).toBe(false);
     expect(lines[0]).toMatch(/no supabase\/migrations/);
-
-    const noConfig = app();
-    rmSync(join(noConfig, "supabase", "config.toml"));
-    lines.length = 0;
-    expect(await startLocalCopy(noConfig, (line) => lines.push(line), undefined, fakeExec([]), deps(tempDir()))).toBe(false);
-    expect(lines[0]).toMatch(/supabase init/);
 
     lines.length = 0;
     expect(await startLocalCopy(app(), (line) => lines.push(line), undefined, fakeExec([], { docker: false }), deps(tempDir()))).toBe(false);

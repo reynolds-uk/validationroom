@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, sep } from "node:path";
+import { basename, join, relative, sep } from "node:path";
 import {
   migrationFiles,
   rebuildDatabase,
@@ -53,6 +53,14 @@ export function workFolder(folder: string, root = join(tmpdir(), "validationroom
   return join(root, createHash("sha256").update(folder).digest("hex").slice(0, 16));
 }
 
+/**
+ * The project id the Supabase CLI uses for a folder without a config.toml:
+ * the folder's name, with anything it doesn't allow replaced.
+ */
+export function defaultProjectId(folder: string): string {
+  return basename(folder).replace(/[^A-Za-z0-9_.-]/g, "_");
+}
+
 function copySupabaseFolder(folder: string, work: string): void {
   const source = join(folder, "supabase");
   rmSync(work, { recursive: true, force: true });
@@ -69,6 +77,13 @@ function copySupabaseFolder(folder: string, work: string): void {
       return !(parts.length === 1 && first.endsWith(".sql"));
     },
   });
+  // Without a config.toml the CLI names the project after the folder it runs
+  // in. Name the copy's project after the app's folder, so `supabase status`
+  // there finds what starts here.
+  const config = join(work, "supabase", "config.toml");
+  if (!existsSync(config)) {
+    writeFileSync(config, `project_id = "${defaultProjectId(folder)}"\n`, "utf-8");
+  }
 }
 
 function plural(count: number, one: string, many: string): string {
@@ -191,12 +206,6 @@ export async function startLocalCopy(
     write(
       "This app has no supabase/migrations folder, so there's no schema to rebuild locally. " +
         "ValidationRoom needs the migrations in git.",
-    );
-    return false;
-  }
-  if (!existsSync(join(folder, "supabase", "config.toml"))) {
-    write(
-      "This app has no supabase/config.toml. Run `supabase init` in its folder once, then try again.",
     );
     return false;
   }
