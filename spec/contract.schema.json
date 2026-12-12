@@ -103,6 +103,7 @@
         { "$ref": "#/definitions/RouteIsolationRule" },
         { "$ref": "#/definitions/ProtectedColumnsRule" },
         { "$ref": "#/definitions/CheckRule" },
+        { "$ref": "#/definitions/JourneyRule" },
         { "$ref": "#/definitions/TlsRule" }
       ]
     },
@@ -281,6 +282,74 @@
               "enum": ["vr_a", "vr_b", "vr_admin"]
             }
           }
+        }
+      }
+    },
+    "JourneyRule": {
+      "title": "JourneyRule",
+      "description": "A check in several steps, run in order as one or more test users, with values carried from one step to the next. Steps with expect set the journey up; steps with fail_if are what's being tested. See docs/checks.md.",
+      "type": "object",
+      "required": ["id", "type", "steps"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "plain": { "type": "string" },
+        "type": { "type": "string", "const": "journey" },
+        "table": {
+          "type": "string",
+          "description": "A table to seed, so {vr_a.id} and {vr_b.id} point at rows."
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": { "$ref": "#/definitions/JourneyStep" }
+        }
+      }
+    },
+    "JourneyStep": {
+      "title": "JourneyStep",
+      "type": "object",
+      "required": ["as", "request"],
+      "additionalProperties": false,
+      "properties": {
+        "as": { "type": "string", "enum": ["vr_a", "vr_b", "vr_admin", "anon"] },
+        "request": {
+          "type": "string",
+          "description": "\"METHOD /path\" on the app, or \"METHOD supabase:/rest/v1/<table>?<query>\". {name} puts in a value saved by an earlier step, {vr_a.id} a seeded row id."
+        },
+        "body": {
+          "type": "object",
+          "description": "The JSON body. Strings can hold {name}, {vr_a.id} and {marker} (a test marker for this user, so the row is recognised as test data)."
+        },
+        "save": {
+          "type": "object",
+          "description": "Values to keep for later steps: name to field in the response (the first row of a list), such as { booking: id }.",
+          "additionalProperties": { "type": "string" }
+        },
+        "expect": { "$ref": "#/definitions/StepCondition", "description": "What this step must do for the journey to go on. If it doesn't, the rule is not_tested." },
+        "fail_if": { "$ref": "#/definitions/StepCondition", "description": "When this step shows the rule is broken." }
+      }
+    },
+    "StepCondition": {
+      "title": "StepCondition",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "status": {
+          "type": ["string", "integer"],
+          "description": "An exact code (403), a class (2xx), a list (\"401, 403\"), or \"not\" before any of these."
+        },
+        "contains_marker_of": { "type": "string", "enum": ["vr_a", "vr_b", "vr_admin"] },
+        "body_has": {
+          "type": "object",
+          "description": "Fields and values the response (or any row in it) has, such as { status: refunded }."
+        },
+        "rows_more_than": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The response holds more than this many rows."
         }
       }
     },

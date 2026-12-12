@@ -1,7 +1,12 @@
 import { join } from "node:path";
 import { describe, expect, it, beforeAll, afterAll } from "vitest";
 import type { Client } from "pg";
-import { verifyContract, type ProbePlugin, type RuleResult } from "@validationroom/core";
+import {
+  journeyPlugin,
+  verifyContract,
+  type ProbePlugin,
+  type RuleResult,
+} from "@validationroom/core";
 import { supabaseAnonPlugin } from "../plugins/supabase-anon/src/index.js";
 import {
   protectedColumnsPlugin,
@@ -44,6 +49,7 @@ const PLUGINS: ProbePlugin[] = [
   nextRouteAuthPlugin,
   routeIsolationPlugin,
   protectedColumnsPlugin,
+  journeyPlugin,
 ];
 
 const PER_VARIANT_LIMIT_MS = 60_000;

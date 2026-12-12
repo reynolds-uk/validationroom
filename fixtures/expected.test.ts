@@ -21,9 +21,10 @@ interface Fixture {
   contract: { rules: { id: string }[] };
 }
 
-/** Each seeded flaw, keyed by variant/twin, and the rule it should break. */
-const seededFlaws: Record<string, string> = {
-  "isolation-broken/flawed": "expenses-owner-only",
+/** Each seeded flaw, keyed by variant/twin, and the rules it should break. */
+const seededFlaws: Record<string, string | string[]> = {
+  // The same flaw, found by the isolation probe and by a two-step journey.
+  "isolation-broken/flawed": ["expenses-owner-only", "expense-journey-owner-only"],
   "anon-read/flawed": "profiles-private",
   "storage-open/flawed": "receipts-bucket",
   "route-unauth/flawed": "api-requires-login",
@@ -105,8 +106,9 @@ describe("fixture expected outcomes", () => {
       const failing = Object.entries(fixture.expected.rules)
         .filter(([, outcome]) => outcome === "proven_fail")
         .map(([rule]) => rule);
-      expect(failing, fixture.name).toEqual(
-        seededFlaws[fixture.name] ? [seededFlaws[fixture.name]] : [],
+      const flaw = seededFlaws[fixture.name];
+      expect(failing.sort(), fixture.name).toEqual(
+        flaw === undefined ? [] : (Array.isArray(flaw) ? [...flaw] : [flaw]).sort(),
       );
     }
   });

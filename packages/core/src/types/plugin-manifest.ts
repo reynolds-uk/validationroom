@@ -23,6 +23,7 @@ export interface PluginManifest {
       | "route_isolation"
       | "protected_columns"
       | "check"
+      | "journey"
       | "tls"
     ),
     ...(
@@ -34,6 +35,7 @@ export interface PluginManifest {
       | "route_isolation"
       | "protected_columns"
       | "check"
+      | "journey"
       | "tls"
     )[]
   ];

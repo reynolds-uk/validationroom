@@ -7,9 +7,9 @@ import type { ProbeCase, ProbePlugin, RuleJudgement } from "./types.js";
 // as one test user, and a plain condition for failure. Built in, so a person
 // can add a check without writing or installing a plugin.
 
-const TAGS: Record<string, string> = { vr_a: "A", vr_b: "B", vr_admin: "ADMIN" };
+export const TAGS: Record<string, string> = { vr_a: "A", vr_b: "B", vr_admin: "ADMIN" };
 
-interface CheckPlan {
+export interface CheckPlan {
   method: string;
   target: "app" | "supabase";
   path: string;
@@ -19,7 +19,7 @@ interface CheckPlan {
   problem?: string;
 }
 
-function planRequest(request: string): CheckPlan {
+export function planRequest(request: string): CheckPlan {
   const match = /^([A-Z]+)\s+(supabase:)?(\/\S*)$/.exec(request.trim());
   if (match?.[1] === undefined || match[3] === undefined) {
     return {
@@ -42,7 +42,7 @@ function planRequest(request: string): CheckPlan {
 }
 
 /** Replaces {vr_a.id} and {vr_b.id} with seeded row ids. Returns a problem string if one is missing. */
-function fillIds(
+export function fillIds(
   path: string,
   table: string | undefined,
   seeded: readonly { table: string; value: string; persona?: string }[] | undefined,
@@ -96,7 +96,7 @@ export function parseStatus(expected: string | number): StatusPattern | undefine
   return { negate, parts };
 }
 
-function statusMatches(expected: string | number | undefined, status: number): boolean {
+export function statusMatches(expected: string | number | undefined, status: number): boolean {
   if (expected === undefined) {
     return true;
   }
@@ -110,7 +110,7 @@ function statusMatches(expected: string | number | undefined, status: number): b
   return pattern.negate ? !hit : hit;
 }
 
-function parseBody(text: string): unknown {
+export function parseBody(text: string): unknown {
   if (text.trim().length === 0) {
     return undefined;
   }

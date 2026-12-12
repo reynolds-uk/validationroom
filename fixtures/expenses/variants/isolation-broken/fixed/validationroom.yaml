@@ -26,3 +26,15 @@ rules:
       - "POST /api/expenses"
       - "GET /api/expenses/*"
     plain: "All expense API routes require an authenticated session."
+  - id: expense-journey-owner-only
+    type: journey
+    plain: "An expense one member records can't be read by another."
+    steps:
+      - as: vr_a
+        request: POST supabase:/rest/v1/expenses
+        body: { user_id: "{vr_a.user}", amount: 12.5, description: "{marker}" }
+        expect: { status: 2xx }
+        save: { expense: id }
+      - as: vr_b
+        request: GET supabase:/rest/v1/expenses?id=eq.{expense}
+        fail_if: { rows_more_than: 0 }

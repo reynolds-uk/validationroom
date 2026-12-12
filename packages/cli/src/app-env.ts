@@ -108,11 +108,14 @@ export function appBlockedReason(remote: RemoteSetting[]): string {
 }
 
 /** True when the contract has rules whose probes call the app itself. */
-export function contractCallsApp(rules: readonly { type: string; request?: string }[]): boolean {
+export function contractCallsApp(
+  rules: readonly { type: string; request?: string; steps?: readonly { request: string }[] }[],
+): boolean {
   return rules.some(
     (rule) =>
       rule.type === "route_auth" ||
       rule.type === "route_isolation" ||
-      (rule.type === "check" && !(rule.request ?? "").includes("supabase:")),
+      (rule.type === "check" && !(rule.request ?? "").includes("supabase:")) ||
+      (rule.type === "journey" && (rule.steps ?? []).some((step) => !step.request.includes("supabase:"))),
   );
 }

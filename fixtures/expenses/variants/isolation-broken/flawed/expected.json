@@ -3,6 +3,7 @@
     "expenses-owner-only": "proven_fail",
     "profiles-private": "not_reproduced",
     "receipts-bucket": "not_reproduced",
-    "api-requires-login": "not_reproduced"
+    "api-requires-login": "not_reproduced",
+    "expense-journey-owner-only": "proven_fail"
   }
 }

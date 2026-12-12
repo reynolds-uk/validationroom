@@ -21,6 +21,16 @@ function ruleTables(rule: Rule): string[] {
     const match = /^\s*[A-Z]+\s+supabase:\/rest\/v1\/([A-Za-z0-9_]+)/.exec(rule.request);
     return match?.[1] === undefined ? [] : [`public.${match[1]}`];
   }
+  if (rule.type === "journey") {
+    if (rule.table !== undefined) {
+      return [rule.table];
+    }
+    const tables = rule.steps.flatMap((step) => {
+      const match = /^\s*[A-Z]+\s+supabase:\/rest\/v1\/([A-Za-z0-9_]+)/.exec(step.request);
+      return match?.[1] === undefined ? [] : [`public.${match[1]}`];
+    });
+    return [...new Set(tables)];
+  }
   if (rule.type === "private") {
     return [...rule.tables];
   }

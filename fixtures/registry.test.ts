@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tlsPlugin, yamlCheckPlugin, type ProbePlugin } from "@validationroom/core";
+import { journeyPlugin, tlsPlugin, yamlCheckPlugin, type ProbePlugin } from "@validationroom/core";
 import { nextRouteAuthPlugin, routeIsolationPlugin } from "@validationroom/plugin-next-route-auth";
 import { splinterPlugin } from "@validationroom/plugin-splinter";
 import { supabaseAnonPlugin } from "@validationroom/plugin-supabase-anon";
@@ -22,6 +22,7 @@ const PROBES: ProbePlugin[] = [
   routeIsolationPlugin,
   protectedColumnsPlugin,
   yamlCheckPlugin,
+  journeyPlugin,
   tlsPlugin,
 ];
 

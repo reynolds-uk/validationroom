@@ -32,7 +32,7 @@ Each rule ends in one of five outcomes: proven_fail, not_reproduced, advisory, n
 
 ## Docs
 
-- [Quickstart and reference](${SITE_URL}/docs): install, the contract, the nine rule types, outcomes, the passport and the GitHub Action
+- [Quickstart and reference](${SITE_URL}/docs): install, the contract, the ten rule types, outcomes, the passport and the GitHub Action
 - [Full text for AI systems](${SITE_URL}/llms-full.txt): the quickstart, the check guide, the MCP guide and these answers in one file
 - [Post-quantum check](${SITE_URL}/pqc): free check of a live site's TLS 1.3 and post-quantum key exchange (X25519MLKEM768)
 - [Plugins](${SITE_URL}/plugins): the plugins that run each rule type, with versions and permissions

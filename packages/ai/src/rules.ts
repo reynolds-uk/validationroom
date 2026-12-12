@@ -500,6 +500,8 @@ export function ruleKey(rule: Rule): string {
       return `protected:${rule.table}`;
     case "check":
       return `check:${rule.id}`;
+    case "journey":
+      return `journey:${rule.id}`;
     case "tls":
       return `tls:${rule.url ?? "app"}`;
   }
@@ -535,6 +537,8 @@ function describe(rule: Rule): string {
       return `users can't change ${rule.columns.join(", ")} on their own ${rule.table} rows`;
     case "check":
       return `${rule.as} can't get what ${rule.request} shouldn't return`;
+    case "journey":
+      return `the ${rule.steps.length}-step journey ${rule.id} holds`;
     case "tls":
       return `${rule.url ?? "the app's URL"} negotiates modern TLS`;
   }

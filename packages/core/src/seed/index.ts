@@ -105,7 +105,7 @@ export function contractTables(contract: Contract): string[] {
       rule.type === "protected_columns"
     ) {
       tables.add(rule.table);
-    } else if (rule.type === "check" && rule.table !== undefined) {
+    } else if ((rule.type === "check" || rule.type === "journey") && rule.table !== undefined) {
       tables.add(rule.table);
     } else if (rule.type === "private") {
       for (const table of rule.tables) {

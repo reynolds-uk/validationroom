@@ -30,6 +30,7 @@
           "route_isolation",
           "protected_columns",
           "check",
+          "journey",
           "tls"
         ]
       }

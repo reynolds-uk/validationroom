@@ -96,6 +96,17 @@ export const firstPartyRegistry: RegistryEntry[] = [
   },
   {
     kind: "probe",
+    id: "vr/journeys",
+    version: "0.1.0",
+    firstParty: true,
+    handles: ["journey"],
+    permissions: { targets: ["app-http", "supabase-rest"], needsServiceRole: false },
+    description:
+      "Runs journeys written in YAML: several steps in order as one or more test users, with values carried between steps, for rules that take more than one request, such as a slot that can't be booked twice. Built into the CLI. See docs/checks.md.",
+    npm: "@validationroom/core",
+  },
+  {
+    kind: "probe",
     id: "vr/tls",
     version: "0.1.0",
     firstParty: true,

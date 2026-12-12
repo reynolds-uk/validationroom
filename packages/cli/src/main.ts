@@ -7,6 +7,7 @@ import {
   discoverApp,
   verifyContract,
   yamlCheckPlugin,
+  journeyPlugin,
   tlsPlugin,
   type Contract,
   type Hypothesis,
@@ -138,6 +139,7 @@ const PLUGINS: ProbePlugin[] = [
   routeIsolationPlugin,
   protectedColumnsPlugin,
   yamlCheckPlugin,
+  journeyPlugin,
   tlsPlugin,
 ];
 
@@ -157,6 +159,7 @@ const RULE_TYPES = new Set([
   "route_isolation",
   "protected_columns",
   "check",
+  "journey",
   "tls",
 ]);
 

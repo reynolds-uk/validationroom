@@ -36,7 +36,7 @@ function tablesOf(rule: Rule): string[] {
   ) {
     return [rule.table];
   }
-  if (rule.type === "check") {
+  if (rule.type === "check" || rule.type === "journey") {
     return rule.table === undefined ? [] : [rule.table];
   }
   if (rule.type === "private") {

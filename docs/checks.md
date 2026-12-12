@@ -44,9 +44,56 @@ table, the same as a rule that names it.
 At least one of the two `fail_if` fields is needed. When both are set, both
 must match for the check to fail.
 
+## Journeys: checks in several steps
+
+Some things an app must do take more than one request to show: a slot can't be
+booked twice, a refund can't be claimed twice, a free user can't reach a paid
+feature after their trial ends. A journey is a check in steps, run in order as
+one or more test users, with values carried from one step to the next.
+
+```yaml
+id: no-double-booking
+type: journey
+plain: A slot can't be booked twice.
+table: public.slots
+steps:
+  - as: vr_a
+    request: POST supabase:/rest/v1/bookings
+    body: { slot_id: "{vr_a.id}", user_id: "{vr_a.user}", note: "{marker}" }
+    expect: { status: 2xx }
+    save: { booking: id }
+  - as: vr_b
+    request: POST supabase:/rest/v1/bookings
+    body: { slot_id: "{vr_a.id}", user_id: "{vr_b.user}" }
+    fail_if: { status: 2xx }
+```
+
+That reads: as test user `vr_a`, book `vr_a`'s seeded slot, which must succeed,
+and keep the new booking's `id` as `booking`. Then as `vr_b`, book the same
+slot. If that succeeds too, the rule is broken.
+
+Each step has `as` and `request`, like a check, and may have:
+
+| Field | What it does |
+| --- | --- |
+| `body` | The JSON body. Its strings can hold `{name}` for a saved value, `{vr_a.id}` for a seeded row id, `{vr_a.user}` for a test user's id, and `{marker}` for a test marker, so rows the journey creates are recognisable as test data. |
+| `save` | Values to keep for later steps: a name and the field to read from the response, or from its first row. |
+| `expect` | What the step must do for the journey to go on. If it doesn't, the rule is `not_tested`, never a pass. |
+| `fail_if` | When this step shows the rule is broken. |
+
+`expect` and `fail_if` take `status`, `contains_marker_of` (as for checks),
+`body_has` (fields and values the response, or any row in it, has, such as
+`{ status: refunded }`) and `rows_more_than` (the response holds more than that
+many rows). Every part given must hold. A journey needs at least one step with
+`fail_if`, and has at most 20 steps. Requests to Supabase that create or change
+rows ask for the new rows back, so `save` can read them.
+
+A journey file in `checks/` needs `type: journey`. In the contract it goes
+under `rules:` like any other rule.
+
 ## What a check can't do
 
-A check can only make the one request it names, to your local app or local
+A check or a journey can only make the requests it names, to your local app or local
 Supabase, as a test user. It never sees a service key, and the same rules
 apply as for every plugin: it can't reach anything that isn't on your machine,
 and a model can't change its outcome. Requests other than GET are sent with the

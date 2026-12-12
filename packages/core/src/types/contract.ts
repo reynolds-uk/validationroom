@@ -10,6 +10,7 @@ export type Rule =
   | RouteIsolationRule
   | ProtectedColumnsRule
   | CheckRule
+  | JourneyRule
   | TlsRule;
 export type Operation = "select" | "insert" | "update" | "delete";
 
@@ -197,6 +198,61 @@ export interface CheckRule {
     status?: string | number;
     contains_marker_of?: "vr_a" | "vr_b" | "vr_admin";
   };
+}
+/**
+ * A check in several steps, run in order as one or more test users, with values carried from one step to the next. Steps with expect set the journey up; steps with fail_if are what's being tested. See docs/checks.md.
+ */
+export interface JourneyRule {
+  id: string;
+  plain?: string;
+  type: "journey";
+  /**
+   * A table to seed, so {vr_a.id} and {vr_b.id} point at rows.
+   */
+  table?: string;
+  /**
+   * @minItems 1
+   * @maxItems 20
+   */
+  steps: [JourneyStep, ...JourneyStep[]];
+}
+export interface JourneyStep {
+  as: "vr_a" | "vr_b" | "vr_admin" | "anon";
+  /**
+   * "METHOD /path" on the app, or "METHOD supabase:/rest/v1/<table>?<query>". {name} puts in a value saved by an earlier step, {vr_a.id} a seeded row id.
+   */
+  request: string;
+  /**
+   * The JSON body. Strings can hold {name}, {vr_a.id} and {marker} (a test marker for this user, so the row is recognised as test data).
+   */
+  body?: {
+    [k: string]: unknown;
+  };
+  /**
+   * Values to keep for later steps: name to field in the response (the first row of a list), such as { booking: id }.
+   */
+  save?: {
+    [k: string]: string;
+  };
+  expect?: StepCondition;
+  fail_if?: StepCondition;
+}
+export interface StepCondition {
+  /**
+   * An exact code (403), a class (2xx), a list ("401, 403"), or "not" before any of these.
+   */
+  status?: string | number;
+  contains_marker_of?: "vr_a" | "vr_b" | "vr_admin";
+  /**
+   * Fields and values the response (or any row in it) has, such as { status: refunded }.
+   */
+  body_has?: {
+    [k: string]: unknown;
+  };
+  /**
+   * The response holds more than this many rows.
+   */
+  rows_more_than?: number;
 }
 /**
  * How the app's public HTTPS endpoint negotiates encryption. Checked with passive handshakes only, the same a browser makes.
