@@ -13,7 +13,7 @@
     "test": "vitest run",
     "coverage": "vitest run --coverage",
     "test:integration": "VR_INTEGRATION=1 vitest run integration",
-    "fixtures": "VR_FIXTURES=1 vitest run fixtures/gate.test.ts",
+    "fixtures": "VR_FIXTURES=1 vitest run fixtures/gate.test.ts fixtures/rebuild.test.ts",
     "lint": "eslint . --ext .ts,.tsx",
     "typecheck": "pnpm -r typecheck && tsc -p tsconfig.fixtures.json",
     "format": "prettier --write .",
