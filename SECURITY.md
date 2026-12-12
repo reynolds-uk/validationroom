@@ -27,3 +27,10 @@ ValidationRoom only runs its tests against apps on your own machine or in your o
 ## How this repository is checked
 
 Every push runs ValidationRoom on this repository against [validationroom.yaml](validationroom.yaml), and the signed result from `main` is published to the public log. Separately, and without any model involved, CodeQL scans the code, OSV-Scanner checks the dependencies against known vulnerabilities, Gitleaks looks through the git history for committed secrets, and OpenSSF Scorecard scores how the project is run. The workflows are in [.github/workflows](.github/workflows).
+
+## Checking what you install
+
+From 0.8.2, every package on npm is published by this repository's release workflow and carries npm's provenance: `npm audit signatures` in a project that uses ValidationRoom checks it. Each [GitHub release](https://github.com/reynolds-uk/validationroom/releases) has the same package files, a `SHA256SUMS` file (`sha256sum -c SHA256SUMS`), and a Sigstore-signed SLSA provenance statement, `validationroom-vX.Y.Z.intoto.jsonl`, whose signature is recorded in Sigstore's public transparency log.
+
+The [assurance case](docs/assurance-case.md) sets out why we think ValidationRoom meets its security requirements, with the evidence for each claim.
+

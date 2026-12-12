@@ -1,8 +1,10 @@
 # Contributing
 
-Thanks for helping. Bugs and ideas go in [GitHub issues](https://github.com/reynolds-uk/validationroom/issues). Security problems don't: see [SECURITY.md](SECURITY.md).
+Thanks for helping. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md), and [GOVERNANCE.md](GOVERNANCE.md) says who decides what. Bugs and ideas go in [GitHub issues](https://github.com/reynolds-uk/validationroom/issues). Security problems don't: see [SECURITY.md](SECURITY.md).
 
 ## Changes
+
+Setting up takes a few minutes: install Node.js 22 or later, pnpm and Docker, then run `pnpm install` and `pnpm test`. `pnpm fixtures` also needs the Supabase CLI. [docs/architecture.md](docs/architecture.md) explains how the code is laid out.
 
 Open a pull request against `main`. Before you do:
 
@@ -11,6 +13,16 @@ Open a pull request against `main`. Before you do:
 - Code that guards what ValidationRoom may touch (the local-only check, the app data check, the prompt guard) has property tests with fast-check (`*.property.test.ts`) that try thousands of generated inputs. Add one when you change that code.
 - Run `pnpm i --frozen-lockfile && pnpm typecheck && pnpm lint && pnpm test && pnpm build`. CI runs the same, plus the fixture apps against a real local Supabase, CodeQL, OSV-Scanner and Gitleaks.
 - Keep the README, the docs page and SPEC.md in step with the change, in the same pull request.
+
+## Coding standards
+
+TypeScript in strict mode and ESM, formatted with Prettier (`pnpm format`) and checked with the ESLint configuration in this repository. `pnpm typecheck` and `pnpm lint` enforce the rules, and CI fails on any error. Prose in docs and the interface follows the writing rules in [AGENTS.md](AGENTS.md): plain British English, short sentences, no overclaiming.
+
+## Sign-off
+
+Please sign off your commits (`git commit -s`), which adds a `Signed-off-by` line. It certifies, under the [Developer Certificate of Origin](https://developercertificate.org/), that you wrote the change or otherwise have the right to submit it under the project's licence.
+
+## Dependencies
 
 Don't add an npm dependency without asking first in an issue: the lockfile is frozen and every dependency is something users have to trust.
 

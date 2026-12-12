@@ -1,6 +1,6 @@
 # ValidationRoom
 
-[![ValidationRoom](https://validationroom.com/p/reynolds-uk/validationroom/badge.svg)](https://validationroom.com/p/reynolds-uk/validationroom) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/reynolds-uk/validationroom/badge)](https://scorecard.dev/viewer/?uri=github.com/reynolds-uk/validationroom)
+[![ValidationRoom](https://validationroom.com/p/reynolds-uk/validationroom/badge.svg)](https://validationroom.com/p/reynolds-uk/validationroom) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/reynolds-uk/validationroom/badge)](https://scorecard.dev/viewer/?uri=github.com/reynolds-uk/validationroom) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18053/badge)](https://www.bestpractices.dev/projects/18053)
 
 ValidationRoom checks that an app's data access rules actually work. It reads your app, writes down who should be able to see and change what, then creates test users and tries to break those rules, through the database and through the app's own routes. Each run produces a receipt tied to the commit it tested, signed when it runs in CI, and is added to the app's passport: its record of every run and where it stands now.
 
@@ -59,7 +59,7 @@ Other checks run on every push without any AI model involved: CodeQL for the cod
 
 ## Contributing
 
-The simplest contribution is a check written in YAML: see [docs/checks.md](docs/checks.md). Bigger checks are TypeScript plugins; the interface is in SPEC.md §9 and [docs/plugin-sdk.md](docs/plugin-sdk.md). Planned work is in [docs/next/PLAN.md](docs/next/PLAN.md). [CONTRIBUTING.md](CONTRIBUTING.md) says how to send a change, and [CHANGELOG.md](CHANGELOG.md) lists what each version changed.
+The simplest contribution is a check written in YAML: see [docs/checks.md](docs/checks.md). Bigger checks are TypeScript plugins; the interface is in SPEC.md §9 and [docs/plugin-sdk.md](docs/plugin-sdk.md). The [roadmap](ROADMAP.md) says what's planned for the next year, and [docs/architecture.md](docs/architecture.md) how the code is laid out. [CONTRIBUTING.md](CONTRIBUTING.md) says how to send a change, [GOVERNANCE.md](GOVERNANCE.md) who decides, and the [code of conduct](CODE_OF_CONDUCT.md) how we treat each other. [CHANGELOG.md](CHANGELOG.md) lists what each version changed, and the [assurance case](docs/assurance-case.md) why we think ValidationRoom meets its security requirements.
 
 ## Licence
 
