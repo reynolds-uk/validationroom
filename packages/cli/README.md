@@ -1,6 +1,6 @@
 # validationroom
 
-Check that the users of your Next.js and Supabase app can't see each other's data.
+Check that the users of your Supabase app (Lovable, Next.js and others) can't see each other's data.
 
 ValidationRoom is for apps built with Lovable, Bolt, Claude Code, Cursor and similar tools. It reads your app, drafts the access rules it should follow as plain sentences, then creates test users on a local copy of the app and tries to break those rules, through the database and through your API routes. You get a plain-English list of what got through. A rule only fails when a real request breaks it: AI models help draft the rules but never decide a result.
 

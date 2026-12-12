@@ -17,7 +17,7 @@ export const SITE_TITLE = "ValidationRoom: test your Supabase app's RLS and API 
 
 /** One sentence that says what ValidationRoom is. Used as the site's description. */
 export const SUMMARY =
-  "ValidationRoom is a free, open-source tool that checks whether the users of a Next.js and Supabase app can reach each other's data or give themselves more access. It creates test users on a local copy of the app, tries to break its access rules through the database and its API routes, and reports what got through.";
+  "ValidationRoom is a free, open-source tool that checks whether the users of a Supabase app, such as one built with Lovable or Next.js, can reach each other's data or give themselves more access. It creates test users on a local copy of the app, tries to break its access rules through the database and its API routes, and reports what got through.";
 
 export const MCP_COMMAND = "claude mcp add validationroom -- npx -y validationroom mcp";
 
@@ -27,7 +27,7 @@ export const FAQS: Faq[] = [
   {
     question: "What is ValidationRoom?",
     answer:
-      "A free, open-source command-line tool that tests whether the users of a Next.js and Supabase app can reach each other's data or give themselves more access. It creates test users on a local copy of the app, tries what they shouldn't be able to do, and reports which of your access rules held and which didn't, in plain English.",
+      "A free, open-source command-line tool that tests whether the users of a Supabase app can reach each other's data or give themselves more access. It creates test users on a local copy of the app, tries what they shouldn't be able to do, and reports which of your access rules held and which didn't, in plain English.",
   },
   {
     question: "Who is it for?",
@@ -42,7 +42,7 @@ export const FAQS: Faq[] = [
   {
     question: "Does it work with Lovable apps?",
     answer:
-      "Lovable apps keep their data in Supabase and their migrations include the access policies, so the database and storage checks apply once the app's GitHub repo is on your machine with Supabase running locally. We haven't yet run it on a real Lovable app, and it doesn't read Lovable's TanStack Start routes yet, so the API route checks don't apply. Both are being worked on.",
+      "Yes, for the database and storage checks. Lovable apps keep their data in Supabase, with the access policies in the repo's migrations, so once the GitHub repo is on your machine and `supabase start` has rebuilt the database, ValidationRoom can test it, with or without an AI key. We've run it on 25 public Lovable apps. Many couldn't rebuild their database from their own migrations at first; the setup check (`npx validationroom doctor`) says why and how to fix it. It doesn't yet read the server routes of newer Lovable apps (TanStack Start), so the API route checks don't apply to them.",
   },
   {
     question: "Does it touch my live site or real data?",

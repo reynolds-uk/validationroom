@@ -31,6 +31,7 @@ const MODEL: AppModel = {
       uuid("id", { is_primary_key: true, ...toUser }),
       { name: "display_name", data_type: "text", nullable: true },
       { name: "plan", data_type: "text", nullable: false },
+      { name: "credits", data_type: "jsonb", nullable: true },
     ]),
     table("user_roles", [
       uuid("id", { is_primary_key: true }),

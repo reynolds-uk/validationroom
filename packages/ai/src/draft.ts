@@ -212,9 +212,15 @@ export function draftRulesFromSchema(model: AppModel): Rule[] {
       });
     }
 
+    // Scalar columns only: a jsonb "plan" is a meal plan, not a price plan.
     const locked = table.columns
-      .map((column) => column.name)
-      .filter((column) => PROTECTED.has(column) && column !== owner);
+      .filter(
+        (column) =>
+          PROTECTED.has(column.name) &&
+          column.name !== owner &&
+          !/^json|\[\]$|^array$/i.test(column.data_type),
+      )
+      .map((column) => column.name);
     if (locked.length > 0) {
       rules.push({
         id: `${table.name}-protected-columns`,

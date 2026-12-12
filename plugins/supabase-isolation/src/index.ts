@@ -403,10 +403,14 @@ async function runSelect(
   params: IsolationParams,
   actor: PersonaClient,
   target: PersonaClient,
+  seededForTarget: boolean,
 ): Promise<ProbeObservation> {
   const table = params.table;
   const row = await loadTargetRow(target, table, target.userId);
-  if (typeof row === "string") {
+  // The target reading its own row proves there is something to find. When it
+  // can't (the table isn't readable through the API at all, say), the seed
+  // record still proves the row exists, so the actor's read still means something.
+  if (typeof row === "string" && !seededForTarget) {
     return failedObservation(probeCase, "select", `GET /rest/v1/${table.name}`, row);
   }
 
@@ -689,7 +693,7 @@ function judgeRoleAccess(observations: ProbeObservation[]): RuleJudgement {
 
 export const supabaseIsolationPlugin: ProbePlugin = {
   id: "vr/supabase-isolation",
-  version: "0.1.0",
+  version: "0.2.0",
   handles: ["isolation", "role_access"],
   permissions: { targets: ["supabase-rest"], needsServiceRole: false },
 
@@ -726,7 +730,15 @@ export const supabaseIsolationPlugin: ProbePlugin = {
 
     switch (operation) {
       case "select":
-        return runSelect(probeCase, params, actor, target);
+        return runSelect(
+          probeCase,
+          params,
+          actor,
+          target,
+          context.seeded?.some(
+            (row) => row.table === params.table.name && row.persona === params.target,
+          ) ?? false,
+        );
       case "insert":
         return runInsert(probeCase, params, actor, target);
       case "update":

@@ -35,10 +35,18 @@ valid), `publish` and `mcp`.
 - The Supabase CLI.
 - A Next.js App Router app that uses Supabase Auth, Postgres and Storage.
 
-That is the only stack ValidationRoom supports so far. On a project with no Supabase, `doctor`,
-`init` and `verify` say so first and stop. A Supabase app that isn't Next.js can run, with a
-note: the database and storage checks go to Supabase directly, but `init` can't find its API
-routes, and we've only tested Next.js apps. The post-quantum check works for any public website.
+Supabase is required. On a project with no Supabase, `doctor`, `init` and `verify` say so first
+and stop. A Supabase app that isn't Next.js, such as a Lovable app built on Vite or TanStack
+Start, runs with a note: the database and storage checks go to Supabase directly, but `init`
+can't find its API routes yet. We've run it this way on 25 public Lovable apps. The
+post-quantum check works for any public website.
+
+If `supabase start` can't rebuild the database from the repo's migrations, run
+`npx validationroom doctor`. It spots the usual causes and says how to fix each: two migrations
+with one version, a migration that changes `storage.objects` or inserts a real user's id,
+version files cached from the hosted project in `supabase/.temp`, and a `.env` line the Supabase
+CLI can't read. A table that a migration uses before any migration creates it was usually made
+in the Supabase dashboard: `supabase db pull` captures it as a migration.
 
 Coding agents such as Claude Code and Cursor can use the same commands through the MCP server
 (`claude mcp add validationroom -- npx -y validationroom mcp`; it's in the MCP Registry as

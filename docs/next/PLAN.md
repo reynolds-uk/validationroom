@@ -150,12 +150,23 @@ The research and the decisions are in the Claude Project
 (decisions-proposed-2026-12-11 and research-2026-12-11-1 to -6). Supabase
 stays the core and Lovable apps come first. These units follow H, I and J.
 
-## K. Lovable apps  [ ]
+## K. Lovable apps  [ ] (partly done)
 
 Run ValidationRoom on a real Lovable repo (TanStack Start with Supabase or
 Lovable Cloud; migrations in supabase/migrations). Discover TanStack Start
 server functions and API routes. Then change the headline from "Next.js apps"
 to "apps on Supabase".
+
+Done on the 11th and 12th (0.7.0): the Real apps workflow ran ValidationRoom
+on 25 public Lovable apps with `init --no-ai`. 8 ran end to end, 3 had no
+user-owned table, and 14 couldn't rebuild their database from their own
+migrations. That led to: schema-only drafting (no AI key needed), seeding
+that fills the rules' owner columns and reuses rows made by sign-up triggers,
+self-referencing tables, doctor's migration checks and explanations, the guard
+that keeps route probes off an app pointed at its hosted database, and the
+headline change. Still to do: TanStack Start server routes; a probe for
+tables with no column to change; storage listing that returned HTTP 400 on
+one app; Lovable Cloud projects.
 
 ## L. Permissions in the app's own code  [ ]
 

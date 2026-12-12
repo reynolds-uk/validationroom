@@ -19,7 +19,7 @@ import {
 export const metadata: Metadata = {
   title: { absolute: SITE_TITLE },
   description:
-    "Free, open-source tests for Next.js and Supabase apps built with AI tools. Test users try to read each other's data and make themselves admin on a local copy of your app, and you get a plain-English list of what got through.",
+    "Free, open-source tests for Supabase apps built with Lovable, Claude Code, Cursor and similar tools. Test users try to read each other's data and make themselves admin on a local copy of your app, and you get a plain-English list of what got through.",
   alternates: { canonical: "/" },
 };
 
@@ -101,7 +101,11 @@ const differences = [
 const status = [
   [
     "Works now",
-    "Next.js apps that use Supabase for sign-in, data and files. Everything on this page, from the terminal, in GitHub Actions, and from coding agents through MCP. This site and an example app publish their results from every push.",
+    "Apps that use Supabase for sign-in, data and files. The database and storage checks work whatever the front end is; the API route checks read Next.js apps. Everything on this page, from the terminal, in GitHub Actions, and from coding agents through MCP. This site and an example app publish their results from every push.",
+  ],
+  [
+    "Tried on real apps",
+    "We ran it on 25 public Lovable apps, with rules drafted from each app's schema. 8 ran from start to finish. 3 had no table tied to a user, so there was nothing to draft without an AI key. 14 couldn't rebuild their own database from the migrations in their repo, usually because a table was made in the Supabase dashboard, a migration inserts a real user's id, or something is created twice. The setup check now spots these and says how to fix each.",
   ],
   [
     "Not yet used outside our tests",
@@ -109,11 +113,11 @@ const status = [
   ],
   [
     "Being built next",
-    "A run on a real Lovable app, including its TanStack Start routes. Apps on plain Postgres (Neon, Drizzle, Better Auth) that check permissions in their own code. Starting a check from Lovable or Bolt, run in your own GitHub repo.",
+    "Reading the server routes of newer Lovable apps (TanStack Start), so their own API gets the route checks too. Apps on plain Postgres (Neon, Drizzle, Better Auth) that check permissions in their own code. Starting a check from Lovable or Bolt, run in your own GitHub repo.",
   ],
   [
     "Not supported",
-    "Apps that don't use Supabase. Testing your live site, apart from the encryption check: everything else runs on a local copy. A Supabase app built with something other than Next.js can run, with a note, but we haven't tried one yet.",
+    "Apps that don't use Supabase. Testing your live site, apart from the encryption check: everything else runs on a local copy.",
   ],
 ] as const;
 
@@ -160,7 +164,7 @@ export default function HomePage() {
       <section className="vr-hero-texture overflow-hidden border-b border-[var(--border)]">
         <div className="vr-container grid gap-10 py-16 sm:py-24 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
           <div>
-            <p className="vr-eyebrow">Free and open source · For Next.js and Supabase apps</p>
+            <p className="vr-eyebrow">Free and open source · For apps built on Supabase</p>
             <h1 className="vr-heading mt-4 text-[clamp(2.4rem,5.5vw,4rem)] font-semibold leading-[1.05]">
               Check that your app&rsquo;s users can&rsquo;t see each other&rsquo;s data.
             </h1>
