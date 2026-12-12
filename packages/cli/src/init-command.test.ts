@@ -7,21 +7,23 @@ describe("init command", () => {
     const code = await main(
       ["init"],
       {
-        SUPABASE_URL: "http://127.0.0.1:54321",
+        // Port 9 (discard): nothing answers there, even when a local Supabase is running.
+        SUPABASE_URL: "http://127.0.0.1:9",
         NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon",
-        DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:54322/postgres",
+        DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:9/postgres",
       },
       (line) => lines.push(line),
       (line) => lines.push(line),
     );
 
-    // Nothing is listening on the Supabase URL in unit tests, so the run stops
+    // Nothing is listening on the Supabase URL, so the run stops
     // at discovery, after the point where a missing key used to stop it.
     expect(code).toBe(2);
     expect(lines.join("\n")).not.toMatch(/AI_GATEWAY_API_KEY|Set a key/);
   });
 
-  it("says which part of local Supabase is missing", async () => {
+  // With a local Supabase running (the fixtures job), there's nothing missing to report.
+  it.skipIf(process.env["VR_INTEGRATION"] === "1")("says which part of local Supabase is missing", async () => {
     const lines: string[] = [];
     const code = await main(
       ["init"],
