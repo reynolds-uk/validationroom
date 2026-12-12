@@ -66,11 +66,29 @@ export async function signStatementWithSigstore(
   options: SigstoreSignOptions = {},
 ): Promise<SigstoreBundle> {
   const { attest } = await import("sigstore");
-  return attest(
-    statementBytes(statement),
-    DSSE_PAYLOAD_TYPE,
-    options.identityToken === undefined ? {} : { identityToken: options.identityToken },
-  );
+  const sign = (): Promise<SigstoreBundle> =>
+    attest(
+      statementBytes(statement),
+      DSSE_PAYLOAD_TYPE,
+      options.identityToken === undefined ? {} : { identityToken: options.identityToken },
+    );
+  try {
+    return await sign();
+  } catch (error) {
+    // The transparency log can record an entry and then fail to answer, so the
+    // client's own retry gets "an equivalent entry already exists" (409). Signing
+    // again uses a fresh key and certificate, so it makes a new entry.
+    if (!isDuplicateLogEntry(error)) {
+      throw error;
+    }
+    return sign();
+  }
+}
+
+/** The transparency log's answer to a second upload of an entry it already has. */
+export function isDuplicateLogEntry(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /\(409\)|equivalent entry already exists/i.test(message);
 }
 
 /** Builds the statement for a receipt and signs it with Sigstore keyless. */
