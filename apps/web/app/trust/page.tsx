@@ -115,8 +115,9 @@ const sections: { id: string; title: string; body: React.ReactNode }[] = [
           All the code is open source under the Apache 2.0 licence. From 0.7.1, every version has a
           GitHub release with the package files, their checksums, and a provenance statement signed
           with Sigstore by this repository&rsquo;s release workflow, so you can check a package was
-          built from this code. Today the packages on npm are published from the maintainer&rsquo;s
-          machine; moving that to GitHub Actions, with npm&rsquo;s own provenance, is the next step.
+          built from this code. From 0.8.2, the release workflow publishes those same files to npm itself,
+          with npm&rsquo;s trusted publishing, so each package on npm carries npm&rsquo;s provenance
+          and nothing is published from anyone&rsquo;s laptop.
         </p>
         <p>
           On every change, CodeQL scans the code, OSV-Scanner checks the dependencies for known
