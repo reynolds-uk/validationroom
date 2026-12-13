@@ -73,6 +73,8 @@ export function renderResults(options: {
   contract: Contract;
   results: RuleResult[];
   coverage?: Coverage;
+  /** The ways into the app's data, already rendered. Shown in place of the coverage line. */
+  surface?: string[];
   style: Style;
 }): string[] {
   const { contract, results, style } = options;
@@ -120,7 +122,9 @@ export function renderResults(options: {
     lines.push("");
   }
 
-  if (options.coverage !== undefined && options.coverage.tables.length > 0) {
+  if (options.surface !== undefined && options.surface.length > 0) {
+    lines.push(...options.surface);
+  } else if (options.coverage !== undefined && options.coverage.tables.length > 0) {
     const { tables, covered, uncovered } = options.coverage;
     const views = new Set(options.coverage.views ?? []);
     const named = uncovered.map((name) => (views.has(name) ? `${name} (a view)` : name));

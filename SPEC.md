@@ -169,6 +169,10 @@ A `private` rule may name a view as well as a table (added in 0.13.0). Discovery
 
 `init` drops rules about signed-in users (`isolation`, `role_access`, `route_isolation`, `protected_columns`, `route_auth`) that a model drafted for an app that signs nobody in with Supabase, and says which (added in 0.13.0). The test is deterministic: no column points at a user, no policy uses `auth.uid()`, and no source file calls Supabase sign-in.
 
+`verify` ends with the ways into the app's data (added in 0.14.0): tables, views the API serves, database functions the API can call, storage buckets, API routes, server actions and edge functions, each with how many a rule in the contract tests. Database functions, server actions and edge functions are found and listed, but nothing tests them yet, and the list says so. It replaces the line that counted tables with a rule, which read as more than it was; the policy's `min_coverage` still uses the table and view count. The report has the same list, and `.validationroom/surface.json` keeps it.
+
+`init` says what a scan of the app found before it drafts anything (added in 0.14.0): how many tables are closed to everyone but the server, have policies or are open; the views, callable functions, buckets and routes; and whether anything signs people in with Supabase. On a terminal the owner is asked whether that is right, and what they say is kept in `app.intent` and given to the models with the scan. Every sentence comes from discovery, none from a model.
+
 Advisory findings that Supabase's linter marks as errors are listed by name in the terminal and in a "Worth a look" section of the report, rather than only counted (added in 0.13.0). They stay advisory: no model or linter sets an outcome.
 
 The `app` fields other than `name` are declared by the owner and printed as declared; nothing checks them. `policy` decides whether a run passes for CI. The receipt records the evidence only; the policy result is recorded in the passport (§8a), outside the signed evidence.

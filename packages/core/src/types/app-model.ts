@@ -10,6 +10,10 @@ export interface AppModel {
    * Views and materialised views in the public schema.
    */
   views?: ViewModel[];
+  /**
+   * Functions in the public schema that Supabase's API can call for a visitor or a signed-in user.
+   */
+  functions?: FunctionModel[];
   storage_buckets: StorageBucket[];
   auth: AuthSettings;
   api_routes: ApiRoute[];
@@ -40,6 +44,16 @@ export interface ViewModel {
    * The tables the view reads directly, as schema.table.
    */
   base_tables: string[];
+}
+export interface FunctionModel {
+  schema: string;
+  name: string;
+  /**
+   * True when the function runs with its owner's rights.
+   */
+  security_definer: boolean;
+  anon_can_execute: boolean;
+  authenticated_can_execute: boolean;
 }
 export interface ColumnModel {
   name: string;

@@ -1,0 +1,234 @@
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import type { AppModel, Contract, Rule } from "@validationroom/core";
+import { coverage } from "./results.js";
+import { SYMBOLS, type Style } from "./style.js";
+
+// The ways into an app's data, and which of them this contract tests. A count
+// of tables with a rule says nothing about a view, a callable function or a
+// server action, so each kind is listed, including the kinds ValidationRoom
+// can't test yet.
+
+export interface WayIn {
+  kind: string;
+  /** Everything of this kind that was found. */
+  found: string[];
+  /** Those a rule in the contract tests. */
+  tested: string[];
+  /** False for kinds ValidationRoom has no check for yet. */
+  testable: boolean;
+}
+
+const DYNAMIC = /^(\[.*\]|:.*|\{.*\}|\$.*|\*)$/;
+
+function segments(path: string): string[] {
+  return path
+    .split("?")[0]
+    ?.split("/")
+    .filter((part) => part.length > 0)
+    .map((part) => (DYNAMIC.test(part) ? "*" : part)) ?? [];
+}
+
+/** Whether a rule's "METHOD /path" (with * for any part) covers a discovered route. */
+export function routeCovered(ruleRoute: string, method: string, path: string): boolean {
+  const [ruleMethod = "", rulePath = ""] = ruleRoute.trim().split(/\s+/);
+  if (ruleMethod.toUpperCase() !== method.toUpperCase() || rulePath.startsWith("supabase:")) {
+    return false;
+  }
+  const wanted = segments(rulePath);
+  const actual = segments(path);
+  if (wanted.length > actual.length) {
+    return false;
+  }
+  const trailingStar = wanted[wanted.length - 1] === "*";
+  if (wanted.length < actual.length && !trailingStar) {
+    return false;
+  }
+  return wanted.every((part, index) => part === "*" || actual[index] === "*" || part === actual[index]);
+}
+
+function requests(rule: Rule): string[] {
+  if (rule.type === "route_auth" || rule.type === "webhook_signature" || rule.type === "route_isolation") {
+    return [...rule.routes];
+  }
+  if (rule.type === "check") {
+    return [rule.request];
+  }
+  if (rule.type === "journey") {
+    return rule.steps.map((step) => step.request);
+  }
+  return [];
+}
+
+const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/;
+const SKIP = new Set(["node_modules", ".git", ".next", ".output", "dist", "build", "out", "coverage", ".validationroom", ".vercel"]);
+const USE_SERVER = /^\s*(?:\/\/[^\n]*\n|\/\*[\s\S]*?\*\/\s*)*["']use server["']/;
+
+/** Source files that start with "use server": Next.js server actions. */
+export function serverActionFiles(root: string): string[] {
+  const hits: string[] = [];
+  const pending = [root];
+  let seen = 0;
+  while (pending.length > 0 && seen < 4000) {
+    const dir = pending.pop() ?? root;
+    let names: string[];
+    try {
+      names = readdirSync(dir);
+    } catch {
+      continue;
+    }
+    for (const name of names) {
+      const path = join(dir, name);
+      try {
+        const stats = statSync(path);
+        if (stats.isDirectory()) {
+          if (!SKIP.has(name)) {
+            pending.push(path);
+          }
+        } else if (CODE_FILE.test(name) && stats.size <= 400_000) {
+          seen += 1;
+          if (USE_SERVER.test(readFileSync(path, "utf-8").slice(0, 2000))) {
+            hits.push(path.slice(root.length + 1));
+          }
+        }
+      } catch {
+        // An unreadable file is left out.
+      }
+    }
+  }
+  return hits.sort();
+}
+
+function edgeFunctions(root: string): string[] {
+  const dir = join(root, "supabase", "functions");
+  if (!existsSync(dir)) {
+    return [];
+  }
+  try {
+    return readdirSync(dir)
+      .filter((name) => !name.startsWith("_") && !name.startsWith("."))
+      .filter((name) => statSync(join(dir, name)).isDirectory())
+      .sort();
+  } catch {
+    return [];
+  }
+}
+
+export function surface(contract: Contract, model: AppModel, root: string): WayIn[] {
+  const covered = coverage(contract, model);
+  const views = new Set(covered.views ?? []);
+  const isCovered = new Set(covered.covered);
+  const all = contract.rules.flatMap(requests);
+
+  const tables = covered.tables.filter((name) => !views.has(name));
+  const functions = (model.functions ?? []).map((fn) => fn.name);
+  const buckets = model.storage_buckets.map((bucket) => bucket.id);
+  const testedBuckets = new Set(
+    contract.rules.flatMap((rule) => (rule.type === "storage_private" ? [rule.bucket] : [])),
+  );
+  const routes = model.api_routes.flatMap((route) =>
+    route.methods.map((method) => ({ method, path: route.path, label: `${method} ${route.path}` })),
+  );
+
+  const ways: WayIn[] = [
+    { kind: "Tables", found: tables, tested: tables.filter((name) => isCovered.has(name)), testable: true },
+    {
+      kind: "Views",
+      found: [...views],
+      tested: [...views].filter((name) => isCovered.has(name)),
+      testable: true,
+    },
+    {
+      kind: "Database functions",
+      found: functions,
+      tested: functions.filter((name) => all.some((request) => request.includes(`/rest/v1/rpc/${name}`))),
+      testable: false,
+    },
+    {
+      kind: "Storage buckets",
+      found: buckets,
+      tested: buckets.filter((id) => testedBuckets.has(id)),
+      testable: true,
+    },
+    {
+      kind: "API routes",
+      found: routes.map((route) => route.label),
+      tested: routes
+        .filter((route) => all.some((request) => routeCovered(request, route.method, route.path)))
+        .map((route) => route.label),
+      testable: true,
+    },
+    { kind: "Server actions", found: serverActionFiles(root), tested: [], testable: false },
+    { kind: "Edge functions", found: edgeFunctions(root), tested: [], testable: false },
+  ];
+  return ways.filter((way) => way.found.length > 0);
+}
+
+function some(names: string[]): string {
+  return names.length <= 4 ? names.join(", ") : `${names.slice(0, 4).join(", ")} and ${names.length - 4} more`;
+}
+
+/** One line per way in: what was found and how much of it a rule tests. */
+export function surfaceLines(ways: WayIn[]): { mark: "pass" | "warn" | "skip"; kind: string; text: string }[] {
+  return ways.map((way) => {
+    const untested = way.found.filter((name) => !way.tested.includes(name));
+    if (untested.length === 0) {
+      return { mark: "pass", kind: way.kind, text: `${way.tested.length} of ${way.found.length} have a rule` };
+    }
+    if (!way.testable && way.tested.length === 0) {
+      return {
+        mark: "skip",
+        kind: way.kind,
+        text: `${way.found.length} found; ValidationRoom doesn't test these yet: ${some(untested)}`,
+      };
+    }
+    return {
+      mark: "warn",
+      kind: way.kind,
+      text: `${way.tested.length} of ${way.found.length} have a rule; none for ${some(untested)}`,
+    };
+  });
+}
+
+export function renderSurface(ways: WayIn[], style: Style): string[] {
+  if (ways.length === 0) {
+    return [];
+  }
+  const rows = surfaceLines(ways);
+  const width = Math.max(...rows.map((row) => row.kind.length));
+  const lines = [style.bold("  Ways into your data")];
+  for (const row of rows) {
+    const mark =
+      row.mark === "pass"
+        ? style.green(SYMBOLS.pass)
+        : row.mark === "warn"
+          ? style.amber(SYMBOLS.warn)
+          : style.grey(SYMBOLS.skip);
+    lines.push(`  ${mark} ${row.kind.padEnd(width)}  ${row.mark === "pass" ? style.dim(row.text) : row.text}`);
+  }
+  return lines;
+}
+
+/** The same list for the report. */
+export function surfaceMarkdown(ways: WayIn[]): string {
+  if (ways.length === 0) {
+    return "";
+  }
+  const lines = [
+    "## Ways into the data",
+    "",
+    "Every way into this app's data that ValidationRoom found, and how much of each a rule in the contract tests. A way in with no rule wasn't tested, whatever the results above say.",
+    "",
+    "| Way in | Found | With a rule | Not tested |",
+    "| --- | --- | --- | --- |",
+  ];
+  for (const way of ways) {
+    const untested = way.found.filter((name) => !way.tested.includes(name));
+    const note =
+      untested.length === 0
+        ? ""
+        : (way.testable ? "" : "ValidationRoom doesn't test these yet: ") + untested.join(", ").replace(/\|/g, "\\|");
+    lines.push(`| ${way.kind} | ${way.found.length} | ${way.tested.length} | ${note} |`);
+  }
+  return `${lines.join("\n")}\n`;
+}

@@ -18,6 +18,7 @@ import {
 import {
   buildIndependence,
   createAiClients,
+  describeApp,
   detectBuilderVendor,
   EXPLAIN_SYSTEM,
   explainPrompt,
@@ -69,6 +70,7 @@ import { nextStep, renderChecks, runChecks, wrap } from "./doctor.js";
 import { preflight, projectDir } from "./project.js";
 import { readLocalCopy } from "./start.js";
 import { coverage, renderResults, type Coverage } from "./results.js";
+import { renderSurface, surface, surfaceMarkdown, type WayIn } from "./surface.js";
 import { evaluatePolicy, loadPassport, recordRun, renderPassport } from "./passport.js";
 
 export interface CliEnv {
@@ -457,13 +459,9 @@ export async function runInitCommand(
 
   // What the owner says the app is for. Flags first; on a terminal, ask when
   // the contract doesn't already say. Agents pass it through vr_init.
-  let intent = intentFromArgs(argv);
+  const intent = intentFromArgs(argv);
   const promptOwner =
     prompt ?? (ask === terminalAsk && process.stdin.isTTY === true ? terminalPrompt : undefined);
-  if (intent === undefined && existingContract?.app.intent === undefined && promptOwner !== undefined) {
-    write("Three questions about the app first. Your answers help the models choose the rules.");
-    intent = await askIntent(promptOwner);
-  }
 
   const result = await runInit({
     appDir,
@@ -477,6 +475,25 @@ export async function runInitCommand(
     existingContract,
     ...(appName === undefined ? {} : { appName }),
     ...(intent === undefined ? {} : { intent }),
+    // What the scan found, said before anything is drafted. On a terminal the
+    // owner can put it right; their words go to the models with the scan.
+    onFacts: async (facts) => {
+      write("What ValidationRoom found in your app:");
+      for (const fact of facts) {
+        write(`  - ${fact}`);
+      }
+      if (promptOwner === undefined) {
+        return undefined;
+      }
+      const correction = await promptOwner("Is that right? If something is different, say what");
+      if (intent !== undefined || existingContract?.app.intent !== undefined) {
+        return { correction };
+      }
+      write("Three questions about the app. Your answers help the models choose the rules.");
+      const asked = await askIntent(promptOwner);
+      return { correction, ...(asked === undefined ? {} : { intent: asked }) };
+    },
+    sourceDir: projectDir(appDir),
   });
 
   writeFileSync(
@@ -539,7 +556,7 @@ export async function runPromptsCommand(
     {
       title: "Drafting rules (init), sent to each AI vendor you have set up",
       system: RULES_SYSTEM,
-      prompt: rulesPrompt(model, contract?.app.intent),
+      prompt: rulesPrompt(model, contract?.app.intent, describeApp(model, projectDir(appDir))),
     },
   ];
   if (contract !== undefined) {
@@ -798,13 +815,18 @@ export async function runVerify(
   }
 
   let tableCoverage: Coverage | undefined;
+  let waysIn: WayIn[] = [];
   try {
-    tableCoverage = coverage(
-      contract,
-      model ?? (await discoverApp({ supabaseUrl, anonKey, dbUrl, appDir })),
-    );
+    const discovered = model ?? (await discoverApp({ supabaseUrl, anonKey, dbUrl, appDir }));
+    tableCoverage = coverage(contract, discovered);
+    waysIn = surface(contract, discovered, projectDir(appDir));
   } catch {
     tableCoverage = undefined;
+  }
+  if (waysIn.length > 0) {
+    // Kept beside the report, so /report can show it again.
+    writeFileSync(join(outDir, "surface.json"), `${JSON.stringify(waysIn, null, 2)}\n`, "utf-8");
+    writeFileSync(reportPath, `${report.trimEnd()}\n\n${surfaceMarkdown(waysIn)}`, "utf-8");
   }
 
   const style = styleFor(env);
@@ -815,6 +837,7 @@ export async function runVerify(
     // The receipt's results include the linter's notes; the probe's alone don't.
     results: result.receipt.results,
     ...(tableCoverage === undefined ? {} : { coverage: tableCoverage }),
+    ...(waysIn.length === 0 ? {} : { surface: renderSurface(waysIn, style) }),
     style,
   })) {
     write(line);

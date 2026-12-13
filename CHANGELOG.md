@@ -2,6 +2,15 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.14.0
+
+- `verify` ends with the ways into your data: tables, views, database functions the API can call, storage buckets, API routes, server actions and edge functions, and how many of each a rule tests. Kinds ValidationRoom can't test yet (database functions, server actions, edge functions) are listed as such. Before, a line said how many tables had a rule, which read as full coverage when it wasn't. The report has the same list.
+- `init` says what it found in the app before drafting any rule, in plain sentences, and on a terminal asks whether that's right. The scan and any correction go to the models, so rules fit how the app works.
+- A failed view rule now names the other views that are open in the same way but showed no rows for the test data.
+- Discovery reads the database functions Supabase's API can call.
+- The release workflow waits until npm serves every package and then installs the new version, so a release that reports success can be installed.
+- sigstore 5, which removes the deprecated `glob` package and its warning on install.
+
 ## 0.13.0
 
 - A `private` rule can name a view. Views that run with their owner's rights skip the tables' row level security, and Supabase's API serves them to visitors by default, so an app can have every table closed and still hand out rows through a view. Discovery now reads views, `verify` asks each named view for a row as a visitor and as signed-in test users, and `init` adds a rule for views of this kind. A view that answers but shows nothing for the test data, such as totals above a threshold, comes back as not tested, with the reason. vr/supabase-anon 0.3.0.

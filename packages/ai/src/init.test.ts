@@ -13,6 +13,8 @@ import {
 } from "./init.js";
 import type { ModelClient, Vendor } from "./model.js";
 import type { RuleQuestion } from "./rules.js";
+import { rulesPrompt } from "./rules.js";
+import { describeApp } from "./sign-in.js";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -419,5 +421,65 @@ describe("viewsRule", () => {
     ).toBeUndefined();
     expect(viewsRule({ ...MODEL, views: [{ ...view, base_tables: ["public.other"] }] }, [])).toBeUndefined();
     expect(viewsRule(MODEL, [])).toBeUndefined();
+  });
+});
+
+describe("what the scan found", () => {
+  const SCANNED: AppModel = {
+    tables: [
+      { schema: "public", name: "follows", columns: [], rls_enabled: true, policies: [] },
+      { schema: "public", name: "posts", columns: [], rls_enabled: false, policies: [] },
+    ],
+    views: [
+      {
+        schema: "public",
+        name: "counts",
+        security_invoker: false,
+        anon_can_select: true,
+        authenticated_can_select: true,
+        base_tables: ["public.follows"],
+      },
+    ],
+    functions: [
+      { schema: "public", name: "top_up", security_definer: true, anon_can_execute: true, authenticated_can_execute: true },
+    ],
+    storage_buckets: [{ id: "receipts", name: "receipts", public: false }],
+    auth: { anon_key_enabled: true },
+    api_routes: [{ path: "/api/follow", methods: ["POST"] }],
+  };
+
+  it("is said in plain sentences", () => {
+    const text = describeApp(SCANNED, tempDir()).join("\n");
+    expect(text).toContain("2 tables: 1 has row level security on and no policy, so only the server can read or write it (public.follows)");
+    expect(text).toContain("1 has row level security off, so anyone can read it (public.posts)");
+    expect(text).toContain("1 view is served by Supabase's API (public.counts); 1 of them runs with the owner's rights");
+    expect(text).toContain("1 database function can be called through the API (top_up).");
+    expect(text).toContain("1 storage bucket: receipts (private).");
+    expect(text).toContain("1 API route: POST /api/follow.");
+    expect(text).toContain("Nothing signs people in with Supabase");
+    expect(describeApp(MODEL, tempDir()).join("\n")).toContain("People sign in with Supabase");
+  });
+
+  it("goes to the models with the app model", () => {
+    expect(rulesPrompt(MODEL)).toBe(JSON.stringify(MODEL, null, 2));
+    expect(rulesPrompt(MODEL, undefined, ["One table."])).toContain("What a scan of the app found");
+  });
+
+  it("is shown before drafting, and the owner's correction and answers are kept", async () => {
+    const cwd = tempDir();
+    const calls = { count: 0 };
+    let shown: string[] = [];
+    const result = await runInit({
+      ...baseOptions(cwd, [client("anthropic", [RULE], calls), client("openai", [RULE], calls)], async () => ""),
+      onFacts: async (facts) => {
+        shown = facts;
+        return { correction: "editors sign in with a password", intent: { purpose: "Expenses for staff" } };
+      },
+    });
+    expect(shown.length).toBeGreaterThan(0);
+    expect(result.contract.app.intent?.purpose).toBe("Expenses for staff");
+    expect(result.contract.app.intent?.users).toBe(
+      "The owner says the scan got this wrong: editors sign in with a password",
+    );
   });
 });

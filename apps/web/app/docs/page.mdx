@@ -204,6 +204,10 @@ policy:
   min_coverage: 0.8
 ```
 
+A run ends with the ways into your data: tables, views, database functions, storage buckets, API
+routes, server actions and edge functions, and how many of each a rule tests. Database functions,
+server actions and edge functions are listed but not tested yet.
+
 `fail_on_not_tested` fails a run when any rule couldn't be tested. `min_coverage` is the share of
 the app's tables that must have a rule; a view that Supabase's API serves counts as one, because
 it is another way to read the tables. `--require-complete` sets both as strictly as possible.

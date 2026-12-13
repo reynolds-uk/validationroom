@@ -256,9 +256,31 @@ export const supabaseAnonPlugin: ProbePlugin = {
     );
     if (leaked !== undefined && leaked.case.startsWith(VIEW_CASE)) {
       const who = leaked.persona === "anon" ? "The anon key" : `A signed-in test user (${leaked.persona})`;
+      // Other views that answered the same way but showed nothing for the
+      // test data are just as open, and shouldn't read as if they held.
+      const alsoOpen = [
+        ...new Set(
+          observations
+            .filter(
+              (observation) =>
+                observation.case.startsWith(`${VIEW_CASE}owner:`) &&
+                observation.status !== null &&
+                observation.status < 300 &&
+                observation.count === 0 &&
+                viewOf(observation.case) !== viewOf(leaked.case),
+            )
+            .map((observation) => viewOf(observation.case)),
+        ),
+      ];
+      const others =
+        alsoOpen.length === 0
+          ? ""
+          : ` ${alsoOpen.join(" and ")} ${alsoOpen.length === 1 ? "is" : "are"} open in the same way: ` +
+            `${alsoOpen.length === 1 ? "it" : "they"} answered too, and only showed no rows because the test data ` +
+            "didn't reach what the view shows.";
       return {
         outcome: "proven_fail",
-        detail: `${who} read a row from the view ${viewOf(leaked.case)} (${leaked.request}, HTTP ${leaked.status ?? "no response"}).`,
+        detail: `${who} read a row from the view ${viewOf(leaked.case)} (${leaked.request}, HTTP ${leaked.status ?? "no response"}).${others}`,
         evidence_case: leaked.case,
       };
     }

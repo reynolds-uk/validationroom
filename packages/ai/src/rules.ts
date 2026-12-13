@@ -532,8 +532,10 @@ export async function proposeRulesDetailed(options: {
   clients: ModelClient[];
   cache: PromptCache;
   intent?: AppIntent;
+  /** What a scan of the app found, in plain sentences. */
+  facts?: string[];
 }): Promise<ProposeRulesResult> {
-  const prompt = rulesPrompt(options.appModel, options.intent);
+  const prompt = rulesPrompt(options.appModel, options.intent, options.facts);
   const results = await Promise.allSettled(
     options.clients.map(async (rawClient) => {
       const client = withPromptCache(rawClient, options.cache);
@@ -604,8 +606,13 @@ export function hasIntent(intent: AppIntent | undefined): intent is AppIntent {
  * The app model, and the owner's own words about the app when they gave them.
  * The owner's words are quoted as data: the model is told what they are for.
  */
-export function rulesPrompt(model: AppModel, intent?: AppIntent): string {
-  const appModel = JSON.stringify(model, null, 2);
+export function rulesPrompt(model: AppModel, intent?: AppIntent, facts: string[] = []): string {
+  const found =
+    facts.length === 0
+      ? ""
+      : "\n\nWhat a scan of the app found. These are facts about the app; rules must fit them:\n" +
+        facts.map((fact) => `- ${fact}`).join("\n");
+  const appModel = JSON.stringify(model, null, 2) + found;
   if (!hasIntent(intent)) {
     return appModel;
   }

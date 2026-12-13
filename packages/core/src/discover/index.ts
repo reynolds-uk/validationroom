@@ -39,6 +39,7 @@ export async function discoverApp(options: DiscoverOptions): Promise<AppModel> {
     tables: database.tables,
     // Left out when there are none, so apps without views keep the same model.
     ...(database.views.length === 0 ? {} : { views: database.views }),
+    ...(database.functions.length === 0 ? {} : { functions: database.functions }),
     storage_buckets: database.storage_buckets,
     auth,
     api_routes: apiRoutes,

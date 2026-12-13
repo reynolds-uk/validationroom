@@ -36,7 +36,7 @@ jobs:
   release:
     if: ${{ !inputs.registry_only }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     permissions:
       contents: write # create the GitHub release
       id-token: write # Sigstore keyless signing, and npm trusted publishing when on
@@ -111,6 +111,27 @@ jobs:
           gh release create "$TAG" "$RUNNER_TEMP"/release/* \
             --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" \
             --notes "Packages built from the $TAG tag. See CHANGELOG.md for what changed. validationroom-$TAG.intoto.jsonl is a Sigstore-signed SLSA provenance statement naming every tarball by its SHA-256, signed by this repository's release workflow; SHA256SUMS lists the same digests."
+      # npm takes a few minutes to serve a new version, and serves the ten
+      # packages one by one. The release isn't done until a person can install
+      # it, so wait for every tarball (up to 20 minutes) and then install it.
+      - name: Wait until npm serves every package
+        if: vars.NPM_TRUSTED_PUBLISHING == 'true'
+        run: |
+          for tarball in "$RUNNER_TEMP"/release/*.tgz; do
+            spec="$(tar -xOzf "$tarball" package/package.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);console.log(j.name+"@"+j.version)})')"
+            for attempt in $(seq 1 40); do
+              url="$(npm view "$spec" dist.tarball 2>/dev/null || true)"
+              if [ -n "$url" ] && curl -sfIL --max-time 20 "$url" >/dev/null; then
+                echo "$spec is served."
+                continue 2
+              fi
+              sleep 30
+            done
+            echo "::error::npm still isn't serving $spec after 20 minutes."
+            exit 1
+          done
+          cd "$RUNNER_TEMP"
+          npx -y --prefer-online "validationroom@${TAG#v}" --version
 
   # Lists the new version in the MCP Registry once npm serves it. The registry
   # checks npm first, and npm holds a new version for a short review, so this

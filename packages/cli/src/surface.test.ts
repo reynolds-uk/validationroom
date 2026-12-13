@@ -1,0 +1,99 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { AppModel, Contract } from "@validationroom/core";
+import { afterEach, describe, expect, it } from "vitest";
+import { makeStyle } from "./style.js";
+import { renderSurface, routeCovered, serverActionFiles, surface, surfaceMarkdown } from "./surface.js";
+
+const dirs: string[] = [];
+afterEach(() => {
+  for (const dir of dirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+function app(): string {
+  const dir = mkdtempSync(join(tmpdir(), "vr-surface-"));
+  dirs.push(dir);
+  mkdirSync(join(dir, "app", "editor"), { recursive: true });
+  mkdirSync(join(dir, "supabase", "functions", "notify"), { recursive: true });
+  mkdirSync(join(dir, "node_modules", "x"), { recursive: true });
+  writeFileSync(join(dir, "app", "editor", "actions.ts"), "// editor\n'use server';\nexport async function save() {}\n");
+  writeFileSync(join(dir, "app", "page.tsx"), "export default function Page() { return 'use server'; }\n");
+  writeFileSync(join(dir, "node_modules", "x", "a.js"), "'use server';\n");
+  return dir;
+}
+
+const table = (name: string) => ({ schema: "public", name, columns: [], rls_enabled: true, policies: [] });
+
+const model: AppModel = {
+  tables: [table("follows"), table("members")],
+  views: [
+    { schema: "public", name: "counts", security_invoker: false, anon_can_select: true, authenticated_can_select: true, base_tables: ["public.members"] },
+  ],
+  functions: [
+    { schema: "public", name: "top_up", security_definer: true, anon_can_execute: true, authenticated_can_execute: true },
+  ],
+  storage_buckets: [{ id: "receipts", name: "receipts", public: false }],
+  auth: { anon_key_enabled: true },
+  api_routes: [
+    { path: "/api/follow", methods: ["POST"] },
+    { path: "/api/items/[id]", methods: ["GET"] },
+  ],
+};
+
+const contract: Contract = {
+  version: "0.1",
+  app: { name: "demo" },
+  rules: [
+    { id: "private", type: "private", tables: ["public.follows", "public.counts"] },
+    { id: "items", type: "route_auth", routes: ["GET /api/items/*"] },
+  ],
+};
+
+describe("routeCovered", () => {
+  it("matches methods, fixed parts and any-part stars", () => {
+    expect(routeCovered("GET /api/items/*", "GET", "/api/items/[id]")).toBe(true);
+    expect(routeCovered("GET /api/*", "GET", "/api/items/[id]")).toBe(true);
+    expect(routeCovered("POST /api/items/*", "GET", "/api/items/[id]")).toBe(false);
+    expect(routeCovered("GET /api/items", "GET", "/api/items/[id]")).toBe(false);
+    expect(routeCovered("GET supabase:/rest/v1/items", "GET", "/rest/v1/items")).toBe(false);
+  });
+});
+
+describe("surface", () => {
+  it("lists every way in and what a rule tests, with the kinds that can't be tested yet", () => {
+    const dir = app();
+    expect(serverActionFiles(dir)).toEqual([join("app", "editor", "actions.ts")]);
+    const ways = Object.fromEntries(surface(contract, model, dir).map((way) => [way.kind, way]));
+    expect(ways["Tables"]).toMatchObject({ found: ["public.follows", "public.members"], tested: ["public.follows"] });
+    expect(ways["Views"]?.tested).toEqual(["public.counts"]);
+    expect(ways["Database functions"]).toMatchObject({ found: ["top_up"], tested: [], testable: false });
+    expect(ways["Storage buckets"]?.tested).toEqual([]);
+    expect(ways["API routes"]?.tested).toEqual(["GET /api/items/[id]"]);
+    expect(ways["Server actions"]?.found).toHaveLength(1);
+    expect(ways["Edge functions"]?.found).toEqual(["notify"]);
+
+    const text = renderSurface(surface(contract, model, dir), makeStyle(false)).join("\n");
+    expect(text).toContain("Ways into your data");
+    expect(text).toMatch(/! Tables\s+1 of 2 have a rule; none for public\.members/);
+    expect(text).toMatch(/✓ Views\s+1 of 1 have a rule/);
+    expect(text).toMatch(/– Database functions\s+1 found; ValidationRoom doesn't test these yet: top_up/);
+    expect(surfaceMarkdown(surface(contract, model, dir))).toContain("| Server actions | 1 | 0 | ValidationRoom doesn't test these yet:");
+  });
+
+  it("leaves out kinds the app doesn't have, and counts a function a check calls", () => {
+    const dir = mkdtempSync(join(tmpdir(), "vr-surface-"));
+    dirs.push(dir);
+    const called: Contract = {
+      ...contract,
+      rules: [{ id: "rpc", type: "check", as: "anon", request: "POST supabase:/rest/v1/rpc/top_up", fail_if: { status: "2xx" } }],
+    };
+    const ways = surface(called, { ...model, views: [], api_routes: [] }, dir);
+    expect(ways.map((way) => way.kind)).toEqual(["Tables", "Database functions", "Storage buckets"]);
+    expect(ways[1]?.tested).toEqual(["top_up"]);
+    expect(renderSurface([], makeStyle(false))).toEqual([]);
+    expect(surfaceMarkdown([])).toBe("");
+  });
+});

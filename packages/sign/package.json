@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@validationroom/core": "workspace:*",
-    "sigstore": "^4.1.1"
+    "sigstore": "^5.0.2"
   },
   "files": [
     "dist",

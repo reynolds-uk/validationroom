@@ -1,9 +1,16 @@
 import { Client } from "pg";
-import type { RlsPolicy, StorageBucket, TableModel, ViewModel } from "../types/app-model.js";
+import type {
+  FunctionModel,
+  RlsPolicy,
+  StorageBucket,
+  TableModel,
+  ViewModel,
+} from "../types/app-model.js";
 
 export interface DatabaseModel {
   tables: TableModel[];
   views: ViewModel[];
+  functions: FunctionModel[];
   storage_buckets: StorageBucket[];
 }
 
@@ -86,6 +93,23 @@ const VIEWS_SQL = `
   join pg_namespace n on n.oid = c.relnamespace
   where c.relkind in ('v', 'm') and n.nspname = 'public'
   order by c.relname
+`;
+
+// Functions the API can call (PostgREST serves them at /rpc/<name>). Trigger
+// functions and ones an extension installed are left out.
+const FUNCTIONS_SQL = `
+  select n.nspname as schema, p.proname as name, bool_or(p.prosecdef) as security_definer,
+         bool_or(coalesce((select has_function_privilege(r.oid, p.oid, 'EXECUTE') from pg_roles r
+                            where r.rolname = 'anon'), false)) as anon_can_execute,
+         bool_or(coalesce((select has_function_privilege(r.oid, p.oid, 'EXECUTE') from pg_roles r
+                            where r.rolname = 'authenticated'), false)) as authenticated_can_execute
+  from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.prokind = 'f' and p.prorettype <> 'trigger'::regtype
+    and not exists (select 1 from pg_depend d
+                     where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')
+  group by 1, 2
+  order by 2
 `;
 
 const COLUMNS_SQL = `
@@ -251,6 +275,7 @@ export async function introspectDatabase(dbUrl: string): Promise<DatabaseModel> 
   try {
     const tables = await client.query<TableRow>(TABLES_SQL);
     const views = await client.query<ViewModel>(VIEWS_SQL);
+    const functions = await client.query<FunctionModel>(FUNCTIONS_SQL);
     const columns = await client.query<ColumnRow>(COLUMNS_SQL);
     const primaryKeys = await client.query<PrimaryKeyRow>(PRIMARY_KEYS_SQL);
     const foreignKeys = await client.query<ForeignKeyRow>(FOREIGN_KEYS_SQL);
@@ -358,7 +383,22 @@ export async function introspectDatabase(dbUrl: string): Promise<DatabaseModel> 
       base_tables: [...view.base_tables].sort(),
     }));
 
-    return { tables: tableModels, views: viewModels, storage_buckets: bucketModels };
+    const functionModels: FunctionModel[] = functions.rows
+      .filter((fn) => fn.anon_can_execute || fn.authenticated_can_execute)
+      .map((fn) => ({
+        schema: fn.schema,
+        name: fn.name,
+        security_definer: fn.security_definer,
+        anon_can_execute: fn.anon_can_execute,
+        authenticated_can_execute: fn.authenticated_can_execute,
+      }));
+
+    return {
+      tables: tableModels,
+      views: viewModels,
+      functions: functionModels,
+      storage_buckets: bucketModels,
+    };
   } finally {
     await client.end();
   }

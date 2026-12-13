@@ -56,6 +56,8 @@ describe.skipIf(!enabled)("views over tables with row level security", () => {
         select user_id from public.expenses group by 1 having count(*) >= 1000;
       create view public.my_expenses with (security_invoker = true) as
         select * from public.expenses;
+      create function public.expense_count() returns bigint language sql security definer
+        as 'select count(*) from public.expenses';
       notify pgrst, 'reload schema';
     `);
     await waitForAuth(supabase);
@@ -78,6 +80,7 @@ describe.skipIf(!enabled)("views over tables with row level security", () => {
   }, 120_000);
 
   afterAll(async () => {
+    await client.query("drop function if exists public.expense_count()");
     await resetDatabase(client);
     await client.end();
     removeAppDir(appDir);
@@ -98,6 +101,10 @@ describe.skipIf(!enabled)("views over tables with row level security", () => {
       base_tables: ["public.expenses"],
     });
     expect(views["my_expenses"]?.security_invoker).toBe(true);
+    expect((model.functions ?? []).find((fn) => fn.name === "expense_count")).toMatchObject({
+      security_definer: true,
+      anon_can_execute: true,
+    });
   }, 60_000);
 
   it("verify reads the views as a visitor and as test users", async () => {
@@ -146,6 +153,10 @@ describe.skipIf(!enabled)("views over tables with row level security", () => {
     expect(byRule["busy-view"]?.reason).toContain("runs with its owner's rights");
     // The caller's-rights view gives a visitor nothing, as the table does.
     expect(byRule["own-view"]?.outcome, text).toBe("not_reproduced");
+    expect(byRule["totals-view"]?.detail).toContain("public.busy_users is open in the same way");
     expect(text).toContain("Worth a look");
+    expect(text).toContain("Ways into your data");
+    expect(text).toMatch(/Database functions\s+1 found; ValidationRoom doesn't test these yet: expense_count/);
+    expect(readFileSync(join(out, "report.md"), "utf-8")).toContain("## Ways into the data");
   }, 180_000);
 });

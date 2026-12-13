@@ -7,6 +7,7 @@ import { maskKey, PROVIDERS, saveCredential, withCredentials, type Env } from ".
 import { forShell } from "./shell-words.js";
 import { withLocalDefaults } from "./local-env.js";
 import { renderResults } from "./results.js";
+import { renderSurface, type WayIn } from "./surface.js";
 import type { Style } from "./style.js";
 import { isRecord } from "./util.js";
 import type { Contract, RuleResult } from "@validationroom/core";
@@ -238,9 +239,19 @@ function printReport(write: Write, style: Style, commands: ShellCommands): void 
     isRecord(receipt) && Array.isArray(receipt["results"])
       ? (receipt["results"] as RuleResult[])
       : [];
+  let waysIn: WayIn[] = [];
+  try {
+    const saved: unknown = JSON.parse(
+      readFileSync(join(process.cwd(), ".validationroom", "surface.json"), "utf-8"),
+    );
+    waysIn = Array.isArray(saved) ? (saved as WayIn[]) : [];
+  } catch {
+    waysIn = [];
+  }
   for (const line of renderResults({
     contract: commands.readContract(contractPath),
     results,
+    ...(waysIn.length === 0 ? {} : { surface: renderSurface(waysIn, style) }),
     style,
   })) {
     write(line);

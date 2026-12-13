@@ -359,6 +359,10 @@ describe("views", () => {
     expect(supabaseAnonPlugin.judge(RULE, [leak]).detail).toContain(
       "The anon key read a row from the view public.totals",
     );
+    const quiet = observation({ case: "private-view:owner:public.busy:anon", count: 0 });
+    expect(supabaseAnonPlugin.judge(RULE, [leak, quiet]).detail).toContain(
+      "public.busy is open in the same way",
+    );
     const empty = observation({ case: "private-view:owner:public.totals:anon", count: 0 });
     const judged = supabaseAnonPlugin.judge(RULE, [empty]);
     expect(judged.outcome).toBe("not_tested");

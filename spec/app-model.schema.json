@@ -16,6 +16,11 @@
       "description": "Views and materialised views in the public schema.",
       "items": { "$ref": "#/definitions/ViewModel" }
     },
+    "functions": {
+      "type": "array",
+      "description": "Functions in the public schema that Supabase's API can call for a visitor or a signed-in user.",
+      "items": { "$ref": "#/definitions/FunctionModel" }
+    },
     "storage_buckets": {
       "type": "array",
       "items": { "$ref": "#/definitions/StorageBucket" }
@@ -46,6 +51,19 @@
           "description": "The tables the view reads directly, as schema.table.",
           "items": { "type": "string" }
         }
+      }
+    },
+    "FunctionModel": {
+      "title": "FunctionModel",
+      "type": "object",
+      "required": ["schema", "name", "security_definer", "anon_can_execute", "authenticated_can_execute"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": { "type": "string" },
+        "name": { "type": "string" },
+        "security_definer": { "type": "boolean", "description": "True when the function runs with its owner's rights." },
+        "anon_can_execute": { "type": "boolean" },
+        "authenticated_can_execute": { "type": "boolean" }
       }
     },
     "TableModel": {

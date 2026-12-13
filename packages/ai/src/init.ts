@@ -22,7 +22,7 @@ import {
   type MergeResult,
   type RuleQuestion,
 } from "./rules.js";
-import { leftOutNote, needsSignIn, usesSupabaseSignIn } from "./sign-in.js";
+import { describeApp, leftOutNote, needsSignIn, usesSupabaseSignIn } from "./sign-in.js";
 import { sha256Hex, stableJson } from "./util.js";
 
 /**
@@ -133,6 +133,14 @@ export interface InitOptions {
    * model, and kept in the contract. Defaults to the existing contract's.
    */
   intent?: AppIntent;
+  /**
+   * Called with what the scan found, before any rule is drafted. It can show
+   * the owner and return what they say is different, which the models are
+   * given and the contract keeps.
+   */
+  onFacts?: (facts: string[]) => Promise<{ correction?: string; intent?: AppIntent } | undefined>;
+  /** The app's source folder, read for signs of sign-in. Defaults to appDir. */
+  sourceDir?: string;
   /** For tests; defaults to the real discovery. */
   discover?: DiscoverFunction;
   fetchImpl?: typeof fetch;
@@ -207,14 +215,33 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
     ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
   });
 
-  const intent = hasIntent(options.intent)
+  // Say what the scan found before drafting anything, so the owner can put it right.
+  const sourceDir = options.sourceDir ?? options.appDir;
+  const facts = describeApp(model, sourceDir);
+  const said = await options.onFacts?.(facts);
+  const correction = (said?.correction ?? "").trim();
+  const given = hasIntent(options.intent)
     ? options.intent
-    : hasIntent(options.existingContract?.app.intent)
-      ? options.existingContract?.app.intent
-      : undefined;
-  // The owner's words change what the models propose, so they're part of the key.
+    : hasIntent(said?.intent)
+      ? said?.intent
+      : hasIntent(options.existingContract?.app.intent)
+        ? options.existingContract?.app.intent
+        : undefined;
+  const intent: AppIntent | undefined =
+    correction.length === 0
+      ? given
+      : {
+          ...(given ?? {}),
+          users: [given?.users, `The owner says the scan got this wrong: ${correction}`]
+            .filter((part) => part !== undefined && part.length > 0)
+            .join(" "),
+        };
+  // The owner's words and what the scan found change what the models propose,
+  // so both are part of the key.
   const appModelHash = sha256Hex(
-    serialiseAppModel(model) + (intent === undefined ? "" : `\n${stableJson(intent)}`),
+    serialiseAppModel(model) +
+      (intent === undefined ? "" : `\n${stableJson(intent)}`) +
+      `\n${facts.join("\n")}`,
   );
   const rulesCache = readRulesCache(rulesCachePath);
   let merge = rulesCache[appModelHash];
@@ -238,6 +265,7 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
       clients: options.clients,
       cache,
       ...(intent === undefined ? {} : { intent }),
+      facts,
     });
     // A vendor counts as answering when its call worked and its reply could be
     // read. An empty list is a valid answer; a list of unreadable rules is not.
@@ -285,7 +313,7 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
   }
 
   // Rules about signed-in users only make sense in an app that signs people in.
-  if (options.clients.length > 0 && !usesSupabaseSignIn(model, options.cwd)) {
+  if (options.clients.length > 0 && !usesSupabaseSignIn(model, sourceDir)) {
     const leftOut = [
       ...merge.rules.filter(needsSignIn),
       ...merge.questions.map((question) => question.base).filter(needsSignIn),
