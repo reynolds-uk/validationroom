@@ -812,7 +812,8 @@ export async function runVerify(
   write(style.dim(`Run ${result.runId} finished in ${result.receipt.run.duration_s}s.`));
   for (const line of renderResults({
     contract,
-    results: result.probe.results,
+    // The receipt's results include the linter's notes; the probe's alone don't.
+    results: result.receipt.results,
     ...(tableCoverage === undefined ? {} : { coverage: tableCoverage }),
     style,
   })) {
