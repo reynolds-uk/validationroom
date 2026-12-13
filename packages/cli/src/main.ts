@@ -1132,10 +1132,16 @@ export async function main(
       return runUseLocal(projectDir(resolve(readFlag(argv, "app-dir") ?? process.cwd())), write);
     }
     if (command === "start") {
-      const { startLocalCopy } = await import("./start.js");
+      const { afterStart, startLocalCopy } = await import("./start.js");
       const { realExec } = await import("./repos.js");
       const folder = projectDir(resolve(readFlag(argv, "app-dir") ?? process.cwd()));
-      return (await startLocalCopy(folder, write, undefined, realExec)) ? 0 : 1;
+      if (!(await startLocalCopy(folder, write, undefined, realExec))) {
+        return 1;
+      }
+      for (const line of afterStart(folder)) {
+        write(line);
+      }
+      return 0;
     }
     if (command === "repos") {
       const { runReposCommand } = await import("./repos.js");

@@ -68,13 +68,21 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
   // else on this list matters.
   const project = describeProject(cwd);
   const label = project.name ?? "this folder";
-  if (!project.hasSupabasePackage && !project.hasSupabaseFolder) {
+  const notAnApp = !project.hasPackageJson && !project.hasSupabaseFolder;
+  if (notAnApp) {
     checks.push({
       name: "App",
       level: "fail",
-      detail: project.hasPackageJson
-        ? `${label}: no Supabase project in ${project.dir}`
-        : `no package.json or supabase/ folder in ${project.dir}`,
+      detail: `${project.dir} isn't an app folder (no package.json or supabase/ folder)`,
+      fix:
+        "Go to your app's folder (for example cd ~/code/my-app) and run ValidationRoom there. " +
+        "Or run npx validationroom and type /repos to pick one of your GitHub repos.",
+    });
+  } else if (!project.hasSupabasePackage && !project.hasSupabaseFolder) {
+    checks.push({
+      name: "App",
+      level: "fail",
+      detail: `${label}: no Supabase project in ${project.dir}`,
       fix: `${SUPPORTED_STACK} If your app is in another folder, run ValidationRoom there or pass --app-dir.`,
     });
   } else if (project.tanStackRoutesFolder !== undefined) {
@@ -112,6 +120,12 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
         },
   );
 
+  // Outside an app, the app's own checks would only be noise.
+  if (notAnApp) {
+    checks.push(aiKeyCheck(env));
+    return checks;
+  }
+
   const supabaseCli = run("supabase", ["--version"], cwd);
   const supabase = supabaseCli === undefined ? undefined : readSupabaseStatus(cwd, run);
   // A local Supabase started elsewhere (a monorepo root, say) and named in
@@ -141,27 +155,7 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
     checks.push({ name: "Supabase", level: "ok", detail: `running at ${supabase.apiUrl}` });
   }
 
-  const vendors = AI_KEYS.filter(([key]) => (env[key] ?? "").length > 0).map(
-    ([, label]) => label,
-  );
-  checks.push(
-    vendors.length === 0
-      ? {
-          name: "AI key",
-          level: "warn",
-          detail: "none found",
-          fix:
-            "Run validationroom and type /connect, or add ANTHROPIC_API_KEY to .env. " +
-            "OpenRouter and OpenCode Zen have free models. Without a key, init drafts rules from the schema alone; verify needs none.",
-        }
-      : vendors.length === 1
-        ? {
-            name: "AI key",
-            level: "ok",
-            detail: `${vendors[0] ?? ""} (add a second vendor to have it check the first)`,
-          }
-        : { name: "AI key", level: "ok", detail: vendors.join(" and ") },
-  );
+  checks.push(aiKeyCheck(env));
 
   const appUrl = env["APP_URL"] ?? env["VR_APP_URL"] ?? "http://127.0.0.1:3000";
   const up = await appResponds(appUrl, options.fetchImpl ?? fetch);
@@ -279,4 +273,26 @@ export function wrap(text: string, width: number): string[] {
     lines.push(current);
   }
   return lines;
+}
+
+function aiKeyCheck(env: Env): Check {
+  const vendors = AI_KEYS.filter(([key]) => (env[key] ?? "").length > 0).map(
+    ([, label]) => label,
+  );
+  return vendors.length === 0
+      ? {
+          name: "AI key",
+          level: "warn",
+          detail: "none found",
+          fix:
+            "Run validationroom and type /connect, or add ANTHROPIC_API_KEY to .env. " +
+            "OpenRouter and OpenCode Zen have free models. Without a key, init drafts rules from the schema alone; verify needs none.",
+        }
+      : vendors.length === 1
+        ? {
+            name: "AI key",
+            level: "ok",
+            detail: `${vendors[0] ?? ""} (add a second vendor to have it check the first)`,
+          }
+        : { name: "AI key", level: "ok", detail: vendors.join(" and ") };
 }

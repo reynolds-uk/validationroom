@@ -9,6 +9,7 @@ import {
   type RebuildResult,
   type RebuildStep,
 } from "@validationroom/core";
+import { remoteDataSettings } from "./app-env.js";
 import { readSupabaseStatus, type LocalSupabase } from "./local-env.js";
 import { migrationProblems } from "./migrations.js";
 import type { Choose } from "./shell.js";
@@ -290,4 +291,20 @@ export async function startLocalCopy(
   mkdirSync(join(folder, ".validationroom"), { recursive: true });
   writeFileSync(join(folder, LOCAL_COPY_FILE), `${JSON.stringify(record, null, 2)}\n`, "utf-8");
   return true;
+}
+
+/** What to do once the local copy is running, so start never ends at a dead end. */
+export function afterStart(folder: string): string[] {
+  const lines: string[] = [];
+  if (remoteDataSettings(folder).length > 0) {
+    lines.push(
+      "The app's .env files point at a hosted Supabase. Point it at this local copy: npx validationroom use-local",
+    );
+  }
+  lines.push(
+    existsSync(join(folder, "validationroom.yaml"))
+      ? "Next: start your app (npm run dev), then run: npx validationroom verify"
+      : "Next: draft the rules your app should follow: npx validationroom init",
+  );
+  return lines;
 }

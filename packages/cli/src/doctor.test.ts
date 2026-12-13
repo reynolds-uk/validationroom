@@ -109,6 +109,16 @@ describe("runChecks", () => {
     expect(byName(remote, "Supabase")?.level).toBe("fail");
   });
 
+  it("outside an app folder, checks only what applies and says where to go", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "vr-doctor-"));
+    dirs.push(dir);
+    writeFileSync(join(dir, ".env.local"), "SUPABASE_URL=https://abcdefgh.supabase.co\n");
+    const checks = await runChecks({ cwd: dir, env: {}, run: allUp, fetchImpl: up, nodeVersion: "22.0.0" });
+    expect(checks.map((check) => check.name)).toEqual(["Node.js", "App", "Docker", "AI key"]);
+    expect(byName(checks, "App")?.detail).toBe(`${dir} isn't an app folder (no package.json or supabase/ folder)`);
+    expect(nextStep(checks)).toMatch(/^Go to your app's folder/);
+  });
+
   it("points to init once the setup works but there is no contract", async () => {
     const checks = await runChecks({
       cwd: nextApp(false),

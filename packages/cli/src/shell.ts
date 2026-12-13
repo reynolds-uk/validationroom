@@ -135,9 +135,11 @@ export async function runShell(options: ShellOptions): Promise<number> {
         await commands.doctor(["doctor", ...args], settings(env), says);
       } else if (name === "/start") {
         if (commands.start === undefined) {
-          const { startLocalCopy } = await import("./start.js");
+          const { afterStart, startLocalCopy } = await import("./start.js");
           const { realExec } = await import("./repos.js");
-          await startLocalCopy(process.cwd(), write, choose, realExec);
+          if (await startLocalCopy(process.cwd(), write, choose, realExec)) {
+            afterStart(process.cwd()).forEach(says);
+          }
         } else {
           await commands.start(process.cwd(), write, choose);
         }

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { RebuildResult } from "@validationroom/core";
 import {
+  afterStart,
   defaultProjectId,
   describeRebuild,
   missingObjects,
@@ -285,5 +286,17 @@ describe("readLocalCopy", () => {
     mkdirSync(join(folder, ".validationroom"));
     writeFileSync(join(folder, ".validationroom", "local-copy.json"), "{}");
     expect(readLocalCopy(folder)).toBeUndefined();
+  });
+});
+
+describe("afterStart", () => {
+  it("says what comes next, so start doesn't end at a dead end", () => {
+    const folder = tempDir();
+    expect(afterStart(folder)).toEqual(["Next: draft the rules your app should follow: npx validationroom init"]);
+    writeFileSync(join(folder, "validationroom.yaml"), "rules: []\n");
+    writeFileSync(join(folder, ".env.local"), "NEXT_PUBLIC_SUPABASE_URL=https://abcdefgh.supabase.co\n");
+    const lines = afterStart(folder);
+    expect(lines[0]).toContain("npx validationroom use-local");
+    expect(lines[1]).toBe("Next: start your app (npm run dev), then run: npx validationroom verify");
   });
 });

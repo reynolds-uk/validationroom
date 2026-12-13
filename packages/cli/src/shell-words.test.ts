@@ -15,6 +15,7 @@ describe("forShell", () => {
       "validationroom.yaml found",
       "Docs: https://validationroom.com/docs",
       "ValidationRoom verify: expenses",
+      "Run npx validationroom and see",
     ]) {
       expect(forShell(line)).toBe(line);
     }
