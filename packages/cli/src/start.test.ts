@@ -169,7 +169,7 @@ describe("startLocalCopy", () => {
     const home = tempDir();
     const lines: string[] = [];
     expect(await startLocalCopy(home, (line) => lines.push(line), undefined, fakeExec([]), deps(tempDir()))).toBe(false);
-    expect(lines[0]).toBe(`${home} isn't an app folder: there's no package.json or supabase folder in it.`);
+    expect(lines[0]).toBe(`${home} isn't an app folder: there's no package.json, supabase folder or git repo in it.`);
     expect(lines.join("\n")).toContain("then type /repos");
 
     lines.length = 0;

@@ -84,7 +84,9 @@ describe("repos", () => {
 
   it("refuses a repo without migrations", async () => {
     const lines: string[] = [];
-    const ok = await startSupabase(tempDir(), (line) => lines.push(line), undefined, fakeExec());
+    const clone = tempDir();
+    mkdirSync(join(clone, ".git"));
+    const ok = await startSupabase(clone, (line) => lines.push(line), undefined, fakeExec());
     expect(ok).toBe(false);
     expect(lines[0]).toMatch(/no supabase\/migrations/);
   });

@@ -203,9 +203,10 @@ export async function startLocalCopy(
   deps: StartDeps = {},
 ): Promise<boolean> {
   const migrationsDir = join(folder, "supabase", "migrations");
-  if (!existsSync(join(folder, "package.json")) && !existsSync(join(folder, "supabase"))) {
+  const looksLikeAnApp = ["package.json", "supabase", ".git"].some((name) => existsSync(join(folder, name)));
+  if (!looksLikeAnApp) {
     // Most often: run from the home folder or a parent folder by mistake.
-    write(`${folder} isn't an app folder: there's no package.json or supabase folder in it.`);
+    write(`${folder} isn't an app folder: there's no package.json, supabase folder or git repo in it.`);
     write("Run this again inside your app's folder, for example:");
     write("  cd ~/code/my-app");
     write("  npx validationroom start");
