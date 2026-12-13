@@ -33,6 +33,9 @@ const VIEW_RULES = `
     type: private
     signed_in: true
     tables: [public.busy_users]
+  - id: both-views
+    type: private
+    tables: [public.expense_totals, public.busy_users]
   - id: own-view
     type: private
     tables: [public.my_expenses]
@@ -153,7 +156,8 @@ describe.skipIf(!enabled)("views over tables with row level security", () => {
     expect(byRule["busy-view"]?.reason).toContain("runs with its owner's rights");
     // The caller's-rights view gives a visitor nothing, as the table does.
     expect(byRule["own-view"]?.outcome, text).toBe("not_reproduced");
-    expect(byRule["totals-view"]?.detail).toContain("public.busy_users is open in the same way");
+    // In one rule, the failure names the view that answered but showed nothing.
+    expect(byRule["both-views"]?.detail).toContain("public.busy_users is open in the same way");
     expect(text).toContain("Worth a look");
     expect(text).toContain("Ways into your data");
     expect(text).toMatch(/Database functions\s+1 found; ValidationRoom doesn't test these yet: expense_count/);
