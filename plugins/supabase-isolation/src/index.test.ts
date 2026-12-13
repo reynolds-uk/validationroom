@@ -9,7 +9,7 @@ import type {
   RestResult,
   Rule,
 } from "@validationroom/core";
-import { supabaseIsolationPlugin } from "./index.js";
+import { sameValue, supabaseIsolationPlugin } from "./index.js";
 
 const MODEL: AppModel = {
   tables: [
@@ -293,5 +293,127 @@ describe("judge", () => {
 
   it("does not test an empty observation list", () => {
     expect(supabaseIsolationPlugin.judge(ISOLATION, []).outcome).toBe("not_tested");
+  });
+});
+
+describe("the column an update probe changes", () => {
+  const timestampsOnly: AppModel = {
+    ...MODEL,
+    tables: [
+      {
+        schema: "public",
+        name: "wishlist",
+        rls_enabled: true,
+        policies: [],
+        columns: [
+          { name: "id", data_type: "uuid", nullable: false, is_primary_key: true, default: "gen_random_uuid()" },
+          { name: "user_id", data_type: "uuid", nullable: false, foreign_key: { table: "auth.users", column: "id" } },
+          { name: "product_id", data_type: "uuid", nullable: false, foreign_key: { table: "public.products", column: "id" } },
+          { name: "position", data_type: "integer", nullable: false, default: "nextval('wishlist_position_seq'::regclass)" },
+          { name: "created_at", data_type: "timestamp with time zone", nullable: false, default: "now()" },
+        ],
+      },
+      {
+        schema: "public",
+        name: "user_roles",
+        rls_enabled: true,
+        policies: [],
+        columns: [
+          { name: "id", data_type: "uuid", nullable: false, is_primary_key: true, default: "gen_random_uuid()" },
+          { name: "user_id", data_type: "uuid", nullable: false, foreign_key: { table: "auth.users", column: "id" } },
+          { name: "role", data_type: "app_role", nullable: false, enum_values: ["admin", "moderator", "user"] },
+        ],
+      },
+    ],
+  };
+  const rule = (table: string): Rule => ({
+    id: `${table}-owner-only`,
+    type: "isolation",
+    table: `public.${table}`,
+    owner: "user_id",
+    operations: ["update"],
+  });
+  const updateCase = (table: string) =>
+    supabaseIsolationPlugin
+      .plan(rule(table), timestampsOnly, [])
+      .find((probeCase) => probeCase.id === "isolation:update:vr_a->vr_b") as ProbeCase;
+  const planOf = (table: string) =>
+    (updateCase(table).params as { table: Record<string, unknown> }).table;
+
+  it("uses a timestamp the database fills in when nothing else can change, but not a sequence", () => {
+    expect(planOf("wishlist")).toMatchObject({
+      writableColumn: "created_at",
+      writableValue: "2001-02-03T00:00:00.000Z",
+      writableIsTime: true,
+    });
+    expect(planOf("wishlist")["updateProblem"]).toBeUndefined();
+  });
+
+  it("writes an enum's labels", () => {
+    expect(planOf("user_roles")).toMatchObject({
+      writableColumn: "role",
+      writableValue: "user",
+      writableAlternative: "admin",
+    });
+  });
+
+  /** A target row that the actor's PATCH changes when leak is true; the store formats times like Postgres. */
+  function store(initial: Record<string, unknown>, leak: boolean) {
+    const row = { ...initial };
+    const calls: RestCall[] = [];
+    const rest = (persona: string) => (_table: string, options: RestOptions | undefined): RestResult => {
+      if (options?.method === "PATCH") {
+        if (persona === "vr_b" || leak) {
+          for (const [key, value] of Object.entries((options.body ?? {}) as Record<string, unknown>)) {
+            row[key] =
+              typeof value === "string" && /T00:00:00\.000Z$/.test(value)
+                ? value.replace(".000Z", "+00:00")
+                : value;
+          }
+        }
+        return { status: 200, body: leak ? [row] : [] };
+      }
+      return { status: 200, body: [{ ...row }] };
+    };
+    const clients: Record<string, PersonaClient> = {
+      vr_a: fakeClient("vr_a", "user-a", calls, rest("vr_a")),
+      vr_b: fakeClient("vr_b", "user-b", calls, rest("vr_b")),
+    };
+    const context = {
+      personas: clients,
+      anon: clients["vr_a"],
+      http: { baseUrl: "", as: () => undefined, request: vi.fn() },
+    } as unknown as ProbeContext;
+    return { context, calls, row };
+  }
+
+  it("sees a change to a timestamp, however Postgres formats it", async () => {
+    const { context } = store({ id: "w-1", user_id: "user-b", created_at: "2026-12-13T10:00:00+00:00" }, true);
+    const result = await supabaseIsolationPlugin.run(updateCase("wishlist"), context);
+    expect(result.effect).toBe("changed");
+  });
+
+  it("writes the other label when the row already holds the probe's", async () => {
+    const leaked = store({ id: "r-1", user_id: "user-b", role: "user" }, true);
+    const result = await supabaseIsolationPlugin.run(updateCase("user_roles"), leaked.context);
+    expect(result.effect).toBe("changed");
+    const patch = leaked.calls.find((call) => call.persona === "vr_a" && call.options?.method === "PATCH");
+    expect(patch?.options?.body).toEqual({ role: "admin" });
+
+    const refused = store({ id: "r-1", user_id: "user-b", role: "user" }, false);
+    const held = await supabaseIsolationPlugin.run(updateCase("user_roles"), refused.context);
+    expect(held.effect).toBe("none");
+  });
+});
+
+describe("sameValue", () => {
+  it("compares instants as instants and the rest as text", () => {
+    expect(sameValue("2001-02-03T00:00:00+00:00", "2001-02-03T00:00:00.000Z", true)).toBe(true);
+    expect(sameValue("2001-02-03", "2001-02-03T00:00:00.000Z", true)).toBe(true);
+    expect(sameValue("2001-02-04", "2001-02-03T00:00:00.000Z", true)).toBe(false);
+    expect(sameValue(7, "7", false)).toBe(true);
+    expect(sameValue({ a: 1 }, { a: 1 }, false)).toBe(true);
+    expect(sameValue(null, undefined, false)).toBe(true);
+    expect(sameValue(null, "x", false)).toBe(false);
   });
 });

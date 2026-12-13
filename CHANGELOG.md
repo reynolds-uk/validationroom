@@ -4,6 +4,7 @@ Each version is on npm as `validationroom`, with the matching `@validationroom/*
 
 ## Unreleased
 
+- Isolation update probes can test more tables. A table whose only changeable column is one the database fills in, such as `created_at` or `updated_at`, is tested through that column, and enum columns are written with one of their own labels. If the test row already holds the probe's value, the probe writes a second value, so a refused change can't look like a change and a real one can't be missed. Timestamps are compared as instants, whatever format Postgres returns. On the 25 real apps, 15 rules couldn't be tested for these reasons. vr/supabase-isolation 0.3.0.
 - `client_secrets` now also fails on a key written into any file git tracks, such as a seed script at the top of the repo, since it is readable by anyone who can read the repo. Files git doesn't track are left out, and so are Supabase's public local demo keys in the source. On the 25 real apps it found one app with its service-role key in three committed scripts. vr/client-secrets 0.2.0.
 - A new rule, `webhook_signature`: a webhook route refuses a made-up event with no signature, and one with signature headers that can't verify (in the shapes Stripe, GitHub, Svix and Standard Webhooks use). Plugin vr/webhook-signature 0.1.0, in `@validationroom/plugin-next-route-auth`. `init` adds it for POST routes whose path names webhooks or hooks.
 - `init` adds a `route_auth` rule for debug, test, seed, reset and dev routes, so they don't answer visitors who aren't signed in.

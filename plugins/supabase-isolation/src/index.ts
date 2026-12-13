@@ -28,6 +28,10 @@ interface TablePlan {
   insertProblem?: string;
   writableColumn?: string;
   writableValue?: unknown;
+  /** Another value for the writable column, used when the row already holds writableValue. */
+  writableAlternative?: unknown;
+  /** True when the writable column holds a date or time, compared as instants. */
+  writableIsTime?: boolean;
   updateProblem?: string;
   problem?: string;
 }
@@ -85,6 +89,9 @@ function isTimeType(type: string): boolean {
 function scalarFor(column: ColumnModel): { value?: unknown; problem?: string } {
   const type = column.data_type.toLowerCase();
 
+  if (column.enum_values !== undefined && column.enum_values.length > 0) {
+    return { value: column.enum_values[0] };
+  }
   if (type === "boolean") {
     return { value: true };
   }
@@ -157,29 +164,102 @@ function buildInsertTemplate(
   return { template };
 }
 
+/** A time of day alone can't take the probe's timestamp, and a sequence or identity default shouldn't be overwritten. */
+function changeableWithDefault(column: ColumnModel): boolean {
+  const type = column.data_type.toLowerCase();
+  const generated = /nextval\(|generated|identity/i.test(column.default ?? "");
+  return (
+    !generated &&
+    !/^time\b/.test(type) &&
+    (isTimeType(type) || isTextType(type) || isNumericType(type) || type === "boolean")
+  );
+}
+
+/** The probe's value for a writable column, and a second one for a row that already holds it. */
+function writableValues(column: ColumnModel): {
+  value?: unknown;
+  alternative?: unknown;
+  problem?: string;
+} {
+  const type = column.data_type.toLowerCase();
+  if (column.enum_values !== undefined && column.enum_values.length > 0) {
+    const labels = column.enum_values;
+    return {
+      value: labels[labels.length - 1],
+      ...(labels.length > 1 ? { alternative: labels[0] } : {}),
+    };
+  }
+  if (type === "boolean") {
+    return { value: true, alternative: false };
+  }
+  if (isNumericType(type)) {
+    return { value: 7, alternative: 8 };
+  }
+  if (isTimeType(type)) {
+    // Midnight UTC, so a date column and a timestamp column store the same instant.
+    return { value: "2001-02-03T00:00:00.000Z", alternative: "2002-03-04T00:00:00.000Z" };
+  }
+  if (isTextType(type)) {
+    return { value: "VR-PROBE-ROW", alternative: "VR-PROBE-ROW-2" };
+  }
+  const scalar = scalarFor(column);
+  return scalar.problem === undefined ? { value: scalar.value } : { problem: scalar.problem };
+}
+
 function chooseWritableColumn(
   table: TableModel,
   owner: ColumnModel | undefined,
-): { column?: ColumnModel; value?: unknown; problem?: string } {
+): { column?: ColumnModel; value?: unknown; alternative?: unknown; problem?: string } {
   const candidates = table.columns.filter(
     (column) =>
       column.is_primary_key !== true &&
       column.foreign_key === undefined &&
       column.name !== owner?.name,
   );
-  const preferred = candidates.find(
-    (column) => column.default === undefined && isTextType(column.data_type),
-  );
-  const fallback = preferred ?? candidates.find((column) => column.default === undefined);
-  if (fallback === undefined) {
+  const withoutDefault = candidates.filter((column) => column.default === undefined);
+  // Prefer a column with no default (the app sets it), text first. Failing
+  // that, a column the database fills in but that can still be changed, such
+  // as updated_at, so tables of only ids and timestamps can be tested too.
+  const chosen =
+    withoutDefault.find((column) => isTextType(column.data_type)) ??
+    withoutDefault.find((column) => writableValues(column).problem === undefined) ??
+    candidates.find(
+      (column) =>
+        column.default !== undefined && isTimeType(column.data_type) && changeableWithDefault(column),
+    ) ??
+    candidates.find((column) => column.default !== undefined && changeableWithDefault(column)) ??
+    withoutDefault[0];
+  if (chosen === undefined) {
     return { problem: "The table has no column the probe can change." };
   }
 
-  const scalar = scalarFor(fallback);
-  if (scalar.problem !== undefined) {
-    return { problem: scalar.problem };
+  const values = writableValues(chosen);
+  if (values.problem !== undefined) {
+    return { problem: values.problem };
   }
-  return { column: fallback, value: scalar.value };
+  return {
+    column: chosen,
+    value: values.value,
+    ...(values.alternative === undefined ? {} : { alternative: values.alternative }),
+  };
+}
+
+/** Whether a value read back equals the one written: instants compare as instants. */
+export function sameValue(read: unknown, written: unknown, isTime: boolean): boolean {
+  if (read === null || read === undefined) {
+    return written === null || written === undefined;
+  }
+  if (isTime && typeof read === "string" && typeof written === "string") {
+    const left = Date.parse(read);
+    const right = Date.parse(written);
+    if (!Number.isNaN(left) && !Number.isNaN(right)) {
+      return left === right;
+    }
+  }
+  if (typeof read === "object" || typeof written === "object") {
+    return JSON.stringify(read) === JSON.stringify(written);
+  }
+  return String(read) === String(written);
 }
 
 function planTable(rule: Rule, model: AppModel): TablePlan {
@@ -236,6 +316,10 @@ function planTable(rule: Rule, model: AppModel): TablePlan {
     ...(insert.problem === undefined ? {} : { insertProblem: insert.problem }),
     ...(writable.column === undefined ? {} : { writableColumn: writable.column.name }),
     ...(writable.value === undefined ? {} : { writableValue: writable.value }),
+    ...(writable.alternative === undefined ? {} : { writableAlternative: writable.alternative }),
+    ...(writable.column !== undefined && isTimeType(writable.column.data_type)
+      ? { writableIsTime: true }
+      : {}),
     ...(writable.problem === undefined ? {} : { updateProblem: writable.problem }),
   };
 }
@@ -505,11 +589,28 @@ async function runUpdate(
     return failedObservation(probeCase, "update", `PATCH /rest/v1/${table.name}`, targetRow);
   }
 
+  const isTime = table.writableIsTime === true;
+  const before = targetRow.row[column];
+  // If the row already holds the probe's value, a change couldn't be seen, so
+  // write the other one.
+  let value = table.writableValue;
+  if (sameValue(before, value, isTime)) {
+    if (table.writableAlternative === undefined) {
+      return failedObservation(
+        probeCase,
+        "update",
+        `PATCH /rest/v1/${table.name}`,
+        `The test row's "${column}" already holds the only value the probe can write, so a change couldn't be seen.`,
+      );
+    }
+    value = table.writableAlternative;
+  }
+
   const filter = `${encodeURIComponent(table.primaryKey)}=eq.${encodeURIComponent(targetRow.id)}`;
   const response = await actor.rest(table.name, {
     method: "PATCH",
     query: filter,
-    body: { [column]: table.writableValue },
+    body: { [column]: value },
     prefer: "return=representation",
   });
 
@@ -517,7 +618,7 @@ async function runUpdate(
     query: `select=*&${filter}`,
   });
   const afterRow = firstRow(after);
-  const changed = afterRow?.[column] === table.writableValue;
+  const changed = afterRow !== undefined && sameValue(afterRow[column], value, isTime);
 
   if (changed) {
     try {
@@ -693,7 +794,7 @@ function judgeRoleAccess(observations: ProbeObservation[]): RuleJudgement {
 
 export const supabaseIsolationPlugin: ProbePlugin = {
   id: "vr/supabase-isolation",
-  version: "0.2.0",
+  version: "0.3.0",
   handles: ["isolation", "role_access"],
   permissions: { targets: ["supabase-rest"], needsServiceRole: false },
 
