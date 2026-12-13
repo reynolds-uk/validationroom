@@ -2,6 +2,10 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.14.1
+
+- The same code as 0.14.0. npm accepted 0.14.0 of the main package but didn't serve it, so the release workflow stopped before moving `v0` or listing the version in the MCP Registry. Use 0.14.1.
+
 ## 0.14.0
 
 - `verify` ends with the ways into your data: tables, views, database functions the API can call, storage buckets, API routes, server actions and edge functions, and how many of each a rule tests. Kinds ValidationRoom can't test yet (database functions, server actions, edge functions) are listed as such. Before, a line said how many tables had a rule, which read as full coverage when it wasn't. The report has the same list.
