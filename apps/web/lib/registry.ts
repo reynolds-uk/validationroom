@@ -130,12 +130,12 @@ export const firstPartyRegistry: RegistryEntry[] = [
   {
     kind: "probe",
     id: "vr/client-secrets",
-    version: "0.1.0",
+    version: "0.2.0",
     firstParty: true,
     handles: ["client_secrets"],
     permissions: { targets: ["app-files"], needsServiceRole: false },
     description:
-      "Reads the app's built browser bundle, when there is one, and its source on this machine for secret keys: a Supabase service-role or secret key, live Stripe keys, AI and cloud keys, and browser-prefixed variables named as secrets. Reports the kind of key, the file and the line, never the value. Built into the CLI.",
+      "Reads the app's built browser bundle, when there is one, and the source files git tracks for secret keys: a Supabase service-role or secret key, live Stripe keys, AI and cloud keys, and browser-prefixed variables named as secrets. A key written into the code fails wherever it is. Reports the kind of key, the file and the line, never the value. Built into the CLI.",
     npm: "@validationroom/core",
   },
   {

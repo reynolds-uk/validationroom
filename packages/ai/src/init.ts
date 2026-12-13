@@ -64,7 +64,8 @@ export const NOTHING_FROM_SCHEMA =
 export const CLIENT_SECRETS_RULE: Rule = {
   id: "no-secret-keys-in-browser",
   type: "client_secrets",
-  plain: "No secret key, such as the Supabase service-role key, reaches the browser.",
+  plain:
+    "No secret key, such as the Supabase service-role key, is written into the code or reaches the browser.",
 };
 
 export type DiscoverFunction = (options: {

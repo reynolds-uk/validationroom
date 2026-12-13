@@ -277,7 +277,7 @@ export interface TlsRule {
   require?: ("pq_key_exchange" | "tls13" | "no_legacy_protocols")[];
 }
 /**
- * No secret key reaches the browser. Checked by reading the app's built browser bundle, when there is one, and its source on this machine.
+ * No secret key is written into the app's code or reaches the browser. Checked by reading the app's built browser bundle, when there is one, and the source files git tracks, on this machine.
  */
 export interface ClientSecretsRule {
   id: string;

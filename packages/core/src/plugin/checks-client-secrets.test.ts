@@ -12,20 +12,22 @@ import {
   scanClientSecrets,
   secretBrowserVariables,
   secretsIn,
+  trackedFiles,
 } from "./checks-client-secrets.js";
 import { restrictContext } from "./permissions.js";
 
 // Fake keys are assembled at run time, so the repo's own secret scanning
 // never sees a key-shaped string in this file.
-function jwt(role: string): string {
+function jwt(role: string, iss = "supabase"): string {
   const part = (value: object): string => Buffer.from(JSON.stringify(value)).toString("base64url");
   return [
     part({ alg: "HS256", typ: "JWT" }),
-    part({ iss: "supabase-demo", role, exp: 1983812996 }),
+    part({ iss, ref: "abcdefghijklmnop", role, exp: 1983812996 }),
     "c2lnbmF0dXJlLW5vdC1yZWFs",
   ].join(".");
 }
 const SERVICE_KEY = jwt("service_role");
+const DEMO_SERVICE_KEY = jwt("service_role", "supabase-demo");
 const ANON_KEY = jwt("anon");
 const STRIPE = ["sk", "live", "x".repeat(24)].join("_");
 const SB_SECRET = ["sb", "secret", "y".repeat(30)].join("_");
@@ -141,8 +143,20 @@ describe("scanClientSecrets", () => {
         line: 1,
         place: "browser bundle",
       },
-      { kind: "Supabase service-role key", file: "src/integrations/supabase/client.ts", line: 1, place: "browser code" },
-      { kind: "Stripe live secret key", file: "src/server/stripe.ts", line: 2, place: "server code" },
+      {
+        kind: "Supabase service-role key",
+        file: "src/integrations/supabase/client.ts",
+        line: 1,
+        place: "browser code",
+        written: true,
+      },
+      {
+        kind: "Stripe live secret key",
+        file: "src/server/stripe.ts",
+        line: 2,
+        place: "server code",
+        written: true,
+      },
     ]);
   });
 
@@ -175,10 +189,11 @@ describe("clientSecretsPlugin", () => {
     const judgement = await check(dir);
     expect(judgement.outcome).toBe("proven_fail");
     expect(judgement.detail).toContain(
-      "A secret reaches the browser: browser variable VITE_SUPABASE_SERVICE_ROLE_KEY in src/App.tsx, line 1 (browser code).",
+      "2 secrets were found: browser variable VITE_SUPABASE_SERVICE_ROLE_KEY in src/App.tsx, line 1 (browser code); " +
+        "Supabase service-role key in src/server/admin.ts, line 1 (written into a server-side file).",
     );
     expect(judgement.detail).toContain("The app hasn't been built here");
-    expect(judgement.detail).toContain("Also in the repo, but in code that runs on the server");
+    expect(judgement.detail).toContain("rotate it");
     expect(judgement.detail).not.toContain(SERVICE_KEY);
   });
 
@@ -224,5 +239,58 @@ describe("clientSecretsPlugin", () => {
     expect(
       restrictContext(context, { targets: ["app-http"], needsServiceRole: false }, "vr/x").files,
     ).toBeUndefined();
+  });
+
+  it("fails on a key written into a top-level script, which is in the repo", async () => {
+    const dir = app("plugin-script", {
+      "package.json": "{}",
+      "import_data.cjs": `const key = "${SERVICE_KEY}";`,
+    });
+    const judgement = await check(dir);
+    expect(judgement.outcome).toBe("proven_fail");
+    expect(judgement.detail).toContain(
+      "Supabase service-role key in import_data.cjs, line 1 (written into a server-side file)",
+    );
+  });
+
+  it("only notes a browser-named variable in server code", async () => {
+    const dir = app("plugin-server-var", {
+      "package.json": "{}",
+      "scripts/seed.ts": "const k = process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY;",
+    });
+    const judgement = await check(dir);
+    expect(judgement.outcome).toBe("not_reproduced");
+    expect(judgement.detail).toContain("Named in code that runs on the server");
+  });
+});
+
+describe("Supabase's local demo keys", () => {
+  it("don't count in the source, but do in a built bundle", () => {
+    const dir = app("demo-keys", {
+      "package.json": "{}",
+      "scripts/local-seed.ts": `const key = "${DEMO_SERVICE_KEY}";`,
+      "dist/assets/app.js": `var k="${DEMO_SERVICE_KEY}";`,
+    });
+    expect(scanClientSecrets(dir).findings).toEqual([
+      { kind: "Supabase service-role key", file: "dist/assets/app.js", line: 1, place: "browser bundle" },
+    ]);
+  });
+});
+
+describe("trackedFiles", () => {
+  it("is undefined outside a git checkout, and lists tracked files inside one", async () => {
+    const { execFileSync } = await import("node:child_process");
+    const dir = app("git-app", {
+      "package.json": "{}",
+      "src/tracked.ts": "export {}",
+      "src/untracked.ts": `const k = "${SERVICE_KEY}";`,
+    });
+    expect(trackedFiles(dir)).toBeUndefined();
+    execFileSync("git", ["init", "-q"], { cwd: dir });
+    execFileSync("git", ["add", "package.json", "src/tracked.ts"], { cwd: dir });
+    expect(trackedFiles(dir)).toEqual(new Set(["package.json", "src/tracked.ts"]));
+    // A key in a file git doesn't track is on this machine only.
+    expect(scanClientSecrets(dir).findings).toEqual([]);
+    expect(scanClientSecrets(dir).sourceFiles).toBe(2);
   });
 });

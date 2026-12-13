@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync, type Dirent } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import type { AppModel } from "../types/app-model.js";
@@ -5,14 +6,21 @@ import type { Rule } from "../types/contract.js";
 import { failedObservation, makeObservation } from "./observation.js";
 import type { ProbeCase, ProbePlugin, RuleJudgement } from "./types.js";
 
-// The client_secrets rule: no secret key reaches the browser. It reads the
-// app's files on this machine and nothing else: the built browser bundle when
-// the app has been built here, and the source. It looks for keys by their
-// shape (a Supabase key whose role is service_role, sb_secret_ keys, live
-// Stripe keys, AI and cloud keys, private key blocks) and for environment
-// variables with a browser prefix whose name says they are secret, since
-// Next.js and Vite copy those into the bundle. A key's value is never
-// recorded: findings carry the kind of key, the file and the line.
+// The client_secrets rule: no secret key is written into the app's code or
+// reaches the browser. It reads the app's files on this machine and nothing
+// else: the built browser bundle when the app has been built here, and the
+// source files git tracks. It looks for keys by their shape (a Supabase key
+// whose role is service_role, sb_secret_ keys, live Stripe keys, AI and cloud
+// keys, private key blocks) and for environment variables with a browser
+// prefix whose name says they are secret, since Next.js and Vite copy those
+// into the bundle. A key's value is never recorded: findings carry the kind
+// of key, the file and the line.
+//
+// A key written into any tracked file fails the rule, wherever it runs: it is
+// in the repo for anyone who can read it. A browser variable named as a secret
+// fails only in code that runs in the browser. Supabase's local demo keys
+// (issuer supabase-demo) are public, so they don't count in the source; in a
+// built bundle they do, since the same build would ship the real key.
 
 export type SecretPlace = "browser bundle" | "browser code" | "server code";
 
@@ -23,6 +31,8 @@ export interface SecretFinding {
   file: string;
   line: number;
   place: SecretPlace;
+  /** True when the key itself is written in the file, not only named. */
+  written?: boolean;
 }
 
 export interface SecretScan {
@@ -154,8 +164,24 @@ function jwtRole(payload: string): string | undefined {
   return undefined;
 }
 
-/** The secret keys in one file's text, as kind and line. Values are not kept. */
-export function secretsIn(text: string): { kind: string; line: number }[] {
+function jwtIssuer(payload: string): string | undefined {
+  try {
+    const decoded = JSON.parse(Buffer.from(payload, "base64url").toString("utf-8")) as unknown;
+    const iss = (decoded as Record<string, unknown> | null)?.["iss"];
+    return typeof iss === "string" ? iss : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The secret keys in one file's text, as kind and line. Values are not kept.
+ * With skipDemoKeys, Supabase's public local demo keys are left out.
+ */
+export function secretsIn(
+  text: string,
+  options: { skipDemoKeys?: boolean } = {},
+): { kind: string; line: number }[] {
   const found: { kind: string; line: number }[] = [];
   for (const { kind, pattern } of SHAPES) {
     for (const match of text.matchAll(pattern)) {
@@ -163,7 +189,11 @@ export function secretsIn(text: string): { kind: string; line: number }[] {
     }
   }
   for (const match of text.matchAll(JWT)) {
-    if (jwtRole(match[1] ?? "") === "service_role") {
+    const payload = match[1] ?? "";
+    if (options.skipDemoKeys === true && jwtIssuer(payload) === "supabase-demo") {
+      continue;
+    }
+    if (jwtRole(payload) === "service_role") {
       found.push({ kind: "Supabase service-role key", line: lineAt(text, match.index ?? 0) });
     }
   }
@@ -192,6 +222,11 @@ export function secretBrowserVariables(text: string): { kind: string; line: numb
 export function isServerFile(file: string, text: string): boolean {
   const path = toPosix(file);
   const name = path.slice(path.lastIndexOf("/") + 1);
+  // Only files under the usual front-end folders can end up in the browser;
+  // scripts and config at the top level, or in other folders, run in Node.
+  if (!/^(?:src|app|pages|components|lib|hooks|utils|public|client)\//.test(path)) {
+    return true;
+  }
   if (/(?:^|\/)(?:api|server|functions|scripts)\//.test(path)) {
     return true;
   }
@@ -209,7 +244,28 @@ export function isServerFile(file: string, text: string): boolean {
   );
 }
 
-/** Reads the app's built browser bundle, if any, and its source. */
+/**
+ * The files git tracks in the folder, relative to it, or undefined when it
+ * isn't a git checkout (then every file counts).
+ */
+export function trackedFiles(root: string): Set<string> | undefined {
+  if (!existsSync(join(root, ".git"))) {
+    return undefined;
+  }
+  try {
+    const out = execFileSync("git", ["ls-files", "-z"], {
+      cwd: root,
+      encoding: "utf-8",
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    return new Set(out.split("\0").filter((name) => name.length > 0));
+  } catch {
+    return undefined;
+  }
+}
+
+/** Reads the app's built browser bundle, if any, and the source files git tracks. */
 export function scanClientSecrets(appDir: string): SecretScan {
   const root = projectFolder(appDir);
   const findings: SecretFinding[] = [];
@@ -236,6 +292,7 @@ export function scanClientSecrets(appDir: string): SecretScan {
     }
   }
 
+  const tracked = trackedFiles(root);
   const sources: string[] = [];
   // The top-level supabase/ folder holds migrations and edge functions, which
   // never reach the browser; src/integrations/supabase/ does.
@@ -250,10 +307,16 @@ export function scanClientSecrets(appDir: string): SecretScan {
     if (text === undefined) {
       continue;
     }
-    sourceFiles += 1;
     const rel = toPosix(relative(root, file));
+    if (tracked !== undefined && !tracked.has(rel)) {
+      continue;
+    }
+    sourceFiles += 1;
     const place: SecretPlace = isServerFile(rel, text) ? "server code" : "browser code";
-    for (const hit of [...secretsIn(text), ...secretBrowserVariables(text)]) {
+    for (const hit of secretsIn(text, { skipDemoKeys: true })) {
+      findings.push({ ...hit, file: rel, place, written: true });
+    }
+    for (const hit of secretBrowserVariables(text)) {
       findings.push({ ...hit, file: rel, place });
     }
   }
@@ -273,12 +336,14 @@ function isScan(value: unknown): value is SecretScan {
 }
 
 function describeFinding(finding: SecretFinding): string {
-  return `${finding.kind} in ${finding.file}, line ${finding.line} (${finding.place})`;
+  const where =
+    finding.place === "server code" ? "written into a server-side file" : finding.place;
+  return `${finding.kind} in ${finding.file}, line ${finding.line} (${where})`;
 }
 
 export const clientSecretsPlugin: ProbePlugin = {
   id: "vr/client-secrets",
-  version: "0.1.0",
+  version: "0.2.0",
   handles: ["client_secrets"],
   permissions: { targets: ["app-files"], needsServiceRole: false },
 
@@ -322,8 +387,12 @@ export const clientSecretsPlugin: ProbePlugin = {
       return { outcome: "not_tested", reason: "No source files or browser bundle were found." };
     }
 
-    const browser = scan.findings.filter((finding) => finding.place !== "server code");
-    const server = scan.findings.filter((finding) => finding.place === "server code");
+    // A key written into a tracked file fails wherever it is; a browser
+    // variable named as a secret fails only where the browser gets it.
+    const failing = scan.findings.filter(
+      (finding) => finding.place !== "server code" || finding.written === true,
+    );
+    const server = scan.findings.filter((finding) => !failing.includes(finding));
     const read =
       scan.bundleFiles > 0
         ? `Read ${scan.bundleFiles} built browser files and ${scan.sourceFiles} source files.`
@@ -331,19 +400,20 @@ export const clientSecretsPlugin: ProbePlugin = {
     const serverNote =
       server.length === 0
         ? ""
-        : ` Also in the repo, but in code that runs on the server: ${server
+        : ` Named in code that runs on the server, where the browser doesn't get it: ${server
             .slice(0, 5)
             .map(describeFinding)
             .join("; ")}${server.length > 5 ? `, and ${server.length - 5} more` : ""}.`;
 
-    if (browser.length > 0) {
+    if (failing.length > 0) {
       return {
         outcome: "proven_fail",
         detail:
-          `${browser.length === 1 ? "A secret reaches" : `${browser.length} secrets reach`} the browser: ` +
-          `${browser.slice(0, 10).map(describeFinding).join("; ")}` +
-          `${browser.length > 10 ? `, and ${browser.length - 10} more` : ""}. ` +
-          `The values aren't shown. ${read}${serverNote}`,
+          `${failing.length === 1 ? "A secret was found" : `${failing.length} secrets were found`}: ` +
+          `${failing.slice(0, 10).map(describeFinding).join("; ")}` +
+          `${failing.length > 10 ? `, and ${failing.length - 10} more` : ""}. ` +
+          `The values aren't shown. A key written into the code is readable by anyone who can ` +
+          `read the repo; rotate it in the provider's dashboard as well as removing it. ${read}${serverNote}`,
         evidence_case: observation.case,
       };
     }
