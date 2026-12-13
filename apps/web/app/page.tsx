@@ -113,8 +113,8 @@ const status = [
     "Apps that use Supabase for sign-in, data and files. The database and storage checks work whatever the front end is; the API route checks read Next.js and TanStack Start apps. Every new contract also checks that no secret key, such as the Supabase service-role key, is written into the code or reaches the browser, and, where the app has them, that webhook routes refuse unsigned requests and debug routes need sign-in. Everything on this page, from the terminal, in GitHub Actions, and from coding agents through MCP. This site and an example app publish their results from every push.",
   ],
   [
-    "New in 0.11",
-    "Checks every app gets, whatever it is for: webhook routes must refuse unsigned requests, debug and test routes must not answer anonymous visitors, and no secret key may be written into the code or reach the browser. init now writes a contract for every app, and the update checks can test tables with only dates or fixed lists of values. 0.10 added the secret-keys check, TanStack Start routes and /verify.",
+    "New in 0.12",
+    "A clearer terminal. Opened in a terminal, it shows its name in block letters, tells you what to do next after each step, and accepts commands however you type them. Results say in plain words what a test user managed to do. If you install it globally, it is also available as vr. 0.11 added checks every app gets: webhook routes must refuse unsigned requests, debug routes must not answer anonymous visitors, and no secret key may be written into the code or reach the browser.",
   ],
   [
     "Tried on real apps",
