@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { nextStep, renderChecks, runChecks, type Check } from "./doctor.js";
+import { nextStep, renderChecks, runChecks, wrap, type Check } from "./doctor.js";
 import type { CommandRunner } from "./local-env.js";
 import { makeStyle } from "./style.js";
 
@@ -195,5 +195,13 @@ describe("renderChecks", () => {
       "  ✗ Supabase  not running",
       "              Run: supabase start",
     ]);
+  });
+
+  it("wraps a long fix to fit an 80-column window", () => {
+    const fix = "Start your app (npm run dev) before verify. Set APP_URL if it uses another port.";
+    const lines = renderChecks([{ name: "App server", level: "warn", detail: "down", fix }], makeStyle(false));
+    expect(lines.length).toBe(3);
+    expect(Math.max(...lines.map((line) => line.length))).toBeLessThanOrEqual(80);
+    expect(wrap("one two three", 7)).toEqual(["one two", "three"]);
   });
 });

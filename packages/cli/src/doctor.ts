@@ -250,8 +250,29 @@ export function renderChecks(checks: Check[], style: Style): string[] {
           : style.red(SYMBOLS.fail);
     lines.push(`  ${mark} ${check.name.padEnd(width)}  ${style.dim(check.detail)}`);
     if (check.level !== "ok" && check.fix !== undefined) {
-      lines.push(`    ${" ".repeat(width)}  ${check.fix}`);
+      const indent = `    ${" ".repeat(width)}  `;
+      for (const part of wrap(check.fix, Math.max(40, 80 - indent.length))) {
+        lines.push(`${indent}${part}`);
+      }
     }
+  }
+  return lines;
+}
+
+/** Splits text into lines of at most `width` characters, at spaces. */
+export function wrap(text: string, width: number): string[] {
+  const lines: string[] = [];
+  let current = "";
+  for (const word of text.split(" ")) {
+    if (current.length > 0 && current.length + 1 + word.length > width) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = current.length === 0 ? word : `${current} ${word}`;
+    }
+  }
+  if (current.length > 0) {
+    lines.push(current);
   }
   return lines;
 }
