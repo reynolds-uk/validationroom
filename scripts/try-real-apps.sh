@@ -137,7 +137,9 @@ for repo in "$@"; do
         // The kind of rule that failed, from its id, for the totals only.
         _failedKinds: tested.filter((r) => r.outcome === "proven_fail").map((r) =>
           /-not-public$/.test(r.rule) ? "private" : /-protected-columns$/.test(r.rule) ? "protected_columns" :
-          /-bucket-private$/.test(r.rule) ? "storage_private" : /-owner-only$/.test(r.rule) ? "isolation" : "other"),
+          /-bucket-private$/.test(r.rule) ? "storage_private" : /-owner-only$/.test(r.rule) ? "isolation" :
+          r.rule === "no-secret-keys-in-browser" ? "client_secrets" : r.rule === "webhooks-check-signatures" ? "webhook_signature" :
+          r.rule === "debug-routes-need-sign-in" ? "debug_routes" : "other"),
       }) + "\n");
     ' "$label" "$repo" "$framework" "$migrations" "$WORK/$label-out/receipt.json" validationroom.yaml "$RESULTS" "$copy" "$copy_errors"
   fi
