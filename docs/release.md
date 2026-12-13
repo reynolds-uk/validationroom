@@ -59,8 +59,14 @@ minutes, and the registry checks npm first), then signs in to the registry as
 the repository through GitHub's OIDC token and publishes. There is no login to
 keep.
 
-If that job fails, the release still stands. List the version by hand once
-`npm view validationroom version` shows it:
+If that job fails, the release still stands. To run only that job again, for
+a tag that's already released:
+
+```bash
+gh workflow run release.yml -f tag=v0.10.0 -f registry_only=true
+```
+
+Or list the version by hand once `npm view validationroom version` shows it:
 
 ```bash
 mcp-publisher login github

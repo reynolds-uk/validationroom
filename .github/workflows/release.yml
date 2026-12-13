@@ -19,6 +19,11 @@ on:
         description: "Version tag to release, such as v0.7.1"
         required: true
         type: string
+      registry_only:
+        description: "Only list the tag's version in the MCP Registry (the release and npm are done)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -29,6 +34,7 @@ concurrency:
 
 jobs:
   release:
+    if: ${{ !inputs.registry_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -114,7 +120,8 @@ jobs:
   # `mcp-publisher publish` by hand.
   mcp-registry:
     needs: release
-    if: vars.NPM_TRUSTED_PUBLISHING == 'true'
+    # Also runs on its own when started by hand with registry_only.
+    if: ${{ always() && vars.NPM_TRUSTED_PUBLISHING == 'true' && (needs.release.result == 'success' || inputs.registry_only) }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     permissions:
@@ -141,17 +148,18 @@ jobs:
           done
           echo "npm still doesn't serve validationroom@$version. Run mcp-publisher publish by hand later."
           exit 1
-      - name: Install mcp-publisher, checked against its release checksums
+      - name: Build mcp-publisher from its tagged source
+        # The registry's releases don't always carry prebuilt binaries, so this
+        # builds the pinned tag with Go, which checks every module against the
+        # Go checksum database. Go on the runner fetches a newer toolchain if
+        # the source needs one.
         env:
-          GH_TOKEN: ${{ github.token }}
+          GOTOOLCHAIN: auto
+          GOBIN: ${{ runner.temp }}/mcp
         run: |
-          mkdir -p "$RUNNER_TEMP/mcp" && cd "$RUNNER_TEMP/mcp"
-          gh release download "v$PUBLISHER_VERSION" --repo modelcontextprotocol/registry \
-            --pattern "mcp-publisher_${PUBLISHER_VERSION}_linux_amd64.tar.gz" \
-            --pattern "*checksums.txt"
-          sha256sum --check --ignore-missing ./*checksums.txt
-          tar xzf "mcp-publisher_${PUBLISHER_VERSION}_linux_amd64.tar.gz" mcp-publisher
-          echo "$RUNNER_TEMP/mcp" >> "$GITHUB_PATH"
+          go install "github.com/modelcontextprotocol/registry/cmd/publisher@v$PUBLISHER_VERSION"
+          mv "$GOBIN/publisher" "$GOBIN/mcp-publisher"
+          echo "$GOBIN" >> "$GITHUB_PATH"
       - name: Publish to the MCP Registry
         run: |
           mcp-publisher login github-oidc
