@@ -165,8 +165,15 @@ describe("startLocalCopy", () => {
   });
 
   it("says what's missing before starting anything", async () => {
-    const noMigrations = tempDir();
+    const home = tempDir();
     const lines: string[] = [];
+    expect(await startLocalCopy(home, (line) => lines.push(line), undefined, fakeExec([]), deps(tempDir()))).toBe(false);
+    expect(lines[0]).toBe(`${home} isn't an app folder: there's no package.json or supabase folder in it.`);
+    expect(lines.join("\n")).toContain("then type /repos");
+
+    lines.length = 0;
+    const noMigrations = tempDir();
+    writeFileSync(join(noMigrations, "package.json"), "{}");
     expect(await startLocalCopy(noMigrations, (line) => lines.push(line), undefined, fakeExec([]), deps(tempDir()))).toBe(false);
     expect(lines[0]).toMatch(/no supabase\/migrations/);
 
