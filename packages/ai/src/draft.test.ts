@@ -225,7 +225,9 @@ describe("init without an AI key", () => {
 
   it("says what to do when the schema points to no rule", async () => {
     const empty: AppModel = { ...MODEL, tables: [], storage_buckets: [] };
-    await expect(runInit(options(empty))).rejects.toThrow(/Add an AI key/);
+    const result = await runInit(options(empty));
+    expect(result.contract.rules.map((rule) => rule.type)).toEqual(["client_secrets"]);
+    expect(result.warnings.join(" ")).toMatch(/add an AI key/);
   });
   it("falls back to the schema draft when every AI vendor fails, and says which key to replace", async () => {
     const refused = {
