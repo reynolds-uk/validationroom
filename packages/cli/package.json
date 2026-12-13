@@ -1,6 +1,6 @@
 {
   "name": "validationroom",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "Tests that users of a Supabase app (Lovable, Next.js, TanStack Start) can't reach each other's data or raise their access. Runs test users against a local copy and keeps a signed record.",
   "keywords": [
     "supabase",

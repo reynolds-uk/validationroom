@@ -2,6 +2,16 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.12.0
+
+- Opened in a terminal, `validationroom` draws its name in block letters with a green tick, coloured to suit the terminal (24-bit, 256 or 16 colours). A narrow window gets the name on two lines; a very narrow one, a non-UTF-8 terminal, a pipe or CI gets the small mark as before.
+- The interactive session reads as one place. Its welcome no longer lists the terminal commands just before the prompt, and advice inside it names the slash commands ("Type /start", "See it with: /passport"). Typing a command with the program's name in front ("validationroom init", "npx validationroom verify", "vr init") runs it, and "shell" says you're already in. Command names aren't case-sensitive.
+- `start` says what to do next when it finishes: `init` when there is no contract, otherwise start the app and `verify`, with `use-local` first when the app's .env files point at a hosted Supabase. Run outside an app folder, it says so and how to find the app, rather than that the app has no migrations.
+- `doctor` outside an app folder checks only Node, Docker and the AI key. It counts a local Supabase named in `SUPABASE_URL` that answers, such as one started from a monorepo's root. Long advice wraps to fit an 80-column window.
+- Plainer results. Failures say what a test user did ("vr_a read another test user's rows"); a route that couldn't be tested because the app wasn't running says so and how to start it; `verify` ends with "Results: 2 failed · 2 held · 1 not tested · 6 notes"; without an AI key it says what that means for the report. Only wording changes, so plugin versions are unchanged.
+- The package also installs a `vr` command, for people who install it with `npm install -g validationroom`.
+- CI runs the built CLI in a pseudo-terminal on the fixture app, through a whole session, and checks what the screen shows.
+
 ## 0.11.0
 
 - The release workflow moves the GitHub Action's `v0` tag to each new 0.x release itself, once the release job has worked, and only for the newest tag.
