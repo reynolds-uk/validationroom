@@ -32,7 +32,7 @@ ValidationRoom is an open-source framework that **independently verifies that an
 
 ### In scope now
 - **Target stack:** Next.js (App Router) or TanStack Start + Supabase (Auth, Postgres/RLS, PostgREST, Storage), run **locally** via `validationroom start` (or `supabase start`) plus `next build && next start`, either on a laptop or inside GitHub Actions.
-- **Property family:** **data access control**, meaning who can read, write and delete what, through the database and through the app's own API routes. Plus one passive check of the live site's encryption (the `tls` rule, §3.5).
+- **Property family:** **data access control**, meaning who can read, write and delete what, through the database and through the app's own API routes. Plus checks every app gets where they apply (no secret key written into the code or reaching the browser, webhook routes that check signatures, debug routes that need sign-in; §7), and one passive check of the live site's encryption (the `tls` rule, §3.5).
 - **Interfaces:** CLI, MCP server, GitHub Action.
 - **Outputs:** the contract file (`validationroom.yaml`), a receipt (JSON, signed in CI), a human-readable report (Markdown), fix prompts, and the app's passport (§8a).
 - **Public pieces:** the public receipt log, a verify page and API, a plugin registry (read-only, first-party plugins listed), and the docs site.
@@ -42,7 +42,7 @@ ValidationRoom is an open-source framework that **independently verifies that an
 ### Not in scope yet (deliberately)
 - Active testing of remote, preview or production deployments; the hosted runner; domain challenges. These wait for legal review.
 - Vercel Marketplace integration and Deployment Checks (planned: `docs/next/PLAN.md` unit H).
-- Other backends (Firebase, Clerk, Prisma/Neon), Stripe, payments, functional user journeys, MCP servers as test targets → **later**
+- Other backends (Firebase, Clerk, Prisma/Neon), Stripe, payments, journeys that check features work rather than that a rule holds, MCP servers as test targets → **later**
 - Accounts, billing, dashboards → **not planned**
 
 ## 5. User journeys
@@ -291,7 +291,7 @@ github.com/reynolds-uk/validationroom   (pnpm monorepo, TypeScript, Apache-2.0)
 | Testing systems you don't own | Active probes are local only: the runner refuses any non-loopback Supabase or app URL. The one remote contact is passive TLS handshakes (§3.5), which send no request. The website's checker connects only to public addresses on port 443. |
 | Real data exposure | Fresh local DB plus seeded synthetic data only. Bodies are redacted, and models get schema and fingerprints only. |
 | Malicious plugin | Manifest permissions are enforced. Persona clients are scoped, there's no raw key access, and digests are pinned. Only first-party plugins are installed by default. |
-| Secret leakage | No secrets in receipts or reports. The local service-role key is used for seeding only and is never passed to plugins or models. |
+| Secret leakage | No secrets in receipts or reports. The local service-role key is used for seeding only and is never passed to plugins or models. The `client_secrets` rule reads the app's files on this machine and records the kind of key, the file and the line, never the key. |
 | Forged receipts | Sigstore identity is bound to repo + workflow. The log rejects mismatches. The hash chain plus the published head makes tampering evident. |
 | Log spam | Signed receipts only, with rate limits per repo and per IP. |
 | Over-claiming | No "secure" language anywhere. Every receipt shows its scope, its `not_tested` items and its validity condition. |
@@ -351,4 +351,4 @@ The near-term queue is `docs/next/PLAN.md`. Beyond it:
 
 - **After solicitor review and insurance:** hosted runner (Vercel Sandbox, egress allowlisted), an engine-enforced authorisation flow (identity, authority, scoped consent, withdrawal, audit trail), a provider policy registry (block when uncertain), domain-challenge authorisation, testing Vercel previews (Pro/Enterprise only), Vercel Marketplace integration with blocking Deployment Checks.
 - `/.well-known/validationroom.json` linking a declared domain to its passport, and an agent-facing lookup API. (The live status badge exists: §8a.)
-- **Later:** more backends, functional journey rules, MCP servers and APIs as targets, a foundation for the spec.
+- **Later:** more backends, journeys that check features work rather than that a rule holds, MCP servers and APIs as targets, a foundation for the spec.

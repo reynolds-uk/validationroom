@@ -4,18 +4,18 @@ Check that the users of your Supabase app (Lovable, Next.js and others) can't se
 
 ValidationRoom is for apps built with Lovable, Bolt, Claude Code, Cursor and similar tools. It reads your app, drafts the access rules it should follow as plain sentences, then creates test users on a local copy of the app and tries to break those rules, through the database and through your API routes. You get a plain-English list of what got through. A rule only fails when a real request breaks it: AI models help draft the rules but never decide a result.
 
-It checks that one user can't read, change or delete another user's rows; that users can't change their own role, plan, price or credits; that visitors who aren't signed in can't read your tables; that storage files stay private; and that API routes refuse callers without a login and don't hand one user another's record. It can also check a live site's TLS 1.3 and post-quantum key exchange.
+It checks that one user can't read, change or delete another user's rows; that users can't change their own role, plan, price or credits; that visitors who aren't signed in can't read your tables; that storage files stay private; and that API routes refuse callers without a login and don't hand one user another's record. Every app also gets checks that no secret key is written into the code or reaches the browser, that webhook routes refuse unsigned requests, and that debug or test routes don't answer visitors who aren't signed in. It can also check a live site's TLS 1.3 and post-quantum key exchange.
 
 ## Quick start
 
 In your app's folder:
 
 ```bash
-supabase start
+npx validationroom start
 npx validationroom
 ```
 
-That checks your setup and opens a session where you type `/init` to draft the rules and `/verify` to test them. You need Node 22 or later, Docker and the Supabase CLI. An AI key is optional: without one, the rules are drafted from the database schema; with one (OpenRouter and OpenCode Zen have free models), the draft also covers API routes.
+The first command starts local Supabase and builds its database from your migrations, working round the ones that don't replay on a fresh database. The second checks your setup and opens a session where you type `/init` to draft the rules and `/verify` to test them. You need Node 22 or later, Docker and the Supabase CLI. An AI key is optional: without one, the rules are drafted from the database schema; with one (OpenRouter and OpenCode Zen have free models), the draft also covers API routes.
 
 From Claude Code or another MCP client:
 

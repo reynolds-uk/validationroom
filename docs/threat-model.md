@@ -4,7 +4,7 @@ This covers what ValidationRoom runs, what it touches and what can go wrong. It 
 
 ## What it does
 
-ValidationRoom tests a Next.js and Supabase app running on the user's own machine or in CI. It discovers the app's schema, seeds marked synthetic rows, probes data access as a few test personas, judges the results, writes a receipt and tears the rows down. It never actively tests a remote deployment. The one exception is passive: the `tls` rule and `validationroom pqc` make ordinary TLS handshakes with a public HTTPS site, the same a browser makes. They send no request and read nothing from the app, and the website's checker only connects to public addresses on port 443.
+ValidationRoom tests a Supabase app (with a Next.js or TanStack Start front end, or any front end for the database and storage checks) running on the user's own machine or in CI. It discovers the app's schema, seeds marked synthetic rows, probes data access as a few test personas, judges the results, writes a receipt and tears the rows down. It never actively tests a remote deployment. The one exception is passive: the `tls` rule and `validationroom pqc` make ordinary TLS handshakes with a public HTTPS site, the same a browser makes. They send no request and read nothing from the app, and the website's checker only connects to public addresses on port 443.
 
 ## Assets
 
@@ -34,6 +34,13 @@ Every entry point that takes a Supabase, app or database URL checks it. `assertL
 
 Seeding creates `vr_a`, `vr_b` and `vr_admin` through the local admin API and inserts rows whose values contain a `VR-<run>-…` marker. Probes act only on rows created by that run. Teardown removes what the run recorded, in reverse order, and runs even when the work throws. Discovery reads catalog and configuration tables, never application rows.
 
+A few steps touch the local database or the app's files directly, all on this machine:
+
+- `validationroom start` applies the app's migrations to the local database itself, so it can work round statements that don't replay. It skips row inserts that fail, and records what it skipped (the kind of statement and the table, never values).
+- When Supabase Auth can't create a test user, verify tries one made-up sign-up in the local database, inside a transaction, as the role Supabase Auth uses, reads the error and rolls it back. Nothing is kept.
+- The `client_secrets` rule reads the app's files: the source files git tracks (it runs `git ls-files`) and, if the app has been built, the files a browser downloads. It records the kind of key, the file and the line, never the key.
+- The `webhook_signature` rule sends the local app's webhook routes a made-up event marked `VR-webhook-…`, with no signature and with one that can't verify.
+
 ## Keys and secrets
 
 The service-role key is used for seeding and teardown only. It is not passed to plugin contexts or model prompts. Plugins get persona sessions and the anon key inside closures. Receipts and reports contain rule ids, outcomes, short details and evidence fingerprints, not bodies or keys. The log stores the signed bundle, which is public by design.
@@ -60,4 +67,4 @@ Nothing in this tool authorises testing a system the user does not own or have p
 
 ## Out of scope
 
-Remote, preview and production testing; multi-tenancy; accounts and billing; other backends; and functional user journeys. See `SPEC.md` §4.
+Remote, preview and production testing; multi-tenancy; accounts and billing; other backends; and journeys that check features work rather than that a rule holds. See `SPEC.md` §4.

@@ -34,6 +34,15 @@ const sections: { id: string; title: string; body: React.ReactNode }[] = [
           to any plugin or AI model.
         </p>
         <p>
+          A few steps work on your machine in other ways. <code>validationroom start</code> applies
+          your migrations to the local database itself, so it can work round the ones that
+          don&rsquo;t replay. If Supabase can&rsquo;t create a test user, ValidationRoom tries one
+          made-up sign-up in the local database and undoes it, to find out why. The secret-keys
+          check reads your app&rsquo;s files (the ones git tracks, and the built files a browser
+          downloads) and records the kind of key, the file and the line, never the key. The webhook
+          check sends your local app&rsquo;s webhook routes a made-up event.
+        </p>
+        <p>
           If your app&rsquo;s own <code>.env</code> files point at a hosted database, the tests that
           go through the app don&rsquo;t run, because the app would be reading real data. ValidationRoom
           says so and <code>validationroom use-local</code> points the app at the local copy.

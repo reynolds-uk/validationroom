@@ -9,7 +9,7 @@ export const metadata = {
 
 This covers what ValidationRoom runs, what it touches and what can go wrong. It is a working document, not a legal opinion. The repository version is `docs/threat-model.md`, and `SPEC.md` §12 has the one-page summary.
 
-ValidationRoom tests a Next.js and Supabase app running on your machine or in CI. It discovers the schema, seeds marked synthetic rows, probes data access as a few test personas, judges the results, writes a receipt and tears the rows down. It never actively tests a remote deployment. The one exception is passive: the `tls` rule and `validationroom pqc` make ordinary TLS handshakes with a public HTTPS site, the same a browser makes. They send no request and read nothing from the app, and the website's checker only connects to public addresses on port 443.
+ValidationRoom tests a Supabase app (with a Next.js or TanStack Start front end, or any front end for the database and storage checks) running on your machine or in CI. It discovers the schema, seeds marked synthetic rows, probes data access as a few test personas, judges the results, writes a receipt and tears the rows down. It never actively tests a remote deployment. The one exception is passive: the `tls` rule and `validationroom pqc` make ordinary TLS handshakes with a public HTTPS site, the same a browser makes. They send no request and read nothing from the app, and the website's checker only connects to public addresses on port 443.
 
 ## What we protect
 
@@ -37,6 +37,13 @@ ValidationRoom tests a Next.js and Supabase app running on your machine or in CI
 ## Synthetic data
 
 Seeding creates `vr_a`, `vr_b` and `vr_admin` through the local admin API and inserts rows marked `VR-<run>-…`. Probes act only on rows from that run. Teardown removes what the run recorded, in reverse order, even when the work throws. Discovery reads catalogs and configuration, never application rows.
+
+A few steps touch the local database or your app's files directly, all on your machine:
+
+- `validationroom start` applies your migrations to the local database itself, so it can work round statements that don't replay. It skips row inserts that fail, and records what it skipped (the kind of statement and the table, never values).
+- When Supabase Auth can't create a test user, verify tries one made-up sign-up in the local database, inside a transaction, as the role Supabase Auth uses, reads the error and rolls it back. Nothing is kept.
+- The `client_secrets` rule reads your app's files: the source files git tracks and, if the app has been built, the files a browser downloads. It records the kind of key, the file and the line, never the key.
+- The `webhook_signature` rule sends your local app's webhook routes a made-up event marked `VR-webhook-…`, with no signature and with one that can't verify.
 
 ## The CMA section 3A posture
 

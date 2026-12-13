@@ -1,7 +1,7 @@
 export const metadata = {
-  title: "Docs: test a Next.js and Supabase app's access rules",
+  title: "Docs: test a Supabase app's access rules",
   description:
-    "How to run ValidationRoom on a Next.js and Supabase app: install, draft the rules, run the tests, read the results, publish them from GitHub Actions and use it from Claude Code over MCP.",
+    "How to run ValidationRoom on a Supabase app (Lovable, Next.js, TanStack Start): install, draft the rules, run the tests, read the results, publish them from GitHub Actions and use it from Claude Code over MCP.",
   alternates: { canonical: "/docs" },
 };
 
@@ -21,12 +21,16 @@ models, and Anthropic, OpenAI and Google work too; `/connect` saves a key for yo
 two vendors, the second checks the first one's rules. Without a key (or with `init --no-ai`), it
 drafts the rules from the database schema alone: tables with a column that holds the signed-in
 user's id, columns such as `role` or `plan` on those rows, and private storage buckets. A table
-whose own policies let everyone read it only gets its writes checked. `verify` never needs a key.
+whose own policies let everyone read it only gets its writes checked. With or without a key, every
+contract also gets the rules every app needs: no secret key written into the code or reaching the
+browser, and, where the app has them, webhook routes that refuse unsigned requests and debug or
+test routes that need sign-in. `verify` never needs a key.
 
 This is version 0.11, a developer preview, [on npm](https://www.npmjs.com/package/validationroom).
-The other commands are `doctor` (the setup check on its own), `pqc` (the encryption check),
-`repos` (clone one of your GitHub repos and start its Supabase), `check` (is a receipt still
-valid), `publish` and `mcp`.
+The other commands are `start` (local Supabase, built from your migrations), `doctor` (the setup
+check on its own), `use-local` (point your app at the local copy), `prompts` (show what would be
+sent to AI models), `pqc` (the encryption check), `repos` (clone one of your GitHub repos and
+start its Supabase), `check` (is a receipt still valid), `publish` and `mcp`.
 
 ## What you need
 

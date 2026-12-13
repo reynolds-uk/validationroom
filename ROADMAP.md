@@ -6,7 +6,7 @@ What we plan to work on over the next year, roughly in order. Plans change as pe
 
 - Checks for things an app does that its owner didn't ask for: tables and routes no rule covers reported as findings. Secret keys in the browser, webhooks that don't check signatures and debug routes left switched on are checked already.
 - Running on a GitHub repository with no setup, for people who build with Lovable and similar tools and have never used a terminal.
-- More of the apps we tried in the wild running end to end, starting with apps whose migrations don't rebuild cleanly.
+- More of the apps we tried in the wild running end to end, starting with the ones whose sign-up trigger needs a table that only exists in the live project.
 
 ## After that
 

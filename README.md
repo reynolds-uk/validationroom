@@ -12,9 +12,10 @@ Status: developer preview, version 0.11, [on npm](https://www.npmjs.com/package/
 
 ValidationRoom tests apps that keep their data in Supabase, and nothing else yet. If a project has no Supabase, it says so and stops. The database and storage checks work whatever the front end is: we've run them on 25 public Lovable apps, built on Vite and on TanStack Start. `init` finds API routes in Next.js apps (route handlers) and in TanStack Start apps (server routes, not yet server functions). When a repo's migrations can't rebuild its database (the most common problem on those Lovable apps), `npx validationroom doctor` says why and how to fix it. The encryption check (`npx validationroom pqc`) works for any public website.
 
-- Next.js apps with a Supabase backend
+- Supabase apps: API route checks for Next.js and TanStack Start, database and storage checks whatever the front end
 - Row access between users, server-only tables, anonymous access, storage buckets, API route auth, and whether the app's own routes hand one user another's rows
 - Users changing their own role, plan, price or credits, which isolation tests miss because the row is their own
+- Checks every app gets: no secret key written into the code or reaching the browser, webhook routes that refuse unsigned requests, and debug or test routes that don't answer visitors who aren't signed in
 - Your own checks, written in a few lines of YAML ([docs/checks.md](docs/checks.md))
 - How your live site negotiates encryption, post-quantum key exchange included (`npx validationroom pqc your-app.com`, no setup needed). This is the only check that contacts anything outside your machine, with ordinary TLS handshakes.
 - A local copy of your app, on your machine or in CI. It won't test a live site.

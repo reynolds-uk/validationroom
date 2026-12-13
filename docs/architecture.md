@@ -8,11 +8,11 @@ The repository is a pnpm workspace of TypeScript packages.
 
 | Package | What it does |
 | --- | --- |
-| `packages/core` | The engine. `discover` reads the app's schema, policies, storage and routes from the local database and the app's files. `seed` creates test users and marked test rows, and removes them afterwards. `context.ts` gives plugins HTTP clients for each test user, and `loopback.ts` refuses any address that isn't this machine. `plugin` runs probe plugins and the built-in checks and journeys. `verify` runs a whole contract and builds the report and receipt. `tls.ts` is the passive TLS inspection used by the `tls` rule and the encryption check. |
-| `plugins/*` | Probe plugins: `supabase-isolation` (users reading or changing each other's rows, and protected columns), `supabase-anon` (what signed-out visitors can reach), `supabase-storage` (private buckets), `next-route-auth` (Next.js API routes) and `splinter` (Supabase's linter, as advisory notes only). |
+| `packages/core` | The engine. `discover` reads the app's schema, policies, storage and routes from the local database and the app's files. `seed` creates test users and marked test rows, and removes them afterwards. `context.ts` gives plugins HTTP clients for each test user, and `loopback.ts` refuses any address that isn't this machine. `plugin` runs probe plugins and the built-in checks: YAML checks, journeys, `tls` and `client_secrets` (secret keys in the code or the browser bundle, read from the app's files). `rebuild` applies the app's migrations to the local database for `validationroom start`, working round the ones that don't replay. `verify` runs a whole contract and builds the report and receipt. `tls.ts` is the passive TLS inspection used by the `tls` rule and the encryption check. |
+| `plugins/*` | Probe plugins: `supabase-isolation` (users reading or changing each other's rows, and protected columns), `supabase-anon` (what signed-out visitors can reach), `supabase-storage` (private buckets), `next-route-auth` (API routes in Next.js and TanStack Start apps: sign-in, one user's record handed to another, and webhook signatures) and `splinter` (Supabase's linter, as advisory notes only). |
 | `packages/ai` | Everything that talks to an AI model: drafting rules for `init` (or drafting them from the schema alone), proposing extra test cases, and writing the plain-English summary. Every prompt passes `prompt-guard.ts` before it is sent. Nothing here can set a result. |
 | `packages/sign` | Builds the in-toto statement for a receipt, signs it with Sigstore keyless in CI, and checks signed receipts. |
-| `packages/cli` | The `validationroom` command: the interactive shell, `doctor`, `init`, `verify`, `check`, `publish`, `passport`, `prompts`, `use-local` and `pqc`. |
+| `packages/cli` | The `validationroom` command: the interactive shell, `doctor`, `start`, `init`, `verify`, `check`, `publish`, `passport`, `prompts`, `use-local` and `pqc`. |
 | `packages/mcp` | The MCP server that lets coding agents drive the same commands. |
 | `action/` | The GitHub Action that runs a verify in CI, signs the receipt and publishes it. |
 | `apps/web` | validationroom.com: the docs, the public receipt log and its API, the passport pages and badges, and the encryption checker. |
@@ -20,7 +20,7 @@ The repository is a pnpm workspace of TypeScript packages.
 
 ## What happens in a run
 
-1. `init` discovers the app and drafts a contract, `validationroom.yaml`, of rules in plain English. The owner's answers about what the app is for go to the models with the app's structure; the owner reads and edits the rules.
+1. `start` runs local Supabase and builds its database from the app's migrations. `init` discovers the app and drafts a contract, `validationroom.yaml`, of rules in plain English. The owner's answers about what the app is for go to the models with the app's structure, and rules every app needs (secret keys, webhooks, debug routes) are added where they apply; the owner reads and edits the rules.
 2. `verify` checks every address is local, discovers the app again, and seeds test users and rows through the local admin API.
 3. Each rule is planned into probe cases by the plugin that handles it. Each case is a real request made as one test user, through the database's API or the app's routes.
 4. Each plugin's `judge()` turns what came back into an outcome. Judges are pure functions of the observations; no model is involved.

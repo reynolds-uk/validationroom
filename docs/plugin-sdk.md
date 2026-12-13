@@ -12,7 +12,7 @@ interface ProbePlugin {
   version: string; // "0.1.0"
   handles: RuleType[]; // isolation, role_access, private, storage_private, route_auth
   permissions: {
-    targets: ("supabase-rest" | "supabase-storage" | "app-http")[];
+    targets: ("supabase-rest" | "supabase-storage" | "app-http" | "public-tls" | "app-files")[];
     needsServiceRole: boolean; // must be false for probe plugins
   };
   plan(rule: Rule, model: AppModel, hypotheses: Hypothesis[]): ProbeCase[];
