@@ -2,6 +2,10 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## Unreleased
+
+- `init` writes a contract even when neither a model nor the schema points to a rule about whose data is whose (no table with a user id column, no private bucket). The contract then has the check that no secret key reaches the browser, and init says how to add rules about the data. Before, it stopped without writing anything.
+
 ## 0.10.0
 
 - validationroom.com/verify checks a receipt without installing anything: paste a receipt id or link, or choose a receipt file. It verifies the Sigstore signature and names the workflow that signed it, checks the expiry, and says whether the receipt is in the public log and whether the log's hash chain up to it is unbroken. Receipt pages now run the same check as they load and say the result in plain words.

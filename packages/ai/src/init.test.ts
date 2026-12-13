@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { AppModel, Contract } from "@validationroom/core";
-import { CLIENT_SECRETS_RULE, runInit, type DiscoverFunction } from "./init.js";
+import { CLIENT_SECRETS_RULE, NOTHING_FROM_SCHEMA, runInit, type DiscoverFunction } from "./init.js";
 import type { ModelClient, Vendor } from "./model.js";
 import type { RuleQuestion } from "./rules.js";
 
@@ -287,5 +287,30 @@ describe("runInit", () => {
     });
     expect(result.contract.app.intent?.never).toEqual(["a slot is booked twice"]);
     expect(result.warnings.join("\n")).toContain("needs an AI model");
+  });
+
+  it("writes a contract with the secret-keys check when nothing else can be drafted", async () => {
+    const cwd = tempDir();
+    const noUserTables: AppModel = {
+      tables: [
+        {
+          schema: "public",
+          name: "settings",
+          columns: [{ name: "key", data_type: "text", nullable: false }],
+          rls_enabled: true,
+          policies: [],
+        },
+      ],
+      storage_buckets: [],
+      auth: { anon_key_enabled: true },
+      api_routes: [],
+    };
+    const result = await runInit({
+      ...baseOptions(cwd, [], async () => ""),
+      discover: async () => noUserTables,
+    });
+    expect(result.contract.rules).toEqual([CLIENT_SECRETS_RULE]);
+    expect(result.proposed).toBe(0);
+    expect(result.warnings).toContain(NOTHING_FROM_SCHEMA);
   });
 });

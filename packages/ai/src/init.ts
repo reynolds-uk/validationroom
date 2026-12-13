@@ -13,6 +13,14 @@ import { PromptCache as Cache } from "./cache.js";
 import type { ModelClient } from "./model.js";
 import { draftRulesFromSchema, SCHEMA_DRAFT_NOTE } from "./draft.js";
 
+/** Said when neither a model nor the schema gave a table or bucket rule. */
+export const NOTHING_FROM_SCHEMA =
+  "The schema alone didn't point to a rule about whose data is whose: no table has a column " +
+  "holding the signed-in user's id, and no storage bucket is private. The contract has the " +
+  "check that no secret key reaches the browser. To add rules about your data, add an AI key " +
+  "(validationroom, then /connect; OpenRouter has free models) or write them in " +
+  "validationroom.yaml yourself.";
+
 /** The rule init adds to every new contract. */
 export const CLIENT_SECRETS_RULE: Rule = {
   id: "no-secret-keys-in-browser",
@@ -150,17 +158,9 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
 
   if (merge === undefined && options.clients.length === 0) {
     const drafted = draftRulesFromSchema(model);
-    if (drafted.length === 0) {
-      throw new Error(
-        "No AI key is set, and the schema alone didn't point to any rule: no table has a column " +
-          "holding the signed-in user's id, and no storage bucket is private. Add an AI key " +
-          "(validationroom, then /connect; OpenRouter has free models) or write the rules in " +
-          "validationroom.yaml yourself.",
-      );
-    }
     proposed = drafted.length;
     merge = { rules: drafted, questions: [], dropped: [] };
-    warnings.push(SCHEMA_DRAFT_NOTE);
+    warnings.push(drafted.length === 0 ? NOTHING_FROM_SCHEMA : SCHEMA_DRAFT_NOTE);
     if ((intent?.never ?? []).length > 0) {
       warnings.push(NEVER_WITHOUT_AI);
     }
@@ -183,19 +183,12 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
       // A refused key or an outage shouldn't stop the person: draft from the
       // schema instead, and say why.
       const drafted = draftRulesFromSchema(model);
-      if (drafted.length === 0) {
-        throw new Error(
-          "No model gave a readable reply, and the schema alone didn't point to any rule, so " +
-            "nothing was written.\n" +
-            outcomes.map((outcome) => `  ${describeOutcome(outcome)}`).join("\n"),
-        );
-      }
       warnings.push(
         "No AI model answered (" +
           outcomes.map((outcome) => describeOutcome(outcome)).join("; ") +
           "). If a key was refused, replace it with /connect.",
       );
-      warnings.push(SCHEMA_DRAFT_NOTE);
+      warnings.push(drafted.length === 0 ? NOTHING_FROM_SCHEMA : SCHEMA_DRAFT_NOTE);
       proposed = drafted.length;
       merge = { rules: drafted, questions: [], dropped: [] };
     } else {
@@ -238,12 +231,10 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
   const newRules = applyAnswers(merge, answers);
   const existingRules = options.existingContract?.rules ?? [];
   const rules = [...existingRules, ...newRules];
-  if (rules.length === 0) {
-    throw new Error("No rules were agreed, so no contract was written.");
-  }
   // Every app should keep secret keys out of the browser, whatever it is for,
   // so this rule is added unless the contract already has one. The owner can
-  // take it out of the contract.
+  // take it out of the contract. It also means a contract is never empty, so
+  // an app with no user-owned table still gets a run.
   if (!rules.some((rule) => rule.type === "client_secrets")) {
     rules.push(CLIENT_SECRETS_RULE);
   }
