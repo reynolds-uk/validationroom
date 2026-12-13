@@ -45,6 +45,14 @@ const checkGroups = [
     items: [
       "Routes that need a login refuse requests without one.",
       "A route that takes an id returns only the caller's own record, even when your server code reads with the service key.",
+      "Webhook routes refuse a request with no signature or a wrong one.",
+      "Debug, test and seed routes don't answer visitors who aren't signed in.",
+    ],
+  },
+  {
+    title: "Your keys",
+    items: [
+      "No secret key, such as the Supabase service-role key, is written into your code or reaches the browser.",
     ],
   },
   {
