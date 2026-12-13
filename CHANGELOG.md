@@ -2,7 +2,7 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
-## Unreleased
+## 0.10.0
 
 - validationroom.com/verify checks a receipt without installing anything: paste a receipt id or link, or choose a receipt file. It verifies the Sigstore signature and names the workflow that signed it, checks the expiry, and says whether the receipt is in the public log and whether the log's hash chain up to it is unbroken. Receipt pages now run the same check as they load and say the result in plain words.
 - A new rule, `client_secrets`: no secret key reaches the browser. It reads the app's built browser bundle, when the app has been built here, and its source, for keys such as the Supabase service-role key, `sb_secret_` keys, live Stripe keys and AI and cloud keys, and for browser-prefixed variables such as `VITE_SUPABASE_SERVICE_ROLE_KEY`. Findings give the kind of key, the file and the line, never the value. `init` adds the rule to every new contract. Plugin vr/client-secrets 0.1.0, built in.

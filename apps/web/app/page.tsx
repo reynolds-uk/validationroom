@@ -105,8 +105,8 @@ const status = [
     "Apps that use Supabase for sign-in, data and files. The database and storage checks work whatever the front end is; the API route checks read Next.js and TanStack Start apps. Every new contract also checks that no secret key, such as the Supabase service-role key, reaches the browser. Everything on this page, from the terminal, in GitHub Actions, and from coding agents through MCP. This site and an example app publish their results from every push.",
   ],
   [
-    "New in 0.9",
-    "validationroom start, which builds the local copy of your app's database even when its migrations don't replay on a fresh database, as with most of the AI-built apps we tried. It says which tables, if any, may not match your live app, and the report marks the results on them. Journeys and init asking what the app is for came in 0.8; they haven't been used on anyone else's app yet.",
+    "New in 0.10",
+    "A check that no secret key reaches the browser, which init adds to every new contract. The API route checks now read newer Lovable apps, built on TanStack Start. When a test user can't be created, the message names the table or trigger that is missing from the local copy. Anyone can check a receipt at /verify. validationroom start, which builds the local copy of your app's database even when its migrations don't replay, came in 0.9.",
   ],
   [
     "Tried on real apps",
