@@ -28,26 +28,31 @@ package.
 npm holds new versions for a short review before they install, usually 10 to
 20 minutes. `npm view validationroom version` shows when the new one is live.
 
-## 3. Tag the release and move the action's tag
+## 3. Tag the release
 
 ```bash
-git tag v0.10.0 && git push origin v0.10.0
-git tag -f v0 && git push -f origin v0
+git pull
+git tag v0.11.0
+git push origin v0.11.0
 ```
 
-The first line (with the new version) runs `.github/workflows/release.yml`. It
+The tag (with the new version) runs `.github/workflows/release.yml`. It
 builds and tests that commit, packs every package, signs one SLSA provenance
 statement over all the tarballs with Sigstore keyless from the workflow's
 GitHub identity, and attaches the tarballs, the signed statement and
 SHA256SUMS to a GitHub release. Anyone can check a package came from this
 repository's workflow at that tag.
 
-The second line moves `v0`, which people use the GitHub Action by
-(`reynolds-uk/validationroom/action@v0`), to the release commit. The release
-workflow only runs for full version tags, so moving `v0` releases nothing.
+When the release job has worked, the workflow moves `v0`, which people use
+the GitHub Action by (`reynolds-uk/validationroom/action@v0`), to the release
+commit. It only does that for the newest 0.x tag, so re-running an older
+release leaves `v0` alone. If that job ever fails, move it by hand:
 
-Run these only after step 2 worked: each line runs whether or not the one
-before it did, so a failed publish would still move `v0`.
+```bash
+git fetch --tags
+git tag -f v0 v0.11.0
+git push -f origin v0
+```
 
 ## 4. The MCP Registry entry
 
@@ -63,7 +68,7 @@ If that job fails, the release still stands. To run only that job again, for
 a tag that's already released:
 
 ```bash
-gh workflow run release.yml -f tag=v0.10.0 -f registry_only=true
+gh workflow run release.yml -f tag=v0.11.0 -f registry_only=true
 ```
 
 Or list the version by hand once `npm view validationroom version` shows it:

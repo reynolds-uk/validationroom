@@ -2,7 +2,9 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
-## Unreleased
+## 0.11.0
+
+- The release workflow moves the GitHub Action's `v0` tag to each new 0.x release itself, once the release job has worked, and only for the newest tag.
 
 - Isolation update probes can test more tables. A table whose only changeable column is one the database fills in, such as `created_at` or `updated_at`, is tested through that column, and enum columns are written with one of their own labels. If the test row already holds the probe's value, the probe writes a second value, so a refused change can't look like a change and a real one can't be missed. Timestamps are compared as instants, whatever format Postgres returns. On the 25 real apps, 15 rules couldn't be tested for these reasons. vr/supabase-isolation 0.3.0.
 - `client_secrets` now also fails on a key written into any file git tracks, such as a seed script at the top of the repo, since it is readable by anyone who can read the repo. Files git doesn't track are left out, and so are Supabase's public local demo keys in the source. On the 25 real apps it found one app with its service-role key in three committed scripts. vr/client-secrets 0.2.0.

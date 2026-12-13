@@ -118,6 +118,38 @@ jobs:
   # GitHub's OIDC token, so no login is stored. Run separately, so the
   # release above stands even if this step fails; then run
   # `mcp-publisher publish` by hand.
+  # Moves the GitHub Action's major tag, v0, to this release, so workflows that
+  # use reynolds-uk/validationroom/action@v0 get it. Only for 0.x tags, and only
+  # when this is the newest one, so re-running an old release can't move v0 back.
+  move-v0:
+    needs: release
+    if: ${{ !inputs.registry_only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # move the v0 tag
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+      - name: Point v0 at this release
+        run: |
+          case "$TAG" in
+            v0.*) ;;
+            *) echo "$TAG isn't a 0.x release, so v0 stays where it is."; exit 0 ;;
+          esac
+          newest=$(git tag -l 'v0.*.*' --sort=-v:refname | head -n 1)
+          if [ "$newest" != "$TAG" ]; then
+            echo "$newest is newer than $TAG, so v0 stays where it is."
+            exit 0
+          fi
+          git tag -f v0 "$TAG^{commit}"
+          git push -f origin refs/tags/v0
+          echo "v0 now points at $TAG ($(git rev-parse --short "$TAG^{commit}"))."
+
   mcp-registry:
     needs: release
     # Also runs on its own when started by hand with registry_only.
