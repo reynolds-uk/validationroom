@@ -60,6 +60,7 @@ import { checkPassed, formatCheckOutcome, readReceiptTarget } from "./check-comm
 import { publishReceipt } from "./publish-command.js";
 import { gitCommit, gitRepo } from "./git.js";
 import { isRecord } from "./util.js";
+import { banner, canDrawBlocks, colourDepth } from "./banner.js";
 import { logo, makeStyle, useColour, type Style } from "./style.js";
 import { withLocalDefaults } from "./local-env.js";
 import { withCredentials } from "./credentials.js";
@@ -349,12 +350,20 @@ function readSetting(
   return fallback;
 }
 
-function summariseLine(summary: Record<string, number>): string {
-  return (
-    `${summary["proven_fail"] ?? 0} proven_fail, ${summary["not_reproduced"] ?? 0} not_reproduced, ` +
-    `${summary["advisory"] ?? 0} advisory, ${summary["not_tested"] ?? 0} not_tested, ` +
-    `${summary["not_applicable"] ?? 0} not_applicable`
-  );
+/** The run's totals in words, coloured when a person is reading. */
+export function summariseLine(summary: Record<string, number>, style?: Style): string {
+  const count = (key: string) => summary[key] ?? 0;
+  const failed = count("proven_fail");
+  const parts = [
+    failed > 0 ? (style?.red ?? String)(`${failed} failed`) : "0 failed",
+    count("not_reproduced") > 0
+      ? (style?.green ?? String)(`${count("not_reproduced")} held`)
+      : "0 held",
+    `${count("not_tested")} not tested`,
+    ...(count("not_applicable") > 0 ? [`${count("not_applicable")} not applicable`] : []),
+    `${count("advisory")} ${count("advisory") === 1 ? "note" : "notes"}`,
+  ];
+  return `Results: ${parts.join(" · ")}`;
 }
 
 function aiSetup(
@@ -807,7 +816,7 @@ export async function runVerify(
     write(line);
   }
   write("");
-  write(summariseLine(result.receipt.summary));
+  write(summariseLine(result.receipt.summary, style));
   if (result.teardownWarning !== undefined) {
     write(style.amber(`Note: ${result.teardownWarning}`));
   }
@@ -932,6 +941,16 @@ function styleFor(env: CliEnv): Style {
   return makeStyle(useColour(env, process.stdout.isTTY === true));
 }
 
+/** The terminal's width. Some terminals report 0 until they are resized. */
+function terminalColumns(env: CliEnv): number {
+  const reported = process.stdout.columns;
+  if (reported !== undefined && reported > 0) {
+    return reported;
+  }
+  const fromEnv = Number(env["COLUMNS"]);
+  return Number.isInteger(fromEnv) && fromEnv > 0 ? fromEnv : 80;
+}
+
 function isInteractive(env: CliEnv): boolean {
   return process.stdout.isTTY === true && env["CI"] === undefined;
 }
@@ -952,7 +971,16 @@ const COMMANDS = [
 /** `validationroom` with no arguments: what it is, what's ready, what to do next. */
 async function runWelcome(env: CliEnv, write: (line: string) => void): Promise<number> {
   const style = styleFor(env);
-  for (const line of logo(style, cliVersion())) {
+  // The big banner is for a person at a terminal; logs, pipes and CI get the small mark.
+  const big = isInteractive(env)
+    ? banner({
+        version: cliVersion(),
+        columns: terminalColumns(env),
+        depth: colourDepth(env, useColour(env, true)),
+        unicode: canDrawBlocks(env, process.platform),
+      })
+    : undefined;
+  for (const line of big ?? logo(style, cliVersion())) {
     write(line);
   }
   write("  For Next.js and TanStack Start apps that keep their data in Supabase. It makes");

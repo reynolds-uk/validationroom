@@ -151,7 +151,7 @@ agent: vr_answer_question { "question_id": "q_expenses_owner", "answer": "user_i
 server: Init finished. The contract has been written.
 
 agent: vr_verify { "contract": "validationroom.yaml" }
-server: 1 proven_fail, 3 not_reproduced, 0 advisory, 0 not_tested, 0 not_applicable
+server: Results: 1 failed · 3 held · 0 not tested · 0 notes
         Exit code: 1.
         At least one rule is proven_fail. Read the report, fix the app, then verify again.
 

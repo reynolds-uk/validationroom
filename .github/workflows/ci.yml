@@ -48,6 +48,12 @@ jobs:
       # Every test, including the fixture gate, the CLI end to end and the
       # pipeline tests against this local Supabase, with coverage of all of it.
       - run: pnpm coverage:full
+      # The built CLI in a pseudo-terminal, as a person sees it. The transcript
+      # is printed to the log so the screen can be looked at.
+      - name: Terminal session
+        run: |
+          pnpm build
+          VR_TRANSCRIPT=1 pnpm vitest run fixtures/transcript.test.ts
       - name: Coverage summary (all tests)
         if: always()
         run: |
