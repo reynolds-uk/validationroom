@@ -4,7 +4,8 @@ import { summariseLine } from "./main.js";
 import { makeStyle } from "./style.js";
 
 const ESC = "\u001b[";
-const plain = (lines: string[]) => lines.map((line) => line.replaceAll(/\u001b\[[0-9;]*m/g, ""));
+const SGR = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
+const plain = (lines: string[]) => lines.map((line) => line.replaceAll(SGR, ""));
 
 describe("the block letters", () => {
   it("draws each letter five pixels high, one pixel apart", () => {
@@ -26,7 +27,7 @@ describe("banner", () => {
     const lines = banner({ ...base, columns: 100 }) ?? [];
     expect(lines).toHaveLength(6);
     expect(lines[1]).toContain("▄█▀");
-    expect(lines[1]).toMatch(/█   █ ▄▀▀▄ █ {4}▀█▀/);
+    expect(lines[1]).toMatch(/█ {3}█ ▄▀▀▄ █ {4}▀█▀/);
     expect(lines[4]).toContain("0.11.0 · developer preview");
     expect(Math.max(...lines.map((line) => line.length))).toBeLessThan(100);
   });

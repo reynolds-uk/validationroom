@@ -61,6 +61,7 @@ import { publishReceipt } from "./publish-command.js";
 import { gitCommit, gitRepo } from "./git.js";
 import { isRecord } from "./util.js";
 import { banner, canDrawBlocks, colourDepth } from "./banner.js";
+import { forShell } from "./shell-words.js";
 import { logo, makeStyle, useColour, type Style } from "./style.js";
 import { withLocalDefaults } from "./local-env.js";
 import { withCredentials } from "./credentials.js";
@@ -728,7 +729,9 @@ export async function runVerify(
       );
     }
   } else {
-    write("No model keys found: skipping hypotheses and the explanation.");
+    write(
+      "No AI key, so the report won't have a plain-English explanation. The checks don't need one.",
+    );
   }
 
   const result = await verifyContract({
@@ -969,8 +972,14 @@ const COMMANDS = [
 ] as const;
 
 /** `validationroom` with no arguments: what it is, what's ready, what to do next. */
-async function runWelcome(env: CliEnv, write: (line: string) => void): Promise<number> {
+async function runWelcome(
+  env: CliEnv,
+  print: (line: string) => void,
+  shell = false,
+): Promise<number> {
   const style = styleFor(env);
+  // Going straight into the session: advise /commands, not shell commands.
+  const write = shell ? (line: string) => print(forShell(line)) : print;
   // The big banner is for a person at a terminal; logs, pipes and CI get the small mark.
   const big = isInteractive(env)
     ? banner({
@@ -1001,6 +1010,9 @@ async function runWelcome(env: CliEnv, write: (line: string) => void): Promise<n
     write("");
     write(`  ${style.bold("Next:")} ${nextStep(checks)}`);
     write("");
+  }
+  if (shell) {
+    return 0;
   }
 
   write(style.bold("  Commands"));
@@ -1088,8 +1100,9 @@ export async function main(
     return 0;
   }
   if (argv.length === 0) {
-    const code = await runWelcome(env, write);
-    return isInteractive(env) && process.stdin.isTTY === true ? await startShell(env) : code;
+    const shell = isInteractive(env) && process.stdin.isTTY === true;
+    const code = await runWelcome(env, write, shell);
+    return shell ? await startShell(env) : code;
   }
 
   const command = argv[0];

@@ -300,7 +300,7 @@ function planTable(rule: Rule, model: AppModel): TablePlan {
       schema: table.schema,
       name: table.name,
       primaryKey: primaryKey.name,
-      problem: `Table "${qualified(table)}" has no column that links a row to a user, so another persona's rows cannot be identified.`,
+      problem: `Table "${qualified(table)}" has no column that links a row to a user, so another test user's rows cannot be identified.`,
     };
   }
 
@@ -685,10 +685,16 @@ async function runDelete(
   });
 }
 
+const DID: Record<string, string> = {
+  select: "read another test user's rows",
+  insert: "added a row in another test user's name",
+  update: "changed another test user's row",
+  delete: "deleted another test user's row",
+};
+
 function describeLeak(observation: ProbeObservation): string {
-  const target = observation.persona;
-  const request = observation.request;
-  return `${target} ${observation.operation} another persona's data (${request}, HTTP ${observation.status ?? "no response"}).`;
+  const did = DID[observation.operation] ?? `${observation.operation} another test user's data`;
+  return `${observation.persona} ${did} (${observation.request}, HTTP ${observation.status ?? "no response"}).`;
 }
 
 function allowedForRole(observation: ProbeObservation): boolean {
@@ -770,7 +776,7 @@ function judgeRoleAccess(observations: ProbeObservation[]): RuleJudgement {
       detail:
         first === undefined
           ? "The privileged persona could not perform an operation the rule allows."
-          : `${first.persona} could not ${first.operation} another persona's row (${first.request}, HTTP ${first.status ?? "no response"}).`,
+          : `${first.persona} could not ${first.operation} another test user's row (${first.request}, HTTP ${first.status ?? "no response"}).`,
       ...(first === undefined ? {} : { evidence_case: first.case }),
     };
   }

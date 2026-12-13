@@ -89,11 +89,11 @@ function describeLeak(observation: ProbeObservation): string {
   const status = observation.status === null ? "no response" : `HTTP ${observation.status}`;
   switch (observation.operation) {
     case "upload":
-      return `${observation.persona} wrote an object into another persona's folder (${status}).`;
+      return `${observation.persona} wrote an object into another test user's folder (${status}).`;
     case "list":
-      return `${observation.persona} listed another persona's objects (${status}).`;
+      return `${observation.persona} listed another test user's objects (${status}).`;
     default:
-      return `${observation.persona} downloaded another persona's object (${status}).`;
+      return `${observation.persona} downloaded another test user's object (${status}).`;
   }
 }
 

@@ -88,6 +88,27 @@ describe("runChecks", () => {
     expect(byName(checks, "Supabase")?.fix).toMatch(/validationroom start/);
   });
 
+  it("counts a local Supabase named in SUPABASE_URL that answers, and nothing remote", async () => {
+    const local = await runChecks({
+      cwd: nextApp(true),
+      env: { SUPABASE_URL: "http://127.0.0.1:54321" },
+      run: nothingUp,
+      fetchImpl: up,
+      nodeVersion: "22.0.0",
+    });
+    expect(byName(local, "Supabase")?.detail).toBe(
+      "running at http://127.0.0.1:54321 (from SUPABASE_URL)",
+    );
+    const remote = await runChecks({
+      cwd: nextApp(true),
+      env: { SUPABASE_URL: "https://abcdefgh.supabase.co" },
+      run: nothingUp,
+      fetchImpl: up,
+      nodeVersion: "22.0.0",
+    });
+    expect(byName(remote, "Supabase")?.level).toBe("fail");
+  });
+
   it("points to init once the setup works but there is no contract", async () => {
     const checks = await runChecks({
       cwd: nextApp(false),

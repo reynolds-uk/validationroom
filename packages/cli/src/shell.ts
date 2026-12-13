@@ -4,6 +4,7 @@ import { createInterface, type Interface } from "node:readline/promises";
 import { Writable, type Readable } from "node:stream";
 import { DEFAULT_MODELS, readAiConfig, type RuleQuestion } from "@validationroom/ai";
 import { maskKey, PROVIDERS, saveCredential, withCredentials, type Env } from "./credentials.js";
+import { forShell } from "./shell-words.js";
 import { withLocalDefaults } from "./local-env.js";
 import { renderResults } from "./results.js";
 import type { Style } from "./style.js";
@@ -78,6 +79,8 @@ export async function runShell(options: ShellOptions): Promise<number> {
   const write: Write = (line) => {
     output.write(`${line}\n`);
   };
+  // What the commands print, with command-line advice turned into /commands.
+  const says: Write = (line) => write(forShell(line));
   const terminal = options.terminal ?? true;
   // readline echoes what is typed through this stream, so muting it hides a
   // key as it is pasted. Public API only: no readline internals.
@@ -128,7 +131,7 @@ export async function runShell(options: ShellOptions): Promise<number> {
       if (name === "/help" || name === "/?") {
         printHelp(write, style);
       } else if (name === "/doctor") {
-        await commands.doctor(["doctor", ...args], settings(env), write);
+        await commands.doctor(["doctor", ...args], settings(env), says);
       } else if (name === "/start") {
         if (commands.start === undefined) {
           const { startLocalCopy } = await import("./start.js");
@@ -141,11 +144,11 @@ export async function runShell(options: ShellOptions): Promise<number> {
         const { runUseLocal } = await import("./use-local.js");
         runUseLocal(process.cwd(), write);
       } else if (name === "/init") {
-        await commands.init(["init", ...args], settings(env), write, ask, async (question) =>
+        await commands.init(["init", ...args], settings(env), says, ask, async (question) =>
           (await readLine(`${question}\n  (press Enter to skip): `)) ?? "",
         );
       } else if (name === "/verify") {
-        await commands.verify(["verify", ...args], settings(env), write);
+        await commands.verify(["verify", ...args], settings(env), says);
       } else if (name === "/pqc") {
         const { runPqc } = await import("./pqc.js");
         await runPqc(["pqc", ...args], write, style);
@@ -153,7 +156,7 @@ export async function runShell(options: ShellOptions): Promise<number> {
         if (commands.passport === undefined) {
           write("The passport isn't available in this build.");
         } else {
-          commands.passport(["passport", ...args], env, write);
+          commands.passport(["passport", ...args], env, says);
         }
       } else if (name === "/report") {
         printReport(write, style, commands);

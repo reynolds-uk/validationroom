@@ -23,7 +23,7 @@ import {
 
 const enabled = process.env["VR_TRANSCRIPT"] === "1";
 const cli = resolve("packages/cli/dist/cli.js");
-const ANSI = /\u001b\[[0-9;?]*[A-Za-z]/g;
+const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[A-Za-z]`, "g");
 
 interface Session {
   columns: number;
@@ -124,7 +124,11 @@ describe.skipIf(!enabled)("the terminal, as a person sees it", () => {
     expect(screen).toContain("█▀▀▄ ▄▀▀▄ ▄▀▀▄ █▄ ▄█");
     expect(screen).toContain("developer preview");
     expect(transcript).toContain("\u001b[38;2;");
-    expect(screen).toContain("Results: 1 failed");
+    expect(screen).toContain("Results: 2 failed");
+    // Inside the session, advice names /commands, not shell commands.
+    expect(screen).not.toContain("npx validationroom");
+    expect(screen).not.toContain("validationroom passport");
+    expect(screen).not.toContain("  Commands");
     expect(screen).toContain("That isn't a ValidationRoom command.");
     expect(screen).toContain("Bye.");
   }, 180_000);

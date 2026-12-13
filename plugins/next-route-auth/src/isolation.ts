@@ -9,6 +9,7 @@ import {
   type Rule,
   type RuleJudgement,
 } from "@validationroom/core";
+import { noAnswer } from "./no-answer.js";
 
 // route_isolation: an app route that takes a row id must only return the
 // caller's own row. This tests the app's own server code, which often reads
@@ -196,7 +197,7 @@ export const routeIsolationPlugin: ProbePlugin = {
       (observation) => observation.error !== undefined || observation.status === null,
     );
     if (broken !== undefined) {
-      return { outcome: "not_tested", reason: `${broken.case}: ${broken.error ?? "no response"}` };
+      return { outcome: "not_tested", reason: noAnswer(broken) };
     }
 
     const controls = observations.filter((observation) => observation.persona === OWNER);

@@ -9,6 +9,7 @@ import {
   type Rule,
   type RuleJudgement,
 } from "@validationroom/core";
+import { noAnswer } from "./no-answer.js";
 
 const METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]);
 
@@ -252,7 +253,7 @@ export const nextRouteAuthPlugin: ProbePlugin = {
     if (skipped !== undefined) {
       return {
         outcome: "not_tested",
-        reason: `${skipped.case}: ${skipped.error ?? "no response"}`,
+        reason: noAnswer(skipped),
       };
     }
 

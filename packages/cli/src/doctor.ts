@@ -114,7 +114,16 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
 
   const supabaseCli = run("supabase", ["--version"], cwd);
   const supabase = supabaseCli === undefined ? undefined : readSupabaseStatus(cwd, run);
-  if (supabaseCli === undefined) {
+  // A local Supabase started elsewhere (a monorepo root, say) and named in
+  // SUPABASE_URL is the one verify uses, so it counts.
+  const named = env["SUPABASE_URL"] ?? "";
+  const namedUp =
+    supabase === undefined &&
+    /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?\/?$/.test(named) &&
+    (await appResponds(`${named.replace(/\/$/, "")}/rest/v1/`, options.fetchImpl ?? fetch));
+  if (namedUp) {
+    checks.push({ name: "Supabase", level: "ok", detail: `running at ${named} (from SUPABASE_URL)` });
+  } else if (supabaseCli === undefined) {
     checks.push({
       name: "Supabase",
       level: "fail",
