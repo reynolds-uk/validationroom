@@ -32,7 +32,8 @@
           "check",
           "journey",
           "tls",
-          "client_secrets"
+          "client_secrets",
+          "webhook_signature"
         ]
       }
     },

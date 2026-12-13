@@ -711,6 +711,8 @@ export function ruleKey(rule: Rule): string {
       return `tls:${rule.url ?? "app"}`;
     case "client_secrets":
       return "client-secrets";
+    case "webhook_signature":
+      return `webhook:${[...rule.routes].sort().join(",")}`;
   }
 }
 
@@ -750,6 +752,8 @@ function describe(rule: Rule): string {
       return `${rule.url ?? "the app's URL"} negotiates modern TLS`;
     case "client_secrets":
       return "no secret key reaches the browser";
+    case "webhook_signature":
+      return `${rule.routes.join(", ")} refuse unsigned requests`;
   }
 }
 

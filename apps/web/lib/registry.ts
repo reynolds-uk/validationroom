@@ -63,6 +63,17 @@ export const firstPartyRegistry: RegistryEntry[] = [
   },
   {
     kind: "probe",
+    id: "vr/webhook-signature",
+    version: "0.1.0",
+    firstParty: true,
+    handles: ["webhook_signature"],
+    permissions: { targets: ["app-http"], needsServiceRole: false },
+    description:
+      "Sends a webhook route a made-up event with no signature, then with signature headers that can't verify (Stripe, GitHub, Svix and Standard Webhooks shapes). The route should refuse both.",
+    npm: "@validationroom/plugin-next-route-auth",
+  },
+  {
+    kind: "probe",
     id: "vr/next-route-isolation",
     version: "0.1.0",
     firstParty: true,

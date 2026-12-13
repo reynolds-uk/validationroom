@@ -254,3 +254,31 @@ export const SCHEMA_DRAFT_NOTE =
   "column that holds the signed-in user's id, columns such as role or plan on those rows, and " +
   "private storage buckets. Read each rule and change any that don't match what the app is for. " +
   "With an AI key, init also drafts rules for API routes and shared tables.";
+
+// Routes that need a check whatever the app is for. init adds a rule for
+// each kind it finds, so the owner gets these without asking.
+
+const WEBHOOK_PATH = /(?:^|\/)(?:webhooks?|hooks?)(?:\/|$)|webhook/i;
+const DEBUG_SEGMENT =
+  /^(?:_?_?debug|test|tests|testing|seed|seeding|reset|dev|playground|sandbox|_internal|internal-test)$/i;
+
+/** POST routes whose path says they take webhooks, as "POST /path". */
+export function webhookRoutes(model: AppModel): string[] {
+  return model.api_routes
+    .filter((route) => WEBHOOK_PATH.test(route.path))
+    .filter((route) => route.methods.length === 0 || route.methods.includes("POST"))
+    .map((route) => `POST ${route.path}`)
+    .sort();
+}
+
+/** Routes with a debug, test or seed segment in their path, as "METHOD /path". */
+export function debugRoutes(model: AppModel): string[] {
+  return model.api_routes
+    .filter((route) => route.path.split("/").some((segment) => DEBUG_SEGMENT.test(segment)))
+    .filter((route) => !WEBHOOK_PATH.test(route.path))
+    .map((route) => {
+      const method = route.methods.includes("GET") ? "GET" : (route.methods[0] ?? "GET");
+      return `${method} ${route.path}`;
+    })
+    .sort();
+}

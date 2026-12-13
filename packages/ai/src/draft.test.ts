@@ -3,7 +3,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { AppModel, ColumnModel, RlsPolicy, TableModel } from "@validationroom/core";
-import { draftRulesFromSchema, ownerColumn, policyOwner, readScope, SCHEMA_DRAFT_NOTE } from "./draft.js";
+import {
+  debugRoutes,
+  draftRulesFromSchema,
+  ownerColumn,
+  policyOwner,
+  readScope,
+  SCHEMA_DRAFT_NOTE,
+  webhookRoutes,
+} from "./draft.js";
 import { runInit } from "./init.js";
 
 function table(
@@ -231,5 +239,42 @@ describe("init without an AI key", () => {
     expect(result.warnings.join(" ")).toMatch(/invalid x-api-key/);
     expect(result.warnings.join(" ")).toMatch(/\/connect/);
     expect(result.warnings).toContain(SCHEMA_DRAFT_NOTE);
+  });
+});
+
+describe("routes every app should check", () => {
+  const routes = (list: [string, string[]][]): AppModel =>
+    ({
+      tables: [],
+      storage_buckets: [],
+      auth: {},
+      api_routes: list.map(([path, methods]) => ({ path, methods })),
+    }) as unknown as AppModel;
+
+  it("finds webhook routes that take POST", () => {
+    const model = routes([
+      ["/api/webhooks/stripe", ["POST"]],
+      ["/api/stripe-webhook", []],
+      ["/api/hooks/resend", ["POST", "GET"]],
+      ["/api/webhooks/status", ["GET"]],
+      ["/api/notes", ["POST"]],
+    ]);
+    expect(webhookRoutes(model)).toEqual([
+      "POST /api/hooks/resend",
+      "POST /api/stripe-webhook",
+      "POST /api/webhooks/stripe",
+    ]);
+  });
+
+  it("finds debug, test and seed routes, but not webhooks or ordinary names", () => {
+    const model = routes([
+      ["/api/debug", ["GET"]],
+      ["/api/admin/seed", ["POST"]],
+      ["/api/test", []],
+      ["/api/testimonials", ["GET"]],
+      ["/api/webhooks/test", ["POST"]],
+      ["/api/latest", ["GET"]],
+    ]);
+    expect(debugRoutes(model)).toEqual(["GET /api/debug", "GET /api/test", "POST /api/admin/seed"]);
   });
 });

@@ -11,7 +11,46 @@ import {
 import type { PromptCache } from "./cache.js";
 import { PromptCache as Cache } from "./cache.js";
 import type { ModelClient } from "./model.js";
-import { draftRulesFromSchema, SCHEMA_DRAFT_NOTE } from "./draft.js";
+import { debugRoutes, draftRulesFromSchema, SCHEMA_DRAFT_NOTE, webhookRoutes } from "./draft.js";
+import {
+  applyAnswers,
+  filterCovered,
+  hasIntent,
+  mergeRules,
+  describeOutcome,
+  proposeRulesDetailed,
+  type MergeResult,
+  type RuleQuestion,
+} from "./rules.js";
+import { sha256Hex, stableJson } from "./util.js";
+
+/**
+ * Rules every app gets, whatever it is for: no secret key in the browser,
+ * webhook routes that check signatures, and debug or test routes that don't
+ * answer anonymous visitors. Each one is added only when it applies.
+ */
+export function standardRules(model: AppModel): Rule[] {
+  const rules: Rule[] = [CLIENT_SECRETS_RULE];
+  const webhooks = webhookRoutes(model);
+  if (webhooks.length > 0) {
+    rules.push({
+      id: "webhooks-check-signatures",
+      type: "webhook_signature",
+      routes: webhooks as [string, ...string[]],
+      plain: "Webhook routes refuse a request that isn't signed by the service that sends it.",
+    });
+  }
+  const debug = debugRoutes(model);
+  if (debug.length > 0) {
+    rules.push({
+      id: "debug-routes-need-sign-in",
+      type: "route_auth",
+      routes: debug as [string, ...string[]],
+      plain: "Debug, test and seed routes don't answer visitors who aren't signed in.",
+    });
+  }
+  return rules;
+}
 
 /** Said when neither a model nor the schema gave a table or bucket rule. */
 export const NOTHING_FROM_SCHEMA =
@@ -27,17 +66,6 @@ export const CLIENT_SECRETS_RULE: Rule = {
   type: "client_secrets",
   plain: "No secret key, such as the Supabase service-role key, reaches the browser.",
 };
-import {
-  applyAnswers,
-  filterCovered,
-  hasIntent,
-  mergeRules,
-  describeOutcome,
-  proposeRulesDetailed,
-  type MergeResult,
-  type RuleQuestion,
-} from "./rules.js";
-import { sha256Hex, stableJson } from "./util.js";
 
 export type DiscoverFunction = (options: {
   supabaseUrl: string;
@@ -235,8 +263,15 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
   // so this rule is added unless the contract already has one. The owner can
   // take it out of the contract. It also means a contract is never empty, so
   // an app with no user-owned table still gets a run.
-  if (!rules.some((rule) => rule.type === "client_secrets")) {
-    rules.push(CLIENT_SECRETS_RULE);
+  for (const rule of standardRules(model)) {
+    const covered = rules.some(
+      (existing) =>
+        existing.id === rule.id ||
+        (rule.type !== "route_auth" && existing.type === rule.type),
+    );
+    if (!covered) {
+      rules.push(rule);
+    }
   }
 
   const contract: Contract = {

@@ -12,7 +12,8 @@ export type Rule =
   | CheckRule
   | JourneyRule
   | TlsRule
-  | ClientSecretsRule;
+  | ClientSecretsRule
+  | WebhookSignatureRule;
 export type Operation = "select" | "insert" | "update" | "delete";
 
 /**
@@ -282,6 +283,21 @@ export interface ClientSecretsRule {
   id: string;
   plain?: string;
   type: "client_secrets";
+}
+
+/**
+ * A webhook route refuses a request with no signature or a wrong one. Checked by sending both to the local app as an anonymous caller.
+ */
+export interface WebhookSignatureRule {
+  id: string;
+  plain?: string;
+  type: "webhook_signature";
+  /**
+   * Routes written as "METHOD /path", such as "POST /api/webhooks/stripe".
+   *
+   * @minItems 1
+   */
+  routes: [string, ...string[]];
 }
 
 /**

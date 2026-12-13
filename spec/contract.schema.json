@@ -120,7 +120,8 @@
         { "$ref": "#/definitions/CheckRule" },
         { "$ref": "#/definitions/JourneyRule" },
         { "$ref": "#/definitions/TlsRule" },
-        { "$ref": "#/definitions/ClientSecretsRule" }
+        { "$ref": "#/definitions/ClientSecretsRule" },
+        { "$ref": "#/definitions/WebhookSignatureRule" }
       ]
     },
     "IsolationRule": {
@@ -366,6 +367,24 @@
           "type": "integer",
           "minimum": 0,
           "description": "The response holds more than this many rows."
+        }
+      }
+    },
+    "WebhookSignatureRule": {
+      "title": "WebhookSignatureRule",
+      "description": "A webhook route refuses a request with no signature or a wrong one. Checked by sending both to the local app as an anonymous caller.",
+      "type": "object",
+      "required": ["id", "type", "routes"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "plain": { "type": "string" },
+        "type": { "type": "string", "const": "webhook_signature" },
+        "routes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" },
+          "description": "Routes written as \"METHOD /path\", such as \"POST /api/webhooks/stripe\"."
         }
       }
     },

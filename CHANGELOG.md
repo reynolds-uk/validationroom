@@ -4,6 +4,8 @@ Each version is on npm as `validationroom`, with the matching `@validationroom/*
 
 ## Unreleased
 
+- A new rule, `webhook_signature`: a webhook route refuses a made-up event with no signature, and one with signature headers that can't verify (in the shapes Stripe, GitHub, Svix and Standard Webhooks use). Plugin vr/webhook-signature 0.1.0, in `@validationroom/plugin-next-route-auth`. `init` adds it for POST routes whose path names webhooks or hooks.
+- `init` adds a `route_auth` rule for debug, test, seed, reset and dev routes, so they don't answer visitors who aren't signed in.
 - `init` writes a contract even when neither a model nor the schema points to a rule about whose data is whose (no table with a user id column, no private bucket). The contract then has the check that no secret key reaches the browser, and init says how to add rules about the data. Before, it stopped without writing anything.
 
 ## 0.10.0

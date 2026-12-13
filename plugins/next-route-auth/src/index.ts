@@ -263,3 +263,4 @@ export const nextRouteAuthPlugin: ProbePlugin = {
 export default nextRouteAuthPlugin;
 
 export { routeIsolationPlugin } from "./isolation.js";
+export { webhookSignaturePlugin, badSignatureHeaders } from "./webhook.js";

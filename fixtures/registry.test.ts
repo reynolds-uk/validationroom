@@ -6,7 +6,11 @@ import {
   yamlCheckPlugin,
   type ProbePlugin,
 } from "@validationroom/core";
-import { nextRouteAuthPlugin, routeIsolationPlugin } from "@validationroom/plugin-next-route-auth";
+import {
+  nextRouteAuthPlugin,
+  routeIsolationPlugin,
+  webhookSignaturePlugin,
+} from "@validationroom/plugin-next-route-auth";
 import { splinterPlugin } from "@validationroom/plugin-splinter";
 import { supabaseAnonPlugin } from "@validationroom/plugin-supabase-anon";
 import {
@@ -26,6 +30,7 @@ const PROBES: ProbePlugin[] = [
   supabaseStoragePlugin,
   nextRouteAuthPlugin,
   routeIsolationPlugin,
+  webhookSignaturePlugin,
   protectedColumnsPlugin,
   yamlCheckPlugin,
   journeyPlugin,

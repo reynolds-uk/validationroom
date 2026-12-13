@@ -3,7 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { AppModel, Contract } from "@validationroom/core";
-import { CLIENT_SECRETS_RULE, NOTHING_FROM_SCHEMA, runInit, type DiscoverFunction } from "./init.js";
+import {
+  CLIENT_SECRETS_RULE,
+  NOTHING_FROM_SCHEMA,
+  runInit,
+  standardRules,
+  type DiscoverFunction,
+} from "./init.js";
 import type { ModelClient, Vendor } from "./model.js";
 import type { RuleQuestion } from "./rules.js";
 
@@ -312,5 +318,21 @@ describe("runInit", () => {
     expect(result.contract.rules).toEqual([CLIENT_SECRETS_RULE]);
     expect(result.proposed).toBe(0);
     expect(result.warnings).toContain(NOTHING_FROM_SCHEMA);
+  });
+
+  it("adds webhook and debug route rules when the app has those routes", () => {
+    const rules = standardRules({
+      ...MODEL,
+      api_routes: [
+        { path: "/api/webhooks/stripe", methods: ["POST"] },
+        { path: "/api/debug", methods: ["GET"] },
+      ],
+    });
+    expect(rules.map((rule) => [rule.id, rule.type])).toEqual([
+      ["no-secret-keys-in-browser", "client_secrets"],
+      ["webhooks-check-signatures", "webhook_signature"],
+      ["debug-routes-need-sign-in", "route_auth"],
+    ]);
+    expect(standardRules(MODEL)).toEqual([CLIENT_SECRETS_RULE]);
   });
 });

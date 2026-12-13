@@ -26,6 +26,7 @@ export interface PluginManifest {
       | "journey"
       | "tls"
       | "client_secrets"
+      | "webhook_signature"
     ),
     ...(
       | "isolation"
@@ -39,6 +40,7 @@ export interface PluginManifest {
       | "journey"
       | "tls"
       | "client_secrets"
+      | "webhook_signature"
     )[]
   ];
   permissions: {
