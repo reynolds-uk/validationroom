@@ -87,6 +87,21 @@ describe("runShell", () => {
     expect(text).toContain("Unknown command /frobnicate");
   });
 
+  it("accepts commands typed with the program's name, and says when you're already in", async () => {
+    const { text, calls } = await session([
+      "validationroom doctor",
+      "npx validationroom verify",
+      "VR init",
+      "shell",
+      "validationroom shell",
+      "npx validationroom",
+      "/exit",
+    ]);
+    expect(calls).toEqual(["doctor", "verify", "init"]);
+    expect(text.match(/You're already in ValidationRoom/g)).toHaveLength(3);
+    expect(text).not.toContain("isn't a ValidationRoom command");
+  });
+
   it("points out terminal commands typed into the session", async () => {
     const { text } = await session(["gh secret set X", "/exit"]);
     expect(text).toContain("type /exit first");

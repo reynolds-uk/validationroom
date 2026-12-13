@@ -118,12 +118,22 @@ export async function runShell(options: ShellOptions): Promise<number> {
     if (read === undefined) {
       break;
     }
-    const line = read.trim();
+    // People type what the welcome showed them ("validationroom init",
+    // "npx validationroom", "vr shell"), so the program's own name is dropped.
+    const line = withoutProgramName(read.trim());
     if (line.length === 0) {
+      if (read.trim().length > 0) {
+        write("You're already in ValidationRoom. Type a command such as /init, or /help for the list.");
+      }
       continue;
     }
-    const [rawName = "", ...args] = line.split(/\s+/);
+    const [typed = "", ...args] = line.split(/\s+/);
+    const rawName = typed.toLowerCase();
     const name = rawName.startsWith("/") ? rawName : `/${rawName}`;
+    if (name === "/shell") {
+      write("You're already in ValidationRoom. Type a command such as /init, or /help for the list.");
+      continue;
+    }
 
     try {
       if (name === "/exit" || name === "/quit" || name === "/q") {
@@ -373,4 +383,9 @@ async function hiddenQuestion(
     echo.muted = false;
     echo.show("\n");
   }
+}
+
+/** Drops a leading "npx", "validationroom" or "vr" from what was typed. */
+export function withoutProgramName(line: string): string {
+  return line.replace(/^(npx\s+)?(validationroom|vr)(\s+|$)/i, "").trim();
 }
