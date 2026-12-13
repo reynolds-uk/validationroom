@@ -88,21 +88,26 @@ export default function AccuracyPage() {
           app&rsquo;s schema and no AI model. <code>validationroom start</code> built a local copy of
           every one. For {REAL_APPS.workedRound} of them that meant working round migrations that
           don&rsquo;t replay on a fresh database, which stopped <code>supabase start</code>.{" "}
-          {REAL_APPS.ranEndToEnd} ran from start to finish. {REAL_APPS.noUserTable} had no table tied
-          to a user, so nothing could be drafted without an AI key. In {REAL_APPS.testUsersRefused},
-          Supabase couldn&rsquo;t create test users, because the app&rsquo;s sign-up trigger fails
-          on the local copy: in two it needs a table that was made in the dashboard and isn&rsquo;t
-          in any migration, and in one it tries to make the same profile row twice.
+          {REAL_APPS.ranEndToEnd} ran from start to finish, including {REAL_APPS.noUserTable} with no
+          table tied to a user, which got only the checks every app gets, such as the one for secret
+          keys. In {REAL_APPS.testUsersRefused}, Supabase couldn&rsquo;t create test users, because
+          the app&rsquo;s sign-up trigger fails on the local copy: in two it needs a table that was
+          made in the dashboard and isn&rsquo;t in any migration, and in one it tries to make the
+          same profile row twice. ValidationRoom now names the missing table, or the duplicate row,
+          in its message.
         </p>
         <p className="mt-4">
           Across the {REAL_APPS.ranEndToEnd} that ran, {REAL_APPS.rules} rules were tested:{" "}
           {REAL_APPS.held} held, {REAL_APPS.failed} failed, and {REAL_APPS.notTested} couldn&rsquo;t
-          be tested, each with a reason. A failure only counts when a real request got through, so
-          each of the {REAL_APPS.failed} is a request that did something the rule says it
-          shouldn&rsquo;t. We haven&rsquo;t yet checked each one with the app&rsquo;s owner, so we
+          be tested, each with a reason. A failure only counts with evidence: for{" "}
+          {REAL_APPS.failed - REAL_APPS.secretKeys} of them, a real request that did something the
+          rule says it shouldn&rsquo;t, and for {REAL_APPS.secretKeys}, the key itself in a
+          committed file. We haven&rsquo;t yet checked each one with the app&rsquo;s owner, so we
           don&rsquo;t claim a false-alarm rate. In {REAL_APPS.mayDiffer} of the apps that ran, the
           local copy of some tables may not match the live app, and those apps&rsquo; reports mark
-          the results on them. We don&rsquo;t say which apps failed, or how.
+          the results on them. One of the failures is an app whose Supabase service-role key is
+          written into scripts committed to its public repo. We don&rsquo;t say which apps failed, or
+          how.
         </p>
 
         <h2 className="mt-10 text-lg font-semibold text-[var(--fg)]">What this doesn&rsquo;t show</h2>

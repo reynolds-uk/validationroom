@@ -42,9 +42,9 @@ describe("/accuracy matches what the fixture gate proves", () => {
   });
 
   it("adds up", () => {
-    expect(REAL_APPS.ranEndToEnd + REAL_APPS.noUserTable + REAL_APPS.testUsersRefused).toBe(
-      REAL_APPS.tried,
-    );
+    expect(REAL_APPS.ranEndToEnd + REAL_APPS.testUsersRefused).toBe(REAL_APPS.tried);
+    expect(REAL_APPS.noUserTable).toBeLessThanOrEqual(REAL_APPS.ranEndToEnd);
+    expect(REAL_APPS.secretKeys).toBeLessThanOrEqual(REAL_APPS.failed);
     expect(REAL_APPS.mayDiffer).toBeLessThanOrEqual(REAL_APPS.ranEndToEnd);
     expect(REAL_APPS.held + REAL_APPS.failed + REAL_APPS.notTested).toBe(REAL_APPS.rules);
   });
