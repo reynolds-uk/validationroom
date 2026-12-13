@@ -114,8 +114,8 @@ const status = [
     "Apps that use Supabase for sign-in, data and files. The database and storage checks work whatever the front end is; the API route checks read Next.js and TanStack Start apps. Every new contract also checks that no secret key, such as the Supabase service-role key, is written into the code or reaches the browser, and, where the app has them, that webhook routes refuse unsigned requests and debug routes need sign-in. Everything on this page, from the terminal, in GitHub Actions, and from coding agents through MCP. This site and an example app publish their results from every push.",
   ],
   [
-    "New in 0.13",
-    "Views are tested. A view can hand out rows that the tables' own rules keep private, so every app's views are now read as a visitor and as signed-in test users, and count towards coverage. What Supabase's linter calls an error is shown up front. init leaves out rules about signed-in users for an app that signs nobody in. 0.12 made the terminal clearer: it says what to do next after each step and results read in plain words.",
+    "New in 0.14",
+    "Every run ends with the ways into your data it found (tables, views, database functions, buckets, routes, server actions) and how much of each a rule tests, including what it can't test yet. init says what it found in your app, in plain words, before drafting any rule. 0.13 added tests for views, which can hand out rows that the tables' own rules keep private.",
   ],
   [
     "Tried on real apps",
