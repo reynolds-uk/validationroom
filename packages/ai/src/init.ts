@@ -22,7 +22,44 @@ import {
   type MergeResult,
   type RuleQuestion,
 } from "./rules.js";
+import { leftOutNote, needsSignIn, usesSupabaseSignIn } from "./sign-in.js";
 import { sha256Hex, stableJson } from "./util.js";
+
+/**
+ * A rule for views that run with their owner's rights over tables with row
+ * level security, when Supabase's API serves them: such a view shows rows the
+ * tables' own rules keep back. Views a private rule already names are left out.
+ */
+export function viewsRule(model: AppModel, existing: Rule[]): Rule | undefined {
+  const guarded = new Set(
+    model.tables.filter((table) => table.rls_enabled).map((table) => `${table.schema}.${table.name}`),
+  );
+  const named = new Set(existing.flatMap((rule) => (rule.type === "private" ? rule.tables : [])));
+  const views = (model.views ?? [])
+    .filter(
+      (view) =>
+        !view.security_invoker &&
+        (view.anon_can_select || view.authenticated_can_select) &&
+        view.base_tables.some((table) => guarded.has(table)),
+    )
+    .map((view) => `${view.schema}.${view.name}`)
+    .filter((name) => !named.has(name));
+  if (views.length === 0) {
+    return undefined;
+  }
+  const taken = new Set(existing.map((rule) => rule.id));
+  let id = "views-keep-table-rules";
+  for (let n = 2; taken.has(id); n += 1) {
+    id = `views-keep-table-rules-${n}`;
+  }
+  return {
+    id,
+    type: "private",
+    tables: views as [string, ...string[]],
+    signed_in: true,
+    plain: "Views don't show rows that the tables' own rules keep private.",
+  };
+}
 
 /**
  * Rules every app gets, whatever it is for: no secret key in the browser,
@@ -247,6 +284,22 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
     }
   }
 
+  // Rules about signed-in users only make sense in an app that signs people in.
+  if (options.clients.length > 0 && !usesSupabaseSignIn(model, options.cwd)) {
+    const leftOut = [
+      ...merge.rules.filter(needsSignIn),
+      ...merge.questions.map((question) => question.base).filter(needsSignIn),
+    ];
+    if (leftOut.length > 0) {
+      merge = {
+        ...merge,
+        rules: merge.rules.filter((rule) => !needsSignIn(rule)),
+        questions: merge.questions.filter((question) => !needsSignIn(question.base)),
+      };
+      warnings.push(leftOutNote(leftOut));
+    }
+  }
+
   if (options.existingContract !== undefined) {
     merge = filterCovered(merge, options.existingContract.rules);
   }
@@ -273,6 +326,10 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
     if (!covered) {
       rules.push(rule);
     }
+  }
+  const views = viewsRule(model, rules);
+  if (views !== undefined) {
+    rules.push(views);
   }
 
   const contract: Contract = {

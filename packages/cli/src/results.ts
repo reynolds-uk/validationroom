@@ -46,16 +46,26 @@ export interface Coverage {
   tables: string[];
   covered: string[];
   uncovered: string[];
+  /** Which of `tables` are views. */
+  views?: string[];
 }
 
-/** Which discovered tables have at least one rule. Storage and routes are left out. */
+/**
+ * Which discovered tables have at least one rule. A view counts too when
+ * Supabase's API serves it to visitors or signed-in users, because it is one
+ * more way to read the tables. Storage and routes are left out.
+ */
 export function coverage(contract: Contract, model: AppModel): Coverage {
-  const tables = model.tables.map((table) => `${table.schema}.${table.name}`);
+  const views = (model.views ?? [])
+    .filter((view) => view.anon_can_select || view.authenticated_can_select)
+    .map((view) => `${view.schema}.${view.name}`);
+  const tables = [...model.tables.map((table) => `${table.schema}.${table.name}`), ...views];
   const ruled = new Set(contract.rules.flatMap(ruleTables));
   return {
     tables,
     covered: tables.filter((table) => ruled.has(table)),
     uncovered: tables.filter((table) => !ruled.has(table)),
+    ...(views.length === 0 ? {} : { views }),
   };
 }
 
@@ -112,17 +122,45 @@ export function renderResults(options: {
 
   if (options.coverage !== undefined && options.coverage.tables.length > 0) {
     const { tables, covered, uncovered } = options.coverage;
+    const views = new Set(options.coverage.views ?? []);
+    const named = uncovered.map((name) => (views.has(name) ? `${name} (a view)` : name));
     lines.push(
-      `  ${style.bold("Coverage")}  rules cover ${covered.length} of ${tables.length} tables` +
-        (uncovered.length === 0 ? "" : style.amber(`; no rule for ${uncovered.join(", ")}`)),
+      `  ${style.bold("Coverage")}  rules cover ${covered.length} of ${tables.length} ` +
+        (views.size === 0 ? "tables" : "tables and views") +
+        (uncovered.length === 0 ? "" : style.amber(`; no rule for ${named.join(", ")}`)),
     );
   }
-  if (advisories.length > 0) {
+  // What Supabase's linter calls an error is shown, not folded into a count.
+  const serious = advisories.filter(isSerious);
+  if (serious.length > 0) {
+    lines.push("");
+    lines.push(style.amber(style.bold(`  Worth a look (${serious.length})`)));
+    for (const advisory of serious) {
+      lines.push(`  ${style.amber(SYMBOLS.warn)} ${seriousLine(advisory)}`);
+    }
+    lines.push(style.dim("    Supabase's linter calls these errors. They aren't rule failures; the report has the detail."));
+    lines.push("");
+  }
+  const rest = advisories.length - serious.length;
+  if (rest > 0) {
     lines.push(
-      `  ${style.bold("Notes")}     ${advisories.length} advisory ${
-        advisories.length === 1 ? "note" : "notes"
+      `  ${style.bold("Notes")}     ${rest} ${serious.length > 0 ? "other " : ""}advisory ${
+        rest === 1 ? "note" : "notes"
       } from Supabase's linter in the report (not failures)`,
     );
   }
   return lines;
+}
+
+/** A linter finding at the level Supabase calls an error. */
+export function isSerious(result: RuleResult): boolean {
+  return result.outcome === "advisory" && /\(ERROR\)\./.test(result.detail ?? "");
+}
+
+/** One line for a serious finding: what it is and what it is about. */
+function seriousLine(result: RuleResult): string {
+  const detail = (result.detail ?? result.rule).replace(/\\`/g, "`");
+  const [title = "", about = ""] = detail.split(/ \(ERROR\)\. /);
+  const sentence = about.split(" Remediation:")[0] ?? "";
+  return sentence.length > 0 ? `${title}: ${sentence}` : title;
 }

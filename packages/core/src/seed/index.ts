@@ -453,8 +453,18 @@ export async function seedApp(options: SeedOptions): Promise<SeedResult> {
       modelTables.set(qualified(table), table);
     }
 
+    // A rule may name a view. A view holds no rows of its own, so the tables
+    // it reads are seeded instead.
+    const viewTables = new Map<string, string[]>();
+    for (const view of options.model.views ?? []) {
+      viewTables.set(`${view.schema}.${view.name}`, view.base_tables);
+    }
+    const tableNames = [
+      ...new Set(contractTables(options.contract).flatMap((name) => viewTables.get(name) ?? [name])),
+    ].sort();
+
     const tables = withParentTables(
-      contractTables(options.contract).map((name) => {
+      tableNames.map((name) => {
         const table = modelTables.get(name);
         if (table === undefined) {
           throw new SeedError(

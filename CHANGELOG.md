@@ -2,6 +2,13 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.13.0
+
+- A `private` rule can name a view. Views that run with their owner's rights skip the tables' row level security, and Supabase's API serves them to visitors by default, so an app can have every table closed and still hand out rows through a view. Discovery now reads views, `verify` asks each named view for a row as a visitor and as signed-in test users, and `init` adds a rule for views of this kind. A view that answers but shows nothing for the test data, such as totals above a threshold, comes back as not tested, with the reason. vr/supabase-anon 0.3.0.
+- Views the API serves count towards table coverage, so `min_coverage` and `--require-complete` can now fail for an app with a view that no rule names.
+- Findings that Supabase's linter marks as errors are listed under "Worth a look" in the terminal and the report. Before, they were folded into a count of notes.
+- `init` leaves out rules about signed-in users that a model drafted for an app that signs nobody in with Supabase, and says which it left out. Before, a description that mentioned members could produce rules that failed for no reason.
+
 ## 0.12.0
 
 - Opened in a terminal, `validationroom` draws its name in block letters with a green tick, coloured to suit the terminal (24-bit, 256 or 16 colours). A narrow window gets the name on two lines; a very narrow one, a non-UTF-8 terminal, a pipe or CI gets the small mark as before.

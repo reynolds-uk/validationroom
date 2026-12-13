@@ -309,3 +309,66 @@ describe("judge signed-in reads", () => {
   });
 });
 
+
+describe("views", () => {
+  const WITH_VIEWS: AppModel = {
+    ...MODEL,
+    views: [
+      {
+        schema: "public",
+        name: "totals",
+        security_invoker: false,
+        anon_can_select: true,
+        authenticated_can_select: true,
+        base_tables: ["public.expenses"],
+      },
+      {
+        schema: "public",
+        name: "mine",
+        security_invoker: true,
+        anon_can_select: true,
+        authenticated_can_select: true,
+        base_tables: ["public.expenses"],
+      },
+    ],
+  };
+  const RULE: Rule = { id: "views", type: "private", tables: ["public.totals"], signed_in: true };
+
+  it("plans a read of the view for a visitor and each signed-in reader", () => {
+    const cases = supabaseAnonPlugin.plan(RULE, WITH_VIEWS, []);
+    expect(cases.map((probeCase) => probeCase.id)).toEqual([
+      "private-view:owner:public.totals:anon",
+      "private-view:owner:public.totals:vr_a",
+      "private-view:owner:public.totals:vr_b",
+    ]);
+    const caller = supabaseAnonPlugin.plan({ ...RULE, tables: ["public.mine"], signed_in: false }, WITH_VIEWS, []);
+    expect(caller.map((probeCase) => probeCase.id)).toEqual(["private-view:caller:public.mine:anon"]);
+  });
+
+  it("asks for one row and keeps nothing from it", async () => {
+    const [first] = supabaseAnonPlugin.plan(RULE, WITH_VIEWS, []);
+    const { context, calls } = contextWith([], { status: 200, body: [{ user_id: "real", n: 3 }] });
+    const seen = await supabaseAnonPlugin.run(first as ProbeCase, context);
+    expect(calls[0]?.options?.query).toBe("select=*&limit=1");
+    expect(seen.count).toBe(1);
+    expect(JSON.stringify(seen)).not.toContain("real");
+  });
+
+  it("fails when a row comes out, and can't tell when an owner's-rights view shows none", () => {
+    const leak = observation({ case: "private-view:owner:public.totals:anon", count: 1 });
+    expect(supabaseAnonPlugin.judge(RULE, [leak]).detail).toContain(
+      "The anon key read a row from the view public.totals",
+    );
+    const empty = observation({ case: "private-view:owner:public.totals:anon", count: 0 });
+    const judged = supabaseAnonPlugin.judge(RULE, [empty]);
+    expect(judged.outcome).toBe("not_tested");
+    expect(judged.reason).toContain("runs with its owner's rights");
+  });
+
+  it("holds when the view refuses, or runs with the caller's rights and shows nothing", () => {
+    const refused = observation({ case: "private-view:owner:public.totals:anon", status: 401 });
+    expect(supabaseAnonPlugin.judge(RULE, [refused]).outcome).toBe("not_reproduced");
+    const caller = observation({ case: "private-view:caller:public.mine:anon", count: 0 });
+    expect(supabaseAnonPlugin.judge(RULE, [caller]).outcome).toBe("not_reproduced");
+  });
+});

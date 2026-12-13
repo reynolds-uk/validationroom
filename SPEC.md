@@ -165,6 +165,12 @@ A `journey` (added in 0.8.0) is a check in up to 20 steps, run in order as one o
 
 A `private` rule may set `signed_in: true`. Then signed-in test users must not read the tables either, which fits apps where only the server (service role) touches the data, such as RLS on with no policies. Added in 0.1.2 after the first run on a real app of that shape.
 
+A `private` rule may name a view as well as a table (added in 0.13.0). Discovery records each view and materialised view in `public`: whether it runs with the caller's rights (`security_invoker`), whether `anon` and `authenticated` may select from it, and the tables it reads. A view holds no rows of its own, so the tables it reads are seeded, and the probe asks the view for one row and keeps nothing from it but whether a row came back. A row is `proven_fail`. A refusal is `not_reproduced`, and so is an empty answer from a view that runs with the caller's rights. An empty answer from a view that runs with its owner's rights is `not_tested`: the tables' row rules don't apply to such a view, so it would show real rows even though it showed none for the test data (a view of totals above a threshold, say). Views the API serves count towards table coverage. `init` adds a `private` rule, with `signed_in: true`, for served views that run with their owner's rights over tables with row level security. This came from a run on a real app whose nine tables were all closed while three such views were never tried.
+
+`init` drops rules about signed-in users (`isolation`, `role_access`, `route_isolation`, `protected_columns`, `route_auth`) that a model drafted for an app that signs nobody in with Supabase, and says which (added in 0.13.0). The test is deterministic: no column points at a user, no policy uses `auth.uid()`, and no source file calls Supabase sign-in.
+
+Advisory findings that Supabase's linter marks as errors are listed by name in the terminal and in a "Worth a look" section of the report, rather than only counted (added in 0.13.0). They stay advisory: no model or linter sets an outcome.
+
 The `app` fields other than `name` are declared by the owner and printed as declared; nothing checks them. `policy` decides whether a run passes for CI. The receipt records the evidence only; the policy result is recorded in the passport (§8a), outside the signed evidence.
 
 ## 8. The receipt

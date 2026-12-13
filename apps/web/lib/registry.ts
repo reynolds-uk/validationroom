@@ -33,12 +33,12 @@ export const firstPartyRegistry: RegistryEntry[] = [
   {
     kind: "probe",
     id: "vr/supabase-anon",
-    version: "0.2.0",
+    version: "0.3.0",
     firstParty: true,
     handles: ["private"],
     permissions: { targets: ["supabase-rest"], needsServiceRole: false },
     description:
-      "Checks what anonymous visitors can read through PostgREST, and with signed_in: true what signed-in users can read, for tables only the server should touch.",
+      "Checks what anonymous visitors can read through PostgREST, and with signed_in: true what signed-in users can read, for tables only the server should touch. A rule can name a view as well as a table.",
     npm: "@validationroom/plugin-supabase-anon",
   },
   {

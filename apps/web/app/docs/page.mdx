@@ -155,7 +155,7 @@ These are the twelve rule types:
 | ----------------- | ------------------------------------------------------------ |
 | `isolation`       | Each user only sees and changes their own rows.              |
 | `role_access`     | A named role can reach the rows the rule names.              |
-| `private`         | Anonymous visitors cannot read the listed tables. With `signed_in: true`, signed-in users cannot either: only the server can. |
+| `private`         | Anonymous visitors cannot read the listed tables or views. With `signed_in: true`, signed-in users cannot either: only the server can. |
 | `route_isolation` | An app route that takes a row id returns only the caller's own row. |
 | `protected_columns` | A user can't change columns such as their own role, plan, price or credits. A test user tries, on their own row, and the result is read back. `values:` sets the value to try. |
 | `check`           | A check you write in YAML: one request as one test user, and what counts as a failure. |
@@ -205,7 +205,8 @@ policy:
 ```
 
 `fail_on_not_tested` fails a run when any rule couldn't be tested. `min_coverage` is the share of
-the app's tables that must have a rule. `--require-complete` sets both as strictly as possible.
+the app's tables that must have a rule; a view that Supabase's API serves counts as one, because
+it is another way to read the tables. `--require-complete` sets both as strictly as possible.
 The receipt records the evidence; the policy is your decision about it, and is recorded in the
 passport rather than in the signed receipt.
 

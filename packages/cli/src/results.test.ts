@@ -140,3 +140,41 @@ describe("renderResults", () => {
     expect(lines.join("\n")).toContain("No problems reproduced");
   });
 });
+
+describe("views and serious linter findings", () => {
+  const withViews = {
+    ...model,
+    views: [
+      { schema: "public", name: "totals", security_invoker: false, anon_can_select: true, authenticated_can_select: false, base_tables: [] },
+      { schema: "public", name: "internal", security_invoker: false, anon_can_select: false, authenticated_can_select: false, base_tables: [] },
+    ],
+  } as AppModel;
+
+  it("counts a view the API serves, and not one it doesn't", () => {
+    const measured = coverage(contract, withViews);
+    expect(measured.tables).toContain("public.totals");
+    expect(measured.tables).not.toContain("public.internal");
+    const text = renderResults({ contract, results: [], coverage: measured, style: makeStyle(false) }).join("\n");
+    expect(text).toContain("tables and views");
+    expect(text).toContain("public.totals (a view)");
+  });
+
+  it("shows what the linter calls an error instead of folding it into a count", () => {
+    const text = renderResults({
+      contract,
+      results: [
+        {
+          rule: "splinter:security_definer_view_public_totals",
+          outcome: "advisory",
+          detail:
+            "Security Definer View (ERROR). View \\`public.totals\\` is defined with the SECURITY DEFINER property. Remediation: https://example.test",
+        },
+        { rule: "splinter:unused_index", outcome: "advisory", detail: "Unused Index (INFO). Index x." },
+      ],
+      style: makeStyle(false),
+    }).join("\n");
+    expect(text).toContain("Worth a look (1)");
+    expect(text).toContain("Security Definer View: View `public.totals` is defined with the SECURITY DEFINER property.");
+    expect(text).toContain("1 other advisory note");
+  });
+});

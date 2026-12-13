@@ -16,12 +16,21 @@ interface TablePlan {
   name: string;
   primaryKey?: string;
   problem?: string;
+  /** Set when the rule names a view: whose rights it runs with. */
+  view?: "owner" | "caller";
 }
 
 interface PrivateParams {
   table: TablePlan;
   /** The persona that tries to read: "anon", or a signed-in test user for signed_in rules. */
   as: string;
+}
+
+/** Starts the case id of a read aimed at a view: `private-view:<owner|caller>:<view>:<persona>`. */
+const VIEW_CASE = "private-view:";
+
+function viewOf(caseId: string): string {
+  return caseId.slice(VIEW_CASE.length).split(":")[1] ?? caseId;
 }
 
 /** Signed-in test users who try to read when a rule sets signed_in. */
@@ -35,6 +44,13 @@ function findTable(model: AppModel, name: string): TableModel | undefined {
 function planTable(name: string, model: AppModel): TablePlan {
   const table = findTable(model, name);
   if (table === undefined) {
+    const [schema, viewName] = name.includes(".") ? name.split(".") : ["public", name];
+    const view = (model.views ?? []).find(
+      (candidate) => candidate.schema === schema && candidate.name === viewName,
+    );
+    if (view !== undefined) {
+      return { schema: view.schema, name: view.name, view: view.security_invoker ? "caller" : "owner" };
+    }
     return {
       schema: "public",
       name,
@@ -111,7 +127,8 @@ async function seededIds(
 export const supabaseAnonPlugin: ProbePlugin = {
   id: "vr/supabase-anon",
   // 0.2.0: signed_in rules, and reads aimed at the rows the run seeded.
-  version: "0.2.0",
+  // 0.3.0: a private rule can name a view.
+  version: "0.3.0",
   handles: ["private"],
   permissions: { targets: ["supabase-rest"], needsServiceRole: false },
 
@@ -128,6 +145,21 @@ export const supabaseAnonPlugin: ProbePlugin = {
       }
       seen.add(name);
       const table = planTable(name, model);
+      if (table.view !== undefined) {
+        // The case id says whose rights the view runs with, because judge()
+        // sees observations, not the app model.
+        const readers = rule.signed_in === true ? ["anon", ...SIGNED_IN_READERS] : ["anon"];
+        for (const persona of readers) {
+          cases.push({
+            id: `${VIEW_CASE}${table.view}:${name}:${persona}`,
+            rule: rule.id,
+            persona,
+            description: `${persona} tries to read the view ${name}`,
+            params: { table, as: persona } satisfies PrivateParams,
+          });
+        }
+        continue;
+      }
       cases.push({
         id: `private:${name}`,
         rule: rule.id,
@@ -153,6 +185,25 @@ export const supabaseAnonPlugin: ProbePlugin = {
   async run(probeCase, context) {
     const params = probeCase.params as unknown as PrivateParams;
     const table = params.table;
+
+    if (table.view !== undefined) {
+      const viewer = params.as === "anon" ? context.anon : context.personas[params.as];
+      const request = `GET /rest/v1/${table.name}?select=*&limit=1`;
+      if (viewer === undefined) {
+        return failedObservation(probeCase, "select", request, `The test user "${params.as}" is not available.`);
+      }
+      const answer = await viewer.rest(table.name, { query: "select=*&limit=1" });
+      // A view's rows can't be tied to the run's test rows, so nothing in them
+      // is kept: only whether a row came back.
+      const rows = Array.isArray(answer.body) ? answer.body.length : 0;
+      return makeObservation({
+        probeCase,
+        operation: "select",
+        request,
+        status: answer.status,
+        body: answer.status < 300 ? Array.from({ length: rows }, () => ({})) : undefined,
+      });
+    }
 
     if (table.problem !== undefined || table.primaryKey === undefined) {
       return failedObservation(
@@ -203,6 +254,14 @@ export const supabaseAnonPlugin: ProbePlugin = {
         observation.status < 300 &&
         observation.count > 0,
     );
+    if (leaked !== undefined && leaked.case.startsWith(VIEW_CASE)) {
+      const who = leaked.persona === "anon" ? "The anon key" : `A signed-in test user (${leaked.persona})`;
+      return {
+        outcome: "proven_fail",
+        detail: `${who} read a row from the view ${viewOf(leaked.case)} (${leaked.request}, HTTP ${leaked.status ?? "no response"}).`,
+        evidence_case: leaked.case,
+      };
+    }
     if (leaked !== undefined) {
       return {
         outcome: "proven_fail",
@@ -226,6 +285,25 @@ export const supabaseAnonPlugin: ProbePlugin = {
 
     if (observations.length === 0) {
       return { outcome: "not_tested", reason: "No probe cases ran." };
+    }
+
+    // A view that runs with its owner's rights answered, but showed no row for
+    // the test data (a view that only shows totals above a threshold, say).
+    // The tables' row rules don't apply to it, so this run can't say it holds.
+    const open = observations.find(
+      (observation) =>
+        observation.case.startsWith(`${VIEW_CASE}owner:`) &&
+        observation.status !== null &&
+        observation.status < 300,
+    );
+    if (open !== undefined) {
+      return {
+        outcome: "not_tested",
+        reason:
+          `the view ${viewOf(open.case)} answered ${open.persona} (HTTP ${open.status ?? ""}) with no rows for the test data. ` +
+          "It runs with its owner's rights, so the tables' row rules don't apply to it and it would show real rows. " +
+          "Set security_invoker = true on the view, or revoke select on it from anon and authenticated",
+      };
     }
 
     return { outcome: "not_reproduced" };

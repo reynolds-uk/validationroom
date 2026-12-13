@@ -67,7 +67,7 @@ export const FAQS: Faq[] = [
   {
     question: "How is it different from Supabase's Security Advisor?",
     answer:
-      "The Security Advisor reads your database settings and warns about patterns, such as a table with Row Level Security turned off. ValidationRoom makes real requests as test users and shows which ones got through, which also catches policies that are switched on but written too loosely. Its report includes the Advisor's notes as advice, never as failures.",
+      "The Security Advisor reads your database settings and warns about patterns, such as a table with Row Level Security turned off. ValidationRoom makes real requests as test users and shows which ones got through, which also catches policies that are switched on but written too loosely. Its report includes the Advisor's notes as advice, never as failures, and shows the ones the Advisor calls errors up front.",
   },
   {
     question: "What does a passing run mean?",

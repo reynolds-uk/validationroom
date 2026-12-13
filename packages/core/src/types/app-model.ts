@@ -6,6 +6,10 @@
  */
 export interface AppModel {
   tables: TableModel[];
+  /**
+   * Views and materialised views in the public schema.
+   */
+  views?: ViewModel[];
   storage_buckets: StorageBucket[];
   auth: AuthSettings;
   api_routes: ApiRoute[];
@@ -16,6 +20,26 @@ export interface TableModel {
   columns: ColumnModel[];
   rls_enabled: boolean;
   policies: RlsPolicy[];
+}
+export interface ViewModel {
+  schema: string;
+  name: string;
+  /**
+   * True when the view runs with the caller's rights, so the tables' row level security applies. False for a plain view (it runs as its owner and skips row level security) and for a materialised view.
+   */
+  security_invoker: boolean;
+  /**
+   * The anon role may select from the view.
+   */
+  anon_can_select: boolean;
+  /**
+   * The authenticated role may select from the view.
+   */
+  authenticated_can_select: boolean;
+  /**
+   * The tables the view reads directly, as schema.table.
+   */
+  base_tables: string[];
 }
 export interface ColumnModel {
   name: string;

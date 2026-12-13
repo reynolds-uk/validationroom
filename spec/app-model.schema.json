@@ -11,6 +11,11 @@
       "type": "array",
       "items": { "$ref": "#/definitions/TableModel" }
     },
+    "views": {
+      "type": "array",
+      "description": "Views and materialised views in the public schema.",
+      "items": { "$ref": "#/definitions/ViewModel" }
+    },
     "storage_buckets": {
       "type": "array",
       "items": { "$ref": "#/definitions/StorageBucket" }
@@ -22,6 +27,27 @@
     }
   },
   "definitions": {
+    "ViewModel": {
+      "title": "ViewModel",
+      "type": "object",
+      "required": ["schema", "name", "security_invoker", "anon_can_select", "authenticated_can_select", "base_tables"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": { "type": "string" },
+        "name": { "type": "string" },
+        "security_invoker": {
+          "type": "boolean",
+          "description": "True when the view runs with the caller's rights, so the tables' row level security applies. False for a plain view (it runs as its owner and skips row level security) and for a materialised view."
+        },
+        "anon_can_select": { "type": "boolean", "description": "The anon role may select from the view." },
+        "authenticated_can_select": { "type": "boolean", "description": "The authenticated role may select from the view." },
+        "base_tables": {
+          "type": "array",
+          "description": "The tables the view reads directly, as schema.table.",
+          "items": { "type": "string" }
+        }
+      }
+    },
     "TableModel": {
       "title": "TableModel",
       "type": "object",

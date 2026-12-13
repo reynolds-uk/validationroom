@@ -1,8 +1,9 @@
 import { Client } from "pg";
-import type { RlsPolicy, StorageBucket, TableModel } from "../types/app-model.js";
+import type { RlsPolicy, StorageBucket, TableModel, ViewModel } from "../types/app-model.js";
 
 export interface DatabaseModel {
   tables: TableModel[];
+  views: ViewModel[];
   storage_buckets: StorageBucket[];
 }
 
@@ -59,6 +60,31 @@ const TABLES_SQL = `
   from pg_class c
   join pg_namespace n on n.oid = c.relnamespace
   where c.relkind = 'r' and n.nspname = 'public'
+  order by c.relname
+`;
+
+// Views and materialised views, with what decides whether the API serves them
+// and whose rights they run with. A materialised view holds stored rows, so it
+// never applies row level security. Only catalog tables are read.
+const VIEWS_SQL = `
+  select n.nspname as schema, c.relname as name,
+         c.relkind = 'v' and coalesce(
+           (select o.option_value = 'true' from pg_options_to_table(c.reloptions) o
+             where o.option_name = 'security_invoker'), false) as security_invoker,
+         coalesce((select has_table_privilege(r.oid, c.oid, 'SELECT') from pg_roles r
+                    where r.rolname = 'anon'), false) as anon_can_select,
+         coalesce((select has_table_privilege(r.oid, c.oid, 'SELECT') from pg_roles r
+                    where r.rolname = 'authenticated'), false) as authenticated_can_select,
+         coalesce((select array_agg(distinct (dn.nspname || '.' || dc.relname)::text)
+                     from pg_rewrite w
+                     join pg_depend d on d.classid = 'pg_rewrite'::regclass and d.objid = w.oid
+                                     and d.refclassid = 'pg_class'::regclass
+                     join pg_class dc on dc.oid = d.refobjid and dc.relkind in ('r', 'p')
+                     join pg_namespace dn on dn.oid = dc.relnamespace
+                    where w.ev_class = c.oid), '{}') as base_tables
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  where c.relkind in ('v', 'm') and n.nspname = 'public'
   order by c.relname
 `;
 
@@ -224,6 +250,7 @@ export async function introspectDatabase(dbUrl: string): Promise<DatabaseModel> 
 
   try {
     const tables = await client.query<TableRow>(TABLES_SQL);
+    const views = await client.query<ViewModel>(VIEWS_SQL);
     const columns = await client.query<ColumnRow>(COLUMNS_SQL);
     const primaryKeys = await client.query<PrimaryKeyRow>(PRIMARY_KEYS_SQL);
     const foreignKeys = await client.query<ForeignKeyRow>(FOREIGN_KEYS_SQL);
@@ -322,7 +349,16 @@ export async function introspectDatabase(dbUrl: string): Promise<DatabaseModel> 
       policies: objectPolicies,
     }));
 
-    return { tables: tableModels, storage_buckets: bucketModels };
+    const viewModels: ViewModel[] = views.rows.map((view) => ({
+      schema: view.schema,
+      name: view.name,
+      security_invoker: view.security_invoker,
+      anon_can_select: view.anon_can_select,
+      authenticated_can_select: view.authenticated_can_select,
+      base_tables: [...view.base_tables].sort(),
+    }));
+
+    return { tables: tableModels, views: viewModels, storage_buckets: bucketModels };
   } finally {
     await client.end();
   }

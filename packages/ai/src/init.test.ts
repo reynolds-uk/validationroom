@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -8,6 +8,7 @@ import {
   NOTHING_FROM_SCHEMA,
   runInit,
   standardRules,
+  viewsRule,
   type DiscoverFunction,
 } from "./init.js";
 import type { ModelClient, Vendor } from "./model.js";
@@ -334,5 +335,89 @@ describe("runInit", () => {
       ["debug-routes-need-sign-in", "route_auth"],
     ]);
     expect(standardRules(MODEL)).toEqual([CLIENT_SECRETS_RULE]);
+  });
+});
+
+describe("an app that signs nobody in", () => {
+  const NO_USERS: AppModel = {
+    ...MODEL,
+    tables: [
+      {
+        schema: "public",
+        name: "follows",
+        columns: [{ name: "email", data_type: "text", nullable: false }],
+        rls_enabled: true,
+        policies: [],
+      },
+    ],
+  };
+  const ROUTE_RULE = {
+    id: "follow-needs-session",
+    type: "route_auth",
+    routes: ["POST /api/follow"],
+    plain: "Following requires a signed-in session.",
+  };
+  const PRIVATE_RULE = {
+    id: "follows-private",
+    type: "private",
+    tables: ["public.follows"],
+    signed_in: true,
+    plain: "Only the server can read follows.",
+  };
+
+  it("leaves out drafted rules about signed-in users, and says so", async () => {
+    const cwd = tempDir();
+    const calls = { count: 0 };
+    const clients = [
+      client("anthropic", [ROUTE_RULE, PRIVATE_RULE], calls),
+      client("openai", [ROUTE_RULE, PRIVATE_RULE], calls),
+    ];
+    const result = await runInit({
+      ...baseOptions(cwd, clients, async () => ""),
+      discover: async () => ({ ...NO_USERS, api_routes: [{ path: "/api/follow", methods: ["POST"] }] }),
+    });
+    expect(result.contract.rules.map((rule) => rule.type).sort()).toEqual(["client_secrets", "private"]);
+    expect(result.warnings.join("\n")).toContain("Nothing in this app signs people in with Supabase");
+    expect(result.warnings.join("\n")).toContain("Following requires a signed-in session.");
+  });
+
+  it("keeps them when the code calls Supabase sign-in", async () => {
+    const cwd = tempDir();
+    mkdirSync(join(cwd, "app"), { recursive: true });
+    writeFileSync(join(cwd, "app", "page.tsx"), "const { data } = await supabase.auth.getUser();\n");
+    const calls = { count: 0 };
+    const clients = [client("anthropic", [ROUTE_RULE], calls), client("openai", [ROUTE_RULE], calls)];
+    const result = await runInit({
+      ...baseOptions(cwd, clients, async () => ""),
+      discover: async () => ({ ...NO_USERS, api_routes: [{ path: "/api/follow", methods: ["POST"] }] }),
+    });
+    expect(result.contract.rules.some((rule) => rule.type === "route_auth")).toBe(true);
+  });
+});
+
+describe("viewsRule", () => {
+  const view = {
+    schema: "public",
+    name: "expense_totals",
+    security_invoker: false,
+    anon_can_select: true,
+    authenticated_can_select: true,
+    base_tables: ["public.expenses"],
+  };
+
+  it("names views that run as their owner over tables with row level security", () => {
+    const rule = viewsRule({ ...MODEL, views: [view] }, []);
+    expect(rule).toMatchObject({ type: "private", signed_in: true, tables: ["public.expense_totals"] });
+  });
+
+  it("leaves out views that are covered, run as the caller, aren't served or read open tables", () => {
+    const covered = [{ id: "x", type: "private" as const, tables: ["public.expense_totals"] as [string] }];
+    expect(viewsRule({ ...MODEL, views: [view] }, covered)).toBeUndefined();
+    expect(viewsRule({ ...MODEL, views: [{ ...view, security_invoker: true }] }, [])).toBeUndefined();
+    expect(
+      viewsRule({ ...MODEL, views: [{ ...view, anon_can_select: false, authenticated_can_select: false }] }, []),
+    ).toBeUndefined();
+    expect(viewsRule({ ...MODEL, views: [{ ...view, base_tables: ["public.other"] }] }, [])).toBeUndefined();
+    expect(viewsRule(MODEL, [])).toBeUndefined();
   });
 });

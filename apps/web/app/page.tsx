@@ -37,6 +37,7 @@ const checkGroups = [
       "Users can't change their own role, plan, price or credits.",
       "Visitors who aren't signed in can't read your tables.",
       "Tables only your server should touch can't be read by anyone else.",
+      "Views don't show rows that the tables' own rules keep private.",
       "Files in storage buckets can't be listed or downloaded by other users.",
     ],
   },

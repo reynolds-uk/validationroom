@@ -166,6 +166,21 @@ export function renderReport(input: ReportInput): string {
   );
   lines.push("");
 
+  // What the linter calls an error is shown in full, above the folded notes.
+  const serious = advisories.filter((result) => /\(ERROR\)\./.test(result.detail ?? ""));
+  if (serious.length > 0) {
+    lines.push("## Worth a look");
+    lines.push("");
+    lines.push(
+      "Supabase's linter calls these errors. They aren't rule failures, and no request tested them, but read them.",
+    );
+    lines.push("");
+    for (const result of serious) {
+      lines.push(`- ${code(result.rule)}: ${result.detail ?? ""}`);
+    }
+    lines.push("");
+  }
+
   if (advisories.length > 0) {
     const noun = advisories.length === 1 ? "note" : "notes";
     lines.push("<details>");
