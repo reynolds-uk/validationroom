@@ -203,5 +203,11 @@ describe("renderChecks", () => {
     expect(lines.length).toBe(3);
     expect(Math.max(...lines.map((line) => line.length))).toBeLessThanOrEqual(80);
     expect(wrap("one two three", 7)).toEqual(["one two", "three"]);
+    const reworded = renderChecks(
+      [{ name: "AI key", level: "warn", detail: "none", fix: "Run: npx validationroom init" }],
+      makeStyle(false),
+      (text) => text.replace("Run: npx validationroom init", "Type /init"),
+    );
+    expect(reworded[1]?.trim()).toBe("Type /init");
   });
 });

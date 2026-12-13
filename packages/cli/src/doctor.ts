@@ -238,7 +238,11 @@ export function nextStep(checks: Check[]): string {
   return "Run the checks: npx validationroom verify";
 }
 
-export function renderChecks(checks: Check[], style: Style): string[] {
+export function renderChecks(
+  checks: Check[],
+  style: Style,
+  reword: (text: string) => string = (text) => text,
+): string[] {
   const width = Math.max(...checks.map((check) => check.name.length));
   const lines: string[] = [];
   for (const check of checks) {
@@ -251,7 +255,7 @@ export function renderChecks(checks: Check[], style: Style): string[] {
     lines.push(`  ${mark} ${check.name.padEnd(width)}  ${style.dim(check.detail)}`);
     if (check.level !== "ok" && check.fix !== undefined) {
       const indent = `    ${" ".repeat(width)}  `;
-      for (const part of wrap(check.fix, Math.max(40, 80 - indent.length))) {
+      for (const part of wrap(reword(check.fix), Math.max(40, 80 - indent.length))) {
         lines.push(`${indent}${part}`);
       }
     }

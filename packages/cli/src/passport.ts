@@ -211,7 +211,7 @@ export function renderPassport(
     const coverage =
       entry.coverage === undefined ? "" : `, ${entry.coverage.covered}/${entry.coverage.tables} tables`;
     lines.push(
-      `  ${mark} ${shortDate(entry.at)}  ${entry.commit.slice(0, 7)}  ` +
+      `  ${mark} ${shortDate(entry.at)}  ${entry.commit === "unknown" ? "no git " : entry.commit.slice(0, 7)}  ` +
         style.dim(
           `${entry.summary.proven_fail} failed, ${entry.summary.not_reproduced} held, ` +
             `${entry.summary.not_tested} not tested${coverage}` +

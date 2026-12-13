@@ -147,5 +147,8 @@ describe.skipIf(!enabled)("the terminal, as a person sees it", () => {
     expect(lines.some((line) => line.includes("█▀▀▄ ▄▀▀▄ ▄▀▀▄ █▄ ▄█"))).toBe(true);
     expect(transcript).toContain("\u001b[38;5;");
     expect(transcript).not.toContain("\u001b[38;2;");
+    // Line 0 is script's own header.
+    const top = lines.slice(1, lines.findIndex((line) => line.includes("Setup")));
+    expect(Math.max(...top.map((line) => line.length))).toBeLessThanOrEqual(64);
   }, 60_000);
 });

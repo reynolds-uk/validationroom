@@ -65,7 +65,7 @@ import { forShell } from "./shell-words.js";
 import { logo, makeStyle, useColour, type Style } from "./style.js";
 import { withLocalDefaults } from "./local-env.js";
 import { withCredentials } from "./credentials.js";
-import { nextStep, renderChecks, runChecks } from "./doctor.js";
+import { nextStep, renderChecks, runChecks, wrap } from "./doctor.js";
 import { preflight, projectDir } from "./project.js";
 import { readLocalCopy } from "./start.js";
 import { coverage, renderResults, type Coverage } from "./results.js";
@@ -992,9 +992,14 @@ async function runWelcome(
   for (const line of big ?? logo(style, cliVersion())) {
     write(line);
   }
-  write("  For Next.js and TanStack Start apps that keep their data in Supabase. It makes");
-  write("  test users in your local Supabase, tries to read and change each other's data,");
-  write("  and reports what got through. Nothing touches your live site.");
+  const about =
+    "For Next.js and TanStack Start apps that keep their data in Supabase. It makes " +
+    "test users in your local Supabase, tries to read and change each other's data, " +
+    "and reports what got through. Nothing touches your live site.";
+  const aboutWidth = isInteractive(env) ? Math.min(78, terminalColumns(env) - 3) : 78;
+  for (const line of wrap(about, Math.max(40, aboutWidth))) {
+    write(`  ${line}`);
+  }
   write("");
 
   if (isInteractive(env)) {
@@ -1004,7 +1009,7 @@ async function runWelcome(
       env: withLocalDefaults(withCredentials(env).env, cwd).env,
     });
     write(style.bold("  Setup"));
-    for (const line of renderChecks(checks, style)) {
+    for (const line of renderChecks(checks, style, shell ? forShell : undefined)) {
       write(line);
     }
     write("");
@@ -1039,7 +1044,9 @@ export async function runDoctor(
   const checks = await runChecks({ cwd, env: filled.env });
   const style = styleFor(env);
   write(style.bold(`ValidationRoom doctor: ${cwd}`));
-  for (const line of renderChecks(checks, style)) {
+  // Inside the interactive session, advice names /commands.
+  const reword = env["VR_SHELL"] === "1" ? forShell : undefined;
+  for (const line of renderChecks(checks, style, reword)) {
     write(line);
   }
   if (filled.supabase !== undefined) {
