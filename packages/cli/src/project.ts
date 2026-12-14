@@ -145,8 +145,8 @@ export function preflight(options: PreflightOptions): PreflightResult {
   if (project.tanStackRoutesFolder !== undefined) {
     notes.push(
       `${dir} is a TanStack Start app. ValidationRoom reads the server routes in ` +
-        `${project.tanStackRoutesFolder}/ but not server functions (createServerFn), and it has been ` +
-        "tested on fewer of these apps than on Next.js ones.",
+        `${project.tanStackRoutesFolder}/ and lists server functions (createServerFn), which a check ` +
+        "of your own can call. It has been tested on fewer of these apps than on Next.js ones.",
     );
   } else if (!project.hasNext || project.nextAppFolder === undefined) {
     notes.push(
