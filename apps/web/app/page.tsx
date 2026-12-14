@@ -120,8 +120,8 @@ const status = [
     "Apps that use Supabase for sign-in, data and files. The database and storage checks work whatever the front end is; the API route checks read Next.js and TanStack Start apps. Every new contract also checks that no secret key, such as the Supabase service-role key, is written into the code or reaches the browser, and, where the app has them, that webhook routes refuse unsigned requests and debug routes need sign-in. Everything on this page, from the terminal, in GitHub Actions, and from coding agents through MCP. This site and an example app publish their results from every push.",
   ],
   [
-    "New in 0.15",
-    "The server functions of newer Lovable apps (TanStack Start) are found and listed, and setup advice fits your machine: macOS, Windows or Linux. Since 0.14 every run ends with the ways into your data it found (tables, views, database functions, buckets, routes, server actions) and how much of each a rule tests, including what it can't test yet, and init says what it found in your app, in plain words, before drafting any rule. 0.13 added tests for views, which can hand out rows that the tables' own rules keep private.",
+    "New in 0.16",
+    "A check can call a server function in a newer Lovable app (TanStack Start) and show whether it answers a visitor. The report names each part of the app that no rule covers. 0.15 made setup advice fit your machine: macOS, Windows or Linux. Since 0.14 every run ends with the ways into your data it found (tables, views, database functions, buckets, routes, server actions) and how much of each a rule tests, including what it can't test yet, and init says what it found in your app, in plain words, before drafting any rule. 0.13 added tests for views, which can hand out rows that the tables' own rules keep private.",
   ],
   [
     "Tried on real apps",
@@ -133,7 +133,7 @@ const status = [
   ],
   [
     "Being built next",
-    "Testing the server functions of newer Lovable apps (TanStack Start). They are found and listed now, and their server routes are tested already. Apps on plain Postgres (Neon, Drizzle, Better Auth) that check permissions in their own code. Starting a check from Lovable or Bolt, run in your own GitHub repo.",
+    "Drafting the server function checks for newer Lovable apps (TanStack Start) for you; today you write each one. Apps on plain Postgres (Neon, Drizzle, Better Auth) that check permissions in their own code. Starting a check from Lovable or Bolt, run in your own GitHub repo.",
   ],
   [
     "Not supported",

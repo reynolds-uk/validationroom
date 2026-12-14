@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AppModel } from "../types/app-model.js";
 import type { Rule } from "../types/contract.js";
 import type { ProbeContext } from "../context.js";
-import { parseStatus, yamlCheckPlugin } from "./checks.js";
+import { parseStatus, planRequest, serverFnId, yamlCheckPlugin } from "./checks.js";
 
 const MODEL = { tables: [], storage_buckets: [], auth: {}, api_routes: [] } as unknown as AppModel;
 
@@ -145,5 +145,91 @@ describe("parseStatus", () => {
     expect(parseStatus("not 401, 403")).toEqual({ negate: true, parts: ["401", "403"] });
     expect(parseStatus("teapot")).toBeUndefined();
     expect(parseStatus(42)).toBeUndefined();
+  });
+});
+
+describe("server functions", () => {
+  const MODULE = `
+export const openNotes = createServerFn({ method: "GET" }).handler(createClientRpc("id-open"));
+export const guardedNotes = createServerFn({ method: "GET" }).handler(createClientRpc("id-guarded"));
+export const local = createServerFn({ method: "GET" });
+export const saveNote = createServerFn({ method: "POST" }).validator((d) => d).handler(createClientRpc("id-save"));
+`;
+  const WITH_FNS = {
+    ...MODEL,
+    server_functions: [
+      { name: "openNotes", method: "GET", file: "src/lib/notes.ts" },
+      { name: "saveNote", method: "POST", file: "src/lib/notes.ts" },
+    ],
+  } as typeof MODEL;
+
+  function rule(request: string, extra: Partial<Rule> = {}): Rule {
+    return { id: "fn", type: "check", as: "anon", request, fail_if: { status: "2xx" }, ...extra } as Rule;
+  }
+
+  async function call(request: string, status: number, moduleText = MODULE, extra: Partial<Rule> = {}) {
+    const paths: string[] = [];
+    const http: ProbeContext["http"] = {
+      baseUrl: "http://127.0.0.1:3000/",
+      as: () => http,
+      request: vi.fn(async (input) => {
+        paths.push(`${input.method} ${input.path}`);
+        return input.path.startsWith("/_serverFn/")
+          ? { status, headers: {}, body: "[]" }
+          : { status: 200, headers: {}, body: moduleText };
+      }),
+    };
+    const ctx = { personas: {}, anon: {}, http, seeded: [] } as unknown as ProbeContext;
+    const checked = rule(request, extra);
+    const [probeCase] = yamlCheckPlugin.plan(checked, WITH_FNS, []);
+    if (probeCase === undefined) {
+      throw new Error("no case");
+    }
+    const observation = await yamlCheckPlugin.run(probeCase, ctx);
+    return { judgement: yamlCheckPlugin.judge(checked, [observation]), paths };
+  }
+
+  it("reads each function's own address from the browser module", () => {
+    expect(serverFnId(MODULE, "openNotes")).toBe("id-open");
+    expect(serverFnId(MODULE, "saveNote")).toBe("id-save");
+    // One with no handler doesn't borrow the next one's address.
+    expect(serverFnId(MODULE, "local")).toBeUndefined();
+    expect(serverFnId(MODULE, "Notes")).toBeUndefined();
+    expect(serverFnId(MODULE, "missing")).toBeUndefined();
+    expect(planRequest("GET serverfn:openNotes")).toEqual({ method: "GET", target: "serverfn", path: "openNotes" });
+  });
+
+  it("fails when the function answers a visitor", async () => {
+    const { judgement, paths } = await call("GET serverfn:openNotes", 200);
+    expect(paths).toEqual(["GET /src/lib/notes.ts", "GET /_serverFn/id-open"]);
+    expect(judgement.outcome).toBe("proven_fail");
+    expect(judgement.detail).toContain("GET serverfn:openNotes");
+  });
+
+  it("holds when the function refuses, and says so when the answer proves nothing", async () => {
+    expect((await call("GET serverfn:openNotes", 401)).judgement.outcome).toBe("not_reproduced");
+    for (const status of [404, 405, 500]) {
+      const { judgement } = await call("POST serverfn:saveNote", status);
+      expect(judgement.outcome).toBe("not_tested");
+      expect(judgement.reason).toContain(`HTTP ${status}`);
+    }
+  });
+
+  it("is not tested when the function or its address can't be found", async () => {
+    const unknown = await call("GET serverfn:nothing", 200);
+    expect(unknown.judgement).toMatchObject({ outcome: "not_tested" });
+    expect(unknown.judgement.reason).toContain('No server function named "nothing"');
+    expect(unknown.paths).toEqual([]);
+
+    const wrongMethod = await call("GET serverfn:saveNote", 200);
+    expect(wrongMethod.judgement.reason).toContain('"POST serverfn:saveNote"');
+
+    const withBody = await call("POST serverfn:saveNote", 200, MODULE, { body: { text: "x" } } as Partial<Rule>);
+    expect(withBody.judgement.reason).toContain("no input");
+
+    const built = await call("GET serverfn:openNotes", 200, "export const openNotes = 1;");
+    expect(built.judgement.outcome).toBe("not_tested");
+    expect(built.judgement.reason).toContain("dev server");
+    expect(built.paths).toEqual(["GET /src/lib/notes.ts"]);
   });
 });

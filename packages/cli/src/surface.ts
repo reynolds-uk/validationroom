@@ -166,17 +166,20 @@ export function surface(contract: Contract, model: AppModel, root: string): WayI
     },
     {
       kind: "Server functions",
-      found: (model.server_functions ?? []).map((fn) => `${fn.name} (${fn.file})`),
-      tested: [],
-      testable: false,
+      found: (model.server_functions ?? []).map((fn) => fn.name),
+      tested: (model.server_functions ?? [])
+        .map((fn) => fn.name)
+        .filter((name) => all.some((request) => request.trim().endsWith(` serverfn:${name}`))),
+      // init doesn't draft these either: calling one runs its code.
+      testable: true,
+      hint: "a check rule can call one while the app's dev server is running (GET serverfn:<name> as anon)",
     },
     { kind: "Server actions", found: serverActionFiles(root), tested: [], testable: false },
     {
       kind: "Edge functions",
       found: edge,
-      tested: edge.filter((name) => all.some((request) => request.includes(`/functions/v1/${name}`))),
-      testable: true,
-      hint: "a check rule can call one while supabase functions serve is running (POST supabase:/functions/v1/<name>)",
+      tested: [],
+      testable: false,
     },
   ];
   return ways.filter((way) => way.found.length > 0);
@@ -197,9 +200,9 @@ const WHY: Record<string, string> = {
   "Database functions": "The API can call this function and no check calls it, so what it gives an outsider is unknown.",
   "Storage buckets": "No rule says this bucket is private, so nobody tried to read another user's files in it.",
   "API routes": "No rule covers this route, so nobody tried it signed out or as another user.",
-  "Server functions": "The browser can call this function. ValidationRoom doesn't test server functions yet.",
+  "Server functions": "The browser can call this function and no check calls it, so whether it refuses a stranger is unknown.",
   "Server actions": "The browser can call the actions in this file. ValidationRoom doesn't test server actions yet.",
-  "Edge functions": "No check calls this function, so what it gives an outsider is unknown.",
+  "Edge functions": "Anyone with the app's address can call this function. ValidationRoom doesn't test edge functions yet.",
 };
 
 /** Every part of the app that was found and that no rule covers. */

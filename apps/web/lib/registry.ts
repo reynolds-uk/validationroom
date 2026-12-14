@@ -97,7 +97,7 @@ export const firstPartyRegistry: RegistryEntry[] = [
   {
     kind: "probe",
     id: "vr/checks",
-    version: "0.2.0",
+    version: "0.3.0",
     firstParty: true,
     handles: ["check"],
     permissions: { targets: ["app-http", "supabase-rest"], needsServiceRole: false },

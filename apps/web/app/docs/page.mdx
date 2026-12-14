@@ -42,8 +42,8 @@ start its Supabase), `check` (is a receipt still valid), `publish` and `mcp`.
 
 Supabase is required. On a project with no Supabase, `doctor`, `init` and `verify` say so first
 and stop. `init` finds the API routes of a
-TanStack Start app (what newer Lovable apps use) from the server routes in `src/routes`, but
-not yet its server functions. A Supabase app on another front end, such as a Lovable app built
+TanStack Start app (what newer Lovable apps use) from the server routes in `src/routes`, and
+lists its server functions, which a check of your own can call. A Supabase app on another front end, such as a Lovable app built
 on plain Vite, runs with a note: the database and storage checks go to Supabase directly, but
 `init` can't find its API routes. We've run it this way on 25 public Lovable apps; 22 ran from start
 to finish. The
@@ -209,7 +209,8 @@ policy:
 A run ends with the ways into your data: tables, views, database functions, storage buckets, API
 routes, server functions, server actions and edge functions, and how many of each a rule tests.
 The report then names each part that has no rule and says why it matters; these are notes and don't
-fail a run. Next.js server actions and TanStack Start server functions are listed but can't be tested yet. `init` doesn't draft rules for database functions or edge
+fail a run. Next.js server actions and Supabase edge functions are listed but can't be tested yet. A TanStack
+Start server function can be tested with a check, such as `GET serverfn:<name>` as `anon`. `init` doesn't draft rules for database functions or edge
 functions, because calling one runs its code; you can test one with a check of your own, such as
 `POST supabase:/rest/v1/rpc/<name>` as `anon` with `fail_if: { status: 2xx }`.
 

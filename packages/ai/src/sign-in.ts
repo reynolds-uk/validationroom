@@ -159,7 +159,7 @@ export function describeApp(model: AppModel, root: string): string[] {
   const serverFns = model.server_functions ?? [];
   if (serverFns.length > 0) {
     facts.push(
-      `${serverFns.length} server ${serverFns.length === 1 ? "function" : "functions"} (TanStack Start): ${list(serverFns.map((fn) => fn.name), 6)}. ValidationRoom can't test these yet.`,
+      `${serverFns.length} server ${serverFns.length === 1 ? "function" : "functions"} (TanStack Start): ${list(serverFns.map((fn) => fn.name), 6)}. No rule is drafted for these; a check of your own can call one (docs/checks.md).`,
     );
   }
 

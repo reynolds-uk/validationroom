@@ -19,12 +19,11 @@ export const guardedNotes = createServerFn({ method: "GET" }).handler(async () =
   return NOTES;
 });
 
-/** Checks its input before anything else, so a call with no input says nothing about sign-in. */
-export const saveNote = createServerFn({ method: "POST" })
-  .inputValidator((data: { text: string }) => {
-    if (typeof data?.text !== "string") {
-      throw new Error("A note needs text.");
-    }
-    return data;
-  })
-  .handler(async ({ data }) => ({ saved: data.text.length }));
+/** Reads its input before anything else, so a call with no input says nothing about sign-in. */
+export const saveNote = createServerFn({ method: "POST" }).handler(async (call) => {
+  const data = (call as { data?: { text?: unknown } }).data;
+  if (typeof data?.text !== "string") {
+    throw new Error("A note needs text.");
+  }
+  return { saved: data.text.length };
+});

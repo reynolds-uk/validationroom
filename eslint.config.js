@@ -12,7 +12,6 @@ export default tseslint.config(
       "**/next-env.d.ts",
       "**/generated/**",
       "**/routeTree.gen.ts",
-      "fixtures/tanstack/app/explore.mjs",
       "**/*.mjs",
       "packages/core/src/types/**",
     ],

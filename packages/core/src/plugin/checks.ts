@@ -11,8 +11,11 @@ export const TAGS: Record<string, string> = { vr_a: "A", vr_b: "B", vr_admin: "A
 
 export interface CheckPlan {
   method: string;
-  target: "app" | "supabase";
+  /** "serverfn" is a TanStack Start server function; `path` then holds its name. */
+  target: "app" | "supabase" | "serverfn";
   path: string;
+  /** For a server function: the source file it is defined in. */
+  file?: string;
   table?: string;
   /** The JSON body for requests other than GET, HEAD and OPTIONS. */
   body?: Record<string, unknown>;
@@ -20,13 +23,17 @@ export interface CheckPlan {
 }
 
 export function planRequest(request: string): CheckPlan {
+  const fn = /^([A-Z]+)\s+serverfn:([A-Za-z_$][\w$]*)$/.exec(request.trim());
+  if (fn?.[1] !== undefined && fn[2] !== undefined) {
+    return { method: fn[1], target: "serverfn", path: fn[2] };
+  }
   const match = /^([A-Z]+)\s+(supabase:)?(\/\S*)$/.exec(request.trim());
   if (match?.[1] === undefined || match[3] === undefined) {
     return {
       method: "GET",
       target: "app",
       path: "/",
-      problem: `"${request}" isn't written as "METHOD /path" or "METHOD supabase:/rest/v1/…".`,
+      problem: `"${request}" isn't written as "METHOD /path", "METHOD supabase:/rest/v1/…" or "METHOD serverfn:<name>".`,
     };
   }
   const target = match[2] === undefined ? "app" : "supabase";
@@ -126,18 +133,61 @@ export function parseBody(text: string): unknown {
   }
 }
 
+/**
+ * The address of a TanStack Start server function, read from the module the
+ * app's dev server gives the browser. The compiler replaces each handler with
+ * createClientRpc("<id>"), and the browser calls /_serverFn/<id>. The id's
+ * form has changed between versions of the framework, so it is read here and
+ * never worked out. Seen with @tanstack/react-start 1.170.1 on vite dev:
+ *   export const openNotes = createServerFn({ method: "GET" }).handler(createClientRpc("eyJ…"));
+ */
+export function serverFnId(moduleText: string, name: string): string | undefined {
+  const declared = new RegExp(`(?:^|[^\\w$])${name.replace(/\$/g, "\\$")}\\s*=\\s*createServerFn\\(`).exec(moduleText);
+  if (declared === null) {
+    return undefined;
+  }
+  const from = declared.index + declared[0].length;
+  const next = moduleText.indexOf("createServerFn(", from);
+  const own = moduleText.slice(from, next === -1 ? undefined : next);
+  const id = /createClientRpc\(\s*["']([A-Za-z0-9_\-.~$]+)["']/.exec(own)?.[1];
+  return id;
+}
+
+function shown(plan: CheckPlan): string {
+  const prefix = plan.target === "supabase" ? "supabase:" : plan.target === "serverfn" ? "serverfn:" : "";
+  return `${plan.method} ${prefix}${plan.path}`;
+}
+
+/** Answers that say nothing about whether a server function checks who is calling. */
+function serverFnSaysNothing(status: number): boolean {
+  return status === 404 || status === 405 || status >= 500;
+}
+
 export const yamlCheckPlugin: ProbePlugin = {
   id: "vr/checks",
   // 0.2.0: a body for POST and PATCH, status lists and "not", and no PATCH to Supabase without a body.
-  version: "0.2.0",
+  // 0.3.0: a check can call a TanStack Start server function (serverfn:<name>).
+  version: "0.3.0",
   handles: ["check"],
   permissions: { targets: ["app-http", "supabase-rest"], needsServiceRole: false },
 
-  plan(rule: Rule, _model: AppModel): ProbeCase[] {
+  plan(rule: Rule, model: AppModel): ProbeCase[] {
     if (rule.type !== "check") {
       return [];
     }
     const plan = planRequest(rule.request);
+    if (plan.target === "serverfn" && plan.problem === undefined) {
+      const found = (model.server_functions ?? []).find((fn) => fn.name === plan.path);
+      if (found === undefined) {
+        plan.problem = `No server function named "${plan.path}" was found in the app's source (createServerFn under src/ or app/).`;
+      } else if (found.method !== plan.method) {
+        plan.problem = `"${plan.path}" is a ${found.method} server function, so the request is "${found.method} serverfn:${plan.path}".`;
+      } else if (rule.body !== undefined) {
+        plan.problem = "A server function is called with no input for now, so a check that calls one can't have a body.";
+      } else {
+        plan.file = found.file;
+      }
+    }
     const failIf = rule.fail_if as Record<string, unknown> | undefined;
     const body = rule.body;
     const emptyBody = body === undefined || Object.keys(body).length === 0;
@@ -171,9 +221,40 @@ export const yamlCheckPlugin: ProbePlugin = {
 
   async run(probeCase, context) {
     const plan = probeCase.params as unknown as CheckPlan;
-    const request = `${plan.method} ${plan.target === "supabase" ? "supabase:" : ""}${plan.path}`;
+    const request = shown(plan);
     if (plan.problem !== undefined) {
       return failedObservation(probeCase, plan.method, request, plan.problem);
+    }
+    if (plan.target === "serverfn") {
+      const file = (plan.file ?? "").split("/").map(encodeURIComponent).join("/");
+      const source = await context.http.as("anon").request({
+        method: "GET",
+        path: `/${file}`,
+        headers: { Accept: "*/*", "Sec-Fetch-Dest": "script" },
+      });
+      const id = source.status === 200 ? serverFnId(source.body, plan.path) : undefined;
+      if (id === undefined) {
+        return failedObservation(
+          probeCase,
+          plan.method,
+          request,
+          `Couldn't find the address of "${plan.path}" on the running app. This needs the app's dev server (vite dev), which gives out ${plan.file ?? "the file"} with each function's address in it.`,
+        );
+      }
+      // Called with no input. The header is the one the browser sends; it
+      // changes the shape of the answer, not who may call.
+      const response = await context.http.as(probeCase.persona).request({
+        method: plan.method,
+        path: `/_serverFn/${id}`,
+        headers: { Accept: "application/json", "x-tsr-serverfn": "true" },
+      });
+      return makeObservation({
+        probeCase,
+        operation: plan.method,
+        request,
+        status: response.status,
+        body: parseBody(response.body),
+      });
     }
     const path = fillIds(plan.path, plan.table, context.seeded);
     if (typeof path !== "string") {
@@ -249,6 +330,14 @@ export const yamlCheckPlugin: ProbePlugin = {
           `${rule.as} sent ${observation.request} and got HTTP ${observation.status}` +
           (markerOf === undefined ? "." : `, with ${markerOf}'s data in the response.`),
         evidence_case: observation.case,
+      };
+    }
+    if (planRequest(rule.request).target === "serverfn" && serverFnSaysNothing(observation.status)) {
+      return {
+        outcome: "not_tested",
+        reason:
+          `The function answered HTTP ${observation.status}, which doesn't show whether it checks who is calling. ` +
+          "It was called with no input, and a function that reads its input before checking the caller fails either way.",
       };
     }
     return { outcome: "not_reproduced" };

@@ -2,8 +2,11 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
-## Unreleased
+## 0.16.0
 
+- A check can call a TanStack Start server function, which newer Lovable apps use: `GET serverfn:<name>` as `anon` with `fail_if: { status: 2xx }`. It reads the function's address from the app's dev server and calls it with no input. An answer of 404, 405 or 5xx is reported as not tested, because it doesn't show whether the function checks who is calling. `init` doesn't draft these checks.
+- Fixed: a check that called a database function (`supabase:/rest/v1/rpc/<name>`) sent a path PostgREST didn't recognise, so the function was never reached and a check with `fail_if: { status: 2xx }` was reported as held. If you added such a check on 0.14.2 or 0.15.0, run it again.
+- Corrected: edge functions can't be called from a check. 0.14.2 said they could; such a check was reported as not tested. They are listed as not testable yet.
 - The report has a "No rule covers" section: each table, view, function, bucket and route that was found and has no rule, with why that matters and how to test it. The terminal says how many there are. These are notes and never fail a run; `min_coverage` is still the setting that does.
 
 ## 0.15.0

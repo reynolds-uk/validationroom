@@ -39,6 +39,11 @@ const VIEW_RULES = `
   - id: own-view
     type: private
     tables: [public.my_expenses]
+  - id: count-function
+    type: check
+    as: anon
+    request: POST supabase:/rest/v1/rpc/expense_count
+    fail_if: { status: 2xx }
 `;
 
 describe.skipIf(!enabled)("views over tables with row level security", () => {
@@ -160,7 +165,9 @@ describe.skipIf(!enabled)("views over tables with row level security", () => {
     expect(byRule["both-views"]?.detail).toContain("public.busy_users is open in the same way");
     expect(text).toContain("Worth a look");
     expect(text).toContain("Ways into your data");
-    expect(text).toMatch(/Database functions\s+0 of 1 have a rule; none for expense_count/);
+    // A check can call a database function: this one answers a visitor.
+    expect(byRule["count-function"]?.outcome, text).toBe("proven_fail");
+    expect(text).toMatch(/Database functions\s+1 of 1 have a rule/);
     expect(readFileSync(join(out, "report.md"), "utf-8")).toContain("## Ways into the data");
   }, 180_000);
 });

@@ -73,7 +73,7 @@ describe("surface", () => {
     expect(ways["Database functions"]).toMatchObject({ found: ["top_up"], tested: [], testable: true });
     expect(ways["Storage buckets"]?.tested).toEqual([]);
     expect(ways["API routes"]?.tested).toEqual(["GET /api/items/[id]"]);
-    expect(ways["Server functions"]).toMatchObject({ found: ["saveNote (src/lib/notes.ts)"], testable: false });
+    expect(ways["Server functions"]).toMatchObject({ found: ["saveNote"], tested: [], testable: true });
     expect(ways["Server actions"]?.found).toHaveLength(1);
     expect(ways["Edge functions"]?.found).toEqual(["notify"]);
 
@@ -82,20 +82,25 @@ describe("surface", () => {
     expect(text).toMatch(/! Tables\s+1 of 2 have a rule; none for public\.members/);
     expect(text).toMatch(/✓ Views\s+1 of 1 have a rule/);
     expect(text).toMatch(/! Database functions\s+0 of 1 have a rule; none for top_up\. To test: a check rule can call one/);
-    expect(text).toMatch(/! Edge functions\s+0 of 1 have a rule; none for notify\. To test: a check rule/);
+    expect(text).toMatch(/Edge functions\s+1 found; ValidationRoom doesn't test these yet: notify/);
     expect(text).toMatch(/– Server actions\s+1 found; ValidationRoom doesn't test these yet/);
     expect(surfaceMarkdown(surface(contract, model, dir))).toContain("| Server actions | 1 | 0 | ValidationRoom doesn't test these yet:");
 
     const gaps = uncovered(surface(contract, model, dir));
-    expect(gaps.find((gap) => gap.kind === "Server functions")).toMatchObject({
-      name: "saveNote (src/lib/notes.ts)",
-      testable: false,
-    });
+    expect(gaps.find((gap) => gap.kind === "Server functions")).toMatchObject({ name: "saveNote", testable: true });
+    const withCheck: Contract = {
+      ...contract,
+      rules: [
+        ...contract.rules,
+        { id: "save-needs-sign-in", type: "check", as: "anon", request: "POST serverfn:saveNote", fail_if: { status: "2xx" } },
+      ],
+    };
+    expect(surface(withCheck, model, dir).find((way) => way.kind === "Server functions")?.tested).toEqual(["saveNote"]);
     expect(gaps.every((gap) => gap.why.length > 0)).toBe(true);
     expect(text).toMatch(/\d+ parts? of the app ha(s|ve) no rule/);
     const markdown = surfaceMarkdown(surface(contract, model, dir));
     expect(markdown).toContain("## No rule covers");
-    expect(markdown).toContain("- Server function `saveNote (src/lib/notes.ts)`.");
+    expect(markdown).toContain("- Server function `saveNote`.");
     expect(uncovered([{ kind: "Tables", found: ["a"], tested: ["a"], testable: true }])).toEqual([]);
   });
 

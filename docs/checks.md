@@ -38,10 +38,10 @@ response is a success and contains `vr_a`'s seed marker.
 column, because that comes back as `400`. ValidationRoom's own contract uses
 `not 401, 403` for exactly this reason.
 
-A check can also call a database function (`POST supabase:/rest/v1/rpc/<name>`) or, while
-`supabase functions serve` is running, an edge function (`POST supabase:/functions/v1/<name>`).
-`init` never drafts these, because calling a function runs its code, which may change rows the
-run didn't make. To check that visitors can't call one:
+A check can also call a database function (`POST supabase:/rest/v1/rpc/<name>`). `init` never
+drafts these, because calling a function runs its code, which may change rows the run didn't
+make. Edge functions can't be called from a check yet. To check that visitors can't call a
+database function:
 
 ```yaml
 - id: visitors-cannot-top-up
@@ -52,6 +52,31 @@ run didn't make. To check that visitors can't call one:
   body: { amount: 1 }
   fail_if: { status: 2xx }
 ```
+
+### Server functions (TanStack Start, in newer Lovable apps)
+
+A check can call a server function made with `createServerFn`, by name, while the app's dev
+server is running:
+
+```yaml
+- id: visitors-cannot-list-notes
+  plain: Visitors can't call the function that lists notes.
+  type: check
+  as: anon
+  request: GET serverfn:listNotes
+  fail_if: { status: 2xx }
+```
+
+Use the method the function was made with (`GET` unless it says `POST`). ValidationRoom reads
+the function's address from the running app and calls it with no input. The results:
+
+- An answer in the `2xx` range fails the check: the function answered a visitor.
+- `401`, `403` or a redirect means it refused, and the check holds.
+- A `500`, `404` or `405` is reported as not tested. A function that reads its input before it
+  checks the caller fails with no input either way, so that answer shows nothing.
+
+This works on the dev server (`vite dev`) only. `init` doesn't draft these checks, for the same
+reason as database functions.
 
 A check that calls `supabase:/rest/v1/<table>` counts towards the coverage of that
 table, the same as a rule that names it.

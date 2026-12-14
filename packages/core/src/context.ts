@@ -225,7 +225,8 @@ function createPersonaClient(
     role: session.role,
 
     async rest(table, options = {}) {
-      const url = new URL(`/rest/v1/${encodeURIComponent(table)}`, supabaseUrl);
+      // Each part is encoded on its own, so "rpc/<function>" reaches PostgREST as a path.
+      const url = new URL(`/rest/v1/${table.split("/").map(encodeURIComponent).join("/")}`, supabaseUrl);
       if (options.query !== undefined && options.query.length > 0) {
         url.search = options.query;
       }

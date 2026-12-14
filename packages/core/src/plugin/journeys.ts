@@ -216,6 +216,9 @@ export const journeyPlugin: ProbePlugin = {
       const problem =
         (testsSomething ? undefined : "A journey needs at least one step with fail_if.") ??
         request.problem ??
+        (request.target === "serverfn"
+          ? "A server function can be called from a check, not from a journey step, for now."
+          : undefined) ??
         conditionProblem(step.expect, "expect") ??
         conditionProblem(step.fail_if, "fail_if") ??
         (step.expect !== undefined && step.fail_if !== undefined
@@ -259,6 +262,7 @@ export const journeyPlugin: ProbePlugin = {
       }
     }
     const request = planRequest(fill(step.request, state.values, marker));
+    const target = request.target === "serverfn" ? "app" : request.target;
     const withIds = fillIds(request.path, plan.table, context.seeded);
     if (typeof withIds !== "string") {
       state.stopped = `couldn't run (${label})`;
@@ -286,8 +290,8 @@ export const journeyPlugin: ProbePlugin = {
         `{${missingInBody}} in the body isn't a value an earlier step saved.`,
       );
     }
-    const response = await send(context, step.as, request.method, request.target, withIds, body);
-    const shown = `${request.method} ${request.target === "supabase" ? "supabase:" : ""}${request.path}`;
+    const response = await send(context, step.as, request.method, target, withIds, body);
+    const shown = `${request.method} ${target === "supabase" ? "supabase:" : ""}${request.path}`;
     if ("problem" in response) {
       state.stopped = `couldn't run (${label})`;
       return failedObservation(probeCase, request.method, shown, response.problem);
