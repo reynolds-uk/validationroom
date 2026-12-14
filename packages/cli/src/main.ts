@@ -892,6 +892,11 @@ export async function runVerify(
     write("");
     write("The report explains each failure and has a prompt you can give your AI builder.");
   }
+  // On someone's first few runs at a terminal, ask how it went. Never in CI.
+  if (isInteractive(env) && passport.entries.length <= 3) {
+    write("");
+    write(style.dim(`Was anything wrong or confusing? Two minutes here helps: ${FEEDBACK_URL}`));
+  }
   return policy.passed ? 0 : 1;
 }
 
@@ -967,6 +972,9 @@ export function cliVersion(): string {
 function styleFor(env: CliEnv): Style {
   return makeStyle(useColour(env, process.stdout.isTTY === true));
 }
+
+/** The issue form for a person's first runs. Nothing is sent unless they open it. */
+export const FEEDBACK_URL = "https://github.com/reynolds-uk/validationroom/issues/new?template=first-run.yml";
 
 /** The terminal's width. Some terminals report 0 until they are resized. */
 function terminalColumns(env: CliEnv): number {

@@ -2,6 +2,11 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## Unreleased
+
+- Setup advice fits the machine: Docker that is installed but stopped is told apart from Docker that is missing, and the install commands for Docker and the Supabase CLI are the ones for macOS, Windows or Linux.
+- On a person's first three runs at a terminal, `verify` ends with a link to a short form for saying what went wrong or was confusing. Nothing is sent unless they open it, and it never shows in CI.
+
 ## 0.14.2
 
 - The ways-in list says how to test database functions and edge functions (a check of your own that calls one) and counts them as tested when a check does. It said before that they couldn't be tested, which was wrong.

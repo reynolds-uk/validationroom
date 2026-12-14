@@ -1,0 +1,56 @@
+name: How your first run went
+description: Tell us what happened when you ran ValidationRoom on your app. Two minutes.
+title: "First run: "
+labels: ["first-run"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. Don't paste keys, real data or anything private. If the run found a problem in your app, you don't need to say what it was.
+  - type: dropdown
+    id: built-with
+    attributes:
+      label: What was the app built with?
+      options:
+        - Lovable
+        - Claude Code
+        - Cursor
+        - Bolt or v0
+        - Written by hand
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: how-far
+    attributes:
+      label: How far did you get?
+      options:
+        - It wouldn't install or start
+        - start worked, init didn't
+        - init worked, verify didn't
+        - verify ran and gave results
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What went wrong or was confusing?
+      description: The step, and what you saw. Paste the terminal output if you can.
+  - type: dropdown
+    id: rules
+    attributes:
+      label: Were the rules init drafted right for your app?
+      options:
+        - Yes
+        - Mostly, I changed a few
+        - No, several were wrong
+        - I didn't get that far
+  - type: textarea
+    id: useful
+    attributes:
+      label: Was the result useful? Anything it missed?
+  - type: input
+    id: version
+    attributes:
+      label: ValidationRoom version
+      description: Shown at the top when you run npx validationroom.

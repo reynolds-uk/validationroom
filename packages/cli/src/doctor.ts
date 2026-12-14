@@ -26,6 +26,34 @@ export interface DoctorOptions {
   /** Fetch used to see whether the app is up. */
   fetchImpl?: typeof fetch;
   nodeVersion?: string;
+  /** The machine's platform, so advice names the right install command. */
+  platform?: NodeJS.Platform;
+}
+
+/** How to get Docker going on this machine: installed but stopped, or not installed. */
+export function dockerFix(installed: boolean, platform: NodeJS.Platform): string {
+  if (installed) {
+    return platform === "linux"
+      ? "Docker is installed but not running. Start it: sudo systemctl start docker"
+      : "Docker is installed but not running. Open Docker Desktop (or OrbStack) and wait until it says it's running.";
+  }
+  if (platform === "darwin") {
+    return "Install OrbStack (brew install orbstack) or Docker Desktop (https://docs.docker.com/desktop/setup/install/mac-install/), then open it. Local Supabase runs in Docker.";
+  }
+  if (platform === "win32") {
+    return "Install Docker Desktop (https://docs.docker.com/desktop/setup/install/windows-install/), then open it. Local Supabase runs in Docker.";
+  }
+  return "Install Docker Engine (https://docs.docker.com/engine/install/) and start it. Local Supabase runs in Docker.";
+}
+
+/** How to install the Supabase CLI on this machine. */
+export function supabaseCliFix(platform: NodeJS.Platform): string {
+  if (platform === "win32") {
+    return "Install it with Scoop: scoop bucket add supabase https://github.com/supabase/scoop-bucket.git, then scoop install supabase";
+  }
+  return platform === "darwin"
+    ? "Install it: brew install supabase/tap/supabase"
+    : "Install it with Homebrew (brew install supabase/tap/supabase), or see https://supabase.com/docs/guides/local-development/cli/getting-started";
 }
 
 const AI_KEYS: [string, string][] = [
@@ -108,15 +136,17 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
     });
   }
 
+  const platform = options.platform ?? process.platform;
   const dockerUp = run("docker", ["info", "--format", "{{.ServerVersion}}"], cwd) !== undefined;
+  const dockerInstalled = dockerUp || run("docker", ["--version"], cwd) !== undefined;
   checks.push(
     dockerUp
       ? { name: "Docker", level: "ok", detail: "running" }
       : {
           name: "Docker",
           level: "fail",
-          detail: "not running or not installed",
-          fix: "Start Docker Desktop or OrbStack. Local Supabase runs in Docker.",
+          detail: dockerInstalled ? "installed, but not running" : "not installed",
+          fix: dockerFix(dockerInstalled, platform),
         },
   );
 
@@ -142,7 +172,7 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
       name: "Supabase",
       level: "fail",
       detail: "Supabase CLI not found",
-      fix: "Install it: brew install supabase/tap/supabase",
+      fix: supabaseCliFix(platform),
     });
   } else if (supabase === undefined) {
     checks.push({

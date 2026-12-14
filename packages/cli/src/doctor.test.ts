@@ -2,7 +2,15 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { nextStep, renderChecks, runChecks, wrap, type Check } from "./doctor.js";
+import {
+  dockerFix,
+  nextStep,
+  renderChecks,
+  runChecks,
+  supabaseCliFix,
+  wrap,
+  type Check,
+} from "./doctor.js";
 import type { CommandRunner } from "./local-env.js";
 import { makeStyle } from "./style.js";
 
@@ -68,7 +76,7 @@ describe("runChecks", () => {
       nodeVersion: "20.10.0",
     });
     expect(byName(checks, "Node.js")?.level).toBe("fail");
-    expect(byName(checks, "Docker")?.fix).toMatch(/Docker Desktop or OrbStack/);
+    expect(byName(checks, "Docker")?.detail).toBe("not installed");
     expect(byName(checks, "Supabase")?.fix).toMatch(/brew install/);
     expect(byName(checks, "AI key")?.level).toBe("warn");
     expect(byName(checks, "Contract")?.fix).toMatch(/validationroom init/);
@@ -219,5 +227,32 @@ describe("renderChecks", () => {
       (text) => text.replace("Run: npx validationroom init", "Type /init"),
     );
     expect(reworded[1]?.trim()).toBe("Type /init");
+  });
+});
+
+describe("install advice for the machine", () => {
+  it("tells a stopped Docker from a missing one", async () => {
+    const stopped: typeof nothingUp = (command, args) =>
+      command === "docker" && args[0] === "--version" ? "Docker version 27" : undefined;
+    const checks = await runChecks({
+      cwd: tmpdir(),
+      env: {},
+      run: stopped,
+      fetchImpl: up,
+      nodeVersion: "22.0.0",
+      platform: "darwin",
+    });
+    const docker = checks.find((check) => check.name === "Docker");
+    expect(docker?.detail).toBe("installed, but not running");
+    expect(docker?.fix).toContain("Open Docker Desktop");
+    expect(dockerFix(false, "darwin")).toContain("brew install orbstack");
+    expect(dockerFix(false, "win32")).toContain("windows-install");
+    expect(dockerFix(true, "linux")).toContain("systemctl start docker");
+  });
+
+  it("names the Supabase CLI install for each platform", () => {
+    expect(supabaseCliFix("darwin")).toBe("Install it: brew install supabase/tap/supabase");
+    expect(supabaseCliFix("win32")).toContain("scoop install supabase");
+    expect(supabaseCliFix("linux")).toContain("supabase.com/docs");
   });
 });
