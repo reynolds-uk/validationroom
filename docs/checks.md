@@ -72,8 +72,9 @@ the function's address from the running app and calls it with no input. The resu
 
 - An answer in the `2xx` range fails the check: the function answered a visitor.
 - `401`, `403` or a redirect means it refused, and the check holds.
-- A `500`, `404` or `405` is reported as not tested. A function that reads its input before it
-  checks the caller fails with no input either way, so that answer shows nothing.
+- A function that throws an error is reported as not tested, and so is a `500`, `404` or `405`.
+  The error may be the sign-in check or a complaint about missing input, and the answer doesn't
+  show which. To get a clear result, have the function refuse with a `401` response.
 
 This works on the dev server (`vite dev`) only. `init` doesn't draft these checks, for the same
 reason as database functions.

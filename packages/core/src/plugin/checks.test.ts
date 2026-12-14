@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AppModel } from "../types/app-model.js";
 import type { Rule } from "../types/contract.js";
 import type { ProbeContext } from "../context.js";
-import { parseStatus, planRequest, serverFnId, yamlCheckPlugin } from "./checks.js";
+import { parseStatus, planRequest, serverFnId, serverFnThrew, yamlCheckPlugin } from "./checks.js";
 
 const MODEL = { tables: [], storage_buckets: [], auth: {}, api_routes: [] } as unknown as AppModel;
 
@@ -167,7 +167,7 @@ export const saveNote = createServerFn({ method: "POST" }).validator((d) => d).h
     return { id: "fn", type: "check", as: "anon", request, fail_if: { status: "2xx" }, ...extra } as Rule;
   }
 
-  async function call(request: string, status: number, moduleText = MODULE, extra: Partial<Rule> = {}) {
+  async function call(request: string, status: number, moduleText = MODULE, extra: Partial<Rule> = {}, answer = "[]") {
     const paths: string[] = [];
     const http: ProbeContext["http"] = {
       baseUrl: "http://127.0.0.1:3000/",
@@ -175,7 +175,7 @@ export const saveNote = createServerFn({ method: "POST" }).validator((d) => d).h
       request: vi.fn(async (input) => {
         paths.push(`${input.method} ${input.path}`);
         return input.path.startsWith("/_serverFn/")
-          ? { status, headers: {}, body: "[]" }
+          ? { status, headers: {}, body: answer }
           : { status: 200, headers: {}, body: moduleText };
       }),
     };
@@ -213,6 +213,20 @@ export const saveNote = createServerFn({ method: "POST" }).validator((d) => d).h
       expect(judgement.outcome).toBe("not_tested");
       expect(judgement.reason).toContain(`HTTP ${status}`);
     }
+  });
+
+  it("is not tested when the function throws, which the framework answers as 200", async () => {
+    const threw = '{"t":10,"i":0,"p":{"k":["error"],"v":[{"t":25,"i":1,"s":{"message":{"t":1,"s":"secret text"}}}]},"o":0}';
+    const { judgement } = await call("POST serverfn:saveNote", 200, MODULE, {}, threw);
+    expect(judgement.outcome).toBe("not_tested");
+    expect(judgement.reason).toContain("threw an error");
+    expect(judgement.reason).not.toContain("secret text");
+    const result = '{"t":10,"i":0,"p":{"k":["result"],"v":[{"t":9,"i":1,"a":[]}]},"o":0}';
+    expect((await call("GET serverfn:openNotes", 200, MODULE, {}, result)).judgement.outcome).toBe("proven_fail");
+    expect(serverFnThrew({ error: "x" })).toBe(true);
+    expect(serverFnThrew({ error: "x", result: 1 })).toBe(false);
+    expect(serverFnThrew("text")).toBe(false);
+    expect(serverFnThrew(null)).toBe(false);
   });
 
   it("is not tested when the function or its address can't be found", async () => {

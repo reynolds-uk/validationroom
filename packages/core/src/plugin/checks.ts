@@ -164,6 +164,21 @@ function shown(plan: CheckPlan): string {
   return `${plan.method} ${prefix}${plan.path}`;
 }
 
+/**
+ * True when a server function's answer carries a thrown error and no result.
+ * Seen with @tanstack/react-start 1.170.1: HTTP 200 and a serialised object
+ * whose keys are ["error"], where a result has ["result"].
+ */
+export function serverFnThrew(body: unknown): boolean {
+  if (typeof body !== "object" || body === null) {
+    return false;
+  }
+  const record = body as Record<string, unknown>;
+  const packed = (record["p"] as { k?: unknown } | undefined)?.k;
+  const keys = Array.isArray(packed) ? (packed as unknown[]) : Object.keys(record);
+  return keys.includes("error") && !keys.includes("result");
+}
+
 /** Answers that say nothing about whether a server function checks who is calling. */
 function serverFnSaysNothing(status: number): boolean {
   return status === 404 || status === 405 || status >= 500;
@@ -265,12 +280,26 @@ export const yamlCheckPlugin: ProbePlugin = {
           "Sec-Fetch-Dest": "empty",
         },
       });
+      const answer = parseBody(response.body);
+      if (response.status >= 200 && response.status < 300 && serverFnThrew(answer)) {
+        // The framework answers 200 with the error inside. The error's text
+        // is the app's own and is left out.
+        return makeObservation({
+          probeCase,
+          operation: plan.method,
+          request,
+          status: response.status,
+          error:
+            "The function threw an error instead of answering. That may be its sign-in check or a complaint " +
+            "about missing input (it was called with none), and the answer doesn't show which.",
+        });
+      }
       return makeObservation({
         probeCase,
         operation: plan.method,
         request,
         status: response.status,
-        body: parseBody(response.body),
+        body: answer,
       });
     }
     const path = fillIds(plan.path, plan.table, context.seeded);
