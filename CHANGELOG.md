@@ -2,6 +2,10 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## Unreleased
+
+- The report has a "No rule covers" section: each table, view, function, bucket and route that was found and has no rule, with why that matters and how to test it. The terminal says how many there are. These are notes and never fail a run; `min_coverage` is still the setting that does.
+
 ## 0.15.0
 
 - Discovery reads TanStack Start server functions (`createServerFn`), which newer Lovable apps use. They appear in the ways-in list and in what `init` says it found, marked as not testable yet.

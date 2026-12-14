@@ -182,6 +182,40 @@ export function surface(contract: Contract, model: AppModel, root: string): WayI
   return ways.filter((way) => way.found.length > 0);
 }
 
+/** One part of the app that no rule covers, and why that matters. */
+export interface Uncovered {
+  kind: string;
+  name: string;
+  why: string;
+  /** False when ValidationRoom has no check for this kind yet. */
+  testable: boolean;
+}
+
+const WHY: Record<string, string> = {
+  Tables: "No rule says who may read or change this table, so nothing was tried against it.",
+  Views: "No rule covers this view, so nobody asked it for rows. A view can hand out rows its tables keep private.",
+  "Database functions": "The API can call this function and no check calls it, so what it gives an outsider is unknown.",
+  "Storage buckets": "No rule says this bucket is private, so nobody tried to read another user's files in it.",
+  "API routes": "No rule covers this route, so nobody tried it signed out or as another user.",
+  "Server functions": "The browser can call this function. ValidationRoom doesn't test server functions yet.",
+  "Server actions": "The browser can call the actions in this file. ValidationRoom doesn't test server actions yet.",
+  "Edge functions": "No check calls this function, so what it gives an outsider is unknown.",
+};
+
+/** Every part of the app that was found and that no rule covers. */
+export function uncovered(ways: WayIn[]): Uncovered[] {
+  return ways.flatMap((way) =>
+    way.found
+      .filter((name) => !way.tested.includes(name))
+      .map((name) => ({
+        kind: way.kind,
+        name,
+        why: WHY[way.kind] ?? "No rule covers this, so nothing was tried against it.",
+        testable: way.testable,
+      })),
+  );
+}
+
 function some(names: string[]): string {
   return names.length <= 4 ? names.join(", ") : `${names.slice(0, 4).join(", ")} and ${names.length - 4} more`;
 }
@@ -226,6 +260,14 @@ export function renderSurface(ways: WayIn[], style: Style): string[] {
           : style.grey(SYMBOLS.skip);
     lines.push(`  ${mark} ${row.kind.padEnd(width)}  ${row.mark === "pass" ? style.dim(row.text) : row.text}`);
   }
+  const gaps = uncovered(ways);
+  if (gaps.length > 0) {
+    lines.push(
+      `  ${style.amber(SYMBOLS.warn)} ${
+        gaps.length === 1 ? "1 part of the app has" : `${gaps.length} parts of the app have`
+      } no rule, so nothing was tried against ${gaps.length === 1 ? "it" : "them"}. The report lists each one.`,
+    );
+  }
   return lines;
 }
 
@@ -251,6 +293,23 @@ export function surfaceMarkdown(ways: WayIn[]): string {
           untested.join(", ").replace(/\|/g, "\\|") +
           (way.hint === undefined ? "" : `. To test: ${way.hint}`);
     lines.push(`| ${way.kind} | ${way.found.length} | ${way.tested.length} | ${note} |`);
+  }
+  const gaps = uncovered(ways);
+  if (gaps.length > 0) {
+    lines.push(
+      "",
+      "## No rule covers",
+      "",
+      "Each part of the app below was found and has no rule. These are notes, not failures: nothing was tried, so nothing is known either way.",
+      "",
+    );
+    for (const gap of gaps) {
+      const kind = gap.kind.endsWith("s") ? gap.kind.slice(0, -1) : gap.kind;
+      const fix = gap.testable
+        ? (ways.find((way) => way.kind === gap.kind)?.hint ?? "add a rule for it to validationroom.yaml, or run `npx validationroom init` again to have one drafted")
+        : undefined;
+      lines.push(`- ${kind} \`${gap.name}\`. ${gap.why}${fix === undefined ? "" : ` To test: ${fix}.`}`);
+    }
   }
   return `${lines.join("\n")}\n`;
 }
