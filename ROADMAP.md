@@ -4,14 +4,15 @@ What we plan to work on over the next year, roughly in order. Plans change as pe
 
 ## Next
 
-- Checks for things an app does that its owner didn't ask for: tables and routes no rule covers reported as findings. Secret keys in the browser, webhooks that don't check signatures and debug routes left switched on are checked already.
 - Running on a GitHub repository with no setup, for people who build with Lovable and similar tools and have never used a terminal.
+- Starting a check from Lovable or Bolt, run in your own GitHub repository.
 - More of the apps we tried in the wild running end to end, starting with the ones whose sign-up trigger needs a table that only exists in the live project.
 
 ## After that
 
-- Server functions (createServerFn) in TanStack Start apps. Their server routes are read already.
-- Plain Postgres apps, not only Supabase.
+- Server function checks for TanStack Start apps drafted for you and called with real input. A check you write can call one already, with no input, so a function that reads its input first is reported as not tested.
+- Tests for Next.js server actions and Supabase edge functions. Both are found and listed today, and neither is tested.
+- Plain Postgres apps that check permissions in their own code (Neon, Drizzle, Better Auth), not only Supabase.
 - Journeys proposed from more kinds of owner intent, and checked against more real apps.
 - Keep test coverage where it is now (90% of statements and 80% of branches across all the tests, measured in CI on every push) and raise the branch coverage further.
 

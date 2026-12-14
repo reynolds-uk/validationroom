@@ -121,7 +121,7 @@ const status = [
   ],
   [
     "New in 0.16",
-    "A check can call a server function in a newer Lovable app (TanStack Start) and show whether it answers a visitor. The report names each part of the app that no rule covers. 0.15 made setup advice fit your machine: macOS, Windows or Linux. Since 0.14 every run ends with the ways into your data it found (tables, views, database functions, buckets, routes, server actions) and how much of each a rule tests, including what it can't test yet, and init says what it found in your app, in plain words, before drafting any rule. 0.13 added tests for views, which can hand out rows that the tables' own rules keep private.",
+    "A check can call a server function in a newer Lovable app (TanStack Start) and show whether it answers a visitor. The report names each part of the app that no rule covers. 0.15 made setup advice fit your machine: macOS, Windows or Linux. Since 0.14 every run ends with the ways into your data it found (tables, views, database functions, buckets, routes, server functions and actions) and how much of each a rule tests, including what it can't test yet, and init says what it found in your app, in plain words, before drafting any rule. 0.13 added tests for views, which can hand out rows that the tables' own rules keep private.",
   ],
   [
     "Tried on real apps",

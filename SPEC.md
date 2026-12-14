@@ -252,7 +252,7 @@ The runner gives plugins pre-authenticated persona clients and a scoped HTTP cli
 | `vr/next-route-auth` | `route_auth`: API routes called as anon and as each persona |
 | `vr/supabase-protected-columns` | `protected_columns`: a test user tries to change columns such as role, plan, price or credits on their own row |
 | `vr/next-route-isolation` | `route_isolation`: a route that takes a row id, called by test user B with A's id |
-| `vr/checks` | `check`: checks written in YAML (built into the CLI) |
+| `vr/checks` | `check`: checks written in YAML, on the app, on Supabase's REST API or on a TanStack Start server function (built into the CLI) |
 | `vr/journeys` | `journey`: checks in several steps, as one or more test users, with values carried between steps (built into the CLI; added in 0.8.0) |
 | `vr/tls` | `tls`: TLS 1.3, no TLS 1.0 or 1.1, and post-quantum key exchange on a public HTTPS address, with passive handshakes only (built into the CLI) |
 | `vr/webhook-signature` | `webhook_signature`: webhook routes refuse unsigned and wrongly signed requests (in `@validationroom/plugin-next-route-auth`) |

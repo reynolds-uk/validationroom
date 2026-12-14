@@ -27,7 +27,7 @@ contract also gets the rules every app needs: no secret key written into the cod
 browser, and, where the app has them, webhook routes that refuse unsigned requests and debug or
 test routes that need sign-in. `verify` never needs a key.
 
-This is version 0.14, a developer preview, [on npm](https://www.npmjs.com/package/validationroom).
+This is version 0.16, a developer preview, [on npm](https://www.npmjs.com/package/validationroom).
 The other commands are `start` (local Supabase, built from your migrations), `doctor` (the setup
 check on its own), `use-local` (point your app at the local copy), `prompts` (show what would be
 sent to AI models), `pqc` (the encryption check), `repos` (clone one of your GitHub repos and
@@ -210,9 +210,9 @@ A run ends with the ways into your data: tables, views, database functions, stor
 routes, server functions, server actions and edge functions, and how many of each a rule tests.
 The report then names each part that has no rule and says why it matters; these are notes and don't
 fail a run. Next.js server actions and Supabase edge functions are listed but can't be tested yet. A TanStack
-Start server function can be tested with a check, such as `GET serverfn:<name>` as `anon`. `init` doesn't draft rules for database functions or edge
-functions, because calling one runs its code; you can test one with a check of your own, such as
-`POST supabase:/rest/v1/rpc/<name>` as `anon` with `fail_if: { status: 2xx }`.
+Start server function can be tested with a check, such as `GET serverfn:<name>` as `anon`. `init` doesn't draft rules for database functions or
+server functions, because calling one runs its code. You can test a database function with a check
+of your own, such as `POST supabase:/rest/v1/rpc/<name>` as `anon` with `fail_if: { status: 2xx }`.
 
 `fail_on_not_tested` fails a run when any rule couldn't be tested. `min_coverage` is the share of
 the app's tables that must have a rule; a view that Supabase's API serves counts as one, because

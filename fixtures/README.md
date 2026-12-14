@@ -86,3 +86,7 @@ Both checks drop and recreate the fixture tables in the local database, so point
 | route-unauth / fixed      | `not_reproduced`    | `not_reproduced` | `not_reproduced` | `not_reproduced`   |
 
 `not_reproduced` on `receipts-bucket` for the non-storage variants is expected: the storage probe confirms the bucket is private, and only `storage-open` changes that.
+
+## The TanStack Start app
+
+`tanstack/app` is a small TanStack Start app with three server functions and made-up notes. `tanstack.test.ts` starts it on its dev server and runs a check against each function: `openNotes` answers anyone (`proven_fail`), `guardedNotes` refuses with a 401 (`not_reproduced`), and `saveNote` throws when it has no input (`not_tested`). It needs no database.

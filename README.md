@@ -6,7 +6,7 @@ ValidationRoom checks that an app's data access rules actually work. It reads yo
 
 It's aimed at apps built with AI coding tools, where the same model often writes the code and then reviews it. ValidationRoom asks AI models what to test, ideally from more than one vendor, but a rule only fails if a test reproduces the failure.
 
-Status: developer preview, version 0.14, [on npm](https://www.npmjs.com/package/validationroom). The design is in [SPEC.md](SPEC.md).
+Status: developer preview, version 0.16, [on npm](https://www.npmjs.com/package/validationroom). The design is in [SPEC.md](SPEC.md).
 
 ## What it covers
 
@@ -16,7 +16,7 @@ ValidationRoom tests apps that keep their data in Supabase, and nothing else yet
 - Row access between users, server-only tables, anonymous access, storage buckets, API route auth, and whether the app's own routes hand one user another's rows
 - Users changing their own role, plan, price or credits, which isolation tests miss because the row is their own
 - Checks every app gets: no secret key written into the code or reaching the browser, webhook routes that refuse unsigned requests, and debug or test routes that don't answer visitors who aren't signed in
-- Your own checks, written in a few lines of YAML ([docs/checks.md](docs/checks.md))
+- Your own checks, written in a few lines of YAML ([docs/checks.md](docs/checks.md)). A check can call a database function, or a server function in a TanStack Start app, to see whether it answers a visitor
 - How your live site negotiates encryption, post-quantum key exchange included (`npx validationroom pqc your-app.com`, no setup needed). This is the only check that contacts anything outside your machine, with ordinary TLS handshakes.
 - A local copy of your app, on your machine or in CI. It won't test a live site.
 
@@ -37,7 +37,7 @@ npx validationroom
 
 The second command checks your setup and opens a session with slash commands: `/start`, `/init`, `/verify`, `/report`, `/passport`, `/models`, `/connect` (add an AI key, free OpenRouter and OpenCode Zen models included), `/repos` (pick one of your GitHub repos, clone it and start its Supabase), `/cd` and `/exit`. The same commands work without the session (`npx validationroom verify`), for CI and agents. You type the long name once: everything after that is a short slash command in the session. If you'd like a shorter name in your terminal, install it with `npm install -g validationroom` and type `vr` instead.
 
-`init` reads the app first and says what it found: which tables only the server can touch, which views and routes there are, and whether anyone signs in. It asks whether that's right, then what the app is for, who uses it and what must never happen. Then it drafts the rules the app should follow, asking you about any it isn't sure of, and writes them to `validationroom.yaml`. Some rules are journeys: checks in several steps, for things like a slot being booked twice. `verify` runs the checks and prints what got through, then lists every way into your data it found and how much of each a rule tests, with a report and a receipt in `.validationroom/`. You can run the setup check on its own with `npx validationroom doctor`, and see word for word what would be sent to AI models with `npx validationroom prompts` (it sends nothing).
+`init` reads the app first and says what it found: which tables only the server can touch, which views and routes there are, and whether anyone signs in. It asks whether that's right, then what the app is for, who uses it and what must never happen. Then it drafts the rules the app should follow, asking you about any it isn't sure of, and writes them to `validationroom.yaml`. Some rules are journeys: checks in several steps, for things like a slot being booked twice. `verify` runs the checks and prints what got through, then lists every way into your data it found and how much of each a rule tests. The report names each part that no rule covers. Both are saved with a report and a receipt in `.validationroom/`. You can run the setup check on its own with `npx validationroom doctor`, and see word for word what would be sent to AI models with `npx validationroom prompts` (it sends nothing).
 
 After a run, `validationroom passport` (or `/passport`) shows the app's record. A `policy:` block in the contract decides what counts as a pass in CI; a proven failure always fails. The [docs](https://validationroom.com/docs) cover both.
 
