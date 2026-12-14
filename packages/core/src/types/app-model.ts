@@ -16,7 +16,11 @@ export interface AppModel {
   functions?: FunctionModel[];
   storage_buckets: StorageBucket[];
   auth: AuthSettings;
-  api_routes: ApiRoute[];
+/**
+   * TanStack Start server functions found in the source. Each is called at /_serverFn/<id>, with an id made at build time.
+   */
+  server_functions?: ServerFunction[];
+    api_routes: ApiRoute[];
 }
 export interface TableModel {
   schema: string;
@@ -54,6 +58,11 @@ export interface FunctionModel {
   security_definer: boolean;
   anon_can_execute: boolean;
   authenticated_can_execute: boolean;
+}
+export interface ServerFunction {
+  name: string;
+  method: "GET" | "POST";
+  file: string;
 }
 export interface ColumnModel {
   name: string;

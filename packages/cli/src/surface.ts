@@ -164,6 +164,12 @@ export function surface(contract: Contract, model: AppModel, root: string): WayI
         .map((route) => route.label),
       testable: true,
     },
+    {
+      kind: "Server functions",
+      found: (model.server_functions ?? []).map((fn) => `${fn.name} (${fn.file})`),
+      tested: [],
+      testable: false,
+    },
     { kind: "Server actions", found: serverActionFiles(root), tested: [], testable: false },
     {
       kind: "Edge functions",

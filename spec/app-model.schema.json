@@ -26,6 +26,11 @@
       "items": { "$ref": "#/definitions/StorageBucket" }
     },
     "auth": { "$ref": "#/definitions/AuthSettings" },
+    "server_functions": {
+      "type": "array",
+      "description": "TanStack Start server functions found in the source. Each is called at /_serverFn/<id>, with an id made at build time.",
+      "items": { "$ref": "#/definitions/ServerFunction" }
+    },
     "api_routes": {
       "type": "array",
       "items": { "$ref": "#/definitions/ApiRoute" }
@@ -157,6 +162,17 @@
           "type": "array",
           "items": { "type": "string" }
         }
+      }
+    },
+    "ServerFunction": {
+      "title": "ServerFunction",
+      "type": "object",
+      "required": ["name", "method", "file"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "method": { "type": "string", "enum": ["GET", "POST"] },
+        "file": { "type": "string" }
       }
     },
     "ApiRoute": {

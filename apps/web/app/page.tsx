@@ -133,7 +133,7 @@ const status = [
   ],
   [
     "Being built next",
-    "Reading the server functions of newer Lovable apps (TanStack Start); their server routes are read already. Apps on plain Postgres (Neon, Drizzle, Better Auth) that check permissions in their own code. Starting a check from Lovable or Bolt, run in your own GitHub repo.",
+    "Testing the server functions of newer Lovable apps (TanStack Start). They are found and listed now, and their server routes are tested already. Apps on plain Postgres (Neon, Drizzle, Better Auth) that check permissions in their own code. Starting a check from Lovable or Bolt, run in your own GitHub repo.",
   ],
   [
     "Not supported",

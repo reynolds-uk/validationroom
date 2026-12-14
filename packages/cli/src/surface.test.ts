@@ -37,6 +37,7 @@ const model: AppModel = {
   ],
   storage_buckets: [{ id: "receipts", name: "receipts", public: false }],
   auth: { anon_key_enabled: true },
+  server_functions: [{ name: "saveNote", method: "POST", file: "src/lib/notes.ts" }],
   api_routes: [
     { path: "/api/follow", methods: ["POST"] },
     { path: "/api/items/[id]", methods: ["GET"] },
@@ -72,6 +73,7 @@ describe("surface", () => {
     expect(ways["Database functions"]).toMatchObject({ found: ["top_up"], tested: [], testable: true });
     expect(ways["Storage buckets"]?.tested).toEqual([]);
     expect(ways["API routes"]?.tested).toEqual(["GET /api/items/[id]"]);
+    expect(ways["Server functions"]).toMatchObject({ found: ["saveNote (src/lib/notes.ts)"], testable: false });
     expect(ways["Server actions"]?.found).toHaveLength(1);
     expect(ways["Edge functions"]?.found).toEqual(["notify"]);
 
@@ -92,7 +94,7 @@ describe("surface", () => {
       ...contract,
       rules: [{ id: "rpc", type: "check", as: "anon", request: "POST supabase:/rest/v1/rpc/top_up", fail_if: { status: "2xx" } }],
     };
-    const ways = surface(called, { ...model, views: [], api_routes: [] }, dir);
+    const ways = surface(called, { ...model, views: [], api_routes: [], server_functions: [] }, dir);
     expect(ways.map((way) => way.kind)).toEqual(["Tables", "Database functions", "Storage buckets"]);
     expect(ways[1]?.tested).toEqual(["top_up"]);
     expect(renderSurface([], makeStyle(false))).toEqual([]);

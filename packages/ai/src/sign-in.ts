@@ -156,6 +156,13 @@ export function describeApp(model: AppModel, root: string): string[] {
     facts.push(`${routes.length} API ${routes.length === 1 ? "route" : "routes"}: ${list(routes, 6)}.`);
   }
 
+  const serverFns = model.server_functions ?? [];
+  if (serverFns.length > 0) {
+    facts.push(
+      `${serverFns.length} server ${serverFns.length === 1 ? "function" : "functions"} (TanStack Start): ${list(serverFns.map((fn) => fn.name), 6)}. ValidationRoom can't test these yet.`,
+    );
+  }
+
   facts.push(
     usesSupabaseSignIn(model, root)
       ? "People sign in with Supabase: the database or the code refers to the signed-in user."

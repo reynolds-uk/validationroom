@@ -3,6 +3,7 @@ import type { AppModel } from "../types/app-model.js";
 import { discoverAuth } from "./auth.js";
 import { introspectDatabase } from "./postgres.js";
 import { discoverApiRoutes } from "./routes.js";
+import { discoverServerFunctions } from "./server-functions.js";
 
 export interface DiscoverOptions {
   /** Local Supabase API URL, e.g. http://127.0.0.1:54321. */
@@ -35,6 +36,8 @@ export async function discoverApp(options: DiscoverOptions): Promise<AppModel> {
     Promise.resolve(discoverApiRoutes(options.appDir)),
   ]);
 
+  const serverFunctions = discoverServerFunctions(options.appDir);
+
   return {
     tables: database.tables,
     // Left out when there are none, so apps without views keep the same model.
@@ -43,6 +46,7 @@ export async function discoverApp(options: DiscoverOptions): Promise<AppModel> {
     storage_buckets: database.storage_buckets,
     auth,
     api_routes: apiRoutes,
+    ...(serverFunctions.length === 0 ? {} : { server_functions: serverFunctions }),
   };
 }
 
