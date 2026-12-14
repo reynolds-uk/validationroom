@@ -4,6 +4,7 @@ packages:
   - "plugins/*"
   - "examples/*"
   - "fixtures/expenses/base/app"
+  - "fixtures/tanstack/app"
 allowBuilds:
   esbuild: true
   sharp: true
