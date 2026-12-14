@@ -160,7 +160,7 @@ describe.skipIf(!enabled)("views over tables with row level security", () => {
     expect(byRule["both-views"]?.detail).toContain("public.busy_users is open in the same way");
     expect(text).toContain("Worth a look");
     expect(text).toContain("Ways into your data");
-    expect(text).toMatch(/Database functions\s+1 found; ValidationRoom doesn't test these yet: expense_count/);
+    expect(text).toMatch(/Database functions\s+0 of 1 have a rule; none for expense_count/);
     expect(readFileSync(join(out, "report.md"), "utf-8")).toContain("## Ways into the data");
   }, 180_000);
 });

@@ -69,7 +69,7 @@ describe("surface", () => {
     const ways = Object.fromEntries(surface(contract, model, dir).map((way) => [way.kind, way]));
     expect(ways["Tables"]).toMatchObject({ found: ["public.follows", "public.members"], tested: ["public.follows"] });
     expect(ways["Views"]?.tested).toEqual(["public.counts"]);
-    expect(ways["Database functions"]).toMatchObject({ found: ["top_up"], tested: [], testable: false });
+    expect(ways["Database functions"]).toMatchObject({ found: ["top_up"], tested: [], testable: true });
     expect(ways["Storage buckets"]?.tested).toEqual([]);
     expect(ways["API routes"]?.tested).toEqual(["GET /api/items/[id]"]);
     expect(ways["Server actions"]?.found).toHaveLength(1);
@@ -79,7 +79,9 @@ describe("surface", () => {
     expect(text).toContain("Ways into your data");
     expect(text).toMatch(/! Tables\s+1 of 2 have a rule; none for public\.members/);
     expect(text).toMatch(/✓ Views\s+1 of 1 have a rule/);
-    expect(text).toMatch(/– Database functions\s+1 found; ValidationRoom doesn't test these yet: top_up/);
+    expect(text).toMatch(/! Database functions\s+0 of 1 have a rule; none for top_up\. To test: a check rule can call one/);
+    expect(text).toMatch(/! Edge functions\s+0 of 1 have a rule; none for notify\. To test: a check rule/);
+    expect(text).toMatch(/– Server actions\s+1 found; ValidationRoom doesn't test these yet/);
     expect(surfaceMarkdown(surface(contract, model, dir))).toContain("| Server actions | 1 | 0 | ValidationRoom doesn't test these yet:");
   });
 

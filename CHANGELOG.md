@@ -2,6 +2,11 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.14.2
+
+- The ways-in list says how to test database functions and edge functions (a check of your own that calls one) and counts them as tested when a check does. It said before that they couldn't be tested, which was wrong.
+- The website's home page leads with what the tool does and how to try it.
+
 ## 0.14.1
 
 - The same code as 0.14.0. npm accepted 0.14.0 of the main package but didn't serve it, so the release workflow stopped before moving `v0` or listing the version in the MCP Registry. Use 0.14.1.

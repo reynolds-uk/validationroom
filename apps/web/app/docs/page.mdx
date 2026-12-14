@@ -207,8 +207,10 @@ policy:
 ```
 
 A run ends with the ways into your data: tables, views, database functions, storage buckets, API
-routes, server actions and edge functions, and how many of each a rule tests. Database functions,
-server actions and edge functions are listed but not tested yet.
+routes, server actions and edge functions, and how many of each a rule tests. Server actions are
+listed but can't be tested yet. `init` doesn't draft rules for database functions or edge
+functions, because calling one runs its code; you can test one with a check of your own, such as
+`POST supabase:/rest/v1/rpc/<name>` as `anon` with `fail_if: { status: 2xx }`.
 
 `fail_on_not_tested` fails a run when any rule couldn't be tested. `min_coverage` is the share of
 the app's tables that must have a rule; a view that Supabase's API serves counts as one, because

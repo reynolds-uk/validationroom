@@ -17,6 +17,8 @@ export interface WayIn {
   tested: string[];
   /** False for kinds ValidationRoom has no check for yet. */
   testable: boolean;
+  /** How to test what has no rule, for kinds init doesn't draft rules for. */
+  hint?: string;
 }
 
 const DYNAMIC = /^(\[.*\]|:.*|\{.*\}|\$.*|\*)$/;
@@ -126,6 +128,7 @@ export function surface(contract: Contract, model: AppModel, root: string): WayI
   const testedBuckets = new Set(
     contract.rules.flatMap((rule) => (rule.type === "storage_private" ? [rule.bucket] : [])),
   );
+  const edge = edgeFunctions(root);
   const routes = model.api_routes.flatMap((route) =>
     route.methods.map((method) => ({ method, path: route.path, label: `${method} ${route.path}` })),
   );
@@ -142,7 +145,10 @@ export function surface(contract: Contract, model: AppModel, root: string): WayI
       kind: "Database functions",
       found: functions,
       tested: functions.filter((name) => all.some((request) => request.includes(`/rest/v1/rpc/${name}`))),
-      testable: false,
+      // init doesn't draft these: calling a function runs its code, which can
+      // change rows the run didn't make. The owner chooses which to call.
+      testable: true,
+      hint: "a check rule can call one (POST supabase:/rest/v1/rpc/<name>)",
     },
     {
       kind: "Storage buckets",
@@ -159,7 +165,13 @@ export function surface(contract: Contract, model: AppModel, root: string): WayI
       testable: true,
     },
     { kind: "Server actions", found: serverActionFiles(root), tested: [], testable: false },
-    { kind: "Edge functions", found: edgeFunctions(root), tested: [], testable: false },
+    {
+      kind: "Edge functions",
+      found: edge,
+      tested: edge.filter((name) => all.some((request) => request.includes(`/functions/v1/${name}`))),
+      testable: true,
+      hint: "a check rule can call one while supabase functions serve is running (POST supabase:/functions/v1/<name>)",
+    },
   ];
   return ways.filter((way) => way.found.length > 0);
 }
@@ -185,7 +197,9 @@ export function surfaceLines(ways: WayIn[]): { mark: "pass" | "warn" | "skip"; k
     return {
       mark: "warn",
       kind: way.kind,
-      text: `${way.tested.length} of ${way.found.length} have a rule; none for ${some(untested)}`,
+      text:
+        `${way.tested.length} of ${way.found.length} have a rule; none for ${some(untested)}` +
+        (way.hint === undefined ? "" : `. To test: ${way.hint}`),
     };
   });
 }
@@ -227,7 +241,9 @@ export function surfaceMarkdown(ways: WayIn[]): string {
     const note =
       untested.length === 0
         ? ""
-        : (way.testable ? "" : "ValidationRoom doesn't test these yet: ") + untested.join(", ").replace(/\|/g, "\\|");
+        : (way.testable ? "" : "ValidationRoom doesn't test these yet: ") +
+          untested.join(", ").replace(/\|/g, "\\|") +
+          (way.hint === undefined ? "" : `. To test: ${way.hint}`);
     lines.push(`| ${way.kind} | ${way.found.length} | ${way.tested.length} | ${note} |`);
   }
   return `${lines.join("\n")}\n`;

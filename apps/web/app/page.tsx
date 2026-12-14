@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { CodeTabs } from "@/components/code-tabs";
 import { JsonLd } from "@/components/json-ld";
 import { TerminalDemo } from "@/components/terminal-demo";
+import { REAL_APPS } from "@/lib/accuracy";
 import {
   FAQS,
   GITHUB_URL,
@@ -19,11 +20,13 @@ import {
 export const metadata: Metadata = {
   title: { absolute: SITE_TITLE },
   description:
-    "Free, open-source tests for Supabase apps built with Lovable, Claude Code, Cursor and similar tools. You say what the app must never do; test users on a local copy try to read each other's data, make themselves admin and break your rules, and you get a plain-English list of what got through, with a signed receipt.",
+    "Find out if your app's users can see each other's data. Free, open-source tests for Supabase apps built with Lovable, Claude Code, Cursor and similar tools: test users on a local copy try to read and change each other's data, and you get a plain-English list of what got through, with the request that did it.",
   alternates: { canonical: "/" },
 };
 
-const terminalCode = `npx validationroom`;
+const terminalCode = `cd your-app
+npx validationroom start
+npx validationroom`;
 
 const actionCode = `- uses: reynolds-uk/validationroom/action@v0
   with:
@@ -76,16 +79,19 @@ const checkGroups = [
 
 const steps = [
   {
+    title: "It reads your app",
     command: "init",
-    text: "Asks what the app is for, who uses it and what must never happen. Then it reads your tables, access policies and API routes, and drafts the rules your app should follow as plain sentences, such as “Staff can only see their own expenses”. You check them, and they're saved to validationroom.yaml in your repo.",
+    text: "It looks at your tables, access rules and API routes and tells you what it found, in plain sentences. You say what the app is for and what must never happen. It drafts the rules the app should follow, such as “Staff can only see their own expenses”, and saves them in your repo for you to check.",
   },
   {
+    title: "It tries to break in",
     command: "verify",
-    text: "Creates test users and test rows in your local Supabase, tries to break each rule, then deletes what it created. A rule only fails when a real request breaks it. An AI model helps write the rules but never decides a result.",
+    text: "It makes test users and test rows on a local copy of your app, then sends real requests that try to break each rule: reading another user's rows, changing their own role, calling a route without signing in. Then it deletes what it made. Nothing touches your live site, and an AI model never decides a result.",
   },
   {
+    title: "It shows you what got through",
     command: "passport",
-    text: "Keeps a record of every run. When it runs in GitHub Actions, each result is signed and published, with a public page and a badge for your README.",
+    text: "Each failure names the request that got through and comes with a prompt you can give your AI builder to fix it. The run also lists every way into your data it found and what it couldn't test. In GitHub Actions each result is signed and published, with a public page and a badge for your README.",
   },
 ];
 
@@ -180,24 +186,28 @@ export default function HomePage() {
           <div>
             <p className="vr-eyebrow">Free and open source · For apps built on Supabase</p>
             <h1 className="vr-heading mt-4 text-[clamp(2.4rem,5.5vw,4rem)] font-semibold leading-[1.05]">
-              Test your AI-built app against what you meant it to do.
+              Find out if your app&rsquo;s users can see each other&rsquo;s data.
             </h1>
             <p className="mt-5 max-w-[34rem] text-[17px] leading-7 text-[var(--muted)]">
-              Tell ValidationRoom what your app is for and what must never happen. It turns that,
-              and your database, into rules, then creates test users on a local copy of the app and
-              tries to break each one. A rule only fails when a real request breaks it, and each run
-              leaves a receipt tied to that version of the app that anyone can check.
+              ValidationRoom makes test users on a copy of your app, on your own machine, and has
+              them try to read and change each other&rsquo;s data. You get a list of what got
+              through, in plain English, with the request that did it.
             </p>
             <p className="mt-4 max-w-[34rem] text-[15px] leading-6 text-[var(--muted)]">
-              Today it covers apps built on Supabase with Lovable, Claude Code, Cursor and similar
-              tools: who can see and change which data, and the journeys you describe.
+              We ran it on {REAL_APPS.tried} public apps built with Lovable. Of {REAL_APPS.rules}{" "}
+              rules tested, {REAL_APPS.failed} failed.{" "}
+              <Link href="/accuracy" className={linkClass}>
+                See the numbers
+              </Link>
+              . It works with apps built on Supabase with Lovable, Claude Code, Cursor and similar
+              tools.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link href="#start" className="vr-btn vr-btn-primary">
-                Get started
+                Try it
               </Link>
               <Link href="#how" className="vr-btn vr-btn-outline">
-                How it works
+                What happens
               </Link>
               <a href={GITHUB_URL} rel="noreferrer noopener" className="vr-btn vr-btn-outline">
                 GitHub
@@ -206,6 +216,80 @@ export default function HomePage() {
           </div>
           <div className="w-full min-w-0">
             <TerminalDemo />
+          </div>
+        </div>
+      </section>
+
+      <section id="how" className="vr-section scroll-mt-20" aria-labelledby="how-heading">
+        <div className="vr-container">
+          <h2 id="how-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
+            What happens
+          </h2>
+          <ol className="mt-8 grid gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] lg:grid-cols-3">
+            {steps.map((step) => (
+              <li key={step.command} className="bg-[var(--bg)] p-6">
+                <h3 className="font-semibold">{step.title}</h3>
+                <p className="mt-3 text-[15px] leading-6 text-[var(--muted)]">{step.text}</p>
+                <p className="mt-4 font-mono text-xs text-[var(--subtle)]">
+                  validationroom {step.command}
+                </p>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-6 flex flex-wrap items-center gap-4 text-sm text-[var(--muted)]">
+            {/* This repo's own badge, exactly as its README shows it. */}
+            <img src="/p/reynolds-uk/validationroom/badge.svg" alt="ValidationRoom passport badge" />
+            <p>
+              We run ValidationRoom on this site on every push and publish the result.{" "}
+              <Link href="/p/reynolds-uk/validationroom" className={linkClass}>
+                See its passport
+              </Link>
+              .
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="start" className="vr-section scroll-mt-20" aria-labelledby="start-heading">
+        <div className="vr-container grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
+          <div>
+            <h2 id="start-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
+              Try it
+            </h2>
+            <ol className="mt-4 list-decimal space-y-3 pl-5 text-[17px] leading-7 text-[var(--muted)]">
+              <li>
+                In your app&rsquo;s folder, run{" "}
+                <code className="font-mono text-[15px]">npx validationroom start</code>. It starts a
+                local copy of your database from your migrations.
+              </li>
+              <li>
+                Run <code className="font-mono text-[15px]">npx validationroom</code>. It checks
+                your setup and tells you what&rsquo;s missing.
+              </li>
+              <li>
+                Type <code className="font-mono text-[15px]">/init</code> to draft the rules, then{" "}
+                <code className="font-mono text-[15px]">/verify</code> to test them.
+              </li>
+            </ol>
+            <p className="mt-4 text-[15px] leading-7 text-[var(--muted)]">
+              You need Node 22 or later, Docker and the Supabase CLI. An AI key is optional: without
+              one, the rules are drafted from your database; with one (OpenRouter and OpenCode Zen
+              have free models), the draft also covers your API routes.
+            </p>
+            <p className="mt-4 text-sm">
+              <Link href="/docs" className={linkClass}>
+                Read the docs
+              </Link>
+            </p>
+          </div>
+          <div className="min-w-0">
+            <CodeTabs
+              tabs={[
+                { id: "cli", label: "Terminal", code: terminalCode },
+                { id: "claude", label: "Claude Code", code: MCP_COMMAND },
+                { id: "action", label: "GitHub Action", code: actionCode },
+              ]}
+            />
           </div>
         </div>
       </section>
@@ -259,76 +343,6 @@ export default function HomePage() {
                 )}
               </div>
             ))}
-          </div>
-        </div>
-      </section>
-
-      <section id="how" className="vr-section scroll-mt-20" aria-labelledby="how-heading">
-        <div className="vr-container">
-          <h2 id="how-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
-            How it works
-          </h2>
-          <ol className="mt-8 grid gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] lg:grid-cols-3">
-            {steps.map((step) => (
-              <li key={step.command} className="bg-[var(--bg)] p-6">
-                <p className="font-mono text-sm text-[var(--fg)]">
-                  <span className="text-[var(--subtle)]">$ validationroom </span>
-                  {step.command}
-                </p>
-                <p className="mt-3 text-[15px] leading-6 text-[var(--muted)]">{step.text}</p>
-              </li>
-            ))}
-          </ol>
-          <div className="mt-6 flex flex-wrap items-center gap-4 text-sm text-[var(--muted)]">
-            {/* This repo's own badge, exactly as its README shows it. */}
-            <img src="/p/reynolds-uk/validationroom/badge.svg" alt="ValidationRoom passport badge" />
-            <p>
-              We run ValidationRoom on this site on every push and publish the result.{" "}
-              <Link href="/p/reynolds-uk/validationroom" className={linkClass}>
-                See its passport
-              </Link>
-              .
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section id="start" className="vr-section scroll-mt-20" aria-labelledby="start-heading">
-        <div className="vr-container grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
-          <div>
-            <h2 id="start-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
-              Try it
-            </h2>
-            <p className="mt-3 text-[17px] leading-7 text-[var(--muted)]">
-              In your app&rsquo;s folder, run{" "}
-              <code className="font-mono text-[15px]">npx validationroom start</code>, which starts
-              local Supabase and builds the database from your migrations, even ones that{" "}
-              <code className="font-mono text-[15px]">supabase start</code> can&rsquo;t replay.
-              Then run the command.
-              It checks your setup, tells you what&rsquo;s missing, and opens a session where you
-              type <code className="font-mono text-[15px]">/init</code> to draft the rules and{" "}
-              <code className="font-mono text-[15px]">/verify</code> to test them. It finds your
-              local Supabase keys itself.
-            </p>
-            <p className="mt-4 text-[15px] leading-7 text-[var(--muted)]">
-              You need Node 22 or later, Docker and the Supabase CLI. An AI key is optional: without
-              one, the rules are drafted from your database schema; with one (OpenRouter and OpenCode
-              Zen have free models), the draft also covers your API routes.
-            </p>
-            <p className="mt-4 text-sm">
-              <Link href="/docs" className={linkClass}>
-                Read the docs
-              </Link>
-            </p>
-          </div>
-          <div className="min-w-0">
-            <CodeTabs
-              tabs={[
-                { id: "cli", label: "Terminal", code: terminalCode },
-                { id: "claude", label: "Claude Code", code: MCP_COMMAND },
-                { id: "action", label: "GitHub Action", code: actionCode },
-              ]}
-            />
           </div>
         </div>
       </section>

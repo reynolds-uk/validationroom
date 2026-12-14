@@ -38,6 +38,21 @@ response is a success and contains `vr_a`'s seed marker.
 column, because that comes back as `400`. ValidationRoom's own contract uses
 `not 401, 403` for exactly this reason.
 
+A check can also call a database function (`POST supabase:/rest/v1/rpc/<name>`) or, while
+`supabase functions serve` is running, an edge function (`POST supabase:/functions/v1/<name>`).
+`init` never drafts these, because calling a function runs its code, which may change rows the
+run didn't make. To check that visitors can't call one:
+
+```yaml
+- id: visitors-cannot-top-up
+  plain: Visitors can't call the top-up function.
+  type: check
+  as: anon
+  request: POST supabase:/rest/v1/rpc/top_up
+  body: { amount: 1 }
+  fail_if: { status: 2xx }
+```
+
 A check that calls `supabase:/rest/v1/<table>` counts towards the coverage of that
 table, the same as a rule that names it.
 
