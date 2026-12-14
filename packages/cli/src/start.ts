@@ -1,3 +1,4 @@
+import { dockerFix } from "./setup-advice.js";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -226,7 +227,7 @@ export async function startLocalCopy(
     return false;
   }
   if (exec.capture("docker", ["info", "--format", "{{.ServerVersion}}"]) === undefined) {
-    write("Docker isn't running. Start Docker Desktop or OrbStack, then try again.");
+    write(`${dockerFix(exec.capture("docker", ["--version"]) !== undefined, process.platform)} Then try again.`);
     return false;
   }
   if (exec.capture("supabase", ["status", "-o", "env"], folder) !== undefined) {

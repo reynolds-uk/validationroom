@@ -109,7 +109,8 @@ describe("preflight", () => {
     const message = messageOf(() =>
       preflight({ command: "init", appDir: dir, supabaseFound: false, run: noDocker }),
     );
-    expect(message).toContain("Docker isn't running");
+    expect(message).toMatch(/Docker|OrbStack/);
+    expect(message).toContain("npx validationroom start");
   });
 
   it("says Supabase isn't running in the folder when the tools are there", () => {

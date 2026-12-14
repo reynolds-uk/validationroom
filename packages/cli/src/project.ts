@@ -1,3 +1,4 @@
+import { dockerFix, supabaseCliFix } from "./setup-advice.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { runCommand, type CommandRunner } from "./local-env.js";
@@ -172,13 +173,13 @@ export function preflight(options: PreflightOptions): PreflightResult {
       throw new PreflightError(
         "The Supabase CLI isn't installed: there's no `supabase` command on this machine. " +
           "ValidationRoom tests a local copy of your app's Supabase, which needs the CLI and Docker. " +
-          `Install both (brew install supabase/tap/supabase), then run \`npx validationroom start\` in ${dir}.`,
+          `${supabaseCliFix(process.platform)}. Then run \`npx validationroom start\` in ${dir}.`,
       );
     }
     if (run("docker", ["info", "--format", "{{.ServerVersion}}"], dir) === undefined) {
       throw new PreflightError(
-        "Docker isn't running, and local Supabase runs in Docker. Start Docker Desktop or " +
-          `OrbStack, then run \`npx validationroom start\` in ${dir}.`,
+        `${dockerFix(run("docker", ["--version"], dir) !== undefined, process.platform)} ` +
+          `Then run \`npx validationroom start\` in ${dir}.`,
       );
     }
     throw new PreflightError(

@@ -36,7 +36,7 @@ describe("init command", () => {
     // what comes next depends on what this machine has installed.
     expect(code).toBe(2);
     expect(lines.join("\n")).toMatch(
-      /Supabase CLI isn't installed|Docker isn't running|Local Supabase isn't running/,
+      /Supabase CLI isn't installed|Docker|OrbStack|Local Supabase isn't running/,
     );
   });
 });

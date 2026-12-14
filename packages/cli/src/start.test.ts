@@ -180,7 +180,7 @@ describe("startLocalCopy", () => {
 
     lines.length = 0;
     expect(await startLocalCopy(app(), (line) => lines.push(line), undefined, fakeExec([], { docker: false }), deps(tempDir()))).toBe(false);
-    expect(lines[0]).toMatch(/Docker isn't running/);
+    expect(lines[0]).toMatch(/Docker|OrbStack/);
   });
 
   it("offers to stop other projects when start fails, and retries", async () => {

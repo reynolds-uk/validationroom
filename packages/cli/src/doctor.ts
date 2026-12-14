@@ -4,6 +4,7 @@ import { remoteDataSettings } from "./app-env.js";
 import { migrationProblems } from "./migrations.js";
 import { readSupabaseStatus, runCommand, type CommandRunner, type Env } from "./local-env.js";
 import { describeProject, SUPPORTED_STACK } from "./project.js";
+import { dockerFix, supabaseCliFix } from "./setup-advice.js";
 import { SYMBOLS, type Style } from "./style.js";
 
 // Checks everything a run needs and says how to fix what is missing. Used by
@@ -30,31 +31,7 @@ export interface DoctorOptions {
   platform?: NodeJS.Platform;
 }
 
-/** How to get Docker going on this machine: installed but stopped, or not installed. */
-export function dockerFix(installed: boolean, platform: NodeJS.Platform): string {
-  if (installed) {
-    return platform === "linux"
-      ? "Docker is installed but not running. Start it: sudo systemctl start docker"
-      : "Docker is installed but not running. Open Docker Desktop (or OrbStack) and wait until it says it's running.";
-  }
-  if (platform === "darwin") {
-    return "Install OrbStack (brew install orbstack) or Docker Desktop (https://docs.docker.com/desktop/setup/install/mac-install/), then open it. Local Supabase runs in Docker.";
-  }
-  if (platform === "win32") {
-    return "Install Docker Desktop (https://docs.docker.com/desktop/setup/install/windows-install/), then open it. Local Supabase runs in Docker.";
-  }
-  return "Install Docker Engine (https://docs.docker.com/engine/install/) and start it. Local Supabase runs in Docker.";
-}
-
-/** How to install the Supabase CLI on this machine. */
-export function supabaseCliFix(platform: NodeJS.Platform): string {
-  if (platform === "win32") {
-    return "Install it with Scoop: scoop bucket add supabase https://github.com/supabase/scoop-bucket.git, then scoop install supabase";
-  }
-  return platform === "darwin"
-    ? "Install it: brew install supabase/tap/supabase"
-    : "Install it with Homebrew (brew install supabase/tap/supabase), or see https://supabase.com/docs/guides/local-development/cli/getting-started";
-}
+export { dockerFix, supabaseCliFix } from "./setup-advice.js";
 
 const AI_KEYS: [string, string][] = [
   ["ANTHROPIC_API_KEY", "Anthropic"],

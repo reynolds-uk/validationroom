@@ -2,7 +2,7 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
-## Unreleased
+## 0.15.0
 
 - Discovery reads TanStack Start server functions (`createServerFn`), which newer Lovable apps use. They appear in the ways-in list and in what `init` says it found, marked as not testable yet.
 - Setup advice fits the machine: Docker that is installed but stopped is told apart from Docker that is missing, and the install commands for Docker and the Supabase CLI are the ones for macOS, Windows or Linux.

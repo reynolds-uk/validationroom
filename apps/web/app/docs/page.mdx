@@ -207,8 +207,8 @@ policy:
 ```
 
 A run ends with the ways into your data: tables, views, database functions, storage buckets, API
-routes, server actions and edge functions, and how many of each a rule tests. Server actions are
-listed but can't be tested yet. `init` doesn't draft rules for database functions or edge
+routes, server functions, server actions and edge functions, and how many of each a rule tests.
+Next.js server actions and TanStack Start server functions are listed but can't be tested yet. `init` doesn't draft rules for database functions or edge
 functions, because calling one runs its code; you can test one with a check of your own, such as
 `POST supabase:/rest/v1/rpc/<name>` as `anon` with `fail_if: { status: 2xx }`.
 
