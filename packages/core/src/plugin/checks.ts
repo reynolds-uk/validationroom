@@ -142,8 +142,14 @@ export function parseBody(text: string): unknown {
  *   export const openNotes = createServerFn({ method: "GET" }).handler(createClientRpc("eyJ…"));
  */
 export function serverFnId(moduleText: string, name: string): string | undefined {
-  const declared = new RegExp(`(?:^|[^\\w$])${name.replace(/\$/g, "\\$")}\\s*=\\s*createServerFn\\(`).exec(moduleText);
-  if (declared === null) {
+  let declared: RegExpExecArray | undefined;
+  for (const match of moduleText.matchAll(/(?:^|[^\w$])([A-Za-z_$][\w$]*)\s*=\s*createServerFn\(/g)) {
+    if (match[1] === name) {
+      declared = match;
+      break;
+    }
+  }
+  if (declared === undefined) {
     return undefined;
   }
   const from = declared.index + declared[0].length;
@@ -241,12 +247,23 @@ export const yamlCheckPlugin: ProbePlugin = {
           `Couldn't find the address of "${plan.path}" on the running app. This needs the app's dev server (vite dev), which gives out ${plan.file ?? "the file"} with each function's address in it.`,
         );
       }
-      // Called with no input. The header is the one the browser sends; it
-      // changes the shape of the answer, not who may call.
+      // Called with no input, with the headers a browser on the app's own
+      // pages sends. The framework refuses a call that doesn't look like it
+      // came from the app (HTTP 403), and anyone can send these headers, so a
+      // call without them would report a refusal that protects nothing.
+      const origin = new URL(context.http.baseUrl).origin;
       const response = await context.http.as(probeCase.persona).request({
         method: plan.method,
         path: `/_serverFn/${id}`,
-        headers: { Accept: "application/json", "x-tsr-serverfn": "true" },
+        headers: {
+          Accept: "application/json",
+          "x-tsr-serverfn": "true",
+          Origin: origin,
+          Referer: `${origin}/`,
+          "Sec-Fetch-Site": "same-origin",
+          "Sec-Fetch-Mode": "cors",
+          "Sec-Fetch-Dest": "empty",
+        },
       });
       return makeObservation({
         probeCase,

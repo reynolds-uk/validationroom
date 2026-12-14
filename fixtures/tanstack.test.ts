@@ -33,6 +33,7 @@ describe.skipIf(!enabled)("server functions in a TanStack Start app", () => {
   let url: string;
   let output = "";
   let model: AppModel;
+  const answers: string[] = [];
 
   beforeAll(async () => {
     const port = await freePort();
@@ -78,7 +79,11 @@ describe.skipIf(!enabled)("server functions in a TanStack Start app", () => {
           ...(input.headers === undefined ? {} : { headers: input.headers }),
           redirect: "manual",
         });
-        return { status: response.status, headers: {}, body: await response.text() };
+        const body = await response.text();
+        if (input.path.startsWith("/_serverFn/")) {
+          answers.push(`${input.method ?? "GET"} ${response.status} ${body.slice(0, 160).replace(/\s+/g, " ")}`);
+        }
+        return { status: response.status, headers: {}, body };
       },
     };
     return { personas: {}, anon: {}, http, seeded: [] } as unknown as ProbeContext;
@@ -107,7 +112,7 @@ describe.skipIf(!enabled)("server functions in a TanStack Start app", () => {
     const open = await outcome("GET serverfn:openNotes");
     const guarded = await outcome("GET serverfn:guardedNotes");
     const save = await outcome("POST serverfn:saveNote");
-    const summary = [open.text, guarded.text, save.text].join("\n");
+    const summary = [open.text, guarded.text, save.text, ...answers].join("\n");
     console.log(summary);
     expect(open.judgement.outcome, `${summary}\n${output.slice(-2000)}`).toBe("proven_fail");
     expect(guarded.judgement.outcome, summary).toBe("not_reproduced");
