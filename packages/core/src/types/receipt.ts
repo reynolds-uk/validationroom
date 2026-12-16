@@ -52,6 +52,10 @@ export interface Receipt {
    */
   methodology?: string;
   /**
+   * Present when the app has no Supabase project, so no database tests were run: only tests that go through the app itself. Absent on a run against a Supabase app.
+   */
+  mode?: "app-only";
+  /**
    * The app's identity as its contract declares it. Declared, not verified.
    */
   app?: {

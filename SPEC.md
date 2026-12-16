@@ -1,6 +1,6 @@
 # ValidationRoom specification
 
-**Status:** Developer preview, version 0.7 · **Owner:** David Reynolds · **Started:** 10th December 2026
+**Status:** Developer preview, version 0.16 · **Owner:** David Reynolds · **Started:** 10th December 2026
 **Purpose:** The single source of truth for what ValidationRoom does and how it works. Build from this. Every change to scope goes in this file first. Planned work is in `docs/next/PLAN.md`.
 
 ---
@@ -31,7 +31,7 @@ ValidationRoom is an open-source framework that **independently verifies that an
 ## 4. Scope
 
 ### In scope now
-- **Target stack:** Next.js (App Router) or TanStack Start + Supabase (Auth, Postgres/RLS, PostgREST, Storage), run **locally** via `validationroom start` (or `supabase start`) plus `next build && next start`, either on a laptop or inside GitHub Actions.
+- **Target stack:** any web app that runs on the user's machine. Next.js (App Router) or TanStack Start + Supabase (Auth, Postgres/RLS, PostgREST, Storage) get the most: run **locally** via `validationroom start` (or `supabase start`) plus `next build && next start`, either on a laptop or inside GitHub Actions. An app with no Supabase runs in **app-only mode** (§7a).
 - **Property family:** **data access control**, meaning who can read, write and delete what, through the database and through the app's own API routes. Plus checks every app gets where they apply (no secret key written into the code or reaching the browser, webhook routes that check signatures, debug routes that need sign-in; §7), and one passive check of the live site's encryption (the `tls` rule, §3.5).
 - **Interfaces:** CLI, MCP server, GitHub Action.
 - **Outputs:** the contract file (`validationroom.yaml`), a receipt (JSON, signed in CI), a human-readable report (Markdown), fix prompts, and the app's passport (§8a).
@@ -176,6 +176,16 @@ A `private` rule may name a view as well as a table (added in 0.13.0). Discovery
 Advisory findings that Supabase's linter marks as errors are listed by name in the terminal and in a "Worth a look" section of the report, rather than only counted (added in 0.13.0). They stay advisory: no model or linter sets an outcome.
 
 The `app` fields other than `name` are declared by the owner and printed as declared; nothing checks them. `policy` decides whether a run passes for CI. The receipt records the evidence only; the policy result is recorded in the passport (§8a), outside the signed evidence.
+
+## 7a. Modes (added in 0.17)
+
+A project is in `supabase` mode when it has an `@supabase/*` package or a `supabase/` folder with a config or migrations, or when a Supabase URL is given. Otherwise it is in `app-only` mode, which needs only a `package.json`. A folder with neither still stops, with the existing message.
+
+In app-only mode `doctor`, `init` and `verify` don't look for Docker or the Supabase CLI, and `start` says there is no database to start and exits 0. `verifyContract` is given none of the four Supabase settings (all four or none: a partial set is an error). It skips database discovery, seeding and teardown, builds the app model from source only (`api_routes` and `server_functions`; no tables, views or buckets) and gives probes the app HTTP client and one persona, `anon`. Where a plugin plans cases for test users as well as `anon`, the runner runs only the `anon` ones, because a case for a user that doesn't exist would error and stop a rule counting as held.
+
+Rules that need a database are `not_applicable` with the reason "This app has no Supabase project." That covers `isolation`, `role_access`, `private`, `storage_private`, `protected_columns`, `route_isolation`, and a `check` or `journey` with a `supabase:` request. It is decided once in the runner, before any plugin runs, and never by a plugin. Rules that run: `route_auth`, `webhook_signature`, `client_secrets`, `tls`, and `check` rules on the app or on `serverfn:`. The contract's `min_coverage` isn't asked for, because there are no tables to cover.
+
+The receipt records `"mode": "app-only"`, and the report says that no database tests were run. A Supabase run leaves `mode` out.
 
 ## 8. The receipt
 

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { remoteDataSettings } from "./app-env.js";
 import { migrationProblems } from "./migrations.js";
 import { readSupabaseStatus, runCommand, type CommandRunner, type Env } from "./local-env.js";
-import { describeProject, SUPPORTED_STACK } from "./project.js";
+import { describeProject } from "./project.js";
 import { dockerFix, supabaseCliFix } from "./setup-advice.js";
 import { SYMBOLS, type Style } from "./style.js";
 
@@ -83,13 +83,17 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
         "Go to your app's folder (for example cd ~/code/my-app) and run ValidationRoom there. " +
         "Or run npx validationroom and type /repos to pick one of your GitHub repos.",
     });
-  } else if (!project.hasSupabasePackage && !project.hasSupabaseFolder) {
+  } else if (project.mode === "app-only") {
     checks.push({
       name: "App",
-      level: "fail",
-      detail: `${label}: no Supabase project in ${project.dir}`,
-      fix: `${SUPPORTED_STACK} If your app is in another folder, run ValidationRoom there or pass --app-dir.`,
+      level: "ok",
+      detail: `${label}: no Supabase, so the database tests are skipped and the app's own routes are tested.`,
     });
+    // No database to start, so no Docker or Supabase lines.
+    checks.push(aiKeyCheck(env));
+    checks.push(await appServerCheck(env, options.fetchImpl ?? fetch));
+    checks.push(contractCheck(cwd));
+    return checks;
   } else if (project.tanStackRoutesFolder !== undefined) {
     checks.push({
       name: "App",
@@ -164,18 +168,7 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
 
   checks.push(aiKeyCheck(env));
 
-  const appUrl = env["APP_URL"] ?? env["VR_APP_URL"] ?? "http://127.0.0.1:3000";
-  const up = await appResponds(appUrl, options.fetchImpl ?? fetch);
-  checks.push(
-    up
-      ? { name: "App server", level: "ok", detail: `responding at ${appUrl}` }
-      : {
-          name: "App server",
-          level: "warn",
-          detail: `nothing at ${appUrl}`,
-          fix: "Start your app (npm run dev) before verify. Set APP_URL if it uses another port.",
-        },
-  );
+  checks.push(await appServerCheck(env, options.fetchImpl ?? fetch));
 
   // Things in the repo that stop its migrations rebuilding the database.
   const problems = migrationProblems(cwd);
@@ -207,19 +200,32 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
         },
   );
 
-  const contract = existsSync(join(cwd, "validationroom.yaml"));
-  checks.push(
-    contract
-      ? { name: "Contract", level: "ok", detail: "validationroom.yaml found" }
-      : {
-          name: "Contract",
-          level: "warn",
-          detail: "no validationroom.yaml yet",
-          fix: "Run: npx validationroom init",
-        },
-  );
+  checks.push(contractCheck(cwd));
 
   return checks;
+}
+
+async function appServerCheck(env: Env, fetchImpl: typeof fetch): Promise<Check> {
+  const appUrl = env["APP_URL"] ?? env["VR_APP_URL"] ?? "http://127.0.0.1:3000";
+  return (await appResponds(appUrl, fetchImpl))
+    ? { name: "App server", level: "ok", detail: `responding at ${appUrl}` }
+    : {
+        name: "App server",
+        level: "warn",
+        detail: `nothing at ${appUrl}`,
+        fix: "Start your app (npm run dev) before verify. Set APP_URL if it uses another port.",
+      };
+}
+
+function contractCheck(cwd: string): Check {
+  return existsSync(join(cwd, "validationroom.yaml"))
+    ? { name: "Contract", level: "ok", detail: "validationroom.yaml found" }
+    : {
+        name: "Contract",
+        level: "warn",
+        detail: "no validationroom.yaml yet",
+        fix: "Run: npx validationroom init",
+      };
 }
 
 /** The one thing to do next, based on the checks. */

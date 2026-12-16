@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadCredentials, maskKey, saveCredential, withCredentials } from "./credentials.js";
-import { runShell, type ShellCommands } from "./shell.js";
+import { runShell, suggestCommand, type ShellCommands } from "./shell.js";
 import { makeStyle } from "./style.js";
 
 const dirs: string[] = [];
@@ -285,5 +285,32 @@ describe("credentials", () => {
   it("masks keys", () => {
     expect(maskKey("short")).toBe("set");
     expect(maskKey("sk-ant-0123456789")).toBe("…6789");
+  });
+});
+
+describe("suggestCommand", () => {
+  it("always suggests /verify for the words people use for running the checks", () => {
+    for (const word of ["/validate", "/test", "/check", "/run", "/VALIDATE"]) {
+      expect(suggestCommand(word)).toBe("/verify");
+    }
+  });
+
+  it("suggests the nearest command within three edits", () => {
+    expect(suggestCommand("/verfy")).toBe("/verify");
+    expect(suggestCommand("/dcotor")).toBe("/doctor");
+    expect(suggestCommand("/pasport")).toBe("/passport");
+  });
+
+  it("suggests nothing for a word far from every command", () => {
+    expect(suggestCommand("/frobnicate")).toBeUndefined();
+  });
+});
+
+describe("runShell unknown commands", () => {
+  it("offers the nearest command", async () => {
+    const { text } = await session(["/verfy", "/validate", "/frobnicate", "/exit"]);
+    expect(text).toContain("Unknown command /verfy. Did you mean /verify? Type /help for the list.");
+    expect(text).toContain("Unknown command /validate. Did you mean /verify?");
+    expect(text).toContain("Unknown command /frobnicate. Type /help for the list.");
   });
 });

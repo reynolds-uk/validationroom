@@ -4,7 +4,7 @@ import { ScopeError } from "../context.js";
 import type { AppModel } from "../types/app-model.js";
 import type { Contract, Rule } from "../types/contract.js";
 import { makeObservation } from "./observation.js";
-import { manifestDigest, runProbes } from "./runner.js";
+import { manifestDigest, NO_SUPABASE_REASON, ruleNeedsSupabase, runProbes } from "./runner.js";
 import type { ProbeCase, ProbeObservation, ProbePlugin, RuleJudgement } from "./types.js";
 
 const MODEL: AppModel = {
@@ -451,5 +451,117 @@ describe("runProbes", () => {
     expect(withHypothesis.cases_planned).toBe(without.cases_planned + 1);
     expect(withHypothesis.results).toEqual(without.results);
     expect(withHypothesis.results[0]?.outcome).toBe("not_reproduced");
+  });
+});
+
+describe("app-only mode", () => {
+  const SUPABASE_CHECK: Rule = {
+    id: "supabase-check",
+    type: "check",
+    as: "anon",
+    request: "GET supabase:/rest/v1/expenses",
+    fail_if: { status: "2xx" },
+  };
+  const APP_CHECK: Rule = {
+    id: "app-check",
+    type: "check",
+    as: "anon",
+    request: "GET /api/notes",
+    fail_if: { status: "2xx" },
+  };
+  const SUPABASE_JOURNEY: Rule = {
+    id: "supabase-journey",
+    type: "journey",
+    steps: [
+      { as: "anon", request: "GET /api/notes" },
+      { as: "anon", request: "GET supabase:/rest/v1/notes", fail_if: { status: "2xx" } },
+    ],
+  };
+  const APP_JOURNEY: Rule = {
+    id: "app-journey",
+    type: "journey",
+    steps: [{ as: "anon", request: "GET /api/notes", fail_if: { status: "2xx" } }],
+  };
+
+  it("knows which rules need a Supabase project", () => {
+    expect(ruleNeedsSupabase(ISOLATION)).toBe(true);
+    expect(ruleNeedsSupabase({ id: "p", type: "private", tables: ["public.a"] })).toBe(true);
+    expect(ruleNeedsSupabase(SUPABASE_CHECK)).toBe(true);
+    expect(ruleNeedsSupabase(SUPABASE_JOURNEY)).toBe(true);
+    expect(ruleNeedsSupabase(APP_CHECK)).toBe(false);
+    expect(ruleNeedsSupabase(APP_JOURNEY)).toBe(false);
+    expect(ruleNeedsSupabase({ id: "r", type: "route_auth", routes: ["GET /api/notes"] })).toBe(
+      false,
+    );
+    expect(ruleNeedsSupabase({ id: "c", type: "client_secrets" })).toBe(false);
+  });
+
+  it("marks those rules not_applicable before any plugin runs, and leaves the others to their plugins", async () => {
+    const run = vi.fn((): Promise<ProbeObservation> => Promise.reject(new Error("a plugin ran")));
+    const contract: Contract = {
+      version: "0.1",
+      app: { name: "dashboard" },
+      rules: [ISOLATION, SUPABASE_CHECK, SUPABASE_JOURNEY, APP_CHECK],
+    };
+    const result = await runProbes({
+      contract,
+      model: MODEL,
+      context: fakeContext(),
+      plugins: [plugin({ handles: ["isolation", "check", "journey"], run })],
+      mode: "app-only",
+    });
+    const byRule = Object.fromEntries(result.results.map((item) => [item.rule, item]));
+    for (const id of [ISOLATION.id, "supabase-check", "supabase-journey"]) {
+      expect(byRule[id]).toEqual({ rule: id, outcome: "not_applicable", reason: NO_SUPABASE_REASON });
+    }
+    expect(byRule["app-check"]?.outcome).not.toBe("not_applicable");
+    expect(NO_SUPABASE_REASON).toBe("This app has no Supabase project.");
+  });
+
+  it("runs every rule as normal in supabase mode", async () => {
+    const result = await runProbes({
+      contract: contractWith(ISOLATION),
+      model: MODEL,
+      context: fakeContext(),
+      plugins: [plugin()],
+      mode: "supabase",
+    });
+    expect(result.results[0]?.outcome).not.toBe("not_applicable");
+  });
+
+  it("runs only the anonymous cases when there are any, so test-user cases can't spoil a held result", async () => {
+    const seen: string[] = [];
+    const cases = (rule: Rule): ProbeCase[] =>
+      ["anon", "vr_a"].map((persona) => ({
+        id: `route:${persona}`,
+        rule: rule.id,
+        persona,
+        description: `${persona} calls GET /api/notes`,
+      }));
+    const result = await runProbes({
+      contract: contractWith({ id: "notes-need-login", type: "route_auth", routes: ["GET /api/notes"] }),
+      model: MODEL,
+      context: fakeContext(),
+      plugins: [
+        plugin({
+          handles: ["route_auth"],
+          targets: ["app-http"],
+          plan: cases,
+          run: (planned) => {
+            seen.push(planned.persona);
+            return Promise.resolve(
+              planned.persona === "anon"
+                ? makeObservation({ probeCase: planned, operation: "GET", request: "GET /api/notes", status: 401 })
+                : { ...makeObservation({ probeCase: planned, operation: "GET", request: "GET /api/notes", status: null }), error: "no such persona" },
+            );
+          },
+          judge: () => ({ outcome: "not_reproduced" }),
+        }),
+      ],
+      mode: "app-only",
+    });
+    expect(seen).toEqual(["anon"]);
+    expect(result.results).toEqual([{ rule: "notes-need-login", outcome: "not_reproduced" }]);
+    expect(result.cases_planned).toBe(1);
   });
 });

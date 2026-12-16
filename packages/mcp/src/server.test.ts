@@ -128,8 +128,8 @@ describe("MCP server tools", () => {
     const tools = (await client.listTools()).tools;
     for (const name of ["vr_doctor", "vr_init", "vr_verify"]) {
       const tool = tools.find((candidate) => candidate.name === name);
-      expect(tool?.description, name).toContain("Next.js and TanStack Start apps that keep their data in Supabase");
-      expect(tool?.description, name).toContain("Not for other stacks");
+      expect(tool?.description, name).toContain("any web app that runs on this machine");
+      expect(tool?.description, name).toContain("An app with no Supabase is not a reason to stop");
       expect(JSON.stringify(tool?.inputSchema), name).toContain("/projects/server-folder");
     }
     expect(client.getInstructions()).toContain("Call vr_doctor first");

@@ -13,6 +13,7 @@ import {
 import { remoteDataSettings } from "./app-env.js";
 import { readSupabaseStatus, type LocalSupabase } from "./local-env.js";
 import { migrationProblems } from "./migrations.js";
+import { describeProject } from "./project.js";
 import type { Choose } from "./shell.js";
 
 // `validationroom start` starts a local Supabase for the app and builds its
@@ -219,6 +220,14 @@ export async function startLocalCopy(
     );
     return false;
   }
+  const project = describeProject(folder);
+  if (project.hasPackageJson && project.mode === "app-only") {
+    write(
+      "This app doesn't use Supabase, so there's no database to start. " +
+        "Start your app (npm run dev), then run npx validationroom.",
+    );
+    return true;
+  }
   if (!existsSync(migrationsDir)) {
     write(
       "This app has no supabase/migrations folder, so there's no schema to rebuild locally. " +
@@ -298,6 +307,10 @@ export async function startLocalCopy(
 /** What to do once the local copy is running, so start never ends at a dead end. */
 export function afterStart(folder: string): string[] {
   const lines: string[] = [];
+  const project = describeProject(folder);
+  if (project.hasPackageJson && project.mode === "app-only") {
+    return lines;
+  }
   if (remoteDataSettings(folder).length > 0) {
     lines.push(
       "The app's .env files point at a hosted Supabase. Point it at this local copy: npx validationroom use-local",

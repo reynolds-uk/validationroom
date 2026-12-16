@@ -117,7 +117,7 @@ const differences = [
 const status = [
   [
     "Works now",
-    "Apps that use Supabase for sign-in, data and files. The database and storage checks work whatever the front end is; the API route checks read Next.js and TanStack Start apps. Every new contract also checks that no secret key, such as the Supabase service-role key, is written into the code or reaches the browser, and, where the app has them, that webhook routes refuse unsigned requests and debug routes need sign-in. Everything on this page, from the terminal, in GitHub Actions, and from coding agents through MCP. This site and an example app publish their results from every push.",
+    "Any web app on your machine: its routes, secret keys and webhooks are tested, and the database tests are skipped when there is no Supabase project. Apps that use Supabase for sign-in, data and files get more. The database and storage checks work whatever the front end is; the API route checks read Next.js and TanStack Start apps. Every new contract also checks that no secret key, such as the Supabase service-role key, is written into the code or reaches the browser, and, where the app has them, that webhook routes refuse unsigned requests and debug routes need sign-in. Everything on this page, from the terminal, in GitHub Actions, and from coding agents through MCP. This site and an example app publish their results from every push.",
   ],
   [
     "New in 0.16",
@@ -137,7 +137,7 @@ const status = [
   ],
   [
     "Not supported",
-    "Apps that don't use Supabase. Testing your live site, apart from the encryption check: everything else runs on a local copy.",
+    "Tests with two signed-in users on apps that don't use Supabase. Testing your live site, apart from the encryption check: everything else runs on a local copy.",
   ],
 ] as const;
 

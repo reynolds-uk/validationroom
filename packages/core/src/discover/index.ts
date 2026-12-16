@@ -50,6 +50,22 @@ export async function discoverApp(options: DiscoverOptions): Promise<AppModel> {
   };
 }
 
+/**
+ * The app model for an app with no Supabase project: its routes and server
+ * functions, read from the source. No tables, views or buckets, and nothing
+ * is contacted.
+ */
+export function discoverAppFromSource(appDir: string): AppModel {
+  const serverFunctions = discoverServerFunctions(appDir);
+  return {
+    tables: [],
+    storage_buckets: [],
+    auth: { anon_key_enabled: false },
+    api_routes: discoverApiRoutes(appDir),
+    ...(serverFunctions.length === 0 ? {} : { server_functions: serverFunctions }),
+  };
+}
+
 export function serialiseAppModel(model: AppModel): string {
   return `${JSON.stringify(model, null, 2)}\n`;
 }
