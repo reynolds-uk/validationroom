@@ -34,6 +34,7 @@ The DSSE envelope holds the base64 payload and one or more signatures. `packages
 | `spec_version`          | `"0.1"`.                                                                                        |
 | `attestation`           | `local-unsigned` or `sigstore`.                                                                 |
 | `methodology`           | The method the run followed, e.g. `vr-core/0.2`. Its statement of what a result shows is fixed. |
+| `mode`                  | `"app-only"` when the app has no Supabase project, so no database tests were run. Absent on a Supabase run. |
 | `app`                   | The app's name, and the URL, owner and data class its contract declares. Declared, not checked. |
 
 ## Results
@@ -41,6 +42,8 @@ The DSSE envelope holds the base64 payload and one or more signatures. `packages
 Each result has a `rule`, an `outcome` and optional `detail`, `reason` and `evidence`.
 
 The five outcomes are `proven_fail`, `not_reproduced`, `advisory`, `not_tested` and `not_applicable`. There is no overall pass or fail and no verdict on the app. `proven_fail` means a probe reproduced the failure. `not_reproduced` means the probes ran and did not. `not_tested` means they could not run, and `reason` says why. `advisory` is a note from an advisory plugin or the AI step, and it never stands in for a rule's outcome.
+
+In an app-only run, a rule that needs a database (isolation, role access, private, storage, protected columns, route isolation, and a check or journey that calls `supabase:`) is `not_applicable` with the reason "This app has no Supabase project." That is decided once, by the runner, before any plugin runs. It is not a pass. Read `mode` before reading a summary: an app-only receipt with no `proven_fail` says nothing about the database.
 
 An advisory result uses a finding id rather than a contract rule id. It cannot overwrite a rule result.
 

@@ -2,6 +2,14 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## Unreleased
+
+- ValidationRoom runs on an app with no Supabase project. `doctor`, `init` and `verify` no longer stop on one. They skip Docker, the Supabase CLI and the database, and test the app's own routes: route rules, webhook routes, secret keys in the code and the bundle, the encryption check, and checks you write yourself. Rules that need a database come back `not_applicable` with the reason "This app has no Supabase project."
+- The receipt has a `mode` field. It reads `app-only` on a run with no Supabase project, and the report says no database tests were run. A Supabase run leaves it out.
+- `start` on an app with no Supabase says there is no database to start and exits 0.
+- In the session, a mistyped command suggests the nearest one, and `/validate`, `/test`, `/check` and `/run` suggest `/verify`.
+- The welcome text, the MCP server's instructions and the setup messages no longer say Supabase is required.
+
 ## 0.16.0
 
 - A check can call a TanStack Start server function, which newer Lovable apps use: `GET serverfn:<name>` as `anon` with `fail_if: { status: 2xx }`. It reads the function's address from the app's dev server and calls it with no input. A function that throws an error, or answers 404, 405 or 5xx, is reported as not tested, because that doesn't show whether it checks who is calling. `init` doesn't draft these checks.

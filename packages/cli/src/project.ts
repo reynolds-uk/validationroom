@@ -10,7 +10,14 @@ import { runCommand, type CommandRunner } from "./local-env.js";
 // rarely obvious to the person or agent using it.
 
 export const SUPPORTED_STACK =
-  "ValidationRoom tests Next.js and TanStack Start apps that keep their data in Supabase. Other stacks aren't supported yet.";
+  "Tests whether your app's private pages, routes and data stay private. Works on any web app running on this machine; goes deeper on Supabase apps.";
+
+/**
+ * `supabase` when the project has a Supabase package or folder, so the
+ * database tests apply. `app-only` otherwise: only tests that go through the
+ * app itself run.
+ */
+export type ProjectMode = "supabase" | "app-only";
 
 export interface ProjectInfo {
   /** The project folder: where package.json is, or the folder given when there is none. */
@@ -25,6 +32,7 @@ export interface ProjectInfo {
   hasSupabasePackage: boolean;
   /** A supabase/ folder with config.toml or migrations. */
   hasSupabaseFolder: boolean;
+  mode: ProjectMode;
 }
 
 function isDirectory(path: string): boolean {
@@ -86,6 +94,10 @@ export function describeProject(appDir: string): ProjectInfo {
   const tanStackRoutesFolder = hasTanStackStart
     ? [join("src", "routes"), join("app", "routes")].find((folder) => isDirectory(join(dir, folder)))
     : undefined;
+  const hasSupabasePackage = [...deps].some((dep) => dep.startsWith("@supabase/"));
+  const hasSupabaseFolder =
+    existsSync(join(dir, "supabase", "config.toml")) ||
+    isDirectory(join(dir, "supabase", "migrations"));
   return {
     dir,
     hasPackageJson: pkg !== undefined,
@@ -93,10 +105,9 @@ export function describeProject(appDir: string): ProjectInfo {
     hasNext: deps.has("next"),
     ...(nextAppFolder === undefined ? {} : { nextAppFolder }),
     ...(tanStackRoutesFolder === undefined ? {} : { tanStackRoutesFolder }),
-    hasSupabasePackage: [...deps].some((dep) => dep.startsWith("@supabase/")),
-    hasSupabaseFolder:
-      existsSync(join(dir, "supabase", "config.toml")) ||
-      isDirectory(join(dir, "supabase", "migrations")),
+    hasSupabasePackage,
+    hasSupabaseFolder,
+    mode: hasSupabasePackage || hasSupabaseFolder ? "supabase" : "app-only",
   };
 }
 
@@ -119,6 +130,11 @@ export interface PreflightOptions {
 
 export interface PreflightResult {
   project: ProjectInfo;
+  /**
+   * `app-only` when the folder has no Supabase and none was named, so init and
+   * verify need no database. A Supabase URL that was passed in means `supabase`.
+   */
+  mode: ProjectMode;
   /** Things to tell the person that don't stop the run. */
   notes: string[];
 }
@@ -132,12 +148,11 @@ export function preflight(options: PreflightOptions): PreflightResult {
   const { dir } = project;
   const notes: string[] = [];
 
-  if (!options.supabaseFound && !project.hasSupabasePackage && !project.hasSupabaseFolder) {
-    const missing = project.hasPackageJson
-      ? "there's no supabase/ folder and no @supabase package in package.json"
-      : "there's no package.json and no supabase/ folder";
+  const mode: ProjectMode = options.supabaseFound ? "supabase" : project.mode;
+
+  if (mode === "app-only" && !project.hasPackageJson) {
     throw new PreflightError(
-      `${SUPPORTED_STACK} No Supabase project was found in ${dir}: ${missing}. ` +
+      `${SUPPORTED_STACK} No Supabase project was found in ${dir}: there's no package.json and no supabase/ folder. ` +
         "If your app is in another folder, pass --app-dir (app_dir in the MCP tools).",
     );
   }
@@ -147,6 +162,11 @@ export function preflight(options: PreflightOptions): PreflightResult {
       `${dir} is a TanStack Start app. ValidationRoom reads the server routes in ` +
         `${project.tanStackRoutesFolder}/ and lists server functions (createServerFn), which a check ` +
         "of your own can call. It has been tested on fewer of these apps than on Next.js ones.",
+    );
+  } else if (mode === "app-only" && (!project.hasNext || project.nextAppFolder === undefined)) {
+    notes.push(
+      `${dir} isn't a Next.js App Router or TanStack Start app, so ValidationRoom can't list its ` +
+        "routes from the code. A check you write yourself can still call any route.",
     );
   } else if (!project.hasNext || project.nextAppFolder === undefined) {
     notes.push(
@@ -165,6 +185,13 @@ export function preflight(options: PreflightOptions): PreflightResult {
       `No contract at ${options.contractPath}. Run init first to draft one ` +
         "(vr_init in the MCP tools, or npx validationroom init).",
     );
+  }
+
+  if (mode === "app-only") {
+    notes.unshift(
+      `${dir} doesn't use Supabase, so the database tests are skipped and the app's own routes are tested.`,
+    );
+    return { project, mode, notes };
   }
 
   if (!options.supabaseFound) {
@@ -188,5 +215,5 @@ export function preflight(options: PreflightOptions): PreflightResult {
     );
   }
 
-  return { project, notes };
+  return { project, mode, notes };
 }

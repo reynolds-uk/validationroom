@@ -111,6 +111,12 @@ export function renderReport(input: ReportInput): string {
   lines.push(`Target: ${input.target} (this machine only)`);
   lines.push(`Commit: ${code(input.commit ?? "unknown")}`);
   lines.push(`Duration: ${input.durationS}s`);
+  if (input.receipt.mode === "app-only") {
+    lines.push(
+      "Mode: app only. This app has no Supabase project, so no database tests were run. " +
+        "Only tests that go through the app itself were.",
+    );
+  }
   lines.push("");
 
   if (failed.length > 0) {

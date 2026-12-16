@@ -1,7 +1,7 @@
 import { hostOf } from "../tls.js";
 import type { ProbeContext } from "../context.js";
 import { createProbeContext } from "../context.js";
-import { discoverApp, serialiseAppModel } from "../discover/index.js";
+import { discoverApp, discoverAppFromSource, serialiseAppModel } from "../discover/index.js";
 import type { AdvisoryContext, AdvisoryPlugin } from "../plugin/advisory.js";
 import { runAdvisories } from "../plugin/advisory.js";
 import { createReadOnlyQuery } from "../plugin/query.js";
@@ -24,10 +24,15 @@ export interface VerifyOptions {
   contract: Contract;
   /** The contract file's text, hashed into the receipt. */
   contractSource: string;
-  supabaseUrl: string;
-  anonKey: string;
-  serviceKey: string;
-  dbUrl: string;
+  /**
+   * The four Supabase settings go together. With none of them the app has no
+   * Supabase project: database discovery, seeding and teardown are skipped,
+   * and rules that need a database are `not_applicable`.
+   */
+  supabaseUrl?: string;
+  anonKey?: string;
+  serviceKey?: string;
+  dbUrl?: string;
   appUrl: string;
   /** See ProbeContextOptions.appBlocked: no request goes to the app, and why. */
   appBlocked?: string;
@@ -100,78 +105,109 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
   const startedMs = started.getTime();
   const runId = options.runId ?? newRunId(startedMs);
 
+  const { supabaseUrl, anonKey, serviceKey, dbUrl } = options;
+  const given = [supabaseUrl, anonKey, serviceKey, dbUrl].filter((value) => value !== undefined);
+  if (given.length !== 0 && given.length !== 4) {
+    throw new Error(
+      "Give all of supabaseUrl, anonKey, serviceKey and dbUrl, or none of them for an app with no Supabase project.",
+    );
+  }
+  const appOnly = given.length === 0;
+
   const model =
     options.model ??
-    (await discoverApp({
-      supabaseUrl: options.supabaseUrl,
-      anonKey: options.anonKey,
-      dbUrl: options.dbUrl,
-      appDir: options.appDir,
-      ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
-    }));
+    (supabaseUrl === undefined || anonKey === undefined || dbUrl === undefined
+      ? discoverAppFromSource(options.appDir)
+      : await discoverApp({
+          supabaseUrl,
+          anonKey,
+          dbUrl,
+          appDir: options.appDir,
+          ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
+        }));
 
   const advisoryRun =
-    options.advisoryPlugins === undefined || options.advisoryPlugins.length === 0
+    appOnly ||
+    dbUrl === undefined ||
+    options.advisoryPlugins === undefined ||
+    options.advisoryPlugins.length === 0
       ? undefined
       : await runAdvisories({
           model,
           plugins: options.advisoryPlugins,
-          context: options.advisoryContext ?? { query: createReadOnlyQuery(options.dbUrl) },
+          context: options.advisoryContext ?? { query: createReadOnlyQuery(dbUrl) },
         });
 
-  let teardownWarning: string | undefined;
-  const probe = await withSeededApp(
-    {
-      runId,
-      supabaseUrl: options.supabaseUrl,
-      anonKey: options.anonKey,
-      serviceKey: options.serviceKey,
+  const runWithContext = async (seed: SeedResult): Promise<ProbeRunResult> => {
+    const context: ProbeContext = createProbeContext({
+      ...(supabaseUrl === undefined ? {} : { supabaseUrl }),
+      ...(anonKey === undefined ? {} : { anonKey }),
+      appUrl: options.appUrl,
+      personas: seed.personas,
+      seeded: seed.rows,
+      tlsHosts: options.contract.rules.flatMap((rule) => {
+        const host = rule.type === "tls" && rule.url !== undefined ? hostOf(rule.url) : undefined;
+        return host === undefined ? [] : [host];
+      }),
+      ...(options.appBlocked === undefined ? {} : { appBlocked: options.appBlocked }),
+      ...(seed.contentTypes === undefined ? {} : { uploadContentTypes: seed.contentTypes }),
+      appDir: options.appDir,
+      ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
+    });
+
+    return runProbes({
       contract: options.contract,
       model,
-      ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
-      diagnoseSignUp: async () => {
-        const failure = await diagnoseSignUp(options.dbUrl);
-        return failure === undefined ? undefined : explainSignUpFailure(failure);
-      },
-    },
-    async (seed: SeedResult) => {
-      const context: ProbeContext = createProbeContext({
-        supabaseUrl: options.supabaseUrl,
-        anonKey: options.anonKey,
-        appUrl: options.appUrl,
-        personas: seed.personas,
-        seeded: seed.rows,
-        tlsHosts: options.contract.rules.flatMap((rule) => {
-          const host = rule.type === "tls" && rule.url !== undefined ? hostOf(rule.url) : undefined;
-          return host === undefined ? [] : [host];
-        }),
-        ...(options.appBlocked === undefined ? {} : { appBlocked: options.appBlocked }),
-        ...(seed.contentTypes === undefined ? {} : { uploadContentTypes: seed.contentTypes }),
-        appDir: options.appDir,
-        ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
-      });
+      context,
+      plugins: options.plugins,
+      mode: appOnly ? "app-only" : "supabase",
+      ...(options.hypotheses === undefined ? {} : { hypotheses: options.hypotheses }),
+      ...(seed.skipped.length === 0
+        ? {}
+        : {
+            skippedTables: Object.fromEntries(
+              seed.skipped.map((skip) => [skip.table, skip.reason]),
+            ),
+          }),
+    });
+  };
 
-      return runProbes({
-        contract: options.contract,
-        model,
-        context,
-        plugins: options.plugins,
-        ...(options.hypotheses === undefined ? {} : { hypotheses: options.hypotheses }),
-        ...(seed.skipped.length === 0
-          ? {}
-          : {
-              skippedTables: Object.fromEntries(
-                seed.skipped.map((skip) => [skip.table, skip.reason]),
-              ),
-            }),
-      });
-    },
-    (error) => {
-      teardownWarning =
-        `${error.message}. The results stand; the leftover rows are marked VR-${runId} ` +
-        "and only exist in your local Supabase.";
-    },
-  );
+  let teardownWarning: string | undefined;
+  // With no Supabase project there is nothing to seed or tear down, and the
+  // only caller is the anonymous one.
+  const probe =
+    supabaseUrl === undefined ||
+    anonKey === undefined ||
+    serviceKey === undefined ||
+    dbUrl === undefined
+      ? await runWithContext({
+          runId,
+          personas: [],
+          rows: [],
+          objects: [],
+          skipped: [],
+        })
+      : await withSeededApp(
+          {
+            runId,
+            supabaseUrl,
+            anonKey,
+            serviceKey,
+            contract: options.contract,
+            model,
+            ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
+            diagnoseSignUp: async () => {
+              const failure = await diagnoseSignUp(dbUrl);
+              return failure === undefined ? undefined : explainSignUpFailure(failure);
+            },
+          },
+          runWithContext,
+          (error) => {
+            teardownWarning =
+              `${error.message}. The results stand; the leftover rows are marked VR-${runId} ` +
+              "and only exist in your local Supabase.";
+          },
+        );
 
   const at = started.toISOString();
   const durationS = Math.max(0, Math.round((Date.now() - startedMs) / 1000));
@@ -191,6 +227,7 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
     ...(options.independence === undefined ? {} : { independence: options.independence }),
     ...(advisories.length === 0 ? {} : { advisories }),
     ...(advisoryRun === undefined ? {} : { advisoryPlugins: advisoryRun.plugins }),
+    ...(appOnly ? { mode: "app-only" as const } : {}),
   });
 
   const report = renderReport({

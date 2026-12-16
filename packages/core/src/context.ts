@@ -24,8 +24,9 @@ export interface SeededRowRef {
 }
 
 export interface ProbeContextOptions {
-  supabaseUrl: string;
-  anonKey: string;
+  /** Left out when the app has no Supabase project. Every Supabase call then fails with a plain message. */
+  supabaseUrl?: string;
+  anonKey?: string;
   appUrl: string;
   personas: PersonaSession[];
   seeded?: SeededRowRef[];
@@ -395,9 +396,43 @@ function createTlsInspector(hosts: string[], inspect = inspectTls): TlsInspector
   };
 }
 
+const NO_SUPABASE = "This app has no Supabase project, so there is no database to call.";
+
+/** The anon client for an app with no Supabase project. It reaches nothing. */
+function createUnavailablePersonaClient(): PersonaClient {
+  const refuse = (): Promise<never> => Promise.reject(new ScopeError(NO_SUPABASE));
+  return {
+    name: "anon",
+    userId: "",
+    role: "anon",
+    rest: refuse,
+    storage: {
+      download: refuse,
+      downloadPublic: refuse,
+      list: refuse,
+      upload: refuse,
+      remove: refuse,
+    },
+  };
+}
+
 export function createProbeContext(options: ProbeContextOptions): ProbeContext {
-  assertLoopbackUrl(options.supabaseUrl, "Supabase URL");
   assertLoopbackUrl(options.appUrl, "app URL");
+
+  if (options.supabaseUrl === undefined || options.anonKey === undefined) {
+    const fetchImpl = options.fetchImpl ?? fetch;
+    return {
+      personas: {},
+      anon: createUnavailablePersonaClient(),
+      http: createHttpClient(options.appUrl, fetchImpl, new Map(), {}, options.appBlocked),
+      ...(options.tlsHosts === undefined || options.tlsHosts.length === 0
+        ? {}
+        : { tls: createTlsInspector(options.tlsHosts) }),
+      ...(options.appDir === undefined ? {} : { files: { appDir: options.appDir } }),
+    };
+  }
+
+  assertLoopbackUrl(options.supabaseUrl, "Supabase URL");
 
   const supabaseUrl = stripTrailingSlashes(options.supabaseUrl);
   const fetchImpl = options.fetchImpl ?? fetch;

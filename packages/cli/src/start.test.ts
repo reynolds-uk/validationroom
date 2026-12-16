@@ -175,12 +175,26 @@ describe("startLocalCopy", () => {
     lines.length = 0;
     const noMigrations = tempDir();
     writeFileSync(join(noMigrations, "package.json"), "{}");
+    mkdirSync(join(noMigrations, "supabase"));
+    writeFileSync(join(noMigrations, "supabase", "config.toml"), "");
     expect(await startLocalCopy(noMigrations, (line) => lines.push(line), undefined, fakeExec([]), deps(tempDir()))).toBe(false);
     expect(lines[0]).toMatch(/no supabase\/migrations/);
 
     lines.length = 0;
     expect(await startLocalCopy(app(), (line) => lines.push(line), undefined, fakeExec([], { docker: false }), deps(tempDir()))).toBe(false);
     expect(lines[0]).toMatch(/Docker|OrbStack/);
+  });
+
+  it("starts nothing for an app with no Supabase, and says so", async () => {
+    const folder = tempDir();
+    writeFileSync(join(folder, "package.json"), "{}");
+    const lines: string[] = [];
+    const shown: string[] = [];
+    expect(await startLocalCopy(folder, (line) => lines.push(line), undefined, fakeExec(shown), deps(tempDir()))).toBe(true);
+    expect(lines.join("\n")).toContain(
+      "This app doesn't use Supabase, so there's no database to start. Start your app (npm run dev), then run npx validationroom.",
+    );
+    expect(shown).toEqual([]);
   });
 
   it("offers to stop other projects when start fails, and retries", async () => {

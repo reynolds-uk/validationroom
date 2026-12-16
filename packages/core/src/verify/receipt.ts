@@ -27,6 +27,8 @@ export interface ReceiptInput {
   advisories?: { rule: string; detail: string }[];
   /** Advisory plugins that ran, e.g. splinter. Their notes are in `advisories`. */
   advisoryPlugins?: { id: string; version: string }[];
+  /** `app-only` when the app has no Supabase project. Left out otherwise. */
+  mode?: "app-only";
 }
 
 const OUTCOMES: Outcome[] = [
@@ -115,6 +117,7 @@ export function buildReceipt(input: ReceiptInput): Receipt {
     spec_version: "0.1",
     attestation: input.attestation ?? "local-unsigned",
     methodology: METHODOLOGY_ID,
+    ...(input.mode === undefined ? {} : { mode: input.mode }),
     app: {
       name: input.contract.app.name,
       ...(input.contract.app.url === undefined ? {} : { url: input.contract.app.url }),

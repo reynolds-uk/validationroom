@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import {
   discoverApp,
+  discoverAppFromSource,
   serialiseAppModel,
   type AppIntent,
   type AppModel,
@@ -97,6 +98,13 @@ export const NOTHING_FROM_SCHEMA =
   "(validationroom, then /connect; OpenRouter has free models) or write them in " +
   "validationroom.yaml yourself.";
 
+/** Said when an app with no Supabase project got no rule beyond the standard ones. */
+export const NOTHING_FROM_SCHEMA_APP_ONLY =
+  "This app has no Supabase project, so there are no table or bucket rules to draft. The " +
+  "contract has the check that no secret key reaches the browser, and checks for webhook and " +
+  "debug routes where they were found. To test other routes, write checks in validationroom.yaml " +
+  "(see docs/checks.md).";
+
 /** The rule init adds to every new contract. */
 export const CLIENT_SECRETS_RULE: Rule = {
   id: "no-secret-keys-in-browser",
@@ -115,9 +123,10 @@ export type DiscoverFunction = (options: {
 
 export interface InitOptions {
   appDir: string;
-  supabaseUrl: string;
-  anonKey: string;
-  dbUrl: string;
+  /** The three Supabase settings are left out for an app with no Supabase project. */
+  supabaseUrl?: string;
+  anonKey?: string;
+  dbUrl?: string;
   /** Where relative paths resolve from, usually the repo root. */
   cwd: string;
   /** The AI vendors to ask. With none, the rules are drafted from the schema alone. */
@@ -207,17 +216,31 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
   const rulesCachePath = join(cacheDir, "rules-cache.json");
 
   const discover = options.discover ?? discoverApp;
-  const model = await discover({
-    supabaseUrl: options.supabaseUrl,
-    anonKey: options.anonKey,
-    dbUrl: options.dbUrl,
-    appDir: options.appDir,
-    ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
-  });
+  const { supabaseUrl, anonKey, dbUrl } = options;
+  const appOnly = supabaseUrl === undefined || anonKey === undefined || dbUrl === undefined;
+  const model =
+    supabaseUrl === undefined || anonKey === undefined || dbUrl === undefined
+      ? discoverAppFromSource(options.appDir)
+      : await discover({
+          supabaseUrl,
+          anonKey,
+          dbUrl,
+          appDir: options.appDir,
+          ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
+        });
+  const nothingFromSchema = appOnly ? NOTHING_FROM_SCHEMA_APP_ONLY : NOTHING_FROM_SCHEMA;
 
   // Say what the scan found before drafting anything, so the owner can put it right.
   const sourceDir = options.sourceDir ?? options.appDir;
-  const facts = describeApp(model, sourceDir);
+  const facts = appOnly
+    ? describeApp(model, sourceDir)
+        .filter((fact) => !fact.startsWith("Nothing signs people in with Supabase"))
+        .map((fact) =>
+          fact === "No tables in the public schema."
+            ? "No Supabase project, so there are no tables to test. The app's own routes are tested."
+            : fact,
+        )
+    : describeApp(model, sourceDir);
   const said = await options.onFacts?.(facts);
   const correction = (said?.correction ?? "").trim();
   const given = hasIntent(options.intent)
@@ -253,7 +276,7 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
     const drafted = draftRulesFromSchema(model);
     proposed = drafted.length;
     merge = { rules: drafted, questions: [], dropped: [] };
-    warnings.push(drafted.length === 0 ? NOTHING_FROM_SCHEMA : SCHEMA_DRAFT_NOTE);
+    warnings.push(drafted.length === 0 ? nothingFromSchema : SCHEMA_DRAFT_NOTE);
     if ((intent?.never ?? []).length > 0) {
       warnings.push(NEVER_WITHOUT_AI);
     }
@@ -282,7 +305,7 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
           outcomes.map((outcome) => describeOutcome(outcome)).join("; ") +
           "). If a key was refused, replace it with /connect.",
       );
-      warnings.push(drafted.length === 0 ? NOTHING_FROM_SCHEMA : SCHEMA_DRAFT_NOTE);
+      warnings.push(drafted.length === 0 ? nothingFromSchema : SCHEMA_DRAFT_NOTE);
       proposed = drafted.length;
       merge = { rules: drafted, questions: [], dropped: [] };
     } else {
@@ -313,7 +336,7 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
   }
 
   // Rules about signed-in users only make sense in an app that signs people in.
-  if (options.clients.length > 0 && !usesSupabaseSignIn(model, sourceDir)) {
+  if (!appOnly && options.clients.length > 0 && !usesSupabaseSignIn(model, sourceDir)) {
     const leftOut = [
       ...merge.rules.filter(needsSignIn),
       ...merge.questions.map((question) => question.base).filter(needsSignIn),

@@ -138,19 +138,30 @@ describe("runChecks", () => {
     expect(nextStep(checks)).toBe("Draft your rules: npx validationroom init");
   });
 
-  it("says first, before Docker or Supabase, when the project isn't one ValidationRoom tests", async () => {
+  it("shows only Node, App, AI key, App server and Contract for an app with no Supabase", async () => {
     const dir = mkdtempSync(join(tmpdir(), "vr-doctor-"));
     dirs.push(dir);
     writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "dashboard", dependencies: {} }));
-    const checks = await runChecks({ cwd: dir, env: {}, run: nothingUp, fetchImpl: down });
+    const checks = await runChecks({
+      cwd: dir,
+      env: {},
+      run: nothingUp,
+      fetchImpl: down,
+      nodeVersion: "22.0.0",
+    });
+    expect(checks.map((check) => check.name)).toEqual([
+      "Node.js",
+      "App",
+      "AI key",
+      "App server",
+      "Contract",
+    ]);
     const app = byName(checks, "App");
-    expect(app?.level).toBe("fail");
-    expect(app?.detail).toBe(`dashboard: no Supabase project in ${dir}`);
-    expect(app?.fix).toContain("Next.js and TanStack Start apps that keep their data in Supabase");
-    expect(checks.findIndex((check) => check.name === "App")).toBeLessThan(
-      checks.findIndex((check) => check.name === "Docker"),
+    expect(app?.level).toBe("ok");
+    expect(app?.detail).toBe(
+      "dashboard: no Supabase, so the database tests are skipped and the app's own routes are tested.",
     );
-    expect(nextStep(checks)).toContain("Other stacks aren't supported yet");
+    expect(nextStep(checks)).toBe("Draft your rules: npx validationroom init");
   });
 
   it("warns when the app's .env files point at a hosted database", async () => {

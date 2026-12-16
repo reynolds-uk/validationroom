@@ -25,6 +25,36 @@ export interface RunProbesOptions {
   hypotheses?: Hypothesis[];
   /** Tables the seed step couldn't fill, with the reason. Their rules are not tested. */
   skippedTables?: Record<string, string>;
+  /**
+   * `app-only` when the app has no Supabase project. A rule that needs one is
+   * then `not_applicable`, decided here before any plugin runs.
+   */
+  mode?: "supabase" | "app-only";
+}
+
+export const NO_SUPABASE_REASON = "This app has no Supabase project.";
+
+/**
+ * True when a rule can only be tested against a Supabase project: the rule
+ * types that read tables, views and buckets, and a check or journey with a
+ * `supabase:` request.
+ */
+export function ruleNeedsSupabase(rule: Rule): boolean {
+  switch (rule.type) {
+    case "isolation":
+    case "role_access":
+    case "private":
+    case "storage_private":
+    case "protected_columns":
+    case "route_isolation":
+      return true;
+    case "check":
+      return /(^|\s)supabase:/.test(rule.request);
+    case "journey":
+      return rule.steps.some((step) => /(^|\s)supabase:/.test(step.request));
+    default:
+      return false;
+  }
 }
 
 /** The tables a rule tests. Storage rules test storage.objects. */
@@ -259,6 +289,11 @@ export async function runProbes(options: RunProbesOptions): Promise<ProbeRunResu
   let casesRun = 0;
 
   for (const rule of options.contract.rules) {
+    if (options.mode === "app-only" && ruleNeedsSupabase(rule)) {
+      results.push({ rule: rule.id, outcome: "not_applicable", reason: NO_SUPABASE_REASON });
+      continue;
+    }
+
     const unseeded = tablesOf(rule).find((table) => options.skippedTables?.[table] !== undefined);
     if (unseeded !== undefined) {
       results.push(
@@ -302,6 +337,18 @@ export async function runProbes(options: RunProbesOptions): Promise<ProbeRunResu
           evidence: new Map(),
         });
         continue;
+      }
+
+      // With no Supabase project there are no test users, only the anonymous
+      // caller. A case for a test user would error, and an errored case stops a
+      // rule from counting as held, so those cases aren't run when an anonymous
+      // one is. A rule that only has test-user cases still runs and says why it
+      // couldn't be tested.
+      if (options.mode === "app-only") {
+        const anonymous = cases.filter((probeCase) => probeCase.persona === "anon");
+        if (anonymous.length > 0) {
+          cases = anonymous;
+        }
       }
 
       if (cases.length === 0) {

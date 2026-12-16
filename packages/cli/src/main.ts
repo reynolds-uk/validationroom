@@ -6,6 +6,7 @@ import { createInterface } from "node:readline/promises";
 import yaml from "js-yaml";
 import {
   discoverApp,
+  discoverAppFromSource,
   verifyContract,
   yamlCheckPlugin,
   journeyPlugin,
@@ -67,7 +68,7 @@ import { logo, makeStyle, useColour, type Style } from "./style.js";
 import { withLocalDefaults } from "./local-env.js";
 import { withCredentials } from "./credentials.js";
 import { nextStep, renderChecks, runChecks, wrap } from "./doctor.js";
-import { preflight, projectDir } from "./project.js";
+import { preflight, projectDir, SUPPORTED_STACK } from "./project.js";
 import { readLocalCopy } from "./start.js";
 import { coverage, renderResults, type Coverage } from "./results.js";
 import { renderSurface, surface, surfaceMarkdown, type WayIn } from "./surface.js";
@@ -428,21 +429,30 @@ export async function runInitCommand(
     write(`Note: ${note}`);
   }
 
-  const supabaseUrl = required(
-    readSetting(argv, "supabase-url", env, ["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]),
-    "--supabase-url",
-    "SUPABASE_URL",
-  );
-  const anonKey = required(
-    readSetting(argv, "anon-key", env, ["NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_ANON_KEY"]),
-    "--anon-key",
-    "NEXT_PUBLIC_SUPABASE_ANON_KEY",
-  );
-  const dbUrl = required(
-    readSetting(argv, "db-url", env, ["DATABASE_URL"]),
-    "--db-url",
-    "DATABASE_URL",
-  );
+  // An app with no Supabase project needs none of the Supabase settings.
+  const supabase =
+    checked.mode === "app-only"
+      ? undefined
+      : {
+          supabaseUrl: required(
+            readSetting(argv, "supabase-url", env, ["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]),
+            "--supabase-url",
+            "SUPABASE_URL",
+          ),
+          anonKey: required(
+            readSetting(argv, "anon-key", env, [
+              "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+              "SUPABASE_ANON_KEY",
+            ]),
+            "--anon-key",
+            "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+          ),
+          dbUrl: required(
+            readSetting(argv, "db-url", env, ["DATABASE_URL"]),
+            "--db-url",
+            "DATABASE_URL",
+          ),
+        };
 
   const costDir = join(cwd, ".validationroom");
   // With no AI key, or with --no-ai, the rules are drafted from the schema alone.
@@ -465,9 +475,7 @@ export async function runInitCommand(
 
   const result = await runInit({
     appDir,
-    supabaseUrl,
-    anonKey,
-    dbUrl,
+    ...supabase,
     cwd,
     clients,
     ask,
@@ -628,26 +636,41 @@ export async function runVerify(
     write(`Note: ${note}`);
   }
 
-  const supabaseUrl = required(
-    readSetting(argv, "supabase-url", env, ["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]),
-    "--supabase-url",
-    "SUPABASE_URL",
-  );
-  const anonKey = required(
-    readSetting(argv, "anon-key", env, ["NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_ANON_KEY"]),
-    "--anon-key",
-    "NEXT_PUBLIC_SUPABASE_ANON_KEY",
-  );
-  const serviceKey = required(
-    readSetting(argv, "service-key", env, ["SUPABASE_SERVICE_ROLE_KEY"]),
-    "--service-key",
-    "SUPABASE_SERVICE_ROLE_KEY",
-  );
-  const dbUrl = required(
-    readSetting(argv, "db-url", env, ["DATABASE_URL"]),
-    "--db-url",
-    "DATABASE_URL",
-  );
+  const appOnly = checked.mode === "app-only";
+  // An app with no Supabase project needs none of the Supabase settings.
+  const supabase = appOnly
+    ? undefined
+    : {
+        supabaseUrl: required(
+          readSetting(argv, "supabase-url", env, ["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]),
+          "--supabase-url",
+          "SUPABASE_URL",
+        ),
+        anonKey: required(
+          readSetting(argv, "anon-key", env, ["NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_ANON_KEY"]),
+          "--anon-key",
+          "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+        ),
+        serviceKey: required(
+          readSetting(argv, "service-key", env, ["SUPABASE_SERVICE_ROLE_KEY"]),
+          "--service-key",
+          "SUPABASE_SERVICE_ROLE_KEY",
+        ),
+        dbUrl: required(
+          readSetting(argv, "db-url", env, ["DATABASE_URL"]),
+          "--db-url",
+          "DATABASE_URL",
+        ),
+      };
+  const discoverModel = async () =>
+    supabase === undefined
+      ? discoverAppFromSource(appDir)
+      : discoverApp({
+          supabaseUrl: supabase.supabaseUrl,
+          anonKey: supabase.anonKey,
+          dbUrl: supabase.dbUrl,
+          appDir,
+        });
   const appUrl =
     readSetting(argv, "app-url", env, ["APP_URL", "VR_APP_URL"], "http://127.0.0.1:3000") ??
     "http://127.0.0.1:3000";
@@ -716,7 +739,7 @@ export async function runVerify(
   // (a revoked key, an outage), the checks still run without it.
   let aiFailed = false;
   if (ai.clients.length > 0) {
-    model = await discoverApp({ supabaseUrl, anonKey, dbUrl, appDir });
+    model = await discoverModel();
     try {
       const proposed = await proposeHypotheses({
         contract,
@@ -757,10 +780,7 @@ export async function runVerify(
     contractPath,
     contract,
     contractSource,
-    supabaseUrl,
-    anonKey,
-    serviceKey,
-    dbUrl,
+    ...supabase,
     appUrl,
     ...(appBlocked === undefined ? {} : { appBlocked }),
     plugins: PLUGINS,
@@ -817,7 +837,7 @@ export async function runVerify(
   let tableCoverage: Coverage | undefined;
   let waysIn: WayIn[] = [];
   try {
-    const discovered = model ?? (await discoverApp({ supabaseUrl, anonKey, dbUrl, appDir }));
+    const discovered = model ?? (await discoverModel());
     tableCoverage = coverage(contract, discovered);
     waysIn = surface(contract, discovered, projectDir(appDir));
   } catch {
@@ -855,10 +875,10 @@ export async function runVerify(
   );
 
   // The decision about the evidence, kept out of the signed receipt.
+  // With no database there are no tables to cover, so table coverage isn't asked for.
+  const basePolicy = appOnly ? { ...contract.policy, min_coverage: 0 } : contract.policy;
   const policy = evaluatePolicy(
-    requireComplete
-      ? { ...contract.policy, fail_on_not_tested: true, min_coverage: 1 }
-      : contract.policy,
+    requireComplete ? { ...basePolicy, fail_on_not_tested: true, min_coverage: appOnly ? 0 : 1 } : basePolicy,
     result.probe.results,
     tableCoverage,
   );
@@ -1024,10 +1044,7 @@ async function runWelcome(
   for (const line of big ?? logo(style, cliVersion())) {
     write(line);
   }
-  const about =
-    "For Next.js and TanStack Start apps that keep their data in Supabase. It makes " +
-    "test users in your local Supabase, tries to read and change each other's data, " +
-    "and reports what got through. Nothing touches your live site.";
+  const about = `${SUPPORTED_STACK} Nothing touches your live site.`;
   const aboutWidth = isInteractive(env) ? Math.min(78, terminalColumns(env) - 3) : 78;
   for (const line of wrap(about, Math.max(40, aboutWidth))) {
     write(`  ${line}`);

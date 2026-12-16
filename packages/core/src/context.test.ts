@@ -184,3 +184,30 @@ describe("supabaseSessionCookie", () => {
     expect(session.user.id).toBe("user-1");
   });
 });
+
+describe("createProbeContext with no Supabase project", () => {
+  it("reaches the app but nothing else, and says why a database call fails", async () => {
+    const calls: string[] = [];
+    const impl = ((input: RequestInfo | URL) => {
+      calls.push(String(input));
+      return Promise.resolve(new Response("ok", { status: 200 }));
+    }) as typeof fetch;
+    const context = createProbeContext({
+      appUrl: "http://127.0.0.1:3000",
+      personas: [],
+      fetchImpl: impl,
+    });
+    expect(context.personas).toEqual({});
+    expect((await context.http.request({ path: "/health" })).status).toBe(200);
+    expect(calls).toEqual(["http://127.0.0.1:3000/health"]);
+    await expect(context.anon.rest("notes")).rejects.toThrow(ScopeError);
+    await expect(context.anon.storage.list("avatars")).rejects.toThrow(/no Supabase project/);
+    expect(() => context.http.as("vr_a")).toThrow(ScopeError);
+  });
+
+  it("still refuses an app URL that isn't on this machine", () => {
+    expect(() => createProbeContext({ appUrl: "https://example.com", personas: [] })).toThrow(
+      LoopbackRefusedError,
+    );
+  });
+});

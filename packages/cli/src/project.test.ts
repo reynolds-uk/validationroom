@@ -61,8 +61,21 @@ describe("describeProject", () => {
 });
 
 describe("preflight", () => {
-  it("says first that a project without Supabase isn't supported, naming the folder", () => {
+  it("lets a project with no Supabase through as app-only, with a note", () => {
     const dir = folder({ "package.json": PLAIN_NODE, "bridge.js": "" });
+    const result = preflight({
+      command: "init",
+      appDir: dir,
+      supabaseFound: false,
+      run: noCli,
+    });
+    expect(result.mode).toBe("app-only");
+    expect(result.project.mode).toBe("app-only");
+    expect(result.notes[0]).toContain(`${dir} doesn't use Supabase`);
+  });
+
+  it("still asks for a contract before verifying an app with no Supabase", () => {
+    const dir = folder({ "package.json": PLAIN_NODE });
     const message = messageOf(() =>
       preflight({
         command: "verify",
@@ -72,10 +85,23 @@ describe("preflight", () => {
         run: noCli,
       }),
     );
-    expect(message).toContain("ValidationRoom tests Next.js and TanStack Start apps that keep their data in Supabase");
-    expect(message).toContain(`No Supabase project was found in ${dir}`);
-    expect(message).not.toContain("SUPABASE_URL");
-    expect(message).not.toContain("No contract");
+    expect(message).toContain("No contract at");
+  });
+
+  it("stops when there is no package.json and no Supabase folder, naming the folder", () => {
+    const dir = folder({});
+    const message = messageOf(() =>
+      preflight({ command: "init", appDir: dir, supabaseFound: false, run: noCli }),
+    );
+    expect(message).toContain("Works on any web app running on this machine");
+    expect(message).toContain(
+      `No Supabase project was found in ${dir}: there's no package.json and no supabase/ folder`,
+    );
+  });
+
+  it("treats a folder with a Supabase package as supabase mode", () => {
+    const dir = folder({ "package.json": NEXT_SUPABASE }, ["app"]);
+    expect(describeProject(dir).mode).toBe("supabase");
   });
 
   it("asks for init when there's no contract, before anything about Supabase", () => {

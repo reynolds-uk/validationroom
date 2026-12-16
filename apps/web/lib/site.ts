@@ -30,6 +30,11 @@ export const FAQS: Faq[] = [
       "A free, open-source command-line tool that tests whether a Supabase app does what its owner meant. It asks what the app is for and what must never happen, drafts rules from your answers and the database, then creates test users on a local copy of the app and tries what they shouldn't be able to do: reach each other's data, give themselves more access, or do something twice that should only happen once. It reports which rules held and which didn't, in plain English.",
   },
   {
+    question: "Does it work without Supabase?",
+    answer:
+      "Yes, in a smaller way. On an app with no Supabase project it skips the database tests, marks those rules not applicable with the reason, and tests the app's own routes, webhook routes, secret keys in the code and the encryption of a public address, plus any check you write yourself. The receipt records that it was an app-only run, so nobody reading it mistakes it for a database test. Tests with two signed-in users need Supabase for now.",
+  },
+  {
     question: "Who is it for?",
     answer:
       "People building apps with AI coding tools such as Lovable, Bolt, Claude Code, Cursor or Copilot, where the app keeps its data in Supabase. You don't need to be a security specialist: the rules and the results are written as plain sentences, and it tells you what to fix.",

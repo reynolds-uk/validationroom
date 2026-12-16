@@ -14,7 +14,7 @@
     "coverage": "vitest run --coverage",
     "coverage:full": "VR_FIXTURES=1 VR_INTEGRATION=1 vitest run --coverage --no-file-parallelism --coverage.thresholds.statements=89 --coverage.thresholds.branches=79",
     "test:integration": "VR_INTEGRATION=1 vitest run integration",
-    "fixtures": "VR_FIXTURES=1 vitest run --no-file-parallelism fixtures/gate.test.ts fixtures/rebuild.test.ts fixtures/cli.test.ts fixtures/views.test.ts",
+    "fixtures": "VR_FIXTURES=1 vitest run --no-file-parallelism fixtures/gate.test.ts fixtures/rebuild.test.ts fixtures/cli.test.ts fixtures/views.test.ts fixtures/app-only.test.ts",
     "lint": "eslint . --ext .ts,.tsx",
     "typecheck": "pnpm -r typecheck && tsc -p tsconfig.fixtures.json",
     "format": "prettier --write .",

@@ -197,6 +197,31 @@ describe("buildReceipt", () => {
   });
 });
 
+describe("app-only receipts", () => {
+  it("records the mode only when the app has no Supabase project", () => {
+    expect(receipt().mode).toBeUndefined();
+    expect(receipt({ mode: "app-only" }).mode).toBe("app-only");
+  });
+
+  it("says in the report that no database tests were run", () => {
+    const withMode = receipt({ mode: "app-only" });
+    const base = {
+      appName: "dashboard",
+      contractPath: "validationroom.yaml",
+      runId: "vr_test",
+      at: RUN.at,
+      target: "local",
+      durationS: 3,
+      evidence: PROBE.evidence,
+    };
+    const text = renderReport({ ...base, results: withMode.results, receipt: withMode });
+    expect(text).toContain("Mode: app only");
+    expect(text).toContain("no database tests were run");
+    const plain = renderReport({ ...base, results: receipt().results, receipt: receipt() });
+    expect(plain).not.toContain("Mode: app only");
+  });
+});
+
 describe("renderReport", () => {
   function report() {
     return renderReport({

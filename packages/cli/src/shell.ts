@@ -70,6 +70,45 @@ export const SHELL_COMMANDS: [string, string][] = [
 
 const NAMES = SHELL_COMMANDS.map(([name]) => name.split(" ")[0] ?? name);
 
+/** Words people type for "run the checks". They always get /verify. */
+const VERIFY_WORDS = new Set(["/validate", "/test", "/check", "/run"]);
+
+function editDistance(left: string, right: string): number {
+  let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  for (let row = 1; row <= left.length; row += 1) {
+    const current = [row];
+    for (let column = 1; column <= right.length; column += 1) {
+      const cost = left[row - 1] === right[column - 1] ? 0 : 1;
+      current[column] = Math.min(
+        (previous[column] ?? 0) + 1,
+        (current[column - 1] ?? 0) + 1,
+        (previous[column - 1] ?? 0) + cost,
+      );
+    }
+    previous = current;
+  }
+  return previous[right.length] ?? 0;
+}
+
+/**
+ * The command a mistyped one most likely meant: /verify for the words people
+ * use for it, otherwise the nearest known command within 3 edits.
+ */
+export function suggestCommand(typed: string): string | undefined {
+  const name = typed.toLowerCase();
+  if (VERIFY_WORDS.has(name)) {
+    return "/verify";
+  }
+  let best: { name: string; distance: number } | undefined;
+  for (const known of NAMES) {
+    const distance = editDistance(name, known);
+    if (distance <= 3 && (best === undefined || distance < best.distance)) {
+      best = { name: known, distance };
+    }
+  }
+  return best?.name;
+}
+
 function settings(env: Env): Env {
   // VR_SHELL tells the commands they're inside the session, for their advice.
   return { ...withLocalDefaults(withCredentials(env).env, process.cwd()).env, VR_SHELL: "1" };
@@ -190,9 +229,10 @@ export async function runShell(options: ShellOptions): Promise<number> {
           }
         }
       } else {
+        const suggestion = rawName.startsWith("/") ? suggestCommand(name) : undefined;
         write(
           rawName.startsWith("/")
-            ? `Unknown command ${name}. Type /help for the list.`
+            ? `Unknown command ${name}.${suggestion === undefined ? "" : ` Did you mean ${suggestion}?`} Type /help for the list.`
             : "That isn't a ValidationRoom command. To run it in your terminal, type /exit first.",
         );
       }
