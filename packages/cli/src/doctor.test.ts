@@ -245,8 +245,15 @@ describe("install advice for the machine", () => {
   it("tells a stopped Docker from a missing one", async () => {
     const stopped: typeof nothingUp = (command, args) =>
       command === "docker" && args[0] === "--version" ? "Docker version 27" : undefined;
+    // Docker is only looked for in an app that has a database to start.
+    const dir = mkdtempSync(join(tmpdir(), "vr-doctor-"));
+    dirs.push(dir);
+    writeFileSync(
+      join(dir, "package.json"),
+      JSON.stringify({ dependencies: { next: "15.5.29", "@supabase/supabase-js": "2.0.0" } }),
+    );
     const checks = await runChecks({
-      cwd: tmpdir(),
+      cwd: dir,
       env: {},
       run: stopped,
       fetchImpl: up,

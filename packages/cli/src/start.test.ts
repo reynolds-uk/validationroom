@@ -325,7 +325,8 @@ describe("afterStart", () => {
     const lines = afterStart(folder);
     expect(lines[0]).toContain("npx validationroom use-local");
     expect(lines[1]).toBe("Next: start your app, then run: npx validationroom verify");
-    writeFileSync(join(folder, "package.json"), JSON.stringify({ scripts: { dev: "next dev" } }));
+    writeFileSync(join(folder, "package.json"), JSON.stringify({ scripts: { dev: "next dev" }, dependencies: { "@supabase/supabase-js": "2.0.0" } }),
+    );
     expect(afterStart(folder)[1]).toBe("Next: start your app (npm run dev), then run: npx validationroom verify");
   });
 });

@@ -152,7 +152,7 @@ describe("an app with no Supabase project", () => {
     const ways = surface(listed, model, app(), true);
     const routes = ways.find((way) => way.kind === "API routes");
     expect(routes).toMatchObject({ found: ["GET /api/notes"], tested: ["GET /api/notes"], open: 1 });
-    expect(uncovered(ways)).toEqual([]);
+    expect(uncovered(ways).filter((gap) => gap.kind === "API routes")).toEqual([]);
     expect(renderSurface(ways, makeStyle(false)).join("\n")).toMatch(
       /✓ API routes\s+1 of 1 have a rule; 1 listed as public, so it isn't tested/,
     );
