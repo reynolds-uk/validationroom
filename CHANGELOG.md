@@ -2,6 +2,12 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.19.1
+
+- The tool now says, in one line, who chose what to test: no AI model, one model from the vendor that built the app, one model from another vendor, or two or more vendors that check each other's rules. The setup screen, `init`, `verify`, `/models` and `/connect` all use the same words. One model from the builder's own vendor is a warning, with how to add a second. It never stops a run.
+- The setup screen counts vendors the way a run does, so a Vercel AI Gateway key shows as the three vendors it covers.
+- New docs page, "A second AI checks the first": what the models do, how the builder is worked out, the providers with free models and what a free tier may keep.
+
 ## 0.19.0
 
 - Two signed-in test users on an app with its own sign-in and no Supabase. The contract has an optional `auth:` block (`sign_in`, and optionally `sign_up`, `fields`, `extra`). In an app-only run with an `auth:` block and an `ownership` rule, two made-up users are signed up and in through the app, and the cookies it sets are kept in memory for the run. Passwords and cookies are never written anywhere.

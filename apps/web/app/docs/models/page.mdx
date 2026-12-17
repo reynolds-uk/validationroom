@@ -1,0 +1,71 @@
+export const metadata = {
+  title: "A second AI checks the first",
+  description:
+    "How ValidationRoom uses more than one AI vendor, and one that did not build your app, to choose what to test. Free models work, and a model never decides a result.",
+  alternates: { canonical: "/docs/models" },
+};
+
+# A second AI checks the first
+
+If an AI built your app and the same AI tests it, the test repeats the builder's own reading of
+what you asked for. ValidationRoom is built so that something else chooses what to test.
+
+## What the models do
+
+AI models have two jobs. They draft the rules, from what you say the app is for and what must
+never happen. And they suggest extra test cases for those rules.
+
+That is all. A model never decides a result. Every result comes from a real request to your app,
+judged by fixed code. A suggested test case is only accepted when it fits a test that already
+exists.
+
+## More than one vendor
+
+With keys from two or more vendors, each drafts the rules on its own. Rules they agree on are
+kept. Where they disagree, you are asked a plain-English question. So one model's blind spot is
+checked by another's.
+
+ValidationRoom also works out which AI built the app. It looks at `builder:` in the contract,
+then at the trailers on your commits, then for files such as `CLAUDE.md` or a `.cursor` or
+`.lovable` folder. To say it yourself:
+
+```yaml
+app:
+  name: my-app
+  builder: anthropic
+```
+
+## It tells you where you stand
+
+The setup screen, `init`, `verify` and `/models` all say the same thing in one line:
+
+- **No AI model.** The rules come from the app's own structure. This still tests a lot.
+- **One model, from the vendor that built the app.** It runs, and it warns you that nothing
+  independent chose what to test.
+- **One model, from a different vendor.**
+- **Two or more vendors.** Each checks the other's rules.
+
+The receipt records it too: the builder, every model that took part, and `cross_vendor`, which is
+true when the builder is known and a vendor other than the builder took part alongside another.
+
+## It needn't cost anything
+
+Type `/connect` in the session and pick a provider. You can connect as many as you like.
+
+| Provider | What to know |
+| --- | --- |
+| Google | Has a free tier |
+| OpenRouter | Has free models |
+| OpenCode Zen | Has free models |
+| Anthropic, OpenAI | Paid, by use |
+| Vercel AI Gateway | One key covers Anthropic, OpenAI and Google |
+
+You make the key on the provider's own site; a free one still needs a sign-up there. Keys are
+saved on your machine, readable only by you, and are never sent to ValidationRoom.
+
+Free tiers may keep prompts for training. The prompts hold the names of your tables, columns and
+routes, and your answers. They never hold rows, keys or passwords. `npx validationroom prompts`
+prints exactly what would be sent.
+
+Free model line-ups change often. If one stops answering, the run carries on without it and says
+so. You can pick another model with `VR_MODEL_<VENDOR>`, for example `VR_MODEL_OPENROUTER`.

@@ -18,6 +18,7 @@ import {
 } from "@validationroom/core";
 import {
   buildIndependence,
+  describeEyes,
   createAiClients,
   describeApp,
   detectBuilderVendor,
@@ -583,6 +584,15 @@ export async function runInitCommand(
         ? `Drafted ${result.proposed} rules from the database schema, without an AI model.`
         : `Proposed ${result.proposed} rules from ${clients.length} configured model vendors.`,
   );
+  // Who chose what to test, and what would make that stronger.
+  const eyes = describeEyes(
+    detectBuilderVendor({ cwd: appDir, contract: result.contract }),
+    clients.map((client) => client.spec.vendor),
+  );
+  write(`AI: ${eyes.line}`);
+  if (eyes.advice !== undefined) {
+    write(`    ${eyes.advice}`);
+  }
   const asked = result.questions.length;
   write(asked === 1 ? "Asked 1 question." : `Asked ${asked} questions.`);
   write(`Contract: ${contractPath} (${result.contract.rules.length} rules)`);
@@ -937,6 +947,12 @@ export async function runVerify(
   if (result.teardownWarning !== undefined) {
     write(style.amber(`Note: ${result.teardownWarning}`));
   }
+  // Who chose what to test. It never changes a result, and it is in the receipt.
+  write(
+    style.dim(
+      `AI: ${describeEyes(builder, independence.models.map((item) => item.vendor)).line}`,
+    ),
+  );
   write(`Report: ${reportPath}`);
   write(
     bundle === undefined

@@ -137,3 +137,89 @@ export function buildIndependence(
       [...vendors].some((v) => v !== builder.vendor),
   };
 }
+
+const VENDOR_NAMES: Record<string, string> = {
+  anthropic: "Anthropic",
+  openai: "OpenAI",
+  google: "Google",
+  openrouter: "OpenRouter",
+  opencode: "OpenCode Zen",
+  cursor: "Cursor",
+  lovable: "Lovable",
+};
+
+/** A vendor's name as people write it. */
+export function vendorName(vendor: string): string {
+  return VENDOR_NAMES[vendor] ?? vendor;
+}
+
+/** Where a free model can be had, said the same way everywhere. */
+export const FREE_MODELS_NOTE = "Google, OpenRouter and OpenCode Zen have free models, so it needn't cost anything.";
+
+export interface Eyes {
+  /**
+   * none: no model. same: one model, from the vendor that built the app.
+   * one: one model, not known to be the builder's. many: two or more vendors.
+   */
+  level: "none" | "same" | "one" | "many";
+  /** True when the builder is known and a different vendor took part. */
+  independent: boolean;
+  /** What looked at the rules, in one sentence. */
+  line: string;
+  /** What would make it better, when something would. */
+  advice?: string;
+}
+
+/**
+ * Who chose what to test, in plain words: how many AI vendors, and whether
+ * any of them is not the one that built the app. Models only draft rules and
+ * suggest test cases, so this describes the choosing, never a result.
+ */
+export function describeEyes(builder: BuilderVendor, vendors: readonly string[]): Eyes {
+  const unique = [...new Set(vendors)];
+  const known = builder.vendor !== "unknown";
+  const builderName = vendorName(builder.vendor);
+  const sayBuilder =
+    "To record which AI built the app, add builder: under app: in validationroom.yaml (for example builder: anthropic).";
+
+  if (unique.length === 0) {
+    return {
+      level: "none",
+      independent: false,
+      line: "No AI model. The rules come from the app's own structure.",
+      advice: `Run validationroom and type /connect to add one: it then drafts rules from what you say the app must never do. ${FREE_MODELS_NOTE}`,
+    };
+  }
+  const names = unique.map(vendorName);
+  if (unique.length === 1) {
+    const only = names[0] ?? "";
+    if (known && unique[0] === builder.vendor) {
+      return {
+        level: "same",
+        independent: false,
+        line: `One AI model, from ${only}, which also built this app. Nothing independent chose what to test.`,
+        advice: `Run validationroom and type /connect to add a second vendor, so a different AI checks the rules. ${FREE_MODELS_NOTE}`,
+      };
+    }
+    return {
+      level: "one",
+      independent: known,
+      line: known
+        ? `One AI model, from ${only}. It is not the vendor that built this app (${builderName}).`
+        : `One AI model, from ${only}.`,
+      advice:
+        `Run validationroom and type /connect to add a second vendor, and each checks the other's rules. ${FREE_MODELS_NOTE}` +
+        (known ? "" : ` ${sayBuilder}`),
+    };
+  }
+  const list = `${names.slice(0, -1).join(", ")} and ${names[names.length - 1] ?? ""}`;
+  const independent = known && unique.some((vendor) => vendor !== builder.vendor);
+  return {
+    level: "many",
+    independent,
+    line:
+      `${unique.length} AI vendors, ${list}. Each checks the other's rules.` +
+      (independent ? ` At least one is not the vendor that built this app (${builderName}).` : ""),
+    ...(known ? {} : { advice: sayBuilder }),
+  };
+}

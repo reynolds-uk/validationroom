@@ -2,7 +2,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createInterface, type Interface } from "node:readline/promises";
 import { Writable, type Readable } from "node:stream";
-import { DEFAULT_MODELS, readAiConfig, type RuleQuestion } from "@validationroom/ai";
+import {
+  DEFAULT_MODELS,
+  describeEyes,
+  detectBuilderVendor,
+  readAiConfig,
+  type RuleQuestion,
+} from "@validationroom/ai";
 import { maskKey, PROVIDERS, saveCredential, withCredentials, type Env } from "./credentials.js";
 import { forShell } from "./shell-words.js";
 import { withLocalDefaults } from "./local-env.js";
@@ -314,12 +320,10 @@ function printModels(write: Write, style: Style, env: Env): void {
     write(`  ${provider.label.padEnd(28)} ${status}  ${style.dim(value ? model : "")}`);
   }
   write("");
-  if (config.vendors.length === 0) {
-    write("  No model is connected. Use /connect. OpenRouter and OpenCode Zen have free models.");
-  } else if (config.vendors.length === 1) {
-    write("  One vendor drafts the rules. Connect a second so it checks the first.");
-  } else {
-    write(`  ${config.vendors.length} vendors draft and check each other's rules.`);
+  const eyes = describeEyes(detectBuilderVendor({ cwd: process.cwd() }), config.vendors);
+  write(`  ${eyes.line}`);
+  if (eyes.advice !== undefined) {
+    write(`  ${eyes.advice}`);
   }
   write(
     style.dim(
@@ -400,6 +404,15 @@ async function connect(
   }
   const path = saveCredential(env, provider.envName, key);
   write(style.green(`Saved ${provider.envName} (${maskKey(key)}) in ${path}, readable only by you.`));
+  // What that changes: how many vendors now take part, and what would add to it.
+  const eyes = describeEyes(
+    detectBuilderVendor({ cwd: process.cwd() }),
+    readAiConfig({ ...env, [provider.envName]: key }).vendors,
+  );
+  write(`  ${eyes.line}`);
+  if (eyes.advice !== undefined) {
+    write(style.dim(`  ${eyes.advice}`));
+  }
 }
 
 /** Passes writes through to the real output unless muted. */

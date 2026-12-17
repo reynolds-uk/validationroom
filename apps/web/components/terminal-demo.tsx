@@ -16,7 +16,7 @@ const SUPABASE_SCRIPT: Line[] = [
   { kind: "output", mark: "✓", tone: "pass", text: "Docker      running" },
   { kind: "output", mark: "✓", tone: "pass", text: "Supabase    running at http://127.0.0.1:54321" },
   { kind: "output", mark: "✓", tone: "pass", text: "App         expenses: Next.js with Supabase" },
-  { kind: "output", mark: "✓", tone: "pass", text: "AI key      Anthropic and Google" },
+  { kind: "output", mark: "✓", tone: "pass", text: "AI key      2 AI vendors, Anthropic and Google. Each checks the other's rules." },
   { kind: "output", mark: "!", tone: "warn", text: "Contract    no validationroom.yaml yet" },
   { kind: "output", tone: "dim", text: "Next: Draft your rules: npx validationroom init" },
   { kind: "command", text: "npx validationroom init" },

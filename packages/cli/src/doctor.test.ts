@@ -63,7 +63,9 @@ describe("runChecks", () => {
       nodeVersion: "22.11.0",
     });
     expect(checks.every((check) => check.level === "ok")).toBe(true);
-    expect(byName(checks, "AI key")?.detail).toBe("Anthropic and Google");
+    expect(byName(checks, "AI key")?.detail).toBe(
+      "2 AI vendors, Anthropic and Google. Each checks the other's rules.",
+    );
     expect(nextStep(checks)).toMatch(/validationroom verify/);
   });
 

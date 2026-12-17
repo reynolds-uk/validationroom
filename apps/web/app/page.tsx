@@ -97,20 +97,20 @@ const steps = [
 
 const differences = [
   {
-    title: "It doesn't mark its own work",
-    text: "A coding agent that writes your app and then tests it is checking its own reading of what you asked for. ValidationRoom is a separate tool, and every result comes from a real request.",
+    title: "A different AI chooses what to test",
+    text: "A coding agent that writes your app and then tests it is checking its own reading of what you asked for. ValidationRoom works out which AI built the app and tells you when the only model checking it is the same one. Connect models from other vendors and they draft the rules, each checking the other's. Free models work.",
+  },
+  {
+    title: "Real requests decide the result",
+    text: "The models only choose what to test. Every result comes from a real request to your app, judged by fixed code, so a model can't talk itself into a pass.",
   },
   {
     title: "It tries to break the rules",
-    text: "An agent's tests mostly check that the intended journey works. ValidationRoom's test users try what they shouldn't: reading another user's rows, calling a route with someone else's id, making themselves admin.",
+    text: "An agent's tests mostly check that the intended journey works. ValidationRoom tries what shouldn't work: reading another user's rows, calling a route with someone else's id, making themselves admin.",
   },
   {
     title: "It leaves evidence",
     text: "Each run gives a receipt tied to the commit, signed in CI and kept on a public log. You can show it to a client, an investor or an IT team, and it goes out of date as soon as the code changes.",
-  },
-  {
-    title: "It keeps checking",
-    text: "The rules live in your repo and run on every push, so a change next month that quietly breaks one gets caught. Claude Code, Cursor and other agents can run it through MCP and fix what it finds.",
   },
 ];
 
@@ -406,7 +406,10 @@ export default function HomePage() {
             If your coding agent already writes tests
           </h2>
           <p className="mt-3 max-w-[42rem] text-[17px] leading-7 text-[var(--muted)]">
-            Keep them. ValidationRoom checks something different, and works alongside the agent.
+            Keep them. ValidationRoom checks something different, and works alongside the agent.{" "}
+            <Link href="/docs/models" className={linkClass}>
+              How a second AI checks the first
+            </Link>
           </p>
           <div className="mt-8 grid gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] md:grid-cols-2">
             {differences.map((item) => (
