@@ -27,7 +27,7 @@ contract also gets the rules every app needs: no secret key written into the cod
 browser, and, where the app has them, webhook routes that refuse unsigned requests and debug or
 test routes that need sign-in. `verify` never needs a key.
 
-This is version 0.17, a developer preview, [on npm](https://www.npmjs.com/package/validationroom).
+This is version 0.18, a developer preview, [on npm](https://www.npmjs.com/package/validationroom).
 The other commands are `start` (local Supabase, built from your migrations), `doctor` (the setup
 check on its own), `use-local` (point your app at the local copy), `prompts` (show what would be
 sent to AI models), `pqc` (the encryption check), `repos` (clone one of your GitHub repos and
@@ -351,6 +351,30 @@ inclusion. The command exits `1` when the receipt is stale, expired or invalid.
 
 Without installing anything, [/verify](/verify) does the same checks: paste a receipt id or link,
 or choose a receipt file. A file is checked on the server and not kept.
+
+## Stop a merge or a release
+
+The GitHub Action runs a verify on every push and pull request and fails the job when a rule is
+broken. Copy the workflow from
+[examples/release-gate](https://github.com/reynolds-uk/validationroom/tree/main/examples/release-gate):
+its job is named `ValidationRoom`, and that is the name of the check. Make it a required check in
+GitHub's branch rules to stop a merge. To hold a Vercel production build back until it passes, see
+[docs/vercel.md](https://github.com/reynolds-uk/validationroom/blob/main/docs/vercel.md). The
+Action works on an app with no Supabase project, and its job summary says which kind of run it was.
+
+## A result other tools can read
+
+```bash
+npx validationroom export
+```
+
+This writes `.validationroom/receipt.intoto.json` from the last receipt: an in-toto statement
+about the git commit, with the test-result predicate (v0.1). Rules a probe broke are in
+`failedTests`, rules that held are in `passedTests`, and rules that couldn't be tested are in
+`warnedTests`. A rule that doesn't apply to the app is in none of them. The result is `FAILED`
+when any rule failed, `WARNED` when any couldn't be tested or nothing was tested, and `PASSED`
+otherwise. The statement is a view of the receipt and holds less than it. It isn't signed by this
+command: the signed evidence is still `receipt.dsse.json`, made in CI.
 
 ## What happens during a run
 

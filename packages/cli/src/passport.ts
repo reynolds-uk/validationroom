@@ -97,6 +97,22 @@ export function loadPassport(path: string): Passport | undefined {
   return undefined;
 }
 
+/**
+ * Says so when the contract is not the one the last run used. A rule taken
+ * out or loosened makes a run look better without the app changing, so the
+ * reader is told every time. Undefined on a first run or an unchanged contract.
+ */
+export function contractChange(passport: Passport | undefined, receipt: Receipt): string | undefined {
+  const last = passport?.entries.at(-1);
+  if (last === undefined || last.contract_hash === receipt.subject.contract_hash) {
+    return undefined;
+  }
+  return (
+    `The contract changed since the last run (${last.at.slice(0, 10)}). ` +
+    "This result is for the rules as they are now, so compare it with earlier runs with care."
+  );
+}
+
 /** Appends a run. Earlier entries are kept exactly as they were. */
 export function recordRun(
   path: string,

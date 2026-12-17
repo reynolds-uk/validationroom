@@ -1,6 +1,6 @@
 # ValidationRoom specification
 
-**Status:** Developer preview, version 0.17 · **Owner:** David Reynolds · **Started:** 10th December 2026
+**Status:** Developer preview, version 0.18 · **Owner:** David Reynolds · **Started:** 10th December 2026
 **Purpose:** The single source of truth for what ValidationRoom does and how it works. Build from this. Every change to scope goes in this file first. Planned work is in `docs/next/PLAN.md`.
 
 ---
@@ -76,6 +76,7 @@ The agent drafts, asks the human to confirm the rules, runs a verify, reads the 
 **J4: Reader (anyone)**
 - `validationroom.com/r/<receipt-id>` shows the human view.
 - `npx validationroom check <receipt.json|id>` verifies the signature, the log inclusion and the staleness against the current commit, offline where possible.
+- `npx validationroom export` (added in 0.18) writes a receipt as an in-toto Statement v1 about the git commit, with the test-result predicate v0.1. The mapping is in `docs/receipt-format.md`. It is a view of the receipt, never signed by the command, and never the source of an outcome.
 
 ## 6. How a run works (the pipeline)
 

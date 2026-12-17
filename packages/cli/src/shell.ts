@@ -136,11 +136,12 @@ export async function runShell(options: ShellOptions): Promise<number> {
     },
   });
 
-  const readLine = createLineReader(rl);
+  const readLine = createLineReader(rl, terminal && (options.input ?? process.stdin) === process.stdin && process.stdin.isTTY === true);
 
   const ask: Ask = async (question) =>
     (await readLine(
       `${question.question}\n  ${question.options.join(" / ")} (default: ${question.default}): `,
+      true,
     )) ?? "";
 
   const choose: Choose = async (prompt, choices) => {
@@ -198,7 +199,7 @@ export async function runShell(options: ShellOptions): Promise<number> {
         runUseLocal(process.cwd(), write);
       } else if (name === "/init") {
         await commands.init(["init", ...args], settings(env), says, ask, async (question) =>
-          (await readLine(promptLine(question))) ?? "",
+          (await readLine(promptLine(question), true)) ?? "",
         );
       } else if (name === "/verify") {
         await commands.verify(["verify", ...args], settings(env), says);
@@ -329,14 +330,14 @@ function printModels(write: Write, style: Style, env: Env): void {
   write(style.dim("  Change a model with VR_MODEL_<VENDOR>, e.g. VR_MODEL_OPENROUTER."));
 }
 
-type ReadLine = (prompt: string) => Promise<string | undefined>;
+type ReadLine = (prompt: string, fresh?: boolean) => Promise<string | undefined>;
 
 /**
  * Lines are queued as they arrive, so typed-ahead or pasted input isn't lost
  * between prompts (readline's question() drops lines that arrive early).
  * Resolves undefined once input ends (Ctrl-D).
  */
-function createLineReader(rl: Interface): ReadLine {
+function createLineReader(rl: Interface, interactive = false): ReadLine {
   const queue: string[] = [];
   const waiting: ((line: string | undefined) => void)[] = [];
   let ended = false;
@@ -354,7 +355,13 @@ function createLineReader(rl: Interface): ReadLine {
       next(undefined);
     }
   });
-  return (prompt) => {
+  return (prompt, fresh = false) => {
+    // A key pressed before a question was on the screen isn't an answer to it.
+    // At a real terminal such lines are dropped, so the question is always
+    // shown and waited on. Piped input is a script, and keeps its lines.
+    if (fresh && interactive) {
+      queue.length = 0;
+    }
     const queued = queue.shift();
     if (queued !== undefined) {
       return Promise.resolve(queued);

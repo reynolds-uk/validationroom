@@ -102,4 +102,29 @@ describe("action.yml", () => {
     expect(verifyStep.run).toContain("SUPABASE_SERVICE_ROLE_KEY");
     expect(verifyStep.env).not.toHaveProperty("SUPABASE_SERVICE_ROLE_KEY");
   });
+
+  it("starts Supabase only for an app that uses it, so an app without it still runs", () => {
+    const detect = step("See whether the app uses Supabase");
+    expect(detect.run).toContain('echo "supabase=$uses" >> "$GITHUB_OUTPUT"');
+    for (const name of ["Set up the Supabase CLI", "Start Supabase", "Export the local Supabase URL and anon key"]) {
+      expect(step(name).if, name).toBe("steps.detect.outputs.supabase == 'true'");
+    }
+    const verify = step("Verify");
+    expect(verify.env?.["USES_SUPABASE"]).toBe("${{ steps.detect.outputs.supabase }}");
+    expect(verify.run).toContain('if [ "$USES_SUPABASE" = "true" ]; then');
+  });
+
+  it("writes the counts and the mode to the job summary, whatever happened", () => {
+    const summary = step("Summarise the run");
+    expect(summary.if).toBe("always()");
+    expect(summary.run).toContain("GITHUB_STEP_SUMMARY");
+    expect(summary.run).toContain("App-only run");
+  });
+
+  it("writes the in-toto statement for a run that finished, and uploads it", () => {
+    const write = step("Write the result as an in-toto statement");
+    expect(write.run).toContain(" export ");
+    expect(write.if).toContain("steps.verify.outputs.exit-code == '1'");
+    expect(JSON.stringify(step("Upload the receipt"))).toContain("receipt.intoto.json");
+  });
 });

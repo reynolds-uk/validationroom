@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { main } from "./main.js";
+import { main, runExport } from "./main.js";
 
 function capture() {
   const lines: string[] = [];
@@ -163,5 +163,58 @@ describe("main", () => {
 
     expect(code).toBe(2);
     expect(out.lines.join("\n")).toContain(missing);
+  });
+});
+
+describe("export", () => {
+  function receiptFile(mode?: "app-only"): string {
+    const dir = mkdtempSync(join(tmpdir(), "vr-export-"));
+    dirs.push(dir);
+    const path = join(dir, "receipt.json");
+    writeFileSync(
+      path,
+      JSON.stringify({
+        subject: {
+          repo: "github.com/acme/notes",
+          commit: "9f2c0a1b2c3d4e5f60718293a4b5c6d7e8f90123",
+          schema_hash: `sha256:${"a".repeat(64)}`,
+          contract_hash: `sha256:${"b".repeat(64)}`,
+          target: "local",
+        },
+        expires_at: "2027-01-16T00:00:00.000Z",
+        spec_version: "0.1",
+        results: [
+          { rule: "held", outcome: "not_reproduced" },
+          { rule: "broken", outcome: "proven_fail", detail: "GET /api/notes answered anon with HTTP 200." },
+        ],
+        ...(mode === undefined ? {} : { mode }),
+      }),
+    );
+    return path;
+  }
+
+  it("writes the receipt as an in-toto test-result statement, with no detail from the run", () => {
+    const path = receiptFile("app-only");
+    const out = capture();
+    expect(runExport(["export", path], out.write)).toBe(0);
+    const written = join(path, "..", "receipt.intoto.json");
+    const statement = JSON.parse(readFileSync(written, "utf-8")) as Record<string, unknown>;
+    expect(statement["_type"]).toBe("https://in-toto.io/Statement/v1");
+    expect(statement["predicateType"]).toBe("https://in-toto.io/attestation/test-result/v0.1");
+    expect(statement["predicate"]).toMatchObject({ result: "FAILED", failedTests: ["broken"], passedTests: ["held"] });
+    expect(readFileSync(written, "utf-8")).not.toContain("answered anon");
+    const text = out.lines.join("\n");
+    expect(text).toContain("Result: FAILED (1 failed, 1 passed, 0 not tested) for commit 9f2c0a1b2c3d");
+    expect(text).toContain("app-only run");
+    expect(text).toContain("It isn't signed");
+  });
+
+  it("says what to do when there is no receipt", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "vr-export-"));
+    dirs.push(dir);
+    const out = capture();
+    const errors = capture();
+    expect(await main(["export", join(dir, "receipt.json")], { CI: "true" }, out.write, errors.write)).toBe(2);
+    expect(errors.lines.join("\n")).toContain("Run validationroom verify first");
   });
 });

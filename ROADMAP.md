@@ -5,7 +5,6 @@ What we plan to work on over the next year, roughly in order. Plans change as pe
 ## Next
 
 - Two test users through the app's own sign-in, for apps on plain Postgres (Neon, Drizzle, Better Auth) that check permissions in their own code. An `auth:` block in the contract says how to sign in, and a new rule checks that one user can't reach another's records.
-- A result other tools can read (an in-toto statement made from the receipt), and a GitHub check named ValidationRoom that blocks a merge when a rule fails, with a guide for Vercel projects.
 - Running on a GitHub repository with no setup, for people who build with Lovable and similar tools and have never used a terminal.
 - Starting a check from Lovable or Bolt, run in your own GitHub repository.
 - More of the apps we tried in the wild running end to end, starting with the ones whose sign-up trigger needs a table that only exists in the live project.

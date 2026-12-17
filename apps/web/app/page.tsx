@@ -137,6 +137,10 @@ const status = [
     "Any web app on your machine: its routes, the pages it shows to a visitor, its secret keys (in the code and in the scripts it serves) and its webhooks are tested, and the database tests are skipped when there is no Supabase project. Apps that use Supabase for sign-in, data and files get more. The database and storage checks work whatever the front end is; the API route checks read Next.js and TanStack Start apps. Every new contract also checks that no secret key, such as the Supabase service-role key, is written into the code or reaches the browser, and, where the app has them, that webhook routes refuse unsigned requests and debug routes need sign-in. Everything on this page, from the terminal, in GitHub Actions, and from coding agents through MCP. This site and an example app publish their results from every push.",
   ],
   [
+    "New in 0.18",
+    "The GitHub Action runs on an app with no Supabase project, and its job summary says how many rules failed, held and couldn't be tested, and whether the database was tested. A workflow you can copy gives every commit a check called ValidationRoom, which can stop a merge in GitHub and a release on Vercel. validationroom export writes the result as an in-toto test-result statement for tools that read that format. A run says so when the contract has changed since the last one.",
+  ],
+  [
     "New in 0.17",
     "An app with no Supabase project is tested, not turned away. init reads the routes of a Node server by pattern, including a route that takes an id, asks which ones a visitor may use, and the new private_content rule checks that a page doesn't show text you list as private to someone who isn't signed in. A secret key in a script the running app serves is found, not only one in the code. You can say your app has one user, and the rules about one user reaching another's data are then not applicable. The receipt says whether a run was app-only. We ran it on one of our own apps with no database and fixed what that showed: a rule that held now names the routes it was tried on, and a project that holds several apps is told which folder to run in. 0.16 let a check call a server function in a newer Lovable app (TanStack Start). 0.15 made setup advice fit your machine: macOS, Windows or Linux. Since 0.14 every run ends with the ways into your data it found (tables, views, database functions, buckets, routes, server functions and actions) and how much of each a rule tests, including what it can't test yet, and init says what it found in your app, in plain words, before drafting any rule. 0.13 added tests for views, which can hand out rows that the tables' own rules keep private.",
   ],
@@ -150,7 +154,7 @@ const status = [
   ],
   [
     "Being built next",
-    "Two test users through the app's own sign-in, so that apps on plain Postgres (Neon, Drizzle, Better Auth) get the one-user-reaching-another's-data test. A result that other tools can read (an in-toto statement) and a GitHub check that blocks a merge. Drafting the server function checks for newer Lovable apps (TanStack Start) for you; today you write each one.",
+    "Two test users through the app's own sign-in, so that apps on plain Postgres (Neon, Drizzle, Better Auth) get the one-user-reaching-another's-data test. Drafting the server function checks for newer Lovable apps (TanStack Start) for you; today you write each one.",
   ],
   [
     "Not supported",
@@ -315,6 +319,40 @@ export default function HomePage() {
                 See its passport
               </Link>
               .
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="vr-section" aria-labelledby="gate-heading">
+        <div className="vr-container grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
+          <h2 id="gate-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
+            Stop a release when a rule breaks
+          </h2>
+          <div className="space-y-4 text-[17px] leading-7 text-[var(--muted)]">
+            <p>
+              Run it once and you know where you stand today. Run it on every push and you find
+              out the day a change breaks a rule. The GitHub Action gives each commit a check
+              called ValidationRoom. It is red when a rule is broken, and the report names the
+              request that got through.
+            </p>
+            <p>
+              GitHub can refuse to merge a pull request while that check is red. Vercel can hold a
+              production build back from your domain until it is green. Both are settings you
+              turn on, and the guide has the steps and a workflow to copy.
+            </p>
+            <p className="text-sm">
+              <a href={`${GITHUB_URL}/blob/main/docs/vercel.md`} rel="noreferrer noopener" className={linkClass}>
+                Read the guide
+              </a>
+              {" · "}
+              <a
+                href={`${GITHUB_URL}/tree/main/examples/release-gate`}
+                rel="noreferrer noopener"
+                className={linkClass}
+              >
+                See the example
+              </a>
             </p>
           </div>
         </div>

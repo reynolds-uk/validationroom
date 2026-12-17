@@ -1,0 +1,11 @@
+version: "0.1"
+app:
+  name: release-gate-example
+routes:
+  public: ["GET /", "GET /api/health"]
+  private: ["GET /api/notes", "POST /api/notes"]
+rules:
+  - id: routes-need-sign-in
+    plain: Routes that need a signed-in user don't answer a visitor who isn't signed in.
+    type: route_auth
+    routes: ["GET /api/notes", "POST /api/notes"]
