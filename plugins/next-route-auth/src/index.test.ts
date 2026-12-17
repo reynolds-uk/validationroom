@@ -220,6 +220,26 @@ describe("run", () => {
   });
 });
 
+describe("run with no test users", () => {
+  it("puts a made-up id where a route has a dynamic segment", async () => {
+    const calls: string[] = [];
+    const http: ProbeContext["http"] = {
+      baseUrl: "http://127.0.0.1:3000/",
+      as: () => http,
+      request: async (input) => {
+        calls.push(input.path);
+        return { status: 401, headers: {}, body: "{}" };
+      },
+    };
+    const context = { personas: {}, anon: {}, http } as unknown as ProbeContext;
+    const rule: Rule = { id: "r", type: "route_auth", routes: ["GET /api/notes/*"] };
+    const anon = nextRouteAuthPlugin.plan(rule, MODEL, []).find((probeCase) => probeCase.persona === "anon");
+    const seen = await nextRouteAuthPlugin.run(anon as ProbeCase, context);
+    expect(calls).toEqual(["/api/notes/validationroom"]);
+    expect(seen.request).toBe("GET /api/notes/<id>");
+  });
+});
+
 describe("judge", () => {
   it("proves a bypass when anon gets a successful answer", () => {
     const judgement = nextRouteAuthPlugin.judge(RULE, [
@@ -255,6 +275,40 @@ describe("judge", () => {
     ]);
 
     expect(judgement.outcome).toBe("not_tested");
+  });
+
+  it("does not call a single-page app's shell a bypass, because it is the same for everyone", () => {
+    const shell = "<!doctype html><html><body><div id=root></div></body></html>";
+    const judgement = nextRouteAuthPlugin.judge(
+      { ...RULE, routes: ["GET /dashboard"] },
+      [observation("anon", 200, { request: "GET /dashboard", body: shell })],
+    );
+    expect(judgement.outcome).toBe("not_tested");
+    expect(judgement.reason).toContain("loads its data after sign-in");
+  });
+
+  it("does not call a web page from an API route a bypass either, and says so", () => {
+    const judgement = nextRouteAuthPlugin.judge(RULE, [
+      observation("anon", 200, { request: "GET /api/notes", body: "<html><body></body></html>" }),
+    ]);
+    expect(judgement.outcome).toBe("not_tested");
+    expect(judgement.reason).toContain("web page, not data");
+  });
+
+  it("still proves a bypass when a page holds a seed marker", () => {
+    const judgement = nextRouteAuthPlugin.judge(RULE, [
+      observation("anon", 200, { body: "<html>VR-run-1</html>", markers: ["VR-run-1"] }),
+    ]);
+    expect(judgement.outcome).toBe("proven_fail");
+  });
+
+  it("proves a bypass when one route answered with data even if another gave a shell", () => {
+    const judgement = nextRouteAuthPlugin.judge(RULE, [
+      observation("anon", 200, { case: "route:GET:/:anon", request: "GET /", body: "<!doctype html><html></html>" }),
+      observation("anon", 200, { case: "route:GET:/api/x:anon", request: "GET /api/x", body: { rows: [1] } }),
+    ]);
+    expect(judgement.outcome).toBe("proven_fail");
+    expect(judgement.evidence_case).toBe("route:GET:/api/x:anon");
   });
 
   it("does not test when no anon case ran", () => {

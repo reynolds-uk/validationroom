@@ -33,6 +33,7 @@ import {
   PromptCache,
   proposeHypotheses,
   readAiConfig,
+  readPublicChoice,
   renderExplanation,
   runInit,
   validateHypotheses,
@@ -56,6 +57,7 @@ import {
   nextRouteAuthPlugin,
   routeIsolationPlugin,
   webhookSignaturePlugin,
+  privateContentPlugin,
 } from "@validationroom/plugin-next-route-auth";
 import { splinterPlugin } from "@validationroom/plugin-splinter";
 import { checkPassed, formatCheckOutcome, readReceiptTarget } from "./check-command.js";
@@ -169,6 +171,7 @@ const PLUGINS: ProbePlugin[] = [
   tlsPlugin,
   clientSecretsPlugin,
   webhookSignaturePlugin,
+  privateContentPlugin,
 ];
 
 class UsageError extends Error {
@@ -191,6 +194,7 @@ const RULE_TYPES = new Set([
   "tls",
   "client_secrets",
   "webhook_signature",
+  "private_content",
 ]);
 
 /** Fails early on the shapes the pipeline cannot use, with a plain message. */
@@ -501,6 +505,27 @@ export async function runInitCommand(
       const asked = await askIntent(promptOwner);
       return { correction, ...(asked === undefined ? {} : { intent: asked }) };
     },
+    ...(promptOwner === undefined || checked.mode !== "app-only"
+      ? {}
+      : {
+          // An app with no Supabase project is judged by its own routes, so the
+          // owner says which of them a visitor who isn't signed in may use.
+          askPublicRoutes: async (found: string[], guess: string[]) => {
+            write("Routes found:");
+            found.forEach((route, index) => {
+              write(`  ${index + 1}. ${route}${guess.includes(route) ? "  (guessed public)" : ""}`);
+            });
+            const answer = await promptOwner(
+              "Which of these should a visitor who isn't signed in be able to use? " +
+                "Numbers separated by commas, all, none, or Enter to take the guess",
+            );
+            const read = readPublicChoice(answer, found, guess);
+            if (read.ignored.length > 0) {
+              write(`Not matched, so left as private: ${read.ignored.join(", ")}`);
+            }
+            return read.chosen;
+          },
+        }),
     sourceDir: projectDir(appDir),
   });
 
@@ -839,7 +864,7 @@ export async function runVerify(
   try {
     const discovered = model ?? (await discoverModel());
     tableCoverage = coverage(contract, discovered);
-    waysIn = surface(contract, discovered, projectDir(appDir));
+    waysIn = surface(contract, discovered, projectDir(appDir), appOnly);
   } catch {
     tableCoverage = undefined;
   }

@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative, sep } from "node:path";
 import type { ApiRoute } from "../types/app-model.js";
+import { discoverExpressRoutes } from "./express-routes.js";
 
 const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] as const;
 type HttpMethod = (typeof HTTP_METHODS)[number];
@@ -32,6 +33,9 @@ export function discoverApiRoutes(appDir: string): ApiRoute[] {
     }
   }
   routes.push(...discoverTanStackRoutes(appDir));
+  // A plain Node server: found by pattern, after the file-based routes so a
+  // route a framework file declares keeps its place and is not marked a guess.
+  routes.push(...discoverExpressRoutes(appDir));
 
   // One entry per path; a path found twice keeps every method either found.
   const byPath = new Map<string, ApiRoute>();

@@ -132,6 +132,46 @@ rows ask for the new rows back, so `save` can read them.
 A journey file in `checks/` needs `type: journey`. In the contract it goes
 under `rules:` like any other rule.
 
+## Private content in a page or route
+
+A page that is built on the server can print private data to anyone who asks
+for it, with no check on who is asking. A `route_auth` rule can't always see
+that: the page answers 200, and a single-page app answers 200 with the same
+empty shell for everyone. A `private_content` rule fetches each route as a
+visitor who isn't signed in and looks for text you know is private.
+
+```yaml
+rules:
+  - id: no-notes-before-sign-in
+    type: private_content
+    routes: ["GET /dashboard"]
+    must_not_contain: ["a made-up note that is only in your test data"]
+```
+
+Without a Supabase project, put made-up text in your own database yourself and
+list it. With one, `marker:notes` stands for the made-up marker the seed step
+wrote into the `notes` table. Finding any listed text is a failure. A redirect
+to sign-in, a 401 or a 403, or a page without the text, holds. A 404, a server
+error or no answer is not tested. The report names which entry in the list was
+found, by its place, and never prints the text or the page.
+
+## Which routes are public
+
+For an app that isn't Next.js or TanStack Start, `init` reads the routes by
+pattern from the code, so it can miss some. The `routes:` block says what you
+know:
+
+```yaml
+routes:
+  public: ["GET /", "GET /login", "POST /login"]
+  private: ["GET /api/notes", "POST /api/notes", "GET /api/notes/*"]
+```
+
+A route under `public` is never tested as one that must refuse a visitor. A
+route under `private` that no rule names gets a `route_auth` rule of its own,
+so it is tested even if the scan missed it. `init` writes this block for you
+when your app has no Supabase project.
+
 ## What a check can't do
 
 A check or a journey can only make the requests it names, to your local app or local

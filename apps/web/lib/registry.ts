@@ -54,11 +54,22 @@ export const firstPartyRegistry: RegistryEntry[] = [
   {
     kind: "probe",
     id: "vr/next-route-auth",
-    version: "0.1.0",
+    version: "0.2.0",
     firstParty: true,
     handles: ["route_auth"],
     permissions: { targets: ["app-http", "supabase-rest"], needsServiceRole: false },
     description: "Calls API routes as an anonymous visitor and as each test persona.",
+    npm: "@validationroom/plugin-next-route-auth",
+  },
+  {
+    kind: "probe",
+    id: "vr/private-content",
+    version: "0.1.0",
+    firstParty: true,
+    handles: ["private_content"],
+    permissions: { targets: ["app-http"], needsServiceRole: false },
+    description:
+      "Fetches each route as a visitor who isn't signed in and looks for text you list as private. Finding any of it is a failure; the text itself is never kept.",
     npm: "@validationroom/plugin-next-route-auth",
   },
   {

@@ -100,4 +100,8 @@ export interface ApiRoute {
   path: string;
   methods: ("GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS")[];
   file?: string;
+  /**
+   * Set when the route was found by reading calls such as app.get("/path") in the source, so the list may be incomplete. Left out for routes read from route files.
+   */
+  confidence?: "pattern";
 }

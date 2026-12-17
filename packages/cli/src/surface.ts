@@ -19,6 +19,8 @@ export interface WayIn {
   testable: boolean;
   /** How to test what has no rule, for kinds init doesn't draft rules for. */
   hint?: string;
+  /** Said instead of counts, for a kind with nothing to count. */
+  note?: string;
 }
 
 const DYNAMIC = /^(\[.*\]|:.*|\{.*\}|\$.*|\*)$/;
@@ -50,7 +52,12 @@ export function routeCovered(ruleRoute: string, method: string, path: string): b
 }
 
 function requests(rule: Rule): string[] {
-  if (rule.type === "route_auth" || rule.type === "webhook_signature" || rule.type === "route_isolation") {
+  if (
+    rule.type === "route_auth" ||
+    rule.type === "webhook_signature" ||
+    rule.type === "route_isolation" ||
+    rule.type === "private_content"
+  ) {
     return [...rule.routes];
   }
   if (rule.type === "check") {
@@ -116,7 +123,13 @@ function edgeFunctions(root: string): string[] {
   }
 }
 
-export function surface(contract: Contract, model: AppModel, root: string): WayIn[] {
+export function surface(
+  contract: Contract,
+  model: AppModel,
+  root: string,
+  /** True for an app with no Supabase project: its data is reached through the app only. */
+  appOnly = false,
+): WayIn[] {
   const covered = coverage(contract, model);
   const views = new Set(covered.views ?? []);
   const isCovered = new Set(covered.covered);
@@ -182,7 +195,13 @@ export function surface(contract: Contract, model: AppModel, root: string): WayI
       testable: false,
     },
   ];
-  return ways.filter((way) => way.found.length > 0);
+  const shown = ways.filter((way) => way.found.length > 0);
+  return appOnly
+    ? [
+        { kind: "Tables", found: [], tested: [], testable: false, note: "reached through the app only" },
+        ...shown,
+      ]
+    : shown;
 }
 
 /** One part of the app that no rule covers, and why that matters. */
@@ -226,6 +245,9 @@ function some(names: string[]): string {
 /** One line per way in: what was found and how much of it a rule tests. */
 export function surfaceLines(ways: WayIn[]): { mark: "pass" | "warn" | "skip"; kind: string; text: string }[] {
   return ways.map((way) => {
+    if (way.note !== undefined) {
+      return { mark: "skip", kind: way.kind, text: way.note };
+    }
     const untested = way.found.filter((name) => !way.tested.includes(name));
     if (untested.length === 0) {
       return { mark: "pass", kind: way.kind, text: `${way.tested.length} of ${way.found.length} have a rule` };
@@ -288,6 +310,10 @@ export function surfaceMarkdown(ways: WayIn[]): string {
     "| --- | --- | --- | --- |",
   ];
   for (const way of ways) {
+    if (way.note !== undefined) {
+      lines.push(`| ${way.kind} | 0 | 0 | ${way.note} |`);
+      continue;
+    }
     const untested = way.found.filter((name) => !way.tested.includes(name));
     const note =
       untested.length === 0

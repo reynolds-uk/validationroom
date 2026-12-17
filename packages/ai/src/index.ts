@@ -16,3 +16,4 @@ export * from "./init.js";
 export * from "./draft.js";
 export * from "./sign-in.js";
 export * from "./prompt-guard.js";
+export * from "./routes-block.js";

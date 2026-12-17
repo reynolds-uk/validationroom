@@ -4,6 +4,12 @@ Each version is on npm as `validationroom`, with the matching `@validationroom/*
 
 ## Unreleased
 
+- `init` reads the routes of a plain Node server, by pattern, from the calls that declare them (`app.get("/path", …)` and the same on a router, Fastify's `fastify`, `app.all`, and an `http` server that compares the method and the path). Each route found this way is marked as a pattern match, and `init` says the list may be incomplete.
+- The contract has an optional `routes:` block, where you say which routes a visitor who isn't signed in may use (`public`) and which only a signed-in user may use (`private`). A public route is never tested as one that must refuse a visitor. A private route that no rule names is tested with a `route_auth` rule of its own.
+- In an app with no Supabase project, `init` lists the routes it found, asks which of them a visitor may use, and writes the `routes:` block and a `route_auth` rule. With no terminal it writes a guess and says so.
+- A new rule, `private_content`: a page or route must not show text you list as private to a visitor who isn't signed in. Plugin vr/private-content 0.1.0, in `@validationroom/plugin-next-route-auth`. The page is never kept; the report says which entry in your list was found.
+- `route_auth` no longer calls a web page a bypass. An HTML page with none of the seed's markers answers everyone the same, because a single-page app loads its data after sign-in, so it is reported as not tested, with the reason. A route with a dynamic segment is called with a made-up id when there are no test users. Plugin vr/next-route-auth 0.2.0.
+- With no Supabase project the report and terminal say "Tables: reached through the app only."
 - ValidationRoom runs on an app with no Supabase project. `doctor`, `init` and `verify` no longer stop on one. They skip Docker, the Supabase CLI and the database, and test the app's own routes: route rules, webhook routes, secret keys in the code and the bundle, the encryption check, and checks you write yourself. Rules that need a database come back `not_applicable` with the reason "This app has no Supabase project."
 - The receipt has a `mode` field. It reads `app-only` on a run with no Supabase project, and the report says no database tests were run. A Supabase run leaves it out.
 - `start` on an app with no Supabase says there is no database to start and exits 0.

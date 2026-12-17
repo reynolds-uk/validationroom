@@ -24,6 +24,12 @@ import {
   type RuleQuestion,
 } from "./rules.js";
 import { describeApp, leftOutNote, needsSignIn, usesSupabaseSignIn } from "./sign-in.js";
+import {
+  guessRoutes,
+  patternRoutesNote,
+  routeList,
+  routesFrom,
+} from "./routes-block.js";
 import { sha256Hex, stableJson } from "./util.js";
 
 /**
@@ -147,6 +153,12 @@ export interface InitOptions {
    * the owner and return what they say is different, which the models are
    * given and the contract keeps.
    */
+  /**
+   * For an app with no Supabase project: shown the routes the scan found and
+   * a guess at the public ones, returns the routes the owner says a visitor
+   * who isn't signed in may use. Without it the guess is written as it is.
+   */
+  askPublicRoutes?: (found: string[], guess: string[]) => Promise<string[] | undefined>;
   onFacts?: (facts: string[]) => Promise<{ correction?: string; intent?: AppIntent } | undefined>;
   /** The app's source folder, read for signs of sign-in. Defaults to appDir. */
   sourceDir?: string;
@@ -378,6 +390,32 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
       rules.push(rule);
     }
   }
+  // An app with no Supabase project is judged by its own routes, so the
+  // contract says which of them are private.
+  let routes: Contract["routes"] = options.existingContract?.routes;
+  if (appOnly) {
+    const note = patternRoutesNote(model);
+    if (note !== undefined) {
+      warnings.push(note);
+    }
+    const found = routeList(model);
+    if (routes === undefined && found.length > 0) {
+      const guess = guessRoutes(found).public;
+      const said = await options.askPublicRoutes?.(found, guess);
+      if (said === undefined) {
+        warnings.push(
+          "The routes: block in the contract is a guess: every route that changes something, and " +
+            "every route under /api, is marked private. Edit it to say which routes a visitor who " +
+            "isn't signed in may use.",
+        );
+      }
+      const made = routesFrom(found, said ?? guess);
+      routes = made.routes;
+      if (made.rule !== undefined && !rules.some((rule) => rule.id === made.rule?.id)) {
+        rules.push(made.rule);
+      }
+    }
+  }
   const views = viewsRule(model, rules);
   if (views !== undefined) {
     rules.push(views);
@@ -395,6 +433,7 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
         basename(options.cwd).replace(/[^a-zA-Z0-9-]+/g, "-"),
       ...(intent === undefined ? {} : { intent }),
     },
+    ...(routes === undefined ? {} : { routes }),
     ...(options.existingContract?.personas === undefined
       ? {}
       : { personas: options.existingContract.personas }),

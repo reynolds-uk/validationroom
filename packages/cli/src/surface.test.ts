@@ -118,3 +118,29 @@ describe("surface", () => {
     expect(surfaceMarkdown([])).toBe("");
   });
 });
+
+describe("an app with no Supabase project", () => {
+  const appOnlyModel: AppModel = {
+    tables: [],
+    storage_buckets: [],
+    auth: { anon_key_enabled: false },
+    api_routes: [{ path: "/api/notes", methods: ["GET"], confidence: "pattern" }],
+  };
+  const contract = {
+    version: "0.1",
+    app: { name: "x" },
+    rules: [{ id: "r", type: "private_content", routes: ["GET /api/notes"], must_not_contain: ["x"] }],
+  } as Contract;
+
+  it("says its data is reached through the app only, and counts a private_content route as covered", () => {
+    const ways = surface(contract, appOnlyModel, app(), true);
+    expect(ways[0]).toMatchObject({ kind: "Tables", note: "reached through the app only" });
+    expect(ways.find((way) => way.kind === "API routes")?.tested).toEqual(["GET /api/notes"]);
+    expect(renderSurface(ways, makeStyle(false)).join("\n")).toContain("reached through the app only");
+    expect(surfaceMarkdown(ways)).toContain("| Tables | 0 | 0 | reached through the app only |");
+  });
+
+  it("leaves the line out for a Supabase app", () => {
+    expect(surface(contract, appOnlyModel, app()).some((way) => way.note !== undefined)).toBe(false);
+  });
+});

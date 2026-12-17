@@ -1,0 +1,115 @@
+import type { AppModel, Contract, Rule } from "@validationroom/core";
+
+// For an app with no Supabase project, init lists the routes it found and asks
+// which ones a visitor who isn't signed in may use. The answer becomes the
+// contract's `routes:` block, and one route_auth rule covers the private ones.
+// Nothing here is drafted by a model: the owner's answer, or a plain guess, is
+// all there is.
+
+export interface RouteLists {
+  public: string[];
+  private: string[];
+}
+
+/** Path segments that a visitor has to be able to reach to sign in or to be checked on. */
+const OPEN_SEGMENT =
+  /^(?:login|log-in|signin|sign-in|signup|sign-up|register|logout|sign-out|signout|auth|health|healthz|ready|ping|status|version|favicon\.ico|robots\.txt)$/i;
+
+/** Every route the scan found, as "METHOD /path", in a stable order. */
+export function routeList(model: AppModel): string[] {
+  return model.api_routes
+    .flatMap((route) => route.methods.map((method) => `${method} ${route.path}`))
+    .sort();
+}
+
+/**
+ * A plain guess at which routes are private: every route that changes
+ * something, and every route under /api, unless its path is about signing in
+ * or checking that the app is up. The owner edits it.
+ */
+export function guessRoutes(found: string[]): RouteLists {
+  const lists: RouteLists = { public: [], private: [] };
+  for (const route of found) {
+    const [method = "GET", path = "/"] = route.split(" ");
+    const open = path.split("/").some((segment) => OPEN_SEGMENT.test(segment));
+    const guarded = !open && (method !== "GET" || /^\/api(?:\/|$)/i.test(path));
+    (guarded ? lists.private : lists.public).push(route);
+  }
+  return lists;
+}
+
+/**
+ * Reads the owner's answer to "which of these may a visitor use?". Numbers
+ * point at the list, "all" and "none" take the whole list or nothing, and an
+ * empty answer takes the guess. Anything it can't match is returned so the
+ * caller can say so.
+ */
+export function readPublicChoice(
+  answer: string,
+  found: string[],
+  guess: string[],
+): { chosen: string[]; ignored: string[] } {
+  const text = answer.trim();
+  if (text.length === 0) {
+    return { chosen: guess, ignored: [] };
+  }
+  if (/^all$/i.test(text)) {
+    return { chosen: found, ignored: [] };
+  }
+  if (/^none$/i.test(text)) {
+    return { chosen: [], ignored: [] };
+  }
+  const chosen = new Set<string>();
+  const ignored: string[] = [];
+  for (const token of text.split(/[,\n]/).map((part) => part.trim()).filter(Boolean)) {
+    const index = /^\d+$/.test(token) ? Number(token) - 1 : -1;
+    const byNumber = index >= 0 ? found[index] : undefined;
+    const byText = found.find((route) => route.toLowerCase() === token.toLowerCase());
+    const hit = byNumber ?? byText;
+    if (hit === undefined) {
+      ignored.push(token);
+    } else {
+      chosen.add(hit);
+    }
+  }
+  return { chosen: found.filter((route) => chosen.has(route)), ignored };
+}
+
+export const ROUTES_RULE_ID = "routes-need-sign-in";
+
+/** The `routes:` block and the rule that covers the private routes. */
+export function routesFrom(
+  found: string[],
+  publicRoutes: string[],
+): { routes: RouteLists; rule?: Rule } {
+  const open = new Set(publicRoutes);
+  const routes: RouteLists = {
+    public: found.filter((route) => open.has(route)),
+    private: found.filter((route) => !open.has(route)),
+  };
+  if (routes.private.length === 0) {
+    return { routes };
+  }
+  return {
+    routes,
+    rule: {
+      id: ROUTES_RULE_ID,
+      type: "route_auth",
+      routes: routes.private as [string, ...string[]],
+      plain: "Routes that need a signed-in user don't answer a visitor who isn't signed in.",
+    },
+  };
+}
+
+/** True when the contract already says which routes are public and private. */
+export function hasRoutesBlock(contract: Contract | undefined): boolean {
+  return contract?.routes !== undefined;
+}
+
+export function patternRoutesNote(model: AppModel): string | undefined {
+  const count = model.api_routes.filter((route) => route.confidence === "pattern").length;
+  return count === 0
+    ? undefined
+    : `Found ${count} ${count === 1 ? "route" : "routes"} by reading the code. There may be more. ` +
+        "Add any that are missing under routes: in validationroom.yaml.";
+}
