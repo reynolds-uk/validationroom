@@ -548,4 +548,29 @@ describe("runInit on an app with no Supabase project", () => {
     expect(asked).toBe(false);
     expect(result.contract.routes).toEqual({ public: ["GET /"] });
   });
+
+  it("with one user, keeps rules about one user reaching another's data out and writes app.users", async () => {
+    const cwd = tempDir();
+    const calls = { count: 0 };
+    const result = await runInit({
+      ...baseOptions(cwd, [client("anthropic", [RULE], calls), client("openai", [RULE], calls)], async () => ""),
+      askUsers: async () => "one",
+    });
+    expect(result.contract.app.users).toBe("one");
+    expect(result.contract.rules.some((rule) => rule.type === "isolation")).toBe(false);
+    expect(result.contract.rules[0]?.type).toBe("client_secrets");
+  });
+
+  it("with many users, or no answer, keeps the rules as they are", async () => {
+    for (const answer of ["many" as const, undefined]) {
+      const cwd = tempDir();
+      const calls = { count: 0 };
+      const result = await runInit({
+        ...baseOptions(cwd, [client("anthropic", [RULE], calls), client("openai", [RULE], calls)], async () => ""),
+        askUsers: async () => answer,
+      });
+      expect(result.contract.rules.some((rule) => rule.type === "isolation")).toBe(true);
+      expect(result.contract.app.users).toBe(answer);
+    }
+  });
 });

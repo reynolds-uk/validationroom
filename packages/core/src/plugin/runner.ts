@@ -34,6 +34,14 @@ export interface RunProbesOptions {
 
 export const NO_SUPABASE_REASON = "This app has no Supabase project.";
 
+export const ONE_USER_REASON =
+  "This app has one user, so there is nobody else's data to reach.";
+
+/** Rules about one user reaching another's data. They have nothing to test in an app with one user. */
+export function ruleIsAboutOtherUsers(rule: Rule): boolean {
+  return rule.type === "isolation" || rule.type === "route_isolation";
+}
+
 /**
  * True when a rule can only be tested against a Supabase project: the rule
  * types that read tables, views and buckets, and a check or journey with a
@@ -289,6 +297,11 @@ export async function runProbes(options: RunProbesOptions): Promise<ProbeRunResu
   let casesRun = 0;
 
   for (const rule of options.contract.rules) {
+    if (options.contract.app.users === "one" && ruleIsAboutOtherUsers(rule)) {
+      results.push({ rule: rule.id, outcome: "not_applicable", reason: ONE_USER_REASON });
+      continue;
+    }
+
     if (options.mode === "app-only" && ruleNeedsSupabase(rule)) {
       results.push({ rule: rule.id, outcome: "not_applicable", reason: NO_SUPABASE_REASON });
       continue;

@@ -8,8 +8,11 @@ import type { Rule } from "../types/contract.js";
 import {
   clientSecretsPlugin,
   isServerFile,
+  MAX_SERVED_FILES,
   projectFolder,
   scanClientSecrets,
+  scanServedScripts,
+  scriptSources,
   secretBrowserVariables,
   secretsIn,
   trackedFiles,
@@ -292,5 +295,90 @@ describe("trackedFiles", () => {
     // A key in a file git doesn't track is on this machine only.
     expect(scanClientSecrets(dir).findings).toEqual([]);
     expect(scanClientSecrets(dir).sourceFiles).toBe(2);
+  });
+});
+
+describe("scripts the running app serves", () => {
+  const base = "http://127.0.0.1:3000";
+
+  it("lists same-origin script addresses once each, and no others", () => {
+    const html = [
+      '<script src="/assets/a.js"></script>',
+      "<script type='module' src='/assets/a.js'></script>",
+      '<script type="module" crossorigin src="/src/main.tsx?t=1"></script>',
+      '<script src="https://cdn.example.com/lib.js"></script>',
+      '<script src="//other.example/x.js"></script>',
+      "<script>inline()</script>",
+    ].join("\n");
+    expect(scriptSources(html, base)).toEqual(["/assets/a.js", "/src/main.tsx?t=1"]);
+  });
+
+  function app(pages: Record<string, { status: number; body: string } | Error>) {
+    return {
+      baseUrl: base,
+      request: async ({ path }: { path: string }) => {
+        const page = pages[path] ?? { status: 404, body: "" };
+        if (page instanceof Error) {
+          throw page;
+        }
+        return page;
+      },
+    };
+  }
+
+  it("finds a secret in a served script, and not a publishable key", async () => {
+    const live = "sk_live_" + "a".repeat(24);
+    const publishable = "pk_live_" + "b".repeat(24);
+    const result = await scanServedScripts(
+      app({
+        "/": { status: 200, body: '<script src="/assets/a.js"></script><script src="/assets/b.js"></script>' },
+        "/assets/a.js": { status: 200, body: `const k = "${live}";` },
+        "/assets/b.js": { status: 200, body: `const k = "${publishable}";` },
+      }),
+    );
+    expect(result.files).toBe(2);
+    expect(result.findings).toEqual([
+      { kind: "Stripe live secret key", file: "/assets/a.js", line: 1, place: "served script" },
+    ]);
+    expect(JSON.stringify(result)).not.toContain(live);
+  });
+
+  it("says so when the app isn't running, instead of counting it as read", async () => {
+    const result = await scanServedScripts(app({ "/": new Error("fetch failed") }));
+    expect(result).toEqual({
+      files: 0,
+      findings: [],
+      note: "the app wasn't running, so its scripts weren't read",
+    });
+  });
+
+  it("reads at most 40 scripts", async () => {
+    const tags = Array.from({ length: 60 }, (_, i) => `<script src="/s${i}.js"></script>`).join("");
+    const pages: Record<string, { status: number; body: string }> = { "/": { status: 200, body: tags } };
+    for (let i = 0; i < 60; i += 1) {
+      pages[`/s${i}.js`] = { status: 200, body: "x" };
+    }
+    expect((await scanServedScripts(app(pages))).files).toBe(MAX_SERVED_FILES);
+  });
+
+  it("makes a script a failing finding in the rule, and reports how many it read", async () => {
+    const live = "sk_live_" + "c".repeat(24);
+    const dir = mkdtempSync(join(tmpdir(), "vr-served-"));
+    writeFileSync(join(dir, "package.json"), "{}");
+    writeFileSync(join(dir, "index.js"), "export {}");
+    const rule: Rule = { id: "r", type: "client_secrets" };
+    const [probeCase] = clientSecretsPlugin.plan(rule, { tables: [], storage_buckets: [], auth: {}, api_routes: [] } as unknown as AppModel);
+    const http = app({
+      "/": { status: 200, body: '<script src="/a.js"></script>' },
+      "/a.js": { status: 200, body: `var k="${live}"` },
+    });
+    const context = { files: { appDir: dir }, http: { ...http, as: () => http } } as unknown as ProbeContext;
+    const observation = await clientSecretsPlugin.run(probeCase as never, context);
+    const judgement = clientSecretsPlugin.judge(rule, [observation]);
+    rmSync(dir, { recursive: true, force: true });
+    expect(judgement.outcome).toBe("proven_fail");
+    expect(judgement.detail).toContain("Stripe live secret key in /a.js, line 1 (served script)");
+    expect(judgement.detail).toContain("Read 1 script from the running app.");
+    expect(judgement.detail).not.toContain(live);
   });
 });

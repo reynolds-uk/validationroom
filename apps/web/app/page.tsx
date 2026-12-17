@@ -20,7 +20,7 @@ import {
 export const metadata: Metadata = {
   title: { absolute: SITE_TITLE },
   description:
-    "Find out if your app's users can see each other's data. Free, open-source tests for Supabase apps built with Lovable, Claude Code, Cursor and similar tools: test users on a local copy try to read and change each other's data, and you get a plain-English list of what got through, with the request that did it.",
+    "Find out if your app keeps private things private. Free, open-source tests for web apps built with Lovable, Claude Code, Cursor and similar tools. It works on any web app on your machine and goes deeper on Supabase apps, where test users try to read and change each other's data. You get a plain-English list of what got through, with the request that did it.",
   alternates: { canonical: "/" },
 };
 
@@ -51,12 +51,13 @@ const checkGroups = [
       "A route that takes an id returns only the caller's own record, even when your server code reads with the service key.",
       "Webhook routes refuse a request with no signature or a wrong one.",
       "Debug, test and seed routes don't answer visitors who aren't signed in.",
+      "A page or route doesn't show text you list as private to a visitor who isn't signed in.",
     ],
   },
   {
     title: "Your keys",
     items: [
-      "No secret key, such as the Supabase service-role key, is written into your code or reaches the browser.",
+      "No secret key, such as the Supabase service-role key, is written into your code, and none sits in a script your running app serves to the browser.",
     ],
   },
   {
@@ -117,11 +118,11 @@ const differences = [
 const status = [
   [
     "Works now",
-    "Any web app on your machine: its routes, secret keys and webhooks are tested, and the database tests are skipped when there is no Supabase project. Apps that use Supabase for sign-in, data and files get more. The database and storage checks work whatever the front end is; the API route checks read Next.js and TanStack Start apps. Every new contract also checks that no secret key, such as the Supabase service-role key, is written into the code or reaches the browser, and, where the app has them, that webhook routes refuse unsigned requests and debug routes need sign-in. Everything on this page, from the terminal, in GitHub Actions, and from coding agents through MCP. This site and an example app publish their results from every push.",
+    "Any web app on your machine: its routes, the pages it shows to a visitor, its secret keys (in the code and in the scripts it serves) and its webhooks are tested, and the database tests are skipped when there is no Supabase project. Apps that use Supabase for sign-in, data and files get more. The database and storage checks work whatever the front end is; the API route checks read Next.js and TanStack Start apps. Every new contract also checks that no secret key, such as the Supabase service-role key, is written into the code or reaches the browser, and, where the app has them, that webhook routes refuse unsigned requests and debug routes need sign-in. Everything on this page, from the terminal, in GitHub Actions, and from coding agents through MCP. This site and an example app publish their results from every push.",
   ],
   [
-    "New in 0.16",
-    "A check can call a server function in a newer Lovable app (TanStack Start) and show whether it answers a visitor. The report names each part of the app that no rule covers. 0.15 made setup advice fit your machine: macOS, Windows or Linux. Since 0.14 every run ends with the ways into your data it found (tables, views, database functions, buckets, routes, server functions and actions) and how much of each a rule tests, including what it can't test yet, and init says what it found in your app, in plain words, before drafting any rule. 0.13 added tests for views, which can hand out rows that the tables' own rules keep private.",
+    "New in 0.17",
+    "An app with no Supabase project is tested, not turned away. init reads the routes of a Node server by pattern, asks which ones a visitor may use, and the new private_content rule checks that a page doesn't show text you list as private to someone who isn't signed in. A secret key in a script the running app serves is found, not only one in the code. You can say your app has one user, and the rules about one user reaching another's data are then not applicable. The receipt says whether a run was app-only. 0.16 let a check call a server function in a newer Lovable app (TanStack Start). 0.15 made setup advice fit your machine: macOS, Windows or Linux. Since 0.14 every run ends with the ways into your data it found (tables, views, database functions, buckets, routes, server functions and actions) and how much of each a rule tests, including what it can't test yet, and init says what it found in your app, in plain words, before drafting any rule. 0.13 added tests for views, which can hand out rows that the tables' own rules keep private.",
   ],
   [
     "Tried on real apps",
@@ -133,11 +134,11 @@ const status = [
   ],
   [
     "Being built next",
-    "Drafting the server function checks for newer Lovable apps (TanStack Start) for you; today you write each one. Apps on plain Postgres (Neon, Drizzle, Better Auth) that check permissions in their own code. Starting a check from Lovable or Bolt, run in your own GitHub repo.",
+    "Two test users through the app's own sign-in, so that apps on plain Postgres (Neon, Drizzle, Better Auth) get the one-user-reaching-another's-data test. A result that other tools can read (an in-toto statement) and a GitHub check that blocks a merge. Drafting the server function checks for newer Lovable apps (TanStack Start) for you; today you write each one.",
   ],
   [
     "Not supported",
-    "Tests with two signed-in users on apps that don't use Supabase. Testing your live site, apart from the encryption check: everything else runs on a local copy.",
+    "Tests with two signed-in users on apps that don't use Supabase: today an app like that gets route, page, key and webhook tests only. Testing your live site, apart from the encryption check: everything else runs on a local copy.",
   ],
 ] as const;
 
@@ -184,14 +185,15 @@ export default function HomePage() {
       <section className="vr-hero-texture overflow-hidden border-b border-[var(--border)]">
         <div className="vr-container grid gap-10 py-16 sm:py-24 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
           <div>
-            <p className="vr-eyebrow">Free and open source · For apps built on Supabase</p>
+            <p className="vr-eyebrow">Free and open source · For apps built with AI</p>
             <h1 className="vr-heading mt-4 text-[clamp(2.4rem,5.5vw,4rem)] font-semibold leading-[1.05]">
-              Find out if your app&rsquo;s users can see each other&rsquo;s data.
+              Find out if your app keeps private things private.
             </h1>
             <p className="mt-5 max-w-[34rem] text-[17px] leading-7 text-[var(--muted)]">
-              ValidationRoom makes test users on a copy of your app, on your own machine, and has
-              them try to read and change each other&rsquo;s data. You get a list of what got
-              through, in plain English, with the request that did it.
+              ValidationRoom works on any web app on your machine. It sends the requests a
+              stranger would send and lists what got through, in plain English, with the request
+              that did it. On a Supabase app it goes deeper: test users on a copy of your database
+              try to read and change each other&rsquo;s data.
             </p>
             <p className="mt-4 max-w-[34rem] text-[15px] leading-6 text-[var(--muted)]">
               We ran it on {REAL_APPS.tried} public apps built with Lovable. Of {REAL_APPS.rules}{" "}
@@ -199,8 +201,8 @@ export default function HomePage() {
               <Link href="/accuracy" className={linkClass}>
                 See the numbers
               </Link>
-              . It works with apps built on Supabase with Lovable, Claude Code, Cursor and similar
-              tools.
+              . Those 25 all used Supabase. It also works on apps built with Claude Code, Cursor
+              and similar tools.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link href="#start" className="vr-btn vr-btn-primary">
@@ -272,7 +274,8 @@ export default function HomePage() {
               </li>
             </ol>
             <p className="mt-4 text-[15px] leading-7 text-[var(--muted)]">
-              You need Node 22 or later, Docker and the Supabase CLI. An AI key is optional: without
+              You need Node 22 or later. On a Supabase app you also need Docker and the Supabase CLI.
+              On any other app, start it with its usual command and run ValidationRoom next to it. An AI key is optional: without
               one, the rules are drafted from your database; with one (OpenRouter and OpenCode Zen
               have free models), the draft also covers your API routes.
             </p>
@@ -301,8 +304,14 @@ export default function HomePage() {
           </h2>
           <div className="space-y-4 text-[17px] leading-7 text-[var(--muted)]">
             <p>
-              In a Supabase app, the browser talks to the database directly, using a public key
-              that is in your site&rsquo;s code. Row Level Security policies decide which rows each
+              AI tools build apps that work, and a working app doesn&rsquo;t show what a stranger
+              can reach. A route that should need a sign-in answers anyone, a page prints
+              someone&rsquo;s details to a visitor, a key sits in a script the browser downloads.
+              Nothing looks wrong when you use the app.
+            </p>
+            <p>
+              In a Supabase app there is one more way in: the browser talks to the database
+              directly, using a public key that is in your site&rsquo;s code. Row Level Security policies decide which rows each
               user gets back.
             </p>
             <p>

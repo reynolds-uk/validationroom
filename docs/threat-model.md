@@ -4,7 +4,7 @@ This covers what ValidationRoom runs, what it touches and what can go wrong. It 
 
 ## What it does
 
-ValidationRoom tests a Supabase app (with a Next.js or TanStack Start front end, or any front end for the database and storage checks) running on the user's own machine or in CI. It discovers the app's schema, seeds marked synthetic rows, probes data access as a few test personas, judges the results, writes a receipt and tears the rows down. It never actively tests a remote deployment. The one exception is passive: the `tls` rule and `validationroom pqc` make ordinary TLS handshakes with a public HTTPS site, the same a browser makes. They send no request and read nothing from the app, and the website's checker only connects to public addresses on port 443.
+ValidationRoom tests a web app running on the user's own machine or in CI. A Supabase app gets the database and storage checks whatever its front end; any other app gets route, page, key and webhook checks (app-only mode). It discovers the app's schema, seeds marked synthetic rows, probes data access as a few test personas, judges the results, writes a receipt and tears the rows down. It never actively tests a remote deployment. The one exception is passive: the `tls` rule and `validationroom pqc` make ordinary TLS handshakes with a public HTTPS site, the same a browser makes. They send no request and read nothing from the app, and the website's checker only connects to public addresses on port 443.
 
 ## Assets
 
@@ -40,6 +40,10 @@ A few steps touch the local database or the app's files directly, all on this ma
 - When Supabase Auth can't create a test user, verify tries one made-up sign-up in the local database, inside a transaction, as the role Supabase Auth uses, reads the error and rolls it back. Nothing is kept.
 - The `client_secrets` rule reads the app's files: the source files git tracks (it runs `git ls-files`) and, if the app has been built, the files a browser downloads. It records the kind of key, the file and the line, never the key.
 - The `webhook_signature` rule sends the local app's webhook routes a made-up event marked `VR-webhook-…`, with no signature and with one that can't verify.
+
+## App-only mode
+
+With no Supabase project there is no seeded data and only one persona, `anon`. That weakens what a clean run shows. A `not_reproduced` result means a stranger's request did not reach the thing, not that no signed-in user can reach another's data, which app-only mode can't test. A route the pattern reader missed is not tested unless the owner lists it. A `private_content` rule finds only the text the owner lists, so a clean result covers those strings and no others. The receipt records `"mode": "app-only"` so a reader can tell. The secret scan of served scripts fetches the front page and up to 40 same-origin scripts from the app on the loopback address; it keeps no body, and a script the app does not serve is not read.
 
 ## Keys and secrets
 

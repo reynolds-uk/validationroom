@@ -40,6 +40,10 @@ export interface Contract {
      */
     owner?: string;
     /**
+     * Whether more than one person signs in to the app. With "one", rules about one user reaching another's data are not applicable, because there is nobody else's data to reach.
+     */
+    users?: "one" | "many";
+    /**
      * The kind of data the app holds.
      */
     data?: "none" | "internal" | "personal" | "sensitive";

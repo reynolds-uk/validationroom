@@ -9,15 +9,15 @@ export const NPM_URL = "https://www.npmjs.com/package/validationroom";
 export const EXAMPLE_REPO_URL = "https://github.com/reynolds-uk/validationroom-example";
 export const MCP_NAME = "io.github.reynolds-uk/validationroom";
 
-export const VERSION = "0.16.0";
+export const VERSION = "0.17.0";
 /** The version as the site prints it in running text. */
 export const SHORT_VERSION = VERSION.split(".").slice(0, 2).join(".");
 
-export const SITE_TITLE = "ValidationRoom: independent tests for Supabase apps built with AI";
+export const SITE_TITLE = "ValidationRoom: independent tests for apps built with AI";
 
 /** One sentence that says what ValidationRoom is. Used as the site's description. */
 export const SUMMARY =
-  "ValidationRoom is a free, open-source tool that tests whether a Supabase app built with AI, such as one made with Lovable or Claude Code, does what its owner meant. You say what the app is for and what must never happen. It drafts rules from that and the app's schema, creates test users on a local copy of the app, tries to break each rule through the database and the app's API routes, and reports what got through. Run in GitHub Actions, each result is signed and tied to the commit, so anyone can check it.";
+  "ValidationRoom is a free, open-source tool that tests whether a web app built with AI, such as one made with Lovable or Claude Code, keeps private things private. You say what the app is for and what must never happen. It drafts rules from that and from the app's code, tries to break each rule with real requests to a copy of the app on your own machine, and reports what got through. On a Supabase app it also creates test users and tries the database and storage. Run in GitHub Actions, each result is signed and tied to the commit, so anyone can check it.";
 
 export const MCP_COMMAND = "claude mcp add validationroom -- npx -y validationroom mcp";
 
@@ -27,17 +27,22 @@ export const FAQS: Faq[] = [
   {
     question: "What is ValidationRoom?",
     answer:
-      "A free, open-source command-line tool that tests whether a Supabase app does what its owner meant. It asks what the app is for and what must never happen, drafts rules from your answers and the database, then creates test users on a local copy of the app and tries what they shouldn't be able to do: reach each other's data, give themselves more access, or do something twice that should only happen once. It reports which rules held and which didn't, in plain English.",
+      "A free, open-source command-line tool that tests whether a web app built with AI keeps private things private. It asks what the app is for and what must never happen, and drafts rules from your answers and the app's code. Then it sends real requests to a copy of the app on your machine and tries what a visitor shouldn't be able to do. On a Supabase app it also creates test users and tries to make them reach each other's data, give themselves more access, or do something twice that should only happen once. It reports which rules held and which didn't, in plain English.",
   },
   {
     question: "Does it work without Supabase?",
     answer:
-      "Yes, in a smaller way. On an app with no Supabase project it skips the database tests, marks those rules not applicable with the reason, and tests the app's own routes, webhook routes, secret keys in the code and the encryption of a public address, plus any check you write yourself. The receipt records that it was an app-only run, so nobody reading it mistakes it for a database test. Tests with two signed-in users need Supabase for now.",
+      "Yes, in a smaller way. On an app with no Supabase project it skips the database tests, marks those rules not applicable with the reason, and tests the app's own routes, pages that shouldn't show private text to a visitor, webhook routes, secret keys in the code and in the scripts the running app serves, and the encryption of a public address, plus any check you write yourself. For an Express, Fastify or plain Node server it finds routes by reading the code for the calls that declare them, so the list can miss some, and you can add routes in the contract. The receipt records that it was an app-only run, so nobody reading it mistakes it for a database test. Tests with two signed-in users need Supabase for now; testing through the app's own sign-in is the next thing being built.",
+  },
+  {
+    question: "My app has one user. Is it any use?",
+    answer:
+      "Yes. Rules about one user reaching another's data have nothing to test when there is one user, so `init` asks whether more than one person signs in, and if you say no it marks those rules not applicable with that reason. What still applies is whether a stranger can reach anything: routes that should need a sign-in, pages that show your data to a visitor, secret keys in your code or in the scripts your app serves, and webhooks that accept unsigned requests.",
   },
   {
     question: "Who is it for?",
     answer:
-      "People building apps with AI coding tools such as Lovable, Bolt, Claude Code, Cursor or Copilot, where the app keeps its data in Supabase. You don't need to be a security specialist: the rules and the results are written as plain sentences, and it tells you what to fix.",
+      "People building apps with AI coding tools such as Lovable, Bolt, Claude Code, Cursor or Copilot. It tests most on apps that keep their data in Supabase, and it also runs on other web apps. You don't need to be a security specialist: the rules and the results are written as plain sentences, and it tells you what to fix.",
   },
   {
     question: "How does it know what my app is meant to do?",
@@ -57,7 +62,7 @@ export const FAQS: Faq[] = [
   {
     question: "Does it touch my live site or real data?",
     answer:
-      "No. It runs against Supabase on your own machine or in GitHub Actions, refuses any address that isn't local, and only acts on test rows it created itself, which it deletes at the end. Your app has to use the local copy too: if its settings point at your hosted database, the tests that go through the app don't run, and it tells you how to switch. The one exception is the encryption check, which makes ordinary TLS handshakes with the public address you give it. The trust page (validationroom.com/trust) sets out everything it touches, and `npx validationroom prompts` shows word for word what would be sent to an AI model.",
+      "No. It runs against your app, and Supabase if the app uses it, on your own machine or in GitHub Actions, refuses any address that isn't local, and only acts on test rows it created itself, which it deletes at the end. Your app has to use the local copy too: if its settings point at your hosted database, the tests that go through the app don't run, and it tells you how to switch. The one exception is the encryption check, which makes ordinary TLS handshakes with the public address you give it. The trust page (validationroom.com/trust) sets out everything it touches, and `npx validationroom prompts` shows word for word what would be sent to an AI model.",
   },
   {
     question: "Do I need an AI key?",

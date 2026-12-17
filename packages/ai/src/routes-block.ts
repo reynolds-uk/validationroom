@@ -113,3 +113,19 @@ export function patternRoutesNote(model: AppModel): string | undefined {
     : `Found ${count} ${count === 1 ? "route" : "routes"} by reading the code. There may be more. ` +
         "Add any that are missing under routes: in validationroom.yaml.";
 }
+
+/**
+ * Reads the answer to "Does more than one person sign in to this app?".
+ * Yes-like answers are "many", no-like answers are "one", and anything else,
+ * including an empty answer, says nothing, so the contract is left alone.
+ */
+export function readUsersAnswer(answer: string): "one" | "many" | undefined {
+  const text = answer.trim().toLowerCase();
+  if (/^(y|yes|yeah|yep|many|more|more than one|several|lots)\b/.test(text)) {
+    return "many";
+  }
+  if (/^(n|no|nope|one|just me|only me|only one|single|just one)\b/.test(text)) {
+    return "one";
+  }
+  return undefined;
+}
