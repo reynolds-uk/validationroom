@@ -42,6 +42,10 @@ inputs:
     description: "Folder of the Next.js app, or its app/ folder. Set it in a monorepo."
     required: false
     default: "."
+  supabase:
+    description: "Whether the app uses Supabase. \"auto\" looks for a supabase/ folder or an @supabase/ package in app-dir, the folder above it and the repository root. Set \"false\" for an app with no Supabase in a repository that has one elsewhere, and \"true\" to always start it."
+    required: false
+    default: "auto"
   node-version:
     description: "Node version for the app and the CLI. The CLI needs 22 or later."
     required: false
@@ -60,15 +64,20 @@ runs:
       shell: bash
       env:
         APP_DIR: ${{ inputs.app-dir }}
+        SETTING: ${{ inputs.supabase }}
       # An app with no Supabase project has no database to start. Its routes,
       # pages, keys and webhooks are still tested (an app-only run).
       run: |
         uses=false
-        for dir in "$APP_DIR" "$APP_DIR/.." .; do
-          if [ -d "$dir/supabase" ] || { [ -f "$dir/package.json" ] && grep -q '"@supabase/' "$dir/package.json"; }; then
-            uses=true
-          fi
-        done
+        if [ "$SETTING" = "true" ]; then
+          uses=true
+        elif [ "$SETTING" != "false" ]; then
+          for dir in "$APP_DIR" "$APP_DIR/.." .; do
+            if [ -d "$dir/supabase" ] || { [ -f "$dir/package.json" ] && grep -q '"@supabase/' "$dir/package.json"; }; then
+              uses=true
+            fi
+          done
+        fi
         echo "supabase=$uses" >> "$GITHUB_OUTPUT"
         echo "Uses Supabase: $uses"
 
