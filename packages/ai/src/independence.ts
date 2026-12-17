@@ -187,7 +187,7 @@ export function describeEyes(builder: BuilderVendor, vendors: readonly string[])
       level: "none",
       independent: false,
       line: "No AI model. The rules come from the app's own structure.",
-      advice: `Run npx validationroom and type /connect to add one: it then drafts rules from what you say the app must never do. ${FREE_MODELS_NOTE}`,
+      advice: `Run validationroom and type /connect to add one: it then drafts rules from what you say the app must never do. ${FREE_MODELS_NOTE}`,
     };
   }
   const names = unique.map(vendorName);
@@ -198,7 +198,7 @@ export function describeEyes(builder: BuilderVendor, vendors: readonly string[])
         level: "same",
         independent: false,
         line: `One AI model, from ${only}, which also built this app. Nothing independent chose what to test.`,
-        advice: `Run npx validationroom and type /connect to add a second vendor, so a different AI checks the rules. ${FREE_MODELS_NOTE}`,
+        advice: `Run validationroom and type /connect to add a second vendor, so a different AI checks the rules. ${FREE_MODELS_NOTE}`,
       };
     }
     return {
@@ -208,7 +208,7 @@ export function describeEyes(builder: BuilderVendor, vendors: readonly string[])
         ? `One AI model, from ${only}. It is not the vendor that built this app (${builderName}).`
         : `One AI model, from ${only}.`,
       advice:
-        `Run npx validationroom and type /connect to add a second vendor, and each checks the other's rules. ${FREE_MODELS_NOTE}` +
+        `Run validationroom and type /connect to add a second vendor, and each checks the other's rules. ${FREE_MODELS_NOTE}` +
         (known ? "" : ` ${sayBuilder}`),
     };
   }
