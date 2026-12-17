@@ -7,39 +7,60 @@ export const metadata = {
 
 # Supabase apps
 
+On a Supabase app, ValidationRoom tests a local copy of your database. It makes test users there,
+has them try to reach each other's data, and deletes what it made. Your live project is never
+contacted.
+
+## Start the local copy
+
+In your app's folder:
+
 ```bash
 npx validationroom start
 ```
 
-Run it in your app's folder. It starts local Supabase in Docker and builds the database from
-the migrations in `supabase/migrations`. Each migration is applied whole where it can be, as
-`supabase start` would. One that fails on a fresh database is applied a statement at a time: a
-row that can't be inserted (often for a user that only exists in your live project) is skipped,
-since ValidationRoom makes its own test rows; something an earlier migration already created
-keeps its first version; a change only Supabase may make, such as to `storage.objects`, is
-skipped; and anything else is tried again after the later migrations, in case it needs something
-they create. Your files aren't changed, and nothing contacts your live project.
+You need Docker and the Supabase CLI. `start` runs local Supabase in Docker and builds the
+database from the migrations in `supabase/migrations`. It reads the address, the keys and the
+database URL from `supabase status` itself, so there is nothing to copy.
 
-Everything that didn't apply as written is listed in `.validationroom/local-copy.json`, with the
-kind of statement, its table and the first line of the error. When that touches a table's
-structure or policies, the report says so in a section of its own and next to each result on
-that table, because the local copy of that table may not match your live app. Running
-`supabase start` yourself also works; ValidationRoom then uses that database as it is.
+The service-role key of the local copy is used to make and remove test data. It is never passed to
+a plugin or a model.
 
-ValidationRoom reads the API URL, the keys and the database URL from `supabase status` itself,
-so you don't need to copy them. The service-role key is used for seeding and teardown only. It
-is never passed to a plugin or a model. Coding agents can do this step with the MCP server's
-`vr_start` tool.
+Running `supabase start` yourself also works. ValidationRoom then uses that database as it is.
+Coding agents can do this step with the MCP server's `vr_start` tool.
 
 ## When migrations don't replay
 
-Many apps built with AI tools have migrations that don't replay on a fresh database, so
-`supabase start` stops part way. `npx validationroom start` works round the usual causes and says which tables, if any, may not match your live app. To fix the migrations for
-good, `npx validationroom doctor` names each problem and its fix: two migrations with one version,
-a migration that changes `storage.objects` or inserts a real user's id, version files cached
-from the hosted project in `supabase/.temp`, and a `.env` line the Supabase CLI can't read. A
-table that a migration uses before any migration creates it was usually made in the Supabase
-dashboard: `supabase db pull` captures it as a migration.
+Many apps built with AI tools have migrations that fail on a fresh database, so `supabase start`
+stops part way. `validationroom start` works round the usual causes. A migration is applied whole
+where it can be. One that fails is applied a statement at a time:
 
-The target must run on loopback: `127.0.0.1`, `::1` or `localhost`. The runner refuses any other
-Supabase or app URL.
+- A row that can't be inserted, often for a user that only exists in your live project, is
+  skipped. ValidationRoom makes its own test rows.
+- Something an earlier migration already made keeps its first version.
+- A change only Supabase may make, such as to `storage.objects`, is skipped.
+- Anything else is tried again after the later migrations, in case it needs something they make.
+
+Your files aren't changed.
+
+Everything that didn't apply as written is listed in `.validationroom/local-copy.json`, with the
+kind of statement, its table and the first line of the error. When that touches a table's
+structure or policies, the report says so next to each result on that table, because the local
+copy of that table may not match your live app.
+
+## Fix the migrations for good
+
+`npx validationroom doctor` names each problem and its fix:
+
+- two migrations with one version
+- a migration that changes `storage.objects` or inserts a real user's id
+- version files cached from the hosted project in `supabase/.temp`
+- a `.env` line the Supabase CLI can't read
+
+A table that a migration uses before any migration makes it was usually made in the Supabase
+dashboard. `supabase db pull` captures it as a migration.
+
+## Point your app at the local copy
+
+Your running app must use the local database too. See
+[In the terminal](/docs/verify#point-the-app-at-the-local-database-first).

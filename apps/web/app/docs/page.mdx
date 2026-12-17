@@ -1,75 +1,83 @@
 export const metadata = {
   title: "Docs: quick start",
   description:
-    "Install ValidationRoom, draft the rules for your app and run the tests. Works on any web app on your machine, with or without Supabase.",
+    "Install ValidationRoom, draft the rules for your app and run the tests. It works on any web app on your machine, with or without Supabase.",
   alternates: { canonical: "/docs" },
 };
 
 # Quick start
 
-ValidationRoom tests whether the users of your app can reach each other's data. It runs on your
-machine against a local copy of the app: it creates test users, has them try to break the access
-rules you've set, and writes a report of what got through.
+ValidationRoom tests whether your app keeps private things private. It runs on your own machine,
+sends the app the requests a stranger or another user would send, and reports what got through.
+Nothing touches your live site.
 
-You'll use three commands. `init` reads the app and drafts the rules, `verify` tests them, and
-`passport` shows the record of every run. Run `npx validationroom` on its own first: it checks
-your setup, tells you what to do next and opens a session where you type the same commands as
-`/init`, `/verify` and `/passport`. So you only type the long name once. Installed with
-`npm install -g validationroom`, it's also available as `vr`.
+## Run it
+
+In your app's folder:
 
 ```bash
-cd your-app
 npx validationroom start
 npx validationroom
 ```
 
-Then type `/init` to draft the rules and `/verify` to test them.
+`start` starts a local copy of your Supabase database, built from your migrations. If the app has
+no Supabase, it says so and asks you to start the app yourself.
+
+`npx validationroom` checks your setup, tells you what is missing and opens a session. In the
+session, type:
+
+1. `/init` to read the app and draft the rules.
+2. `/verify` to test them.
+3. `/passport` to see the record of every run.
+
+Outside the session the same commands are `npx validationroom init`, `verify` and `passport`.
+Installed with `npm install -g validationroom`, the command is also available as `vr`.
 
 ## What you need
 
 - Node 22 or later.
-- Docker, for local Supabase, if the app uses Supabase.
-- The Supabase CLI, if the app uses Supabase.
-- A web app that runs on this machine. Any app with a `package.json` works. With Supabase Auth,
-  Postgres and Storage it gets the database tests as well.
+- A web app that runs on this machine. Any app with a `package.json` works.
+- For a Supabase app: Docker and the Supabase CLI.
 
-An app with no Supabase runs in app-only mode. `doctor`, `init` and `verify` say so first, skip
-Docker and Supabase, skip the rules that need a database (they come back `not_applicable`, with
-the reason "This app has no Supabase project.") and test the app's own routes: route rules,
-pages that must not show private text to a visitor, webhook routes, secret keys in the code, in
-the bundle and in the scripts the running app serves, the encryption check, and checks you
-write yourself. The receipt records `"mode": "app-only"`, so anyone reading it can tell no database
-tests were run. `start` has nothing to start in this mode: start your app (`npm run dev`) and run
-`npx validationroom`. `init` finds the API routes of a
-TanStack Start app (what newer Lovable apps use) from the server routes in `src/routes`, and
-lists its server functions, which a check of your own can call. A Supabase app on another front end, such as a Lovable app built
-on plain Vite, runs with a note: the database and storage checks go to Supabase directly, but
-`init` can't find its API routes. We've run it this way on 25 public Lovable apps; 22 ran from start
-to finish. The
-post-quantum check works for any public website.
+A Supabase app gets tests of its tables, views, storage and routes. An app with no Supabase gets
+tests of its routes, pages, secret keys and webhooks, and the result says no database was tested.
+See [Supabase apps](/docs/supabase) and [Apps without Supabase](/docs/without-supabase).
 
 ## An AI key is optional
 
-`init` works best with a key for one AI model vendor. OpenRouter and OpenCode Zen have free
-models, and Anthropic, OpenAI and Google work too; `/connect` saves a key for you. With keys from
-two vendors, the second checks the first one's rules. Without a key (or with `init --no-ai`), it
-drafts the rules from the database schema alone: tables with a column that holds the signed-in
-user's id, columns such as `role` or `plan` on those rows, and private storage buckets. A table
-whose own policies let everyone read it only gets its writes checked. With or without a key, every
-contract also gets the rules every app needs: no secret key written into the code or reaching the
-browser, and, where the app has them, webhook routes that refuse unsigned requests and debug or
-test routes that need sign-in. `verify` never needs a key.
+`init` drafts better rules with a key for one AI model vendor. OpenRouter and OpenCode Zen have
+free models, and Anthropic, OpenAI and Google work too. `/connect` saves a key for you. With keys
+from two vendors, the second checks the rules the first one drafted.
+
+Without a key, or with `init --no-ai`, the rules are drafted from the database schema alone:
+tables with a column that holds the signed-in user's id, columns such as `role` or `plan` on those
+rows, and private storage buckets. A table whose own policies let everyone read it only gets its
+writes checked.
+
+With or without a key, every contract gets the rules every app needs: no secret key written into
+the code or reaching the browser, and, where the app has them, webhook routes that refuse unsigned
+requests and debug or test routes that need sign-in.
+
+`verify` never needs a key, and a model never decides a result.
 
 ## Other commands
 
-The other commands are `start` (local Supabase, built from your migrations), `doctor` (the setup
-check on its own), `use-local` (point your app at the local copy), `prompts` (show what would be
-sent to AI models), `pqc` (the encryption check), `repos` (clone one of your GitHub repos and
-start its Supabase), `check` (is a receipt still valid), `publish` and `mcp`.
+| Command | What it does |
+| --- | --- |
+| `start` | Starts local Supabase and builds the database from your migrations. |
+| `doctor` | Checks your setup and says what to fix. |
+| `use-local` | Points your app's dev server at the local Supabase. |
+| `prompts` | Prints what would be sent to AI models. Sends nothing. |
+| `pqc <site>` | Checks how a public site negotiates encryption. |
+| `repos` | Clones one of your GitHub repos and starts its Supabase. |
+| `check` | Says whether a receipt is still valid. |
+| `export` | Writes the last receipt as an in-toto test-result statement. |
+| `publish` | Sends a signed receipt to the public log. |
+| `mcp` | Starts the MCP server for coding agents. |
 
 ## Where to go next
 
 - [How it works](/docs/how-it-works): what a run does, step by step.
-- [Apps without Supabase](/docs/without-supabase) and [apps with their own sign-in](/docs/own-sign-in).
 - [The rules file](/docs/contract): what `init` writes and how to change it.
+- [Apps with their own sign-in](/docs/own-sign-in): test with two signed-in users.
 - [Stop a release](/docs/vercel) when a rule breaks.

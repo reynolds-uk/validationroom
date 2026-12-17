@@ -8,7 +8,7 @@ app uses Supabase. The server's instructions and the descriptions of `vr_doctor`
 and `vr_verify` say so. On an app with no Supabase, the agent should carry on: the database
 tests are skipped and the app's own routes are tested.
 
-The server exposes six tools:
+The server has seven tools:
 
 | Tool                 | What it does                                                                                 |
 | -------------------- | -------------------------------------------------------------------------------------------- |

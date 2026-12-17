@@ -7,25 +7,34 @@ export const metadata = {
 
 # The rules file
 
-The contract lists the access rules you want checked. Commit it to the repo. You can write it by
-hand, or draft it with `validationroom init`, which reads the app, proposes rules with one or more
-model vendors and asks plain-English questions before it writes the file.
+The rules file, `validationroom.yaml`, is the contract: the list of rules you want checked. It
+lives in your repo, so commit it. `init` drafts it for you, and it is yours to edit.
 
-`init` first says what it found in the app: which tables only the server can touch, the views,
-routes and buckets, and whether anyone signs in with Supabase. On a terminal it asks whether
-that's right, then what the app is for, who uses it and what must never happen. You
-can give the answers as flags instead: `--purpose`, `--users` and `--never` (once for each thing).
-They go into the contract under `app.intent`, and the models use them to choose rules, including
-journeys for things that take more than one request to show. Your answers describe the app; they
-never decide whether a rule passes. Without an AI key they are kept in the contract, but nothing is
-drafted from them.
+## How `init` drafts it
 
-`validationroom prompts` prints, word for word, everything that would be sent to an AI model for
-your app: the instructions and the prompt for drafting rules, for suggesting extra test cases and
-for writing the summary. It sends nothing. The models get your database's structure (tables,
-columns, access policies, storage buckets and API routes), the contract and your answers.
-They never get rows, keys or passwords. Every prompt is also checked just before it is sent, and
-one that looks like it holds a key, a token, a database password or test data is refused.
+`init` first says what it found in the app: its tables, views, routes and buckets, which tables
+only the server can touch, and how people sign in. At a terminal it asks whether that is right,
+then asks three things: what the app is for, who uses it and what must never happen.
+
+Your answers are saved in the contract under `app.intent`. With an AI key, the models use them to
+choose rules, including [journeys](/docs/checks) for things that take more than one request to
+show. Without a key they are kept, and nothing is drafted from them. Your answers describe the
+app. They never decide whether a rule passes.
+
+You can give the answers as flags instead: `--purpose`, `--users` and `--never` (once for each
+thing).
+
+## What AI models see
+
+`npx validationroom prompts` prints, word for word, everything that would be sent to an AI model
+for your app. It sends nothing.
+
+The models get the app's structure (tables, columns, access policies, storage buckets and routes),
+the contract and your answers. They never get rows, keys or passwords. Every prompt is checked
+just before it is sent, and one that looks as if it holds a key, a token, a database password or
+test data is refused.
+
+## An example
 
 ```yaml
 version: 0.1
@@ -62,7 +71,11 @@ rules:
     plain: "Staff can't make themselves admin."
 ```
 
-These are the fourteen rule types:
+`plain` is the rule as a sentence. It is what the terminal and the report show.
+
+## Rule types
+
+There are fourteen.
 
 | Type              | What it checks                                               |
 | ----------------- | ------------------------------------------------------------ |
@@ -80,3 +93,7 @@ These are the fourteen rule types:
 | `client_secrets`  | No secret key, such as the Supabase service-role key, is written into the code or reaches the browser. Read from the built bundle, if the app has been built, and the source files git tracks. Key values are never shown. `init` adds this rule. |
 | `storage_private` | Storage objects are private to the person who owns the path. |
 | `route_auth`      | The listed API routes reject a caller with no session.       |
+
+To write a `check` or a `journey`, see [Write your own check](/docs/checks). For `ownership`, see
+[Apps with their own sign-in](/docs/own-sign-in). For `private_content` and the `routes:` block,
+see [Apps without Supabase](/docs/without-supabase).

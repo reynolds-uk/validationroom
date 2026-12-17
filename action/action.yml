@@ -39,7 +39,7 @@ inputs:
     required: false
     default: "https://validationroom.com"
   app-dir:
-    description: "Folder of the Next.js app, or its app/ folder. Set it in a monorepo."
+    description: "Folder of the app to test. Set it in a repository that holds more than one app."
     required: false
     default: "."
   supabase:

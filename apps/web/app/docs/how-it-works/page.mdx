@@ -1,26 +1,43 @@
 export const metadata = {
   title: "How it works",
   description:
-    "What a ValidationRoom run does, step by step: read the app, make test data, try to break each rule, judge, clean up and write the result.",
+    "What a ValidationRoom run does, step by step: read the app, make test data, send requests that try to break each rule, judge the result and clean up.",
   alternates: { canonical: "/docs/how-it-works" },
 };
 
 # How it works
 
-1. **Discover.** Read tables, columns, RLS policies, storage buckets and API routes from the local
-   app. No data rows are read.
-2. **Seed.** Create the test personas and marked rows (`VR-<run>-…`) through the local admin API.
-3. **Probe.** Run each rule against each persona with the matching plugin. Bodies stay local and
-   are redacted in evidence.
-4. **Judge.** Turn the observations into one outcome per rule. Only the judge sets an outcome.
-5. **Teardown.** Remove the personas, rows and objects the run created.
+A run tests the rules in your contract, `validationroom.yaml`, against a copy of your app on your
+own machine. It has five steps.
 
-## Run the fixtures
+1. **Discover.** It reads the app's structure: tables, columns, access policies, storage buckets
+   and routes. No data rows are read.
+2. **Seed.** On a Supabase app it makes test users and marked test rows (`VR-<run>-…`) in the
+   local database. An app with no Supabase has no seed step.
+3. **Probe.** For each rule, a plugin sends real requests that try to break it, as a visitor who
+   isn't signed in and as each test user. What the app answers stays on your machine and is
+   redacted in the evidence.
+4. **Judge.** Each rule gets one outcome from what the requests showed. Only the judge sets an
+   outcome. An AI model never does.
+5. **Tear down.** It removes the users, rows and files the run made.
 
-The repository ships twelve fixture apps: six with a seeded flaw and six fixed twins.
+The run then writes a report for you (`.validationroom/report.md`) and a receipt
+(`.validationroom/receipt.json`), and adds the run to the app's [passport](/docs/passport).
+
+## What stays local
+
+Every request that tests something goes to a loopback address: `127.0.0.1`, `::1` or `localhost`.
+ValidationRoom refuses any other Supabase or app address. The one exception is the
+[encryption check](/docs/encryption-check), which makes ordinary TLS handshakes with a public site
+you name and sends no request.
+
+## How ValidationRoom tests itself
+
+The repository has twelve sample apps: six with a flaw planted on purpose and six fixed copies.
+On every commit, CI checks that each planted flaw comes back `proven_fail` and that no fixed copy
+does. The [accuracy page](/accuracy) lists them. To run them yourself, clone the repository and
+run:
 
 ```bash
 pnpm fixtures
 ```
-
-The gate passes when every seeded flaw is `proven_fail` and no fixed twin is.
