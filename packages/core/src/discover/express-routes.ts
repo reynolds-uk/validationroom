@@ -183,11 +183,12 @@ export function discoverExpressRoutes(appDir: string): ApiRoute[] {
   for (const file of [...new Set(files)].sort()) {
     let source: string;
     try {
-      if (statSync(file).size > MAX_BYTES) {
-        continue;
-      }
       source = readFileSync(file, "utf-8");
     } catch {
+      continue;
+    }
+    // Checked on what was read, not on a separate look at the file's size.
+    if (source.length > MAX_BYTES) {
       continue;
     }
     for (const route of expressRoutesIn(source)) {

@@ -1,3 +1,4 @@
+/* global process, URL */
 // A small notes app on Node's own http module: no framework, no database and
 // no dependencies. It is the fixture for apps that ValidationRoom can't read
 // routes from a framework's files. The routes are written the way a small
