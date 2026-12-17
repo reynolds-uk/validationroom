@@ -64,24 +64,6 @@ const checkGroups = [
       "No secret key is written into your code or sits in a script the browser downloads.",
     ],
   },
-  {
-    title: "Your live site's encryption",
-    scope: "Any website",
-    items: [
-      "It uses TLS 1.3 and refuses TLS 1.0 and 1.1.",
-      "It offers post-quantum key exchange (X25519MLKEM768).",
-    ],
-    link: { href: "/pqc", label: "Check any site now, no setup" },
-  },
-  {
-    title: "What you said must never happen",
-    scope: "Any app",
-    items: [
-      "Checks in several steps, for things one request can't show, such as a slot booked twice or a refund claimed twice.",
-      "Your own checks in a few lines of YAML, as one request or a journey.",
-    ],
-    link: { href: `${GITHUB_URL}/blob/main/docs/checks.md`, label: "How checks and journeys work" },
-  },
 ];
 
 const found = [
@@ -387,7 +369,17 @@ export default function HomePage() {
           <h2 id="checks-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
             What it checks
           </h2>
-          <div className="mt-8 grid gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] md:grid-cols-2">
+          <p className="mt-3 max-w-[42rem] text-[17px] leading-7 text-[var(--muted)]">
+            The main ones. You can also write your own, and check a live site&rsquo;s encryption.{" "}
+            <Link href="/docs/contract" className={linkClass}>
+              Every rule type
+            </Link>
+            {" · "}
+            <Link href="/pqc" className={linkClass}>
+              Encryption check
+            </Link>
+          </p>
+          <div className="mt-8 grid gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] md:grid-cols-3">
             {checkGroups.map((group) => (
               <div key={group.title} className="bg-[var(--bg)] p-6">
                 <h3 className="font-semibold">{group.title}</h3>
@@ -402,13 +394,6 @@ export default function HomePage() {
                     </li>
                   ))}
                 </ul>
-                {group.link === undefined ? null : (
-                  <p className="mt-4 text-sm">
-                    <Link href={group.link.href} className={linkClass}>
-                      {group.link.label}
-                    </Link>
-                  </p>
-                )}
               </div>
             ))}
           </div>

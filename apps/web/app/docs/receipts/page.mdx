@@ -1,0 +1,38 @@
+export const metadata = {
+  title: "Receipts",
+  description:
+    "Check that a receipt is still valid, and write a result in the in-toto test-result format.",
+  alternates: { canonical: "/docs/receipts" },
+};
+
+# Receipts
+
+A receipt is the evidence a run leaves behind. The [receipt format](/docs/receipt-format) page lists every field.
+
+## Check a receipt
+
+```bash
+npx validationroom check .validationroom/receipt.json
+npx validationroom check <receipt id> --log-url http://127.0.0.1:3000
+```
+
+A file check verifies the signature when there is one, the 30-day expiry and the commit the
+receipt is for. An id check reads the receipt from the log and also reports the log's hash-chain
+inclusion. The command exits `1` when the receipt is stale, expired or invalid.
+
+Without installing anything, [/verify](/verify) does the same checks: paste a receipt id or link,
+or choose a receipt file. A file is checked on the server and not kept.
+
+## A result other tools can read
+
+```bash
+npx validationroom export
+```
+
+This writes `.validationroom/receipt.intoto.json` from the last receipt: an in-toto statement
+about the git commit, with the test-result predicate (v0.1). Rules a probe broke are in
+`failedTests`, rules that held are in `passedTests`, and rules that couldn't be tested are in
+`warnedTests`. A rule that doesn't apply to the app is in none of them. The result is `FAILED`
+when any rule failed, `WARNED` when any couldn't be tested or nothing was tested, and `PASSED`
+otherwise. The statement is a view of the receipt and holds less than it. It isn't signed by this
+command: the signed evidence is still `receipt.dsse.json`, made in CI.

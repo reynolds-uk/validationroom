@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 
+import { DOCS_PAGES } from "@/lib/docs-nav";
 import { SITE_URL } from "@/lib/site";
 
 // Pages that say what ValidationRoom is and how to use it, plus the two public
@@ -8,6 +9,10 @@ import { SITE_URL } from "@/lib/site";
 const PAGES: { path: string; priority: number }[] = [
   { path: "/", priority: 1 },
   { path: "/docs", priority: 0.9 },
+  ...DOCS_PAGES.filter((page) => page.href !== "/docs" && page.source !== undefined).map((page) => ({
+    path: page.href,
+    priority: 0.6,
+  })),
   { path: "/pqc", priority: 0.8 },
   { path: "/verify", priority: 0.6 },
   { path: "/trust", priority: 0.7 },

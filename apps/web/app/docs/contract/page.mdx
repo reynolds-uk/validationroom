@@ -1,0 +1,82 @@
+export const metadata = {
+  title: "The rules file",
+  description:
+    "validationroom.yaml: what init writes, the rule types and how to change them.",
+  alternates: { canonical: "/docs/contract" },
+};
+
+# The rules file
+
+The contract lists the access rules you want checked. Commit it to the repo. You can write it by
+hand, or draft it with `validationroom init`, which reads the app, proposes rules with one or more
+model vendors and asks plain-English questions before it writes the file.
+
+`init` first says what it found in the app: which tables only the server can touch, the views,
+routes and buckets, and whether anyone signs in with Supabase. On a terminal it asks whether
+that's right, then what the app is for, who uses it and what must never happen. You
+can give the answers as flags instead: `--purpose`, `--users` and `--never` (once for each thing).
+They go into the contract under `app.intent`, and the models use them to choose rules, including
+journeys for things that take more than one request to show. Your answers describe the app; they
+never decide whether a rule passes. Without an AI key they are kept in the contract, but nothing is
+drafted from them.
+
+`validationroom prompts` prints, word for word, everything that would be sent to an AI model for
+your app: the instructions and the prompt for drafting rules, for suggesting extra test cases and
+for writing the summary. It sends nothing. The models get your database's structure (tables,
+columns, access policies, storage buckets and API routes), the contract and your answers.
+They never get rows, keys or passwords. Every prompt is also checked just before it is sent, and
+one that looks like it holds a key, a token, a database password or test data is refused.
+
+```yaml
+version: 0.1
+app:
+  name: expenses-portal
+  intent:
+    purpose: Staff claim expenses and managers approve them.
+    never: ["A member of staff sees someone else's expenses.", "Staff approve their own claims."]
+personas:
+  member: { role: authenticated }
+  admin: { role: authenticated, claims: { app_role: admin } }
+rules:
+  - id: expenses-owner-only
+    type: isolation
+    table: public.expenses
+    owner: user_id
+    operations: [select, update, delete]
+    plain: "Staff can only see and change their own expenses."
+  - id: no-public-data
+    type: private
+    tables: [public.expenses, public.profiles]
+  - id: receipts-bucket
+    type: storage_private
+    bucket: receipts
+    owner_path: "{uid}/*"
+  - id: api-requires-login
+    type: route_auth
+    routes: ["POST /api/expenses", "GET /api/expenses/*"]
+  - id: no-self-promotion
+    type: protected_columns
+    table: public.profiles
+    owner: id
+    columns: [role]
+    plain: "Staff can't make themselves admin."
+```
+
+These are the fourteen rule types:
+
+| Type              | What it checks                                               |
+| ----------------- | ------------------------------------------------------------ |
+| `isolation`       | Each user only sees and changes their own rows.              |
+| `role_access`     | A named role can reach the rows the rule names.              |
+| `private`         | Anonymous visitors cannot read the listed tables or views. With `signed_in: true`, signed-in users cannot either: only the server can. |
+| `route_isolation` | An app route that takes a row id returns only the caller's own row. |
+| `protected_columns` | A user can't change columns such as their own role, plan, price or credits. A test user tries, on their own row, and the result is read back. `values:` sets the value to try. |
+| `check`           | A check you write in YAML: one request as one test user, and what counts as a failure. |
+| `journey`         | A check in several steps, as one or more test users, with values carried between steps: for rules such as "a slot can't be booked twice". |
+| `tls`             | The public HTTPS endpoint uses TLS 1.3, refuses TLS 1.0 and 1.1, and (if required) offers post-quantum key exchange. |
+| `webhook_signature` | Webhook routes refuse a made-up event with no signature or a wrong one. `init` adds this rule for routes whose path names webhooks. |
+| `ownership`       | In an app with its own sign-in and no Supabase: a record one signed-in user makes can't be read, changed or deleted by another. Needs an `auth:` block. |
+| `private_content` | A page or route doesn't show text you list as private to a visitor who isn't signed in. Without Supabase, list made-up text you know is private test data. |
+| `client_secrets`  | No secret key, such as the Supabase service-role key, is written into the code or reaches the browser. Read from the built bundle, if the app has been built, and the source files git tracks. Key values are never shown. `init` adds this rule. |
+| `storage_private` | Storage objects are private to the person who owns the path. |
+| `route_auth`      | The listed API routes reject a caller with no session.       |

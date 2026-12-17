@@ -1,0 +1,18 @@
+export const metadata = {
+  title: "What a result means",
+  description:
+    "The five outcomes a rule can end in, and what a passing run does and does not show.",
+  alternates: { canonical: "/docs/outcomes" },
+};
+
+# What a result means
+
+Every rule ends in one of five states:
+
+- `proven_fail`: a probe reproduced the failure.
+- `not_reproduced`: the probes ran and did not reproduce it.
+- `advisory`: advice from an advisory plugin. It is never a verdict.
+- `not_tested`: the probe could not run. The reason is recorded.
+- `not_applicable`: the rule does not apply to this app.
+
+There is no overall pass or fail, and no wording that calls an app secure.

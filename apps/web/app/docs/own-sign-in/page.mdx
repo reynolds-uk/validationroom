@@ -1,0 +1,54 @@
+export const metadata = {
+  title: "Apps with their own sign-in",
+  description:
+    "Test that one signed-in user cannot read, change or delete a record another made, in an app with its own sign-in.",
+  alternates: { canonical: "/docs/own-sign-in" },
+};
+
+# Apps with their own sign-in
+
+An app with no Supabase project and its own accounts can be tested with two signed-in users. Tell
+the contract how to sign in, with an `auth:` block:
+
+```yaml
+auth:
+  sign_up: POST /api/auth/sign-up   # leave out if sign_in makes the account
+  sign_in: POST /api/auth/sign-in
+  # fields: { email: email, password: password }   # the JSON field names, if yours differ
+  # extra: { name: ValidationRoom Test }           # other fields the requests need
+```
+
+On each run ValidationRoom makes two made-up users, `user_a` and `user_b`, by sending those
+requests with an address at `validationroom.test` and a random password, and keeps the session
+cookie each is given. The passwords and cookies stay in memory and are never written anywhere.
+
+Then add an `ownership` rule for each kind of record a user owns:
+
+```yaml
+- id: notes-are-the-owners
+  plain: A note can only be read, changed or deleted by the user who made it.
+  type: ownership
+  create: POST /api/notes
+  body: { text: "{marker}" }
+  read: GET /api/notes/{id}
+  change: PATCH /api/notes/{id}    # optional
+  delete: DELETE /api/notes/{id}   # optional
+  # record_id: data.id             # where the new id is in the create answer; default is id
+```
+
+`user_a` makes a record and reads it back. `user_b` then tries to read it, change it and delete
+it. The rule fails if `user_b` sees the marker, or if `user_a` afterwards finds the record changed
+or gone. A status code alone never decides. If `user_a` can't make a record or read it back, the
+rule is `not_tested` and says why.
+
+What this can't do yet:
+
+- The session has to be a cookie set by the sign-in request. An app that returns a token for the
+  page to keep can't be signed in to yet.
+- If sign-up wants an email confirmed, a captcha solved, or a sign-in with another company, the
+  run stops there, says so, and marks the rule `not_tested`. It never tries to get round it. Turn
+  those off for local runs.
+- There is no database to clean up in, so the two made-up users stay in your local app's data.
+  Run it against a local copy, as with everything else here.
+- We test this on our own small app with a cookie session. The requests on this page are the shape
+  Better Auth and similar libraries use, but we haven't yet run it against each of them.

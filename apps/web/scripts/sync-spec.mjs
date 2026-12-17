@@ -1,5 +1,5 @@
 // Copies repository documents into the web app at build time: SPEC.md for the
-// /spec page, and the check and MCP guides for /llms-full.txt. The repository
+// /spec page, and the guides that the docs section and /llms-full.txt show. The repository
 // files stay the source of truth; the copies are generated and ignored by git.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
@@ -12,6 +12,9 @@ const copies = [
   ["SPEC.md", "content/spec.md"],
   ["docs/checks.md", "content/checks.md"],
   ["docs/mcp.md", "content/mcp.md"],
+  ["docs/vercel.md", "content/vercel.md"],
+  ["docs/receipt-format.md", "content/receipt-format.md"],
+  ["action/README.md", "content/action.md"],
 ];
 
 for (const [from, to] of copies) {

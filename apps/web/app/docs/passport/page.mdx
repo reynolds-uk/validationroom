@@ -1,0 +1,38 @@
+export const metadata = {
+  title: "The passport",
+  description:
+    "The record of every run for an app: where it stands, its history and the policy that decides pass or fail.",
+  alternates: { canonical: "/docs/passport" },
+};
+
+# The passport
+
+Each run is added to the app's passport, `.validationroom/passport.json`. See it with:
+
+```bash
+npx validationroom passport
+```
+
+It shows the app's identity, where it stands now (passing, failing, stale when the commit has
+changed, or expired after 30 days) and every run, newest first. Old runs are never rewritten. You
+can declare a production URL, an owner and the kind of data the app holds in the contract; they
+are shown as declared.
+
+```yaml
+app:
+  name: expenses-portal
+  url: https://expenses.acme.example
+  owner: Finance operations
+  data: personal
+```
+
+When CI publishes signed receipts to the public log, the passport also has a public page at
+`/p/<owner>/<repo>` and a badge for your README. The GitHub Action publishes from pushes to `main`
+for public repos by default (`publish: auto`; set `true` or `false` to choose) and prints both in
+the job summary. Failed runs are published too, so the passport shows the app's real history. The
+public receipt says which rules failed but not which request got through; that stays in the job's
+report. [ValidationRoom's own passport](/p/reynolds-uk/validationroom) is published this
+way on every push; there is also [an example with sample data](/p/example/expenses).
+
+Every report, receipt and passport ends with the same statement of what a run shows and what it
+doesn't, tied to a versioned method (`vr-core/0.2`).
