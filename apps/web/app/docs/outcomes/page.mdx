@@ -1,18 +1,33 @@
 export const metadata = {
   title: "What a result means",
   description:
-    "The five outcomes a rule can end in, and what a passing run does and does not show.",
+    "The five outcomes a rule can end in, what a passing run shows and does not show, and how long a result lasts.",
   alternates: { canonical: "/docs/outcomes" },
 };
 
 # What a result means
 
-Every rule ends in one of five states:
+Every rule ends in one of five outcomes.
 
-- `proven_fail`: a probe reproduced the failure.
-- `not_reproduced`: the probes ran and did not reproduce it.
-- `advisory`: advice from an advisory plugin. It is never a verdict.
-- `not_tested`: the probe could not run. The reason is recorded.
-- `not_applicable`: the rule does not apply to this app.
+| Outcome | In the terminal | What it means |
+| --- | --- | --- |
+| `proven_fail` | A problem found | A request got through that the rule said shouldn't. The report names the request. |
+| `not_reproduced` | Held up under test | The requests ran and the rule was not broken. |
+| `not_tested` | Not tested | The test could not run. The reason is recorded. It is never counted as held. |
+| `not_applicable` | In the report | The rule doesn't apply to this app, for example a database rule in an app with no Supabase. |
+| `advisory` | Worth a look, or Notes | Advice from an advisory plugin or the AI step. It never stands in for a rule's outcome. |
 
-There is no overall pass or fail, and no wording that calls an app secure.
+## What a passing run shows
+
+A run passes when it meets the contract's policy. With no policy set, that means no rule came back
+`proven_fail`.
+
+A passing run shows that the rules in your contract held, at that commit, against the requests
+that were tried. It does not show that the app has no other problems. A way in that no rule covers
+was not tested, and the run lists those. There is no overall verdict on the app, and
+ValidationRoom never calls an app secure.
+
+## How long a result lasts
+
+A receipt describes one commit, one schema and one contract. Change any of them and it is stale.
+It also expires 30 days after the run. See [Receipts](/docs/receipts).

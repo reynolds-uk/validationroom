@@ -1,41 +1,72 @@
 export const metadata = {
-  title: "Run the tests",
+  title: "In the terminal",
   description:
-    "Run a verify, read the terminal output and the report, and what each option does.",
+    "Run a ValidationRoom verify, read the terminal output, the report and the receipt, and set the policy that decides pass or fail.",
   alternates: { canonical: "/docs/verify" },
 };
 
 # Run the tests
 
-Start your app (`npm run dev`), then from its folder. The app has to use the local Supabase too:
-if its `.env.local` points at your hosted project, run `npx validationroom use-local`. It writes
-the local URL and keys to `.env.development.local`, which the dev server reads first, and checks
-that git ignores it. Otherwise `verify` doesn't run the
-tests that go through the app, so nothing can reach real data, and says why; `doctor` warns
-about it first. If you started the app with local settings another way, add
-`--app-uses-local-supabase`.
+Start your app, then run this in its folder:
 
 ```bash
 npx validationroom verify
 ```
 
-It reads `validationroom.yaml` and finds the local Supabase URL and keys through
-`supabase status`, so there is nothing to export. If your app runs on a port other than 3000, set
-`APP_URL`. You can still pass every setting as a flag or environment variable; `--help` lists them.
+It reads `validationroom.yaml`. On a Supabase app it finds the local Supabase address and keys
+through `supabase status`, so there is nothing to export. If your app runs on a port other than
+3000, set `APP_URL`. Every setting can also be given as a flag or an environment variable;
+`--help` lists them.
 
-Add `--require-complete` in CI to fail the run when a rule couldn't be tested or a table has no
-rule.
+## Point the app at the local database first
 
-The command writes two files:
+On a Supabase app, your running app must use the local Supabase too. If its `.env.local` points at
+your hosted project, run:
 
-- `.validationroom/report.md`
-- `.validationroom/receipt.json`, unsigned on a local run
+```bash
+npx validationroom use-local
+```
 
-The terminal shows each rule as a sentence with what happened, and how many of the app's tables
-your rules cover.
+It writes the local address and keys to `.env.development.local`, which the dev server reads
+first, and checks that git ignores the file.
 
-Exit codes: `0` when the run meets the contract's policy, `1` when it doesn't, and `2` when the
-run itself fails. A proven failure always fails the policy. You can add more:
+If the app still points at a hosted project, `verify` doesn't run the tests that go through the
+app, so nothing can reach real data, and it says why. `doctor` warns about this first. If you
+started the app with local settings some other way, add `--app-uses-local-supabase`.
+
+## What you get
+
+- The terminal shows each rule as a sentence, with what happened.
+- `.validationroom/report.md` explains each failure and has a prompt you can give your AI builder.
+- `.validationroom/receipt.json` is the evidence. It is unsigned on a local run.
+
+## What the run covers
+
+A run ends with the ways into your data that it found: tables, views, database functions, storage
+buckets, API routes, server functions, server actions and edge functions. For each it says how
+many a rule tests. The report names each part that has no rule and says why it matters. These are
+notes and don't fail a run.
+
+Some parts can't be tested yet, or need a check of your own:
+
+- Next.js server actions and Supabase edge functions are listed and can't be tested yet.
+- A TanStack Start server function can be tested with a check, such as `GET serverfn:<name>` as
+  `anon`.
+- A database function can be tested with a check, such as `POST supabase:/rest/v1/rpc/<name>` as
+  `anon` with `fail_if: { status: 2xx }`.
+
+`init` doesn't draft rules for database functions or server functions, because calling one runs
+its code. See [Write your own check](/docs/checks).
+
+## Exit codes and policy
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | The run met the contract's policy. |
+| `1` | It didn't. |
+| `2` | The run itself failed. |
+
+A proven failure always fails the policy. You can ask for more:
 
 ```yaml
 policy:
@@ -43,16 +74,12 @@ policy:
   min_coverage: 0.8
 ```
 
-A run ends with the ways into your data: tables, views, database functions, storage buckets, API
-routes, server functions, server actions and edge functions, and how many of each a rule tests.
-The report then names each part that has no rule and says why it matters; these are notes and don't
-fail a run. Next.js server actions and Supabase edge functions are listed but can't be tested yet. A TanStack
-Start server function can be tested with a check, such as `GET serverfn:<name>` as `anon`. `init` doesn't draft rules for database functions or
-server functions, because calling one runs its code. You can test a database function with a check
-of your own, such as `POST supabase:/rest/v1/rpc/<name>` as `anon` with `fail_if: { status: 2xx }`.
-
 `fail_on_not_tested` fails a run when any rule couldn't be tested. `min_coverage` is the share of
-the app's tables that must have a rule; a view that Supabase's API serves counts as one, because
-it is another way to read the tables. `--require-complete` sets both as strictly as possible.
-The receipt records the evidence; the policy is your decision about it, and is recorded in the
-passport rather than in the signed receipt.
+the app's tables that must have a rule. A view that Supabase's API serves counts as a table,
+because it is another way to read the tables.
+
+In CI, `--require-complete` sets both as strictly as possible: the run fails when a rule couldn't
+be tested or a table has no rule.
+
+The receipt records the evidence. The policy is your decision about it, and it is recorded in the
+passport, not in the signed receipt.

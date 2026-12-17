@@ -38,7 +38,7 @@ The app must answer on `app-url` (default `http://127.0.0.1:3000`) and read `NEX
 
 If the app's server code uses the Supabase service-role key (to read data on the server, say), set `app-service-role-key: true`. The app then gets the key of the local copy in the job, so routes that use it can be tested. Without it they fail before they reach the data, and come back not tested.
 
-In a monorepo, set `app-dir` to the folder of the Next.js app, for example `apps/web`.
+In a repository that holds more than one app, set `app-dir` to the folder of the app to test, for example `apps/web`.
 
 Inputs: `publish`, `contract`, `supabase` (`auto`, `true` or `false`), `app-dir`, `app-service-role-key`, `app-start-command`, `app-url`, `install-command`, `cli-command`, `log-url`, `node-version` (default 22; the CLI needs 22 or later).
 
