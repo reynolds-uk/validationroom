@@ -42,7 +42,7 @@ export const FAQS: Faq[] = [
   {
     question: "Who is it for?",
     answer:
-      "People building apps with AI coding tools such as Lovable, Bolt, Claude Code, Cursor or Copilot. It tests most on apps that keep their data in Supabase, and it also runs on other web apps. You don't need to be a security specialist: the rules and the results are written as plain sentences, and it tells you what to fix.",
+      "People building apps with AI coding tools such as Lovable, Bolt, Claude Code, Cursor or Copilot. It tests most on apps that use Supabase, and it also runs on other web apps. You don't need to be a security specialist: the rules and the results are written as plain sentences, and it tells you what to fix.",
   },
   {
     question: "How does it know what my app is meant to do?",
