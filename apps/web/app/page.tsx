@@ -278,7 +278,8 @@ export default function HomePage() {
             ))}
           </dl>
           <p className="mt-4 max-w-[42rem] text-sm leading-6 text-[var(--muted)]">
-            The rules were drafted from each app&rsquo;s schema, and we haven&rsquo;t yet checked
+            Another {REAL_APPS.notTested} rules couldn&rsquo;t be tested, and the run says why
+            for each. The rules were drafted from each app&rsquo;s schema, and we haven&rsquo;t yet checked
             each failure with the app&rsquo;s owner, who is the one to judge it. We publish totals
             only and name no app.{" "}
             <Link href="/accuracy" className={linkClass}>
