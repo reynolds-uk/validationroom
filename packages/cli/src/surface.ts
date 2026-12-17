@@ -68,6 +68,12 @@ function requests(rule: Rule): string[] {
   if (rule.type === "journey") {
     return rule.steps.map((step) => step.request);
   }
+  if (rule.type === "ownership") {
+    // {id} is written * in the list of routes.
+    return [rule.create, rule.read, rule.change, rule.delete]
+      .filter((request): request is string => request !== undefined)
+      .map((request) => request.split("{id}").join("*"));
+  }
   return [];
 }
 

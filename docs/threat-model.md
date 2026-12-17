@@ -45,6 +45,10 @@ A few steps touch the local database or the app's files directly, all on this ma
 
 With no Supabase project there is no seeded data and only one persona, `anon`. That weakens what a clean run shows. A `not_reproduced` result means a stranger's request did not reach the thing, not that no signed-in user can reach another's data, which app-only mode can't test. A route the pattern reader missed is not tested unless the owner lists it. A `private_content` rule finds only the text the owner lists, so a clean result covers those strings and no others. The receipt records `"mode": "app-only"` so a reader can tell. The secret scan of served scripts fetches the front page and up to 40 same-origin scripts from the app on the loopback address; it keeps no body, and a script the app does not serve is not read.
 
+## Signing in through the app
+
+With an `auth:` block, an app-only run signs two made-up users up and in through the app's own requests. The addresses are at `validationroom.test`, which nobody can receive mail at, and the passwords are random and made for the run. Passwords and session cookies are held in memory for the run and are not written to the receipt, the report, the terminal, the evidence or the passport. The requests go to the app on the loopback address only. Sign-in that needs a captcha, a confirmed email or another company's sign-in is not worked round: the run stops and the rules that need users are `not_tested`. The users are left in the local app's data, because the run has no access to its database. An `ownership` rule shows what one signed-in user can do to a record another made through the requests the rule names; a record reachable through some other request is not covered by it.
+
 ## Keys and secrets
 
 The service-role key is used for seeding and teardown only. It is not passed to plugin contexts or model prompts. Plugins get persona sessions and the anon key inside closures. Receipts and reports contain rule ids, outcomes, short details and evidence fingerprints, not bodies or keys. The log stores the signed bundle, which is public by design.

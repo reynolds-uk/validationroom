@@ -10,6 +10,7 @@ import {
   nextRouteAuthPlugin,
   routeIsolationPlugin,
   webhookSignaturePlugin,
+  ownershipPlugin,
   privateContentPlugin,
 } from "@validationroom/plugin-next-route-auth";
 import { splinterPlugin } from "@validationroom/plugin-splinter";
@@ -32,6 +33,7 @@ const PROBES: ProbePlugin[] = [
   nextRouteAuthPlugin,
   routeIsolationPlugin,
   webhookSignaturePlugin,
+  ownershipPlugin,
   privateContentPlugin,
   protectedColumnsPlugin,
   yamlCheckPlugin,

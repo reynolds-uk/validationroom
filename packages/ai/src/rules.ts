@@ -722,6 +722,8 @@ export function ruleKey(rule: Rule): string {
       return `webhook:${[...rule.routes].sort().join(",")}`;
     case "private_content":
       return `content:${[...rule.routes].sort().join(",")}:${[...rule.must_not_contain].sort().join(",")}`;
+    case "ownership":
+      return `ownership:${rule.create}:${rule.read}`;
   }
 }
 
@@ -765,6 +767,8 @@ function describe(rule: Rule): string {
       return `${rule.routes.join(", ")} refuse unsigned requests`;
     case "private_content":
       return `${rule.routes.join(", ")} show nothing private to a visitor who isn't signed in`;
+    case "ownership":
+      return `a record made with ${rule.create} can't be reached by another user`;
   }
 }
 

@@ -34,7 +34,8 @@
           "tls",
           "client_secrets",
           "webhook_signature",
-          "private_content"
+          "private_content",
+          "ownership"
         ]
       }
     },

@@ -2,6 +2,14 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.19.0
+
+- Two signed-in test users on an app with its own sign-in and no Supabase. The contract has an optional `auth:` block (`sign_in`, and optionally `sign_up`, `fields`, `extra`). In an app-only run with an `auth:` block and an `ownership` rule, two made-up users are signed up and in through the app, and the cookies it sets are kept in memory for the run. Passwords and cookies are never written anywhere.
+- New rule type `ownership` (plugin vr/ownership 0.1.0, in the next-route-auth package): one user makes a record whose body holds a marker, and a second tries to read, change and delete it. The rule fails when the second user sees the marker, or the first afterwards finds the record changed or gone. It is `not_tested`, with the reason, when the first user can't make or read back a record, when there is no `auth:` block, and when sign-in needs a confirmed email or a captcha or sets no cookie. It is `not_applicable` on a Supabase app and in an app with one user.
+- `init` points out routes that look like records a user owns (`POST /notes` beside `GET /notes/*`) and says how to add the two. It drafts no ownership rule by itself.
+- A new fixture, `fixtures/app-auth`, with its own sign-in, runs in CI as written and with the owner check forgotten on a read and on a delete, and with sign-in asking for a confirmed email.
+- Not in this release: sessions kept in a token, and runs against Better Auth, Auth.js or Clerk apps. The made-up users are left in the local app's data.
+
 ## 0.18.0
 
 - The GitHub Action runs on an app with no Supabase project. It looks for a `supabase/` folder or an `@supabase/` package, and without either it skips the database steps and does an app-only run. Before, the job failed at the Supabase steps.

@@ -1,0 +1,22 @@
+version: "0.1"
+app:
+  name: app-auth-notes
+auth:
+  sign_up: POST /api/auth/sign-up
+  sign_in: POST /api/auth/sign-in
+routes:
+  public: ["GET /api/health", "POST /api/auth/sign-up", "POST /api/auth/sign-in"]
+  private: ["POST /api/notes", "GET /api/notes/*", "PATCH /api/notes/*", "DELETE /api/notes/*"]
+rules:
+  - id: routes-need-sign-in
+    plain: Routes that need a signed-in user don't answer a visitor who isn't signed in.
+    type: route_auth
+    routes: ["POST /api/notes", "GET /api/notes/*", "PATCH /api/notes/*", "DELETE /api/notes/*"]
+  - id: notes-are-the-owners
+    plain: A note can only be read, changed or deleted by the user who made it.
+    type: ownership
+    create: POST /api/notes
+    body: { text: "{marker}" }
+    read: GET /api/notes/{id}
+    change: PATCH /api/notes/{id}
+    delete: DELETE /api/notes/{id}

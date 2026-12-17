@@ -14,7 +14,8 @@ export type Rule =
   | TlsRule
   | ClientSecretsRule
   | WebhookSignatureRule
-  | PrivateContentRule;
+  | PrivateContentRule
+  | OwnershipRule;
 export type Operation = "select" | "insert" | "update" | "delete";
 
 /**
@@ -64,6 +65,32 @@ export interface Contract {
      * Routes only a signed-in user may use, written "METHOD /path".
      */
     private?: string[];
+  };
+  /**
+   * How to sign in to an app that has its own sign-in and no Supabase project. ValidationRoom signs up and signs in two made-up test users through these requests and keeps the session cookie each one is given. Used by ownership rules.
+   */
+  auth?: {
+    /**
+     * The request that makes an account, written "POST /path". Leave it out when sign_in makes the account too.
+     */
+    sign_up?: string;
+    /**
+     * The request that signs in and sets the session cookie, written "POST /path".
+     */
+    sign_in: string;
+    /**
+     * The names of the JSON body fields for the email address and the password. Both default to their own name.
+     */
+    fields?: {
+      email?: string;
+      password?: string;
+    };
+    /**
+     * Other JSON body fields the requests need, such as a name. Sent with both requests.
+     */
+    extra?: {
+      [k: string]: unknown;
+    };
   };
   personas?: {
     [k: string]: Persona;
@@ -337,6 +364,41 @@ export interface PrivateContentRule {
    * @minItems 1
    */
   must_not_contain: [string, ...string[]];
+}
+
+/**
+ * A record one user makes through the app can't be read, changed or deleted by another user. Two made-up test users sign in through the app's own sign-in (the auth: block). The first makes a record holding a marker; the second then tries to read, change and delete it. For an app with no Supabase project.
+ */
+export interface OwnershipRule {
+  id: string;
+  plain?: string;
+  type: "ownership";
+  /**
+   * The request that makes a record, written "POST /path".
+   */
+  create: string;
+  /**
+   * The JSON body for create. Put "{marker}" where made-up text can go: it is replaced with a marker the run then looks for.
+   */
+  body: {
+    [k: string]: unknown;
+  };
+  /**
+   * Where the new record's id is in the create response, as a path of field names with dots, such as "id" or "data.id". Defaults to "id".
+   */
+  record_id?: string;
+  /**
+   * The request that reads one record, written "GET /path/{id}".
+   */
+  read: string;
+  /**
+   * The request that changes one record, written "PATCH /path/{id}". It is sent with the same body and a second marker.
+   */
+  change?: string;
+  /**
+   * The request that deletes one record, written "DELETE /path/{id}".
+   */
+  delete?: string;
 }
 
 /**

@@ -148,3 +148,30 @@ export function readUsersAnswer(answer: string): "one" | "many" | undefined {
   }
   return undefined;
 }
+
+/**
+ * Routes that look like records a user owns: one that makes a record
+ * (POST /notes) beside one that reads a single record (GET /notes/*). Says how
+ * to test that one signed-in user can't reach another's. Undefined when no
+ * such pair is found.
+ */
+export function ownershipHint(routes: string[]): string | undefined {
+  const set = new Set(routes);
+  const pairs: string[] = [];
+  for (const route of routes) {
+    const match = /^POST (\/\S+)$/.exec(route);
+    const base = match?.[1];
+    if (base !== undefined && !base.includes("*") && set.has(`GET ${base}/*`)) {
+      pairs.push(`${route} with GET ${base}/*`);
+    }
+  }
+  if (pairs.length === 0) {
+    return undefined;
+  }
+  return (
+    `These look like records that each belong to one user: ${pairs.slice(0, 3).join("; ")}` +
+    `${pairs.length > 3 ? ` and ${pairs.length - 3} more` : ""}. ` +
+    "To test that one signed-in user can't read, change or delete another's, add an auth: block " +
+    "and an ownership rule to the contract. The docs show both under \"Apps with their own sign-in\"."
+  );
+}

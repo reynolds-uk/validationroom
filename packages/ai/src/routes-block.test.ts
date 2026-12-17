@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ownershipHint,
   guessRoutes,
   patternRoutesNote,
   readPublicChoice,
@@ -123,5 +124,17 @@ describe("what the AGNTI run showed", () => {
     ];
     const kept = withoutCoveredRouteRules(rules, block, new Set(["routes-need-sign-in", "mine"]));
     expect(kept.map((rule) => rule.id)).toEqual(["other", "routes-need-sign-in", "mine", "keys"]);
+  });
+});
+
+describe("ownershipHint", () => {
+  it("points at a route that makes a record beside one that reads a single record", () => {
+    const hint = ownershipHint(["GET /api/health", "POST /api/notes", "GET /api/notes/*", "POST /api/session"]);
+    expect(hint).toContain("POST /api/notes with GET /api/notes/*");
+    expect(hint).toContain("add an auth: block and an ownership rule");
+  });
+
+  it("says nothing when there is no such pair", () => {
+    expect(ownershipHint(["POST /api/session", "GET /api/session", "GET /api/notes/*"])).toBeUndefined();
   });
 });
