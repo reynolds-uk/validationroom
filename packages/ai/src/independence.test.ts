@@ -6,6 +6,7 @@ import type { Contract } from "@validationroom/core";
 import type { ModelRoleSpec } from "./config.js";
 import {
   buildIndependence,
+  describeEyes,
   detectBuilderVendor,
   normaliseVendor,
 } from "./independence.js";
@@ -150,5 +151,65 @@ describe("buildIndependence", () => {
   it("never claims independence for an unknown builder", () => {
     const independence = buildIndependence({ vendor: "unknown", source: "unknown" }, MODELS);
     expect(independence.cross_vendor).toBe(false);
+  });
+});
+
+describe("describeEyes", () => {
+  const unknown = { vendor: "unknown", source: "unknown" } as const;
+  const claude = { vendor: "anthropic", source: "agent-files" } as const;
+
+  it("says there is no model, and that a free one can be added", () => {
+    const eyes = describeEyes(unknown, []);
+    expect(eyes.level).toBe("none");
+    expect(eyes.independent).toBe(false);
+    expect(eyes.line).toBe("No AI model. The rules come from the app's own structure.");
+    expect(eyes.advice).toContain("/connect");
+    expect(eyes.advice).toContain("free models");
+  });
+
+  it("warns when the only model is from the vendor that built the app", () => {
+    const eyes = describeEyes(claude, ["anthropic"]);
+    expect(eyes.level).toBe("same");
+    expect(eyes.independent).toBe(false);
+    expect(eyes.line).toBe(
+      "One AI model, from Anthropic, which also built this app. Nothing independent chose what to test.",
+    );
+    expect(eyes.advice).toContain("a different AI checks the rules");
+  });
+
+  it("says one model is not the builder's when that is known, and only then", () => {
+    const other = describeEyes(claude, ["openrouter"]);
+    expect(other.level).toBe("one");
+    expect(other.independent).toBe(true);
+    expect(other.line).toBe("One AI model, from OpenRouter. It is not the vendor that built this app (Anthropic).");
+
+    const blind = describeEyes(unknown, ["openai"]);
+    expect(blind.independent).toBe(false);
+    expect(blind.line).toBe("One AI model, from OpenAI.");
+    expect(blind.advice).toContain("builder: under app:");
+  });
+
+  it("says two vendors check each other, and whether one is not the builder", () => {
+    const two = describeEyes(claude, ["anthropic", "google"]);
+    expect(two.level).toBe("many");
+    expect(two.independent).toBe(true);
+    expect(two.line).toBe(
+      "2 AI vendors, Anthropic and Google. Each checks the other's rules. At least one is not the vendor that built this app (Anthropic).",
+    );
+    expect(two.advice).toBeUndefined();
+
+    const three = describeEyes(unknown, ["anthropic", "google", "opencode", "google"]);
+    expect(three.line).toBe("3 AI vendors, Anthropic, Google and OpenCode Zen. Each checks the other's rules.");
+    expect(three.independent).toBe(false);
+    expect(three.advice).toContain("builder:");
+  });
+
+  it("agrees with the receipt's cross_vendor for two or more vendors", () => {
+    for (const vendors of [["anthropic", "google"], ["anthropic", "openai", "google"]] as const) {
+      for (const builder of [unknown, claude]) {
+        const models = vendors.map((vendor) => ({ vendor, model: "m", roles: ["rules" as const] }));
+        expect(describeEyes(builder, vendors).independent).toBe(buildIndependence(builder, models).cross_vendor);
+      }
+    }
   });
 });

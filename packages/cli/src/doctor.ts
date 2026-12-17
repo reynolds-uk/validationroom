@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { remoteDataSettings } from "./app-env.js";
 import { migrationProblems } from "./migrations.js";
 import { readSupabaseStatus, runCommand, type CommandRunner, type Env } from "./local-env.js";
+import { describeEyes, detectBuilderVendor, readAiConfig } from "@validationroom/ai";
 import { describeProject, nestedAppsNote } from "./project.js";
 import { dockerFix, supabaseCliFix } from "./setup-advice.js";
 import { SYMBOLS, type Style } from "./style.js";
@@ -32,15 +33,6 @@ export interface DoctorOptions {
 }
 
 export { dockerFix, supabaseCliFix } from "./setup-advice.js";
-
-const AI_KEYS: [string, string][] = [
-  ["ANTHROPIC_API_KEY", "Anthropic"],
-  ["OPENAI_API_KEY", "OpenAI"],
-  ["GOOGLE_GENERATIVE_AI_API_KEY", "Google"],
-  ["AI_GATEWAY_API_KEY", "AI Gateway"],
-  ["OPENROUTER_API_KEY", "OpenRouter"],
-  ["OPENCODE_API_KEY", "OpenCode Zen"],
-];
 
 async function appResponds(url: string, fetchImpl: typeof fetch): Promise<boolean> {
   try {
@@ -85,7 +77,7 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
     });
     // Outside an app there is nothing to start, so Docker and the app's own
     // checks would only be noise.
-    checks.push(aiKeyCheck(env));
+    checks.push(aiKeyCheck(env, cwd));
     return checks;
   } else if (project.mode === "app-only") {
     const nested = nestedAppsNote(cwd);
@@ -99,7 +91,7 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
         : { name: "App", level: "warn", detail: `${label}: no routes in this folder`, fix: nested },
     );
     // No database to start, so no Docker or Supabase lines.
-    checks.push(aiKeyCheck(env));
+    checks.push(aiKeyCheck(env, cwd));
     checks.push(await appServerCheck(env, options.fetchImpl ?? fetch));
     checks.push(contractCheck(cwd));
     return checks;
@@ -169,7 +161,7 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
     checks.push({ name: "Supabase", level: "ok", detail: `running at ${supabase.apiUrl}` });
   }
 
-  checks.push(aiKeyCheck(env));
+  checks.push(aiKeyCheck(env, cwd));
 
   checks.push(await appServerCheck(env, options.fetchImpl ?? fetch));
 
@@ -291,24 +283,21 @@ export function wrap(text: string, width: number): string[] {
   return lines;
 }
 
-function aiKeyCheck(env: Env): Check {
-  const vendors = AI_KEYS.filter(([key]) => (env[key] ?? "").length > 0).map(
-    ([, label]) => label,
-  );
-  return vendors.length === 0
-      ? {
-          name: "AI key",
-          level: "warn",
-          detail: "none found",
+function aiKeyCheck(env: Env, cwd: string): Check {
+  // Which vendors will take part, and whether any is not the one that built the app.
+  const eyes = describeEyes(detectBuilderVendor({ cwd }), readAiConfig(env).vendors);
+  return {
+    name: "AI key",
+    // No model, or only the builder's own, is worth a warning. Neither stops a run.
+    level: eyes.level === "none" || eyes.level === "same" ? "warn" : "ok",
+    detail: eyes.line,
+    ...(eyes.advice === undefined
+      ? {}
+      : {
           fix:
-            "Run validationroom and type /connect, or add ANTHROPIC_API_KEY to .env. " +
-            "OpenRouter and OpenCode Zen have free models. Without a key, init drafts rules from the schema alone; verify needs none.",
-        }
-      : vendors.length === 1
-        ? {
-            name: "AI key",
-            level: "ok",
-            detail: `${vendors[0] ?? ""} (add a second vendor to have it check the first)`,
-          }
-        : { name: "AI key", level: "ok", detail: vendors.join(" and ") };
+            eyes.level === "none"
+              ? `${eyes.advice} Without a key, init drafts rules from the schema alone; verify needs none.`
+              : eyes.advice,
+        }),
+  };
 }

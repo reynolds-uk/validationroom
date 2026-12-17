@@ -244,12 +244,14 @@ describe("runShell", () => {
 
   it("says how many vendors check each other with /models", async () => {
     const none = await session(["/models", "/exit"]);
-    expect(none.text).toContain("No model is connected. Use /connect.");
+    expect(none.text).toContain("No AI model. The rules come from the app's own structure.");
+    expect(none.text).toContain("/connect");
     const two = await session(["/models", "/exit"], {
       ANTHROPIC_API_KEY: "sk-ant-test-1111",
       OPENAI_API_KEY: "sk-test-2222",
     });
-    expect(two.text).toContain("2 vendors draft and check each other's rules.");
+    expect(two.text).toContain("2 AI vendors, ");
+    expect(two.text).toContain("Each checks the other's rules.");
   });
 
   it("changes nothing when /connect is cancelled or given no key", async () => {
