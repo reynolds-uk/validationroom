@@ -8,6 +8,7 @@ export * from "./seed/index.js";
 export * from "./seed/values.js";
 export * from "./seed/signup.js";
 export * from "./context.js";
+export * from "./app-auth.js";
 export * from "./tls.js";
 export * from "./plugin/index.js";
 export * from "./verify/index.js";

@@ -45,6 +45,11 @@ export interface ProbeContextOptions {
   uploadContentTypes?: Record<string, string>;
   /** The app's folder on this machine, for checks that read its files. */
   appDir?: string;
+  /**
+   * Sessions the app itself gave to test users, for an app with no Supabase
+   * project. The app client can then act as each one by its cookie.
+   */
+  appSessions?: { name: string; cookie: string }[];
   fetchImpl?: typeof fetch;
 }
 
@@ -338,7 +343,11 @@ function createHttpClient(
         baseUrl,
         fetchImpl,
         tokens,
-        { authorization: `Bearer ${session.token}`, cookie: session.cookie },
+        {
+          // A session the app gave has a cookie and no token.
+          ...(session.token.length === 0 ? {} : { authorization: `Bearer ${session.token}` }),
+          cookie: session.cookie,
+        },
         blocked,
       );
     },
@@ -421,10 +430,13 @@ export function createProbeContext(options: ProbeContextOptions): ProbeContext {
 
   if (options.supabaseUrl === undefined || options.anonKey === undefined) {
     const fetchImpl = options.fetchImpl ?? fetch;
+    const appSessions = new Map<string, HttpSession>(
+      (options.appSessions ?? []).map((session) => [session.name, { token: "", cookie: session.cookie }]),
+    );
     return {
       personas: {},
       anon: createUnavailablePersonaClient(),
-      http: createHttpClient(options.appUrl, fetchImpl, new Map(), {}, options.appBlocked),
+      http: createHttpClient(options.appUrl, fetchImpl, appSessions, {}, options.appBlocked),
       ...(options.tlsHosts === undefined || options.tlsHosts.length === 0
         ? {}
         : { tls: createTlsInspector(options.tlsHosts) }),

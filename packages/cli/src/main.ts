@@ -60,6 +60,7 @@ import {
   nextRouteAuthPlugin,
   routeIsolationPlugin,
   webhookSignaturePlugin,
+  ownershipPlugin,
   privateContentPlugin,
 } from "@validationroom/plugin-next-route-auth";
 import { splinterPlugin } from "@validationroom/plugin-splinter";
@@ -182,6 +183,7 @@ const PLUGINS: ProbePlugin[] = [
   tlsPlugin,
   clientSecretsPlugin,
   webhookSignaturePlugin,
+  ownershipPlugin,
   privateContentPlugin,
 ];
 
@@ -206,6 +208,7 @@ const RULE_TYPES = new Set([
   "client_secrets",
   "webhook_signature",
   "private_content",
+  "ownership",
 ]);
 
 /** Fails early on the shapes the pipeline cannot use, with a plain message. */

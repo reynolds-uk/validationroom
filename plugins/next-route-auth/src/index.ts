@@ -307,3 +307,4 @@ export default nextRouteAuthPlugin;
 export { routeIsolationPlugin } from "./isolation.js";
 export { webhookSignaturePlugin, badSignatureHeaders } from "./webhook.js";
 export { privateContentPlugin } from "./private-content.js";
+export { ownershipPlugin } from "./ownership.js";

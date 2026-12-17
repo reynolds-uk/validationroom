@@ -8,6 +8,8 @@ import {
   manifestDigest,
   NO_SUPABASE_REASON,
   ONE_USER_REASON,
+  OWNERSHIP_NEEDS_APP_SIGN_IN,
+  OWNERSHIP_NEEDS_AUTH_BLOCK,
   ruleIsAboutOtherUsers,
   ruleNeedsSupabase,
   runProbes,
@@ -629,5 +631,75 @@ describe("an app with one user", () => {
       });
       expect(result.results[0]?.outcome).not.toBe("not_applicable");
     }
+  });
+});
+
+describe("an ownership rule", () => {
+  const ownership: Rule = {
+    id: "notes-are-the-owners",
+    type: "ownership",
+    create: "POST /api/notes",
+    body: { text: "{marker}" },
+    read: "GET /api/notes/{id}",
+  };
+  const base = { version: "0.1" as const, app: { name: "notes" }, rules: [ownership] as [Rule] };
+  const auth = { sign_in: "POST /login" };
+
+  it("is not applicable on a Supabase app, which has its own rules for this", async () => {
+    const result = await runProbes({
+      contract: { ...base, auth },
+      model: MODEL,
+      context: fakeContext(),
+      plugins: [plugin({ handles: ["ownership"] })],
+    });
+    expect(result.results[0]).toEqual({
+      rule: ownership.id,
+      outcome: "not_applicable",
+      reason: OWNERSHIP_NEEDS_APP_SIGN_IN,
+    });
+  });
+
+  it("is not tested without an auth: block, or when the test users couldn't sign in", async () => {
+    const noAuth = await runProbes({
+      contract: base,
+      model: MODEL,
+      context: fakeContext(),
+      plugins: [plugin({ handles: ["ownership"] })],
+      mode: "app-only",
+    });
+    expect(noAuth.results[0]?.outcome).toBe("not_tested");
+    expect(noAuth.results[0]?.reason).toBe(OWNERSHIP_NEEDS_AUTH_BLOCK);
+
+    const refused = await runProbes({
+      contract: { ...base, auth },
+      model: MODEL,
+      context: fakeContext(),
+      plugins: [plugin({ handles: ["ownership"] })],
+      mode: "app-only",
+      appUsersProblem: "POST /login answered HTTP 500, so the test user couldn't sign in.",
+    });
+    expect(refused.results[0]?.outcome).toBe("not_tested");
+    expect(refused.results[0]?.reason).toContain("couldn't sign in");
+  });
+
+  it("goes to its plugin when the users are signed in, and is not applicable in an app with one user", async () => {
+    const ran = await runProbes({
+      contract: { ...base, auth },
+      model: MODEL,
+      context: fakeContext(),
+      plugins: [plugin({ handles: ["ownership"] })],
+      mode: "app-only",
+    });
+    expect(ran.results[0]?.outcome).not.toBe("not_applicable");
+    expect(ran.results[0]?.reason).not.toBe(OWNERSHIP_NEEDS_AUTH_BLOCK);
+
+    const solo = await runProbes({
+      contract: { ...base, app: { name: "notes", users: "one" }, auth },
+      model: MODEL,
+      context: fakeContext(),
+      plugins: [plugin({ handles: ["ownership"] })],
+      mode: "app-only",
+    });
+    expect(solo.results[0]).toMatchObject({ outcome: "not_applicable", reason: ONE_USER_REASON });
   });
 });

@@ -27,6 +27,7 @@ import {
 import { describeApp, leftOutNote, needsSignIn, usesSupabaseSignIn } from "./sign-in.js";
 import {
   guessRoutes,
+  ownershipHint,
   patternRoutesNote,
   routeList,
   routesFrom,
@@ -443,6 +444,15 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
       const keep = new Set([ROUTES_RULE_ID, ...existingRules.map((rule) => rule.id)]);
       const kept = withoutCoveredRouteRules(rules, made.routes, keep);
       rules.splice(0, rules.length, ...kept);
+    }
+    // Records that look as if each belongs to one user can be tested with two
+    // signed-in users, once the contract says how to sign in. Never drafted
+    // silently: the owner knows which records are private, the code doesn't.
+    if (users !== "one" && !rules.some((rule) => rule.type === "ownership")) {
+      const hint = ownershipHint(found);
+      if (hint !== undefined) {
+        warnings.push(hint);
+      }
     }
   }
   const views = viewsRule(model, rules);

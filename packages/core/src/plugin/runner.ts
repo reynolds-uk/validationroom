@@ -30,7 +30,19 @@ export interface RunProbesOptions {
    * then `not_applicable`, decided here before any plugin runs.
    */
   mode?: "supabase" | "app-only";
+  /**
+   * Why the two test users couldn't be signed in through the app's own
+   * sign-in, when they couldn't. An ownership rule is then not tested.
+   */
+  appUsersProblem?: string;
 }
+
+export const OWNERSHIP_NEEDS_APP_SIGN_IN =
+  "An ownership rule is for an app with its own sign-in and no Supabase project. " +
+  "On a Supabase app, isolation and route_isolation rules test the same thing.";
+
+export const OWNERSHIP_NEEDS_AUTH_BLOCK =
+  "This rule needs two signed-in test users. Add an auth: block to the contract that says how to sign in.";
 
 export const NO_SUPABASE_REASON = "This app has no Supabase project.";
 
@@ -39,7 +51,7 @@ export const ONE_USER_REASON =
 
 /** Rules about one user reaching another's data. They have nothing to test in an app with one user. */
 export function ruleIsAboutOtherUsers(rule: Rule): boolean {
-  return rule.type === "isolation" || rule.type === "route_isolation";
+  return rule.type === "isolation" || rule.type === "route_isolation" || rule.type === "ownership";
 }
 
 /**
@@ -305,6 +317,19 @@ export async function runProbes(options: RunProbesOptions): Promise<ProbeRunResu
     if (options.mode === "app-only" && ruleNeedsSupabase(rule)) {
       results.push({ rule: rule.id, outcome: "not_applicable", reason: NO_SUPABASE_REASON });
       continue;
+    }
+
+    if (rule.type === "ownership") {
+      if (options.mode !== "app-only") {
+        results.push({ rule: rule.id, outcome: "not_applicable", reason: OWNERSHIP_NEEDS_APP_SIGN_IN });
+        continue;
+      }
+      const problem =
+        options.contract.auth === undefined ? OWNERSHIP_NEEDS_AUTH_BLOCK : options.appUsersProblem;
+      if (problem !== undefined) {
+        results.push(notTested(rule, problem));
+        continue;
+      }
     }
 
     if (rule.type === "route_auth" && rule.routes.length === 0) {

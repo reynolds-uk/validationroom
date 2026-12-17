@@ -85,6 +85,35 @@
         }
       }
     },
+    "auth": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sign_in"],
+      "description": "How to sign in to an app that has its own sign-in and no Supabase project. ValidationRoom signs up and signs in two made-up test users through these requests and keeps the session cookie each one is given. Used by ownership rules.",
+      "properties": {
+        "sign_up": {
+          "type": "string",
+          "description": "The request that makes an account, written \"POST /path\". Leave it out when sign_in makes the account too."
+        },
+        "sign_in": {
+          "type": "string",
+          "description": "The request that signs in and sets the session cookie, written \"POST /path\"."
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The names of the JSON body fields for the email address and the password. Both default to their own name.",
+          "properties": {
+            "email": { "type": "string", "minLength": 1 },
+            "password": { "type": "string", "minLength": 1 }
+          }
+        },
+        "extra": {
+          "type": "object",
+          "description": "Other JSON body fields the requests need, such as a name. Sent with both requests."
+        }
+      }
+    },
     "personas": {
       "type": "object",
       "additionalProperties": {
@@ -144,7 +173,8 @@
         { "$ref": "#/definitions/TlsRule" },
         { "$ref": "#/definitions/ClientSecretsRule" },
         { "$ref": "#/definitions/WebhookSignatureRule" },
-        { "$ref": "#/definitions/PrivateContentRule" }
+        { "$ref": "#/definitions/PrivateContentRule" },
+        { "$ref": "#/definitions/OwnershipRule" }
       ]
     },
     "IsolationRule": {
@@ -408,6 +438,43 @@
           "minItems": 1,
           "items": { "type": "string" },
           "description": "Routes written as \"METHOD /path\", such as \"POST /api/webhooks/stripe\"."
+        }
+      }
+    },
+    "OwnershipRule": {
+      "title": "OwnershipRule",
+      "description": "A record one user makes through the app can't be read, changed or deleted by another user. Two made-up test users sign in through the app's own sign-in (the auth: block). The first makes a record holding a marker; the second then tries to read, change and delete it. For an app with no Supabase project.",
+      "type": "object",
+      "required": ["id", "type", "create", "body", "read"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "plain": { "type": "string" },
+        "type": { "type": "string", "const": "ownership" },
+        "create": {
+          "type": "string",
+          "description": "The request that makes a record, written \"POST /path\"."
+        },
+        "body": {
+          "type": "object",
+          "description": "The JSON body for create. Put \"{marker}\" where made-up text can go: it is replaced with a marker the run then looks for."
+        },
+        "record_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Where the new record's id is in the create response, as a path of field names with dots, such as \"id\" or \"data.id\". Defaults to \"id\"."
+        },
+        "read": {
+          "type": "string",
+          "description": "The request that reads one record, written \"GET /path/{id}\"."
+        },
+        "change": {
+          "type": "string",
+          "description": "The request that changes one record, written \"PATCH /path/{id}\". It is sent with the same body and a second marker."
+        },
+        "delete": {
+          "type": "string",
+          "description": "The request that deletes one record, written \"DELETE /path/{id}\"."
         }
       }
     },

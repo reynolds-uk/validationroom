@@ -74,6 +74,17 @@ export const firstPartyRegistry: RegistryEntry[] = [
   },
   {
     kind: "probe",
+    id: "vr/ownership",
+    version: "0.1.0",
+    firstParty: true,
+    handles: ["ownership"],
+    permissions: { targets: ["app-http"], needsServiceRole: false },
+    description:
+      "For an app with its own sign-in: one made-up user makes a record through the app, and a second tries to read, change and delete it. What the first user sees afterwards decides the result.",
+    npm: "@validationroom/plugin-next-route-auth",
+  },
+  {
+    kind: "probe",
     id: "vr/webhook-signature",
     version: "0.1.0",
     firstParty: true,

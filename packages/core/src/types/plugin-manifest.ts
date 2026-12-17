@@ -28,6 +28,7 @@ export interface PluginManifest {
       | "client_secrets"
       | "webhook_signature"
       | "private_content"
+      | "ownership"
     ),
     ...(
       | "isolation"
@@ -43,6 +44,7 @@ export interface PluginManifest {
       | "client_secrets"
       | "webhook_signature"
       | "private_content"
+      | "ownership"
     )[]
   ];
   permissions: {

@@ -54,6 +54,7 @@ const checkGroups = [
       "Webhook routes refuse a request with no signature or a wrong one.",
       "Debug, test and seed routes don't answer visitors who aren't signed in.",
       "A page or route doesn't show text you list as private to a visitor who isn't signed in.",
+      "In an app with its own sign-in, a record one signed-in user makes can't be read, changed or deleted by another.",
     ],
   },
   {
@@ -137,6 +138,10 @@ const status = [
     "Any web app on your machine: its routes, the pages it shows to a visitor, its secret keys (in the code and in the scripts it serves) and its webhooks are tested, and the database tests are skipped when there is no Supabase project. Apps that use Supabase for sign-in, data and files get more. The database and storage checks work whatever the front end is; the API route checks read Next.js and TanStack Start apps. Every new contract also checks that no secret key, such as the Supabase service-role key, is written into the code or reaches the browser, and, where the app has them, that webhook routes refuse unsigned requests and debug routes need sign-in. Everything on this page, from the terminal, in GitHub Actions, and from coding agents through MCP. This site and an example app publish their results from every push.",
   ],
   [
+    "New in 0.19",
+    "Two signed-in test users on an app with its own sign-in and no Supabase. You say which requests sign a user up and in, and name the requests that make, read, change and delete a record. One made-up user makes a record and a second tries to read, change and delete it. What the first user sees afterwards decides the result. The session has to be a cookie for now, and sign-in that needs a confirmed email or a captcha stops the run with the reason. We test this on our own small app; we haven't yet run it against Better Auth, Auth.js or Clerk.",
+  ],
+  [
     "New in 0.18",
     "The GitHub Action runs on an app with no Supabase project, and its job summary says how many rules failed, held and couldn't be tested, and whether the database was tested. A workflow you can copy gives every commit a check called ValidationRoom, which can stop a merge in GitHub and a release on Vercel. validationroom export writes the result as an in-toto test-result statement for tools that read that format. A run says so when the contract has changed since the last one.",
   ],
@@ -154,11 +159,11 @@ const status = [
   ],
   [
     "Being built next",
-    "Two test users through the app's own sign-in, so that apps on plain Postgres (Neon, Drizzle, Better Auth) get the one-user-reaching-another's-data test. Drafting the server function checks for newer Lovable apps (TanStack Start) for you; today you write each one.",
+    "Signing in to apps that keep the session in a token, and the two-user test run against Better Auth, Auth.js and Clerk apps. Drafting the server function checks for newer Lovable apps (TanStack Start) for you; today you write each one.",
   ],
   [
     "Not supported",
-    "Tests with two signed-in users on apps that don't use Supabase: today an app like that gets route, page, key and webhook tests only. Testing your live site, apart from the encryption check: everything else runs on a local copy.",
+    "Two signed-in users on an app whose sign-in needs a confirmed email, a captcha or another company's sign-in, or that keeps the session in a token. Testing your live site, apart from the encryption check: everything else runs on a local copy.",
   ],
 ] as const;
 

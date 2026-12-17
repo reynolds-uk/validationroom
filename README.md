@@ -6,7 +6,7 @@ ValidationRoom checks that an app's data access rules actually work. It reads yo
 
 It's aimed at apps built with AI coding tools, where the same model often writes the code and then reviews it. ValidationRoom asks AI models what to test, ideally from more than one vendor, but a rule only fails if a test reproduces the failure.
 
-Status: developer preview, version 0.18, [on npm](https://www.npmjs.com/package/validationroom). The design is in [SPEC.md](SPEC.md).
+Status: developer preview, version 0.19, [on npm](https://www.npmjs.com/package/validationroom). The design is in [SPEC.md](SPEC.md).
 
 ## What it covers
 
@@ -52,6 +52,10 @@ claude mcp add validationroom -- npx -y validationroom mcp
 The MCP tools are `vr_doctor` (start here: does the project fit, and what's missing), `vr_start` (local Supabase, built from the migrations), `vr_init`, `vr_answer_question`, `vr_verify`, `vr_get_report` and `vr_get_fix_prompts`. They work on the folder the server was started in unless you pass `app_dir`, and every result names the folder it used.
 
 You need Node 22. On a Supabase app you also need Docker and the Supabase CLI; on any other app you start it with its usual command and run ValidationRoom next to it. An AI key is optional: without one, `init` drafts the rules from the database schema alone (tables with a column holding the signed-in user's id, columns such as `role` or `plan`, private storage buckets), and `init --no-ai` does the same when you have a key. With a key, the draft also covers API routes; OpenRouter and OpenCode Zen have free models, and Anthropic, OpenAI and Google work too. The [quickstart](https://validationroom.com/docs) has the details.
+
+## Apps with their own sign-in
+
+An app with its own accounts and no Supabase can be tested with two signed-in users. An `auth:` block in the contract says which requests sign a user up and in, and an `ownership` rule names the requests that make, read, change and delete a record. One made-up user makes a record; a second tries to read, change and delete it. The session has to be a cookie, and sign-in that needs a confirmed email or a captcha stops the run with the reason. See [docs/checks.md](docs/checks.md).
 
 ## Stop a merge or a release
 

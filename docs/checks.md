@@ -172,6 +172,29 @@ route under `private` that no rule names gets a `route_auth` rule of its own,
 so it is tested even if the scan missed it. `init` writes this block for you
 when your app has no Supabase project.
 
+## One user reaching another's record, in an app with its own sign-in
+
+For an app with no Supabase project and its own accounts. The contract's `auth:` block says how to sign up and sign in, and an `ownership` rule names the requests that make, read, change and delete one kind of record:
+
+```yaml
+auth:
+  sign_up: POST /api/auth/sign-up
+  sign_in: POST /api/auth/sign-in
+
+rules:
+  - id: notes-are-the-owners
+    type: ownership
+    create: POST /api/notes
+    body: { text: "{marker}" }
+    read: GET /api/notes/{id}
+    change: PATCH /api/notes/{id}
+    delete: DELETE /api/notes/{id}
+```
+
+Two made-up users are signed in through the app. `user_a` makes a record whose body holds a marker and reads it back; that is the control, and if it fails the rule is `not_tested`. `user_b` reads the record: the marker in the answer is a failure. `user_b` changes it and `user_a` reads again: a changed record is a failure. `user_b` deletes it and `user_a` reads again: a record that is gone is a failure. `change` and `delete` are optional. `{id}` is the new record's id, read from the create answer at `record_id` (default `id`, or a path such as `data.id`).
+
+The session must be a cookie the sign-in request sets. Email confirmation, a captcha or a sign-in with another company stops the run with the reason, and the rule is `not_tested`. The made-up users stay in the local app's data, because there is no database to clean up in. On a Supabase app this rule is `not_applicable`: `isolation` and `route_isolation` test the same thing there.
+
 ## What a check can't do
 
 A check or a journey can only make the requests it names, to your local app or local

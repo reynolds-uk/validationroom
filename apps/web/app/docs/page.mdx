@@ -27,7 +27,7 @@ contract also gets the rules every app needs: no secret key written into the cod
 browser, and, where the app has them, webhook routes that refuse unsigned requests and debug or
 test routes that need sign-in. `verify` never needs a key.
 
-This is version 0.18, a developer preview, [on npm](https://www.npmjs.com/package/validationroom).
+This is version 0.19, a developer preview, [on npm](https://www.npmjs.com/package/validationroom).
 The other commands are `start` (local Supabase, built from your migrations), `doctor` (the setup
 check on its own), `use-local` (point your app at the local copy), `prompts` (show what would be
 sent to AI models), `pqc` (the encryption check), `repos` (clone one of your GitHub repos and
@@ -92,8 +92,8 @@ is read, never kept, and a match is reported by the position in your list, not b
 `app: { users: one }`, and rules about one user reaching another's data come back
 `not_applicable`, with the reason "This app has one user, so there is nobody else's data to
 reach." Without Supabase there is no seeded data, so ValidationRoom can show that a stranger
-reaches something. It can't show that one signed-in user reaches another's data; that needs the
-app's own sign-in, which is the next thing being built.
+reaches something. To show that one signed-in user can't reach another's data, the app needs its
+own sign-in and the contract an `auth:` block: see "Apps with their own sign-in" below.
 
 The guess `init` offers treats sign-in, session and health routes as public, and every other
 route under `/api` or that changes something as private. Check it: a route listed as public is
@@ -126,6 +126,54 @@ work on the server's folder unless given `app_dir`, and name the folder they use
 
 The target must run on loopback: `127.0.0.1`, `::1` or `localhost`. The runner refuses any other
 Supabase or app URL.
+
+## Apps with their own sign-in
+
+An app with no Supabase project and its own accounts can be tested with two signed-in users. Tell
+the contract how to sign in, with an `auth:` block:
+
+```yaml
+auth:
+  sign_up: POST /api/auth/sign-up   # leave out if sign_in makes the account
+  sign_in: POST /api/auth/sign-in
+  # fields: { email: email, password: password }   # the JSON field names, if yours differ
+  # extra: { name: ValidationRoom Test }           # other fields the requests need
+```
+
+On each run ValidationRoom makes two made-up users, `user_a` and `user_b`, by sending those
+requests with an address at `validationroom.test` and a random password, and keeps the session
+cookie each is given. The passwords and cookies stay in memory and are never written anywhere.
+
+Then add an `ownership` rule for each kind of record a user owns:
+
+```yaml
+- id: notes-are-the-owners
+  plain: A note can only be read, changed or deleted by the user who made it.
+  type: ownership
+  create: POST /api/notes
+  body: { text: "{marker}" }
+  read: GET /api/notes/{id}
+  change: PATCH /api/notes/{id}    # optional
+  delete: DELETE /api/notes/{id}   # optional
+  # record_id: data.id             # where the new id is in the create answer; default is id
+```
+
+`user_a` makes a record and reads it back. `user_b` then tries to read it, change it and delete
+it. The rule fails if `user_b` sees the marker, or if `user_a` afterwards finds the record changed
+or gone. A status code alone never decides. If `user_a` can't make a record or read it back, the
+rule is `not_tested` and says why.
+
+What this can't do yet:
+
+- The session has to be a cookie set by the sign-in request. An app that returns a token for the
+  page to keep can't be signed in to yet.
+- If sign-up wants an email confirmed, a captcha solved, or a sign-in with another company, the
+  run stops there, says so, and marks the rule `not_tested`. It never tries to get round it. Turn
+  those off for local runs.
+- There is no database to clean up in, so the two made-up users stay in your local app's data.
+  Run it against a local copy, as with everything else here.
+- We test this on our own small app with a cookie session. The requests above are the shape
+  Better Auth and similar libraries use, but we haven't yet run it against each of them.
 
 ## 1. Start Supabase locally
 
@@ -210,7 +258,7 @@ rules:
     plain: "Staff can't make themselves admin."
 ```
 
-These are the thirteen rule types:
+These are the fourteen rule types:
 
 | Type              | What it checks                                               |
 | ----------------- | ------------------------------------------------------------ |
@@ -223,6 +271,7 @@ These are the thirteen rule types:
 | `journey`         | A check in several steps, as one or more test users, with values carried between steps: for rules such as "a slot can't be booked twice". |
 | `tls`             | The public HTTPS endpoint uses TLS 1.3, refuses TLS 1.0 and 1.1, and (if required) offers post-quantum key exchange. |
 | `webhook_signature` | Webhook routes refuse a made-up event with no signature or a wrong one. `init` adds this rule for routes whose path names webhooks. |
+| `ownership`       | In an app with its own sign-in and no Supabase: a record one signed-in user makes can't be read, changed or deleted by another. Needs an `auth:` block. |
 | `private_content` | A page or route doesn't show text you list as private to a visitor who isn't signed in. Without Supabase, list made-up text you know is private test data. |
 | `client_secrets`  | No secret key, such as the Supabase service-role key, is written into the code or reaches the browser. Read from the built bundle, if the app has been built, and the source files git tracks. Key values are never shown. `init` adds this rule. |
 | `storage_private` | Storage objects are private to the person who owns the path. |
