@@ -27,6 +27,7 @@ export interface PluginManifest {
       | "tls"
       | "client_secrets"
       | "webhook_signature"
+      | "private_content"
     ),
     ...(
       | "isolation"
@@ -41,6 +42,7 @@ export interface PluginManifest {
       | "tls"
       | "client_secrets"
       | "webhook_signature"
+      | "private_content"
     )[]
   ];
   permissions: {

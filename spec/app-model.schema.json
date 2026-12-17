@@ -172,7 +172,12 @@
       "properties": {
         "name": { "type": "string" },
         "method": { "type": "string", "enum": ["GET", "POST"] },
-        "file": { "type": "string" }
+        "file": { "type": "string" },
+        "confidence": {
+          "type": "string",
+          "enum": ["pattern"],
+          "description": "Set when the route was found by reading calls such as app.get(\"/path\") in the source, so the list may be incomplete. Left out for routes read from route files."
+        }
       }
     },
     "ApiRoute": {

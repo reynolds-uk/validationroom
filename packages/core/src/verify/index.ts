@@ -6,6 +6,7 @@ import type { AdvisoryContext, AdvisoryPlugin } from "../plugin/advisory.js";
 import { runAdvisories } from "../plugin/advisory.js";
 import { createReadOnlyQuery } from "../plugin/query.js";
 import type { Hypothesis, ProbePlugin, ProbeRunResult } from "../plugin/types.js";
+import { applyRouteLists } from "../contract-routes.js";
 import { runProbes, tablesOf } from "../plugin/runner.js";
 import { newRunId, withSeededApp, type SeedResult } from "../seed/index.js";
 import { diagnoseSignUp, explainSignUpFailure } from "../seed/signup.js";
@@ -101,6 +102,7 @@ export interface VerifyResult {
  * attestation.
  */
 export async function verifyContract(options: VerifyOptions): Promise<VerifyResult> {
+  const contract = applyRouteLists(options.contract);
   const started = options.startedAt ?? new Date();
   const startedMs = started.getTime();
   const runId = options.runId ?? newRunId(startedMs);
@@ -145,7 +147,7 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
       appUrl: options.appUrl,
       personas: seed.personas,
       seeded: seed.rows,
-      tlsHosts: options.contract.rules.flatMap((rule) => {
+      tlsHosts: contract.rules.flatMap((rule) => {
         const host = rule.type === "tls" && rule.url !== undefined ? hostOf(rule.url) : undefined;
         return host === undefined ? [] : [host];
       }),
@@ -156,7 +158,7 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
     });
 
     return runProbes({
-      contract: options.contract,
+      contract,
       model,
       context,
       plugins: options.plugins,
@@ -193,7 +195,7 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
             supabaseUrl,
             anonKey,
             serviceKey,
-            contract: options.contract,
+            contract,
             model,
             ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
             diagnoseSignUp: async () => {
@@ -214,7 +216,7 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
   const target = options.target ?? "local";
   const advisories = [...(options.advisories ?? []), ...(advisoryRun?.items ?? [])];
   const receipt = buildReceipt({
-    contract: options.contract,
+    contract,
     contractSource: options.contractSource,
     model,
     modelSource: serialiseAppModel(model),
@@ -231,7 +233,7 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
   });
 
   const report = renderReport({
-    appName: options.contract.app.name,
+    appName: contract.app.name,
     contractPath: options.contractPath,
     runId,
     at,
@@ -243,10 +245,10 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
     receipt,
     ...(options.explanation === undefined ? {} : { explanation: options.explanation }),
     ...(options.fixPrompts === undefined ? {} : { fixPrompts: options.fixPrompts }),
-    plain: Object.fromEntries(options.contract.rules.map((rule) => [rule.id, rule.plain])),
-    checksPublicTls: options.contract.rules.some((rule) => rule.type === "tls"),
+    plain: Object.fromEntries(contract.rules.map((rule) => [rule.id, rule.plain])),
+    checksPublicTls: contract.rules.some((rule) => rule.type === "tls"),
     ...(options.localCopy === undefined ? {} : { localCopy: options.localCopy }),
-    ruleTables: Object.fromEntries(options.contract.rules.map((rule) => [rule.id, tablesOf(rule)])),
+    ruleTables: Object.fromEntries(contract.rules.map((rule) => [rule.id, tablesOf(rule)])),
   });
 
   return {

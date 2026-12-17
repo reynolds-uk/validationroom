@@ -483,3 +483,69 @@ describe("what the scan found", () => {
     );
   });
 });
+
+describe("runInit on an app with no Supabase project", () => {
+  function nodeApp(): string {
+    const dir = tempDir();
+    writeFileSync(
+      join(dir, "server.js"),
+      [
+        'app.get("/", home);',
+        'app.get("/login", page);',
+        'app.get("/api/notes", list);',
+        'app.post("/api/notes", add);',
+      ].join("\n"),
+    );
+    return dir;
+  }
+  const options = (cwd: string) => ({
+    appDir: cwd,
+    cwd,
+    clients: [] as ModelClient[],
+    ask: async () => "",
+  });
+
+  it("guesses the routes block, writes a rule for the private routes, and says it is a guess", async () => {
+    const result = await runInit(options(nodeApp()));
+    expect(result.contract.routes).toEqual({
+      public: ["GET /", "GET /login"],
+      private: ["GET /api/notes", "POST /api/notes"],
+    });
+    expect(result.contract.rules.find((rule) => rule.id === "routes-need-sign-in")).toMatchObject({
+      type: "route_auth",
+      routes: ["GET /api/notes", "POST /api/notes"],
+    });
+    expect(result.warnings.join("\n")).toContain("by reading the code. There may be more.");
+    expect(result.warnings.join("\n")).toContain("routes: block in the contract is a guess");
+  });
+
+  it("uses the owner's answer, and does not call it a guess", async () => {
+    const result = await runInit({
+      ...options(nodeApp()),
+      askPublicRoutes: async (found) => found.filter((route) => route === "GET /api/notes"),
+    });
+    expect(result.contract.routes?.public).toEqual(["GET /api/notes"]);
+    expect(result.contract.routes?.private).toEqual(["GET /", "GET /login", "POST /api/notes"]);
+    expect(result.warnings.join("\n")).not.toContain("is a guess");
+  });
+
+  it("keeps a routes block the contract already has, and asks nothing", async () => {
+    const existing = {
+      version: "0.1",
+      app: { name: "x" },
+      routes: { public: ["GET /"] },
+      rules: [CLIENT_SECRETS_RULE],
+    } as Contract;
+    let asked = false;
+    const result = await runInit({
+      ...options(nodeApp()),
+      existingContract: existing,
+      askPublicRoutes: async () => {
+        asked = true;
+        return [];
+      },
+    });
+    expect(asked).toBe(false);
+    expect(result.contract.routes).toEqual({ public: ["GET /"] });
+  });
+});

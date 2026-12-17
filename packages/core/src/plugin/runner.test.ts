@@ -564,4 +564,22 @@ describe("app-only mode", () => {
     expect(result.results).toEqual([{ rule: "notes-need-login", outcome: "not_reproduced" }]);
     expect(result.cases_planned).toBe(1);
   });
+
+  it("marks a route_auth rule not applicable when every route in it is listed as public", async () => {
+    const empty = { id: "all-public", type: "route_auth", routes: [] } as unknown as Rule;
+    const result = await runProbes({
+      contract: contractWith(empty),
+      model: MODEL,
+      context: fakeContext(),
+      plugins: [plugin({ handles: ["route_auth"] })],
+      mode: "app-only",
+    });
+    expect(result.results).toEqual([
+      {
+        rule: "all-public",
+        outcome: "not_applicable",
+        reason: "Every route in this rule is listed as public in the routes: block.",
+      },
+    ]);
+  });
 });

@@ -33,7 +33,8 @@
           "journey",
           "tls",
           "client_secrets",
-          "webhook_signature"
+          "webhook_signature",
+          "private_content"
         ]
       }
     },

@@ -13,7 +13,8 @@ export type Rule =
   | JourneyRule
   | TlsRule
   | ClientSecretsRule
-  | WebhookSignatureRule;
+  | WebhookSignatureRule
+  | PrivateContentRule;
 export type Operation = "select" | "insert" | "update" | "delete";
 
 /**
@@ -46,6 +47,19 @@ export interface Contract {
      * What the owner says the app is for, in their own words. Rules are drafted from it; it is never a test on its own.
      */
     intent?: AppIntent;
+  };
+  /**
+   * The app's routes as the owner says they are. A route listed under public is never tested as one a signed-out visitor must be refused. A route listed under private is tested, even when the scan of the code missed it.
+   */
+  routes?: {
+    /**
+     * Routes a visitor who isn't signed in may use, written "METHOD /path".
+     */
+    public?: string[];
+    /**
+     * Routes only a signed-in user may use, written "METHOD /path".
+     */
+    private?: string[];
   };
   personas?: {
     [k: string]: Persona;
@@ -298,6 +312,27 @@ export interface WebhookSignatureRule {
    * @minItems 1
    */
   routes: [string, ...string[]];
+}
+
+/**
+ * A page or route must not show private content to a visitor who isn't signed in. Checked by fetching each route as an anonymous caller and looking for the strings you list.
+ */
+export interface PrivateContentRule {
+  id: string;
+  plain?: string;
+  type: "private_content";
+  /**
+   * Routes written as "METHOD /path", such as "GET /dashboard".
+   *
+   * @minItems 1
+   */
+  routes: [string, ...string[]];
+  /**
+   * Text that must not appear in the response. Without Supabase, give made-up text you know is private test data. With Supabase, "marker:<table>" means the made-up marker the seed step wrote into that table.
+   *
+   * @minItems 1
+   */
+  must_not_contain: [string, ...string[]];
 }
 
 /**

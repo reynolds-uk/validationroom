@@ -1,0 +1,211 @@
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+import type { ApiRoute } from "../types/app-model.js";
+
+// Apps that are not Next.js or TanStack Start often serve their routes from a
+// small Node server: Express, Fastify, Hono, Koa's router, or Node's own http
+// module. This reads the calls that declare a route by pattern:
+//   app.get("/api/notes", ...)      router.post("/login", ...)
+//   if (req.method === "GET" && url.pathname === "/api/notes") ...
+// It is a hint list, not a claim of completeness: a router mounted under a
+// prefix is listed by its own path, and a route built at run time is missed.
+// Every route found this way is marked `confidence: "pattern"`. No source is
+// executed.
+
+type Method = ApiRoute["methods"][number];
+
+const CODE_FILE = /\.(?:[cm]?[jt]s)$/;
+const SKIP = new Set(["node_modules", "dist", "build", "out", "coverage", "public", "static"]);
+const MAX_FILES = 4000;
+const MAX_BYTES = 400_000;
+const ALL_METHODS: Method[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+const METHOD_NAMES = "get|post|put|patch|delete|all";
+
+// A receiver that is plainly a server or a router. `api.get(...)` and
+// `client.get(...)` are usually calls out to somewhere else, so they don't count.
+const RECEIVER = String.raw`(?:app|router|server|fastify|routes?|[A-Za-z_$][\w$]*(?:Router|router|App))`;
+const CALL = new RegExp(
+  String.raw`\b${RECEIVER}\s*\.\s*(${METHOD_NAMES})\s*\(\s*(["'\x60])(\/[^"'\x60\s]*)\2`,
+  "g",
+);
+// The quote of each string is captured so the same quote closes it. A pattern
+// built from two of these needs the group numbers of its own parts.
+const methodTest = (group: number): string =>
+  String.raw`(?:req(?:uest)?\.method|method)\s*===?\s*(["'])(GET|POST|PUT|PATCH|DELETE)` + `\\${group}`;
+const pathTest = (group: number): string =>
+  String.raw`(?:[\w$.]*pathname|req(?:uest)?\.url|url|path)\s*===?\s*(["'])(\/[^"'\s]*)` + `\\${group}`;
+// Group numbers: the first test's quote and value are 1 and 2, the second's 3 and 4.
+const METHOD_THEN_PATH = new RegExp(`${methodTest(1)}\\s*&&\\s*${pathTest(3)}`, "g");
+const PATH_THEN_METHOD = new RegExp(`${pathTest(1)}\\s*&&\\s*${methodTest(3)}`, "g");
+const PATH_ONLY = new RegExp(pathTest(1), "g");
+
+/**
+ * The source with comments and run-time template strings blanked, keeping
+ * every other character where it was. Comments hold examples, and a template
+ * string with `${...}` or line breaks is usually page text or a message, so
+ * neither is code that declares a route.
+ */
+export function codeOnly(source: string): string {
+  let out = "";
+  let i = 0;
+  const blank = (text: string): string => text.replace(/[^\n]/g, " ");
+  while (i < source.length) {
+    const char = source[i] as string;
+    const next = source[i + 1];
+    if (char === "/" && next === "/") {
+      const end = source.indexOf("\n", i);
+      const stop = end === -1 ? source.length : end;
+      out += blank(source.slice(i, stop));
+      i = stop;
+    } else if (char === "/" && next === "*") {
+      const end = source.indexOf("*/", i + 2);
+      const stop = end === -1 ? source.length : end + 2;
+      out += blank(source.slice(i, stop));
+      i = stop;
+    } else if (char === '"' || char === "'") {
+      let j = i + 1;
+      while (j < source.length && source[j] !== char && source[j] !== "\n") {
+        j += source[j] === "\\" ? 2 : 1;
+      }
+      out += source.slice(i, j + 1);
+      i = j + 1;
+    } else if (char === "`") {
+      let j = i + 1;
+      while (j < source.length && source[j] !== "`") {
+        j += source[j] === "\\" ? 2 : 1;
+      }
+      const whole = source.slice(i, j + 1);
+      out += whole.includes("${") || whole.includes("\n") ? blank(whole) : whole;
+      i = j + 1;
+    } else {
+      out += char;
+      i += 1;
+    }
+  }
+  return out;
+}
+
+/** `:id` and `*` segments become `*`, matching the contract convention. */
+function contractPath(path: string): string {
+  const clean = path.split("?")[0] ?? path;
+  const withParams = clean
+    .split("/")
+    .map((segment) => (segment.startsWith(":") ? "*" : segment))
+    .join("/");
+  return withParams.length > 1 ? withParams.replace(/\/+$/, "") : withParams;
+}
+
+/** The routes one source file declares, as path and methods. */
+export function expressRoutesIn(source: string): Pick<ApiRoute, "path" | "methods">[] {
+  const code = codeOnly(source);
+  const found = new Map<string, Set<Method>>();
+  const add = (path: string, methods: Method[]): void => {
+    const key = contractPath(path);
+    const seen = found.get(key) ?? new Set<Method>();
+    for (const method of methods) {
+      seen.add(method);
+    }
+    found.set(key, seen);
+  };
+
+  for (const match of code.matchAll(CALL)) {
+    const verb = (match[1] as string).toUpperCase();
+    add(match[3] as string, verb === "ALL" ? ALL_METHODS : [verb as Method]);
+  }
+  const withMethod = new Set<string>();
+  for (const match of code.matchAll(METHOD_THEN_PATH)) {
+    add(match[4] as string, [match[2] as Method]);
+    withMethod.add(contractPath(match[4] as string));
+  }
+  for (const match of code.matchAll(PATH_THEN_METHOD)) {
+    add(match[2] as string, [match[4] as Method]);
+    withMethod.add(contractPath(match[2] as string));
+  }
+  // A path compared with no method beside it: any method could reach it.
+  for (const match of code.matchAll(PATH_ONLY)) {
+    const path = contractPath(match[2] as string);
+    if (!withMethod.has(path) && !found.has(path)) {
+      add(path, ["GET", "POST"]);
+    }
+  }
+
+  return [...found.entries()].map(([path, methods]) => ({
+    path,
+    methods: ALL_METHODS.filter((method) => methods.has(method)),
+  }));
+}
+
+function walk(dir: string, out: string[]): void {
+  if (out.length >= MAX_FILES) {
+    return;
+  }
+  let entries;
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    if (entry.isDirectory()) {
+      if (!SKIP.has(entry.name) && !entry.name.startsWith(".")) {
+        walk(join(dir, entry.name), out);
+      }
+    } else if (CODE_FILE.test(entry.name) && !/\.(?:test|spec)\./.test(entry.name)) {
+      out.push(join(dir, entry.name));
+    }
+  }
+}
+
+/**
+ * Routes declared by a plain Node server, read from src/, server/, api/ and
+ * the project folder itself (not its other folders). Each is marked
+ * `confidence: "pattern"`.
+ */
+export function discoverExpressRoutes(appDir: string): ApiRoute[] {
+  const files: string[] = [];
+  for (const folder of ["src", "server", "api", "backend"]) {
+    const root = join(appDir, folder);
+    if (existsSync(root) && statSync(root).isDirectory()) {
+      walk(root, files);
+    }
+  }
+  try {
+    for (const entry of readdirSync(appDir, { withFileTypes: true })) {
+      if (entry.isFile() && CODE_FILE.test(entry.name) && !/\.(?:test|spec|config)\./.test(entry.name)) {
+        files.push(join(appDir, entry.name));
+      }
+    }
+  } catch {
+    return [];
+  }
+
+  const byPath = new Map<string, ApiRoute>();
+  for (const file of [...new Set(files)].sort()) {
+    let source: string;
+    try {
+      source = readFileSync(file, "utf-8");
+    } catch {
+      continue;
+    }
+    // Checked on what was read, not on a separate look at the file's size.
+    if (source.length > MAX_BYTES) {
+      continue;
+    }
+    for (const route of expressRoutesIn(source)) {
+      const seen = byPath.get(route.path);
+      if (seen === undefined) {
+        byPath.set(route.path, {
+          path: route.path,
+          methods: route.methods,
+          file: relative(appDir, file).split(sep).join("/"),
+          confidence: "pattern",
+        });
+      } else {
+        seen.methods = ALL_METHODS.filter(
+          (method) => seen.methods.includes(method) || route.methods.includes(method),
+        );
+      }
+    }
+  }
+  return [...byPath.values()].sort((a, b) => a.path.localeCompare(b.path));
+}

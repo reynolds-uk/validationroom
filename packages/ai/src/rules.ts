@@ -720,6 +720,8 @@ export function ruleKey(rule: Rule): string {
       return "client-secrets";
     case "webhook_signature":
       return `webhook:${[...rule.routes].sort().join(",")}`;
+    case "private_content":
+      return `content:${[...rule.routes].sort().join(",")}:${[...rule.must_not_contain].sort().join(",")}`;
   }
 }
 
@@ -761,6 +763,8 @@ function describe(rule: Rule): string {
       return "no secret key reaches the browser";
     case "webhook_signature":
       return `${rule.routes.join(", ")} refuse unsigned requests`;
+    case "private_content":
+      return `${rule.routes.join(", ")} show nothing private to a visitor who isn't signed in`;
   }
 }
 

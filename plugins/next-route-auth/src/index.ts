@@ -5,6 +5,7 @@ import {
   type AppModel,
   type PersonaClient,
   type ProbeCase,
+  type ProbeObservation,
   type ProbePlugin,
   type Rule,
   type RuleJudgement,
@@ -132,13 +133,51 @@ function parseBody(text: string): unknown {
   }
 }
 
+/**
+ * True when a successful answer is a web page with none of the seed's markers
+ * in it. A single-page app answers every address with the same shell, and
+ * the page loads its data after sign-in in the browser, so the page alone says
+ * nothing about who can reach the data. An API route that answers with a web
+ * page is not giving data either (a dev server often does this for an
+ * address it doesn't serve).
+ */
+export function isPageShell(observation: ProbeObservation): boolean {
+  return (
+    typeof observation.body === "string" &&
+    observation.markers.length === 0 &&
+    /^\s*<(?:!doctype\s+html|html)\b/i.test(observation.body)
+  );
+}
+
+export const PAGE_SHELL_REASON =
+  "The page loads its data after sign-in in the browser, so the page alone shows nothing. " +
+  "Test the API route it calls, or add a private_content rule with text you know is private.";
+
+export const API_PAGE_REASON =
+  "The route answered with a web page, not data, so whether it checks for a session couldn't be told. " +
+  "The route may not be served at that address.";
+
+/** An answer that is neither a refusal (401, 403), nor "not served here" (405), nor a failure. */
+function isAnswer(observation: ProbeObservation): boolean {
+  // 401/403 prove a session check; 405 means the contract names a method
+  // the route does not serve, which is a contract problem, not a bypass.
+  return (
+    observation.status !== null &&
+    observation.status >= 200 &&
+    observation.status < 500 &&
+    observation.status !== 401 &&
+    observation.status !== 403 &&
+    observation.status !== 405
+  );
+}
+
 function pathHasBody(method: string): boolean {
   return method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
 }
 
 export const nextRouteAuthPlugin: ProbePlugin = {
   id: "vr/next-route-auth",
-  version: "0.1.0",
+  version: "0.2.0",
   handles: ["route_auth"],
   permissions: { targets: ["app-http", "supabase-rest"], needsServiceRole: false },
 
@@ -182,7 +221,12 @@ export const nextRouteAuthPlugin: ProbePlugin = {
 
     let concretePath = params.path;
     let shownPath = params.path;
-    if (params.path.includes("*")) {
+    if (params.path.includes("*") && Object.keys(context.personas).length === 0) {
+      // No test users and no seeded rows (an app with no Supabase project): a
+      // made-up id still shows whether the route asks for a session first.
+      concretePath = params.path.replace(/\*/g, "validationroom");
+      shownPath = params.path.replace(/\*/g, "<id>");
+    } else if (params.path.includes("*")) {
       const found = await findSeededId(context, params.tables);
       if ("problem" in found) {
         return failedObservation(probeCase, operation, baseRequest, found.problem);
@@ -224,26 +268,23 @@ export const nextRouteAuthPlugin: ProbePlugin = {
       return { outcome: "not_tested", reason: "No anon probe cases ran." };
     }
 
-    const answered = anonymous.find((observation) => {
-      if (observation.status === null) {
-        return false;
-      }
-      // 401/403 prove a session check; 405 means the contract names a method
-      // the route does not serve, which is a contract problem, not a bypass.
-      return (
-        observation.status >= 200 &&
-        observation.status < 500 &&
-        observation.status !== 401 &&
-        observation.status !== 403 &&
-        observation.status !== 405
-      );
-    });
-
-    if (answered !== undefined) {
+    const answers = anonymous.filter(isAnswer);
+    const answered = answers[0];
+    // A page shell answers everyone the same way, so it doesn't prove the data
+    // is reachable. Another route that really answered still counts.
+    const answeredWithData = answers.find((observation) => !isPageShell(observation));
+    if (answeredWithData !== undefined) {
       return {
         outcome: "proven_fail",
-        detail: `${answered.request} answered anon with HTTP ${answered.status ?? "no response"}.`,
-        evidence_case: answered.case,
+        detail: `${answeredWithData.request} answered anon with HTTP ${answeredWithData.status ?? "no response"}.`,
+        evidence_case: answeredWithData.case,
+      };
+    }
+    if (answered !== undefined) {
+      const isApi = /^[A-Z]+\s+\/api(?:\/|$)/i.test(answered.request);
+      return {
+        outcome: "not_tested",
+        reason: `${answered.request}: ${isApi ? API_PAGE_REASON : PAGE_SHELL_REASON}`,
       };
     }
 
@@ -265,3 +306,4 @@ export default nextRouteAuthPlugin;
 
 export { routeIsolationPlugin } from "./isolation.js";
 export { webhookSignaturePlugin, badSignatureHeaders } from "./webhook.js";
+export { privateContentPlugin } from "./private-content.js";

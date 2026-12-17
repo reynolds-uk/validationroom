@@ -294,6 +294,15 @@ export async function runProbes(options: RunProbesOptions): Promise<ProbeRunResu
       continue;
     }
 
+    if (rule.type === "route_auth" && rule.routes.length === 0) {
+      results.push({
+        rule: rule.id,
+        outcome: "not_applicable",
+        reason: "Every route in this rule is listed as public in the routes: block.",
+      });
+      continue;
+    }
+
     const unseeded = tablesOf(rule).find((table) => options.skippedTables?.[table] !== undefined);
     if (unseeded !== undefined) {
       results.push(
