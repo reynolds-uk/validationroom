@@ -9,7 +9,7 @@ export const NPM_URL = "https://www.npmjs.com/package/validationroom";
 export const EXAMPLE_REPO_URL = "https://github.com/reynolds-uk/validationroom-example";
 export const MCP_NAME = "io.github.reynolds-uk/validationroom";
 
-export const VERSION = "0.17.2";
+export const VERSION = "0.18.0";
 /** The version as the site prints it in running text. */
 export const SHORT_VERSION = VERSION.split(".").slice(0, 2).join(".");
 
@@ -33,6 +33,11 @@ export const FAQS: Faq[] = [
     question: "Does it work without Supabase?",
     answer:
       "Yes, in a smaller way. On an app with no Supabase project it skips the database tests, marks those rules not applicable with the reason, and tests the app's own routes, pages that shouldn't show private text to a visitor, webhook routes, secret keys in the code and in the scripts the running app serves, and the encryption of a public address, plus any check you write yourself. For an Express, Fastify or plain Node server it finds routes by reading the code for the calls that declare them, so the list can miss some, and you can add routes in the contract. The receipt records that it was an app-only run, so nobody reading it mistakes it for a database test. Tests with two signed-in users need Supabase for now; testing through the app's own sign-in is the next thing being built.",
+  },
+  {
+    question: "Can it stop a bad release?",
+    answer:
+      "Yes. The GitHub Action runs on every push and pull request and gives the commit a check, named after the job, that is red when a rule is broken. GitHub can require that check before a pull request merges. Vercel can hold a production build back from your domain until the check passes. Both are settings you turn on; the guide in docs/vercel.md has the steps and a workflow to copy. The check tests the app inside the GitHub job, with made-up data, and never your live site.",
   },
   {
     question: "My app has one user. Is it any use?",

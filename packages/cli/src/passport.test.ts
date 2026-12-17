@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Receipt } from "@validationroom/core";
 import {
+  contractChange,
   currentStatus,
   evaluatePolicy,
   githubSlug,
@@ -134,5 +135,22 @@ describe("passport", () => {
     expect(githubSlug("https://github.com/acme/expenses")).toBe("acme/expenses");
     expect(githubSlug("github.com/acme/expenses")).toBe("acme/expenses");
     expect(githubSlug("local")).toBeUndefined();
+  });
+});
+
+describe("contractChange", () => {
+  it("says so when the contract isn't the one the last run used, and only then", () => {
+    const dir = mkdtempSync(join(tmpdir(), "vr-passport-"));
+    dirs.push(dir);
+    const path = join(dir, "passport.json");
+    const first = receipt("vr_1", "a".repeat(40), 0, "2026-12-17T10:00:00.000Z");
+    expect(contractChange(loadPassport(path), first)).toBeUndefined();
+    recordRun(path, { name: "x", repo: "local" }, first, "{}", { passed: true, reasons: [] }, undefined, false);
+    expect(contractChange(loadPassport(path), first)).toBeUndefined();
+    const second = receipt("vr_2", "a".repeat(40), 0, "2026-12-18T10:00:00.000Z");
+    second.subject.contract_hash = "different";
+    expect(contractChange(loadPassport(path), second)).toContain(
+      "The contract changed since the last run (2026-12-17).",
+    );
   });
 });

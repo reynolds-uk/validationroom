@@ -1,0 +1,35 @@
+# Copy this to .github/workflows/validationroom.yml in your own repository.
+# The job's name, ValidationRoom, is the name of the check. Require that check
+# in GitHub (branch protection) to stop a merge, and in your host's deployment
+# checks to stop a release. See docs/vercel.md.
+name: ValidationRoom
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+  id-token: write # signs the receipt with the job's own identity
+
+concurrency:
+  group: validationroom-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validationroom:
+    name: ValidationRoom
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: reynolds-uk/validationroom/action@v0
+        with:
+          contract: validationroom.yaml
+          install-command: "true" # this example has no dependencies
+          app-start-command: npm start
+          app-url: http://127.0.0.1:3000
+          # To watch the check fail, start the app with the flaw planted:
+          # app-start-command: env LEAVE_NOTES_OPEN=1 npm start

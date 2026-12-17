@@ -2,6 +2,15 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.18.0
+
+- The GitHub Action runs on an app with no Supabase project. It looks for a `supabase/` folder or an `@supabase/` package, and without either it skips the database steps and does an app-only run. Before, the job failed at the Supabase steps.
+- The Action writes the counts to the job summary (failed, held, not tested, not applicable) and says whether the database was tested or the run was app-only.
+- New command `validationroom export`: writes the last receipt as an in-toto statement about the git commit, with the test-result predicate (v0.1), to `.validationroom/receipt.intoto.json`. `not_applicable` rules and advisory notes are in none of its lists. It is not signed by this command. The Action writes it and uploads it with the receipt.
+- A run says so when the contract has changed since the last run in the local passport.
+- New guide, `docs/vercel.md`, and example, `examples/release-gate`: a workflow that gives each commit a check called ValidationRoom, which GitHub can require before a merge and Vercel can require before a production build reaches your domain. CI runs the example both ways, passing and with the flaw planted.
+- In a terminal session, a key pressed before a question is on the screen is no longer taken as its answer. Before, an early Enter answered a question that was never shown.
+
 ## 0.17.2
 
 - The route reader now reads a path matched by a regular expression, the usual way a small Node server takes an id from the address (`path.match(/^\/api\/jobs\/([^/]+)$/)`). The id becomes `*`, an optional ending such as `(\/undo|\/history)?` becomes its own route, and the method comes from the test beside the match. A pattern that isn't plainly a path is left alone.

@@ -60,6 +60,29 @@ A receipt describes one commit, one schema and one contract. Change any of them 
 
 It checks the signature offline where it has a bundle and a verifier, compares the commit with the current one, and can look up log inclusion through `GET /api/verify` when given an id.
 
+## The same result as an in-toto test-result statement
+
+`validationroom export` writes `.validationroom/receipt.intoto.json` from a receipt, for tools that read the in-toto test-result predicate.
+
+| Statement field | Comes from |
+| --- | --- |
+| `_type` | `https://in-toto.io/Statement/v1` |
+| `subject[0].name` | `subject.repo` |
+| `subject[0].digest.gitCommit` | `subject.commit`. A receipt with no git commit can't be exported. |
+| `predicateType` | `https://in-toto.io/attestation/test-result/v0.1` |
+| `predicate.result` | `FAILED` when any rule is `proven_fail`; else `WARNED` when any rule is `not_tested`, or no rule held; else `PASSED`. |
+| `predicate.configuration[0]` | The contract file's name, with `subject.contract_hash` as its sha256 digest. |
+| `predicate.url` | Given with `--url`, for example the receipt's page on the log. Left out otherwise. |
+| `predicate.failedTests` | Ids of rules that came back `proven_fail`. |
+| `predicate.passedTests` | Ids of rules that came back `not_reproduced`. |
+| `predicate.warnedTests` | Ids of rules that came back `not_tested`. |
+
+A `not_applicable` rule and an advisory note are in none of the three lists, because no test of them ran. So an app-only run with rules that held is `PASSED` for those rules and says nothing about the database: read the receipt's `mode` for that. The statement holds no detail, reason or evidence. It is not signed by `export`; the signed evidence is the receipt in its DSSE envelope. We map our fields to the predicate as its specification describes it and test the shape, but we do not claim any certification against it.
+
+## When the contract changes
+
+A run compares the contract's hash with the one the last run in the local passport used, and says so in the terminal when they differ. A rule taken out or loosened makes a result look better without the app changing, so the change is never silent. Each passport entry keeps its own `contract_hash`.
+
 ## What a receipt does not contain
 
 No keys, tokens, request bodies, response values or personal data. Evidence is a structural fingerprint plus seed markers. The independence block lists model vendors and ids, not prompts. The contract and app model are bound by hash, and the log stores the signed bundle, which is public by design.

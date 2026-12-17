@@ -1,5 +1,5 @@
 name: "ValidationRoom"
-description: "Run a ValidationRoom verification, comment the report and upload the receipt."
+description: "Test that a web app keeps private things private, comment the report, upload the receipt and fail the job when a rule is broken."
 author: "ValidationRoom"
 branding:
   icon: "shield"
@@ -55,13 +55,32 @@ runs:
       with:
         node-version: ${{ inputs.node-version }}
 
+    - name: See whether the app uses Supabase
+      id: detect
+      shell: bash
+      env:
+        APP_DIR: ${{ inputs.app-dir }}
+      # An app with no Supabase project has no database to start. Its routes,
+      # pages, keys and webhooks are still tested (an app-only run).
+      run: |
+        uses=false
+        for dir in "$APP_DIR" "$APP_DIR/.." .; do
+          if [ -d "$dir/supabase" ] || { [ -f "$dir/package.json" ] && grep -q '"@supabase/' "$dir/package.json"; }; then
+            uses=true
+          fi
+        done
+        echo "supabase=$uses" >> "$GITHUB_OUTPUT"
+        echo "Uses Supabase: $uses"
+
     - name: Set up the Supabase CLI
+      if: steps.detect.outputs.supabase == 'true'
       uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
       # A fixed version: "latest" makes the action call the GitHub API, which rate-limits CI.
       with:
         version: 2.122.0
 
     - name: Start Supabase
+      if: steps.detect.outputs.supabase == 'true'
       shell: bash
       env:
         SUPABASE_TELEMETRY_DISABLED: "true"
@@ -74,6 +93,7 @@ runs:
         fi
 
     - name: Export the local Supabase URL and anon key
+      if: steps.detect.outputs.supabase == 'true'
       shell: bash
       run: |
         status="$(supabase status -o env)"
@@ -98,8 +118,9 @@ runs:
       env:
         APP_URL: ${{ inputs.app-url }}
         GIVE_SERVICE_KEY: ${{ inputs.app-service-role-key }}
+        USES_SUPABASE: ${{ steps.detect.outputs.supabase }}
       run: |
-        if [ "$GIVE_SERVICE_KEY" = "true" ]; then
+        if [ "$GIVE_SERVICE_KEY" = "true" ] && [ "$USES_SUPABASE" = "true" ]; then
           # Only the app process gets it. The local copy's key, not a real one.
           status="$(supabase status -o env)"
           key="$(printf '%s\n' "$status" | sed -n 's/^SERVICE_ROLE_KEY="\(.*\)"$/\1/p')"
@@ -129,13 +150,16 @@ runs:
         VR_APP_USES_LOCAL_SUPABASE: "1"
         # The receipt will go to the public log: keep failure details out of it.
         WILL_PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && (inputs.publish == 'true' || (inputs.publish == 'auto' && github.event.repository.private == false)) }}
+        USES_SUPABASE: ${{ steps.detect.outputs.supabase }}
       run: |
-        status="$(supabase status -o env)"
-        export SUPABASE_SERVICE_ROLE_KEY="$(printf '%s\n' "$status" | sed -n 's/^SERVICE_ROLE_KEY="\(.*\)"$/\1/p')"
-        if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
-          export SUPABASE_SERVICE_ROLE_KEY="$(printf '%s\n' "$status" | sed -n 's/^SECRET_KEY="\(.*\)"$/\1/p')"
+        if [ "$USES_SUPABASE" = "true" ]; then
+          status="$(supabase status -o env)"
+          export SUPABASE_SERVICE_ROLE_KEY="$(printf '%s\n' "$status" | sed -n 's/^SERVICE_ROLE_KEY="\(.*\)"$/\1/p')"
+          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            export SUPABASE_SERVICE_ROLE_KEY="$(printf '%s\n' "$status" | sed -n 's/^SECRET_KEY="\(.*\)"$/\1/p')"
+          fi
+          export DATABASE_URL="$(printf '%s\n' "$status" | sed -n 's/^DB_URL="\(.*\)"$/\1/p')"
         fi
-        export DATABASE_URL="$(printf '%s\n' "$status" | sed -n 's/^DB_URL="\(.*\)"$/\1/p')"
         public_flag=""
         if [ "$WILL_PUBLISH" = "true" ]; then
           public_flag="--public-receipt"
@@ -150,6 +174,41 @@ runs:
         code=$?
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
         exit $code
+
+    - name: Summarise the run
+      if: always()
+      shell: bash
+      # The counts, and whether the database was tested, on the job's summary page.
+      run: |
+        if [ -f .validationroom/receipt.json ]; then
+          node -e '
+            const receipt = JSON.parse(require("fs").readFileSync(".validationroom/receipt.json", "utf-8"));
+            const s = receipt.summary ?? {};
+            const n = (key) => s[key] ?? 0;
+            const lines = [
+              "### ValidationRoom",
+              "",
+              `${n("proven_fail")} failed · ${n("not_reproduced")} held · ${n("not_tested")} not tested · ${n("not_applicable")} not applicable`,
+              "",
+              receipt.mode === "app-only"
+                ? "App-only run: the app has no Supabase project, so no database tests were run."
+                : "The database, storage and the app were tested on a local copy in this job.",
+            ];
+            console.log(lines.join("\n"));
+          ' >> "$GITHUB_STEP_SUMMARY"
+        else
+          {
+            echo "### ValidationRoom"
+            echo
+            echo "The run did not finish, so there is no result. See the Verify step."
+          } >> "$GITHUB_STEP_SUMMARY"
+        fi
+
+    - name: Write the result as an in-toto statement
+      if: steps.verify.outputs.exit-code == '0' || steps.verify.outputs.exit-code == '1'
+      shell: bash
+      continue-on-error: true
+      run: ${{ inputs.cli-command }} export --contract "${{ inputs.contract }}"
 
     - name: Comment the report on the pull request
       if: github.event_name == 'pull_request'
@@ -168,6 +227,7 @@ runs:
         path: |
           .validationroom/receipt.json
           .validationroom/receipt.dsse.json
+          .validationroom/receipt.intoto.json
           .validationroom/report.md
         if-no-files-found: warn
 

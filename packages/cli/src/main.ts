@@ -44,8 +44,10 @@ import {
   type RuleQuestion,
 } from "@validationroom/ai";
 import {
+  buildTestResultStatement,
   checkReceipt,
   createSigstoreVerifier,
+  parseReceiptFile,
   signReceiptWithSigstore,
 } from "@validationroom/sign";
 import {
@@ -81,7 +83,7 @@ import {
 import { readLocalCopy } from "./start.js";
 import { coverage, renderResults, type Coverage } from "./results.js";
 import { renderSurface, surface, surfaceMarkdown, type WayIn } from "./surface.js";
-import { evaluatePolicy, loadPassport, recordRun, renderPassport } from "./passport.js";
+import { contractChange, evaluatePolicy, loadPassport, recordRun, renderPassport } from "./passport.js";
 
 export interface CliEnv {
   [key: string]: string | undefined;
@@ -103,6 +105,8 @@ const USAGE = `Usage:
   validationroom verify [options]
   validationroom prompts      Print, word for word, what would be sent to AI models; sends nothing
   validationroom check <receipt.json|receipt.dsse.json|id> [options]
+  validationroom export [receipt] Write the last receipt as an in-toto test-result statement
+                              (.validationroom/receipt.intoto.json), for tools that read that format
   validationroom publish --receipt <receipt.dsse.json> [options]
   validationroom mcp
 
@@ -945,6 +949,11 @@ export async function runVerify(
     result.probe.results,
     tableCoverage,
   );
+  // A changed contract changes what a result means, so it is never silent.
+  const changed = contractChange(loadPassport(join(outDir, "passport.json")), result.receipt);
+  if (changed !== undefined) {
+    write(style.amber(changed));
+  }
   const passport = recordRun(
     join(outDir, "passport.json"),
     {
@@ -981,6 +990,45 @@ export async function runVerify(
     write(style.dim(`Was anything wrong or confusing? Two minutes here helps: ${FEEDBACK_URL}`));
   }
   return policy.passed ? 0 : 1;
+}
+
+/**
+ * Writes a receipt as an in-toto statement with the test-result predicate, the
+ * shape other supply-chain tools read. It is a view of the receipt and holds
+ * less than it. It is not signed here: the signed evidence is receipt.dsse.json.
+ */
+export function runExport(argv: string[], write: (line: string) => void): number {
+  const given = argv[1] !== undefined && !argv[1].startsWith("--") ? argv[1] : undefined;
+  const outDir = resolve(".validationroom");
+  const source = resolve(given ?? readFlag(argv, "receipt") ?? join(outDir, "receipt.json"));
+  const text = readIfPresent(source);
+  if (text === undefined) {
+    throw new UsageError(`No receipt at ${source}. Run validationroom verify first, or name a receipt file.`);
+  }
+  const { receipt } = parseReceiptFile(text);
+  const contractName = readFlag(argv, "contract") ?? "validationroom.yaml";
+  const url = readFlag(argv, "url");
+  const statement = buildTestResultStatement(receipt, {
+    contractName,
+    ...(url === undefined ? {} : { url }),
+  });
+  const out = resolve(readFlag(argv, "out") ?? join(dirname(source), "receipt.intoto.json"));
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(out, `${JSON.stringify(statement, null, 2)}\n`, "utf-8");
+  const { predicate } = statement;
+  write(`Statement: ${out}`);
+  write(
+    `Result: ${predicate.result} (${predicate.failedTests.length} failed, ${predicate.passedTests.length} passed, ` +
+      `${predicate.warnedTests.length} not tested) for commit ${receipt.subject.commit.slice(0, 12)}`,
+  );
+  if (receipt.mode === "app-only") {
+    write("This was an app-only run: no database tests are behind this result.");
+  }
+  write(
+    "It is an in-toto statement with the test-result predicate (v0.1). It isn't signed: sign it in your own " +
+      "pipeline, or use the signed receipt (receipt.dsse.json) as the evidence.",
+  );
+  return 0;
 }
 
 async function runCheck(
@@ -1276,6 +1324,9 @@ export async function main(
     }
     if (command === "check") {
       return await runCheck(argv, env, write);
+    }
+    if (command === "export") {
+      return runExport(argv, write);
     }
     if (command === "publish") {
       return await runPublish(argv, env, write);
