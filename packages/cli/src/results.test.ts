@@ -181,7 +181,7 @@ describe("views and serious linter findings", () => {
 
 describe("routesTried", () => {
   it("names the routes a rule that held was tried on", () => {
-    const routes = ["GET /a", "POST /a", "GET /b", "GET /c", "GET /d", "GET /e", "GET /f", "GET /g"];
+    const routes: [string, ...string[]] = ["GET /a", "POST /a", "GET /b", "GET /c", "GET /d", "GET /e", "GET /f", "GET /g"];
     expect(routesTried({ id: "r", type: "route_auth", routes })).toBe(
       "Tried 8 routes: GET /a, POST /a, GET /b, GET /c, GET /d, GET /e and 2 more",
     );
