@@ -210,8 +210,11 @@ describe("export", () => {
   });
 
   it("says what to do when there is no receipt", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "vr-export-"));
+    dirs.push(dir);
     const out = capture();
-    expect(await main(["export", join(tmpdir(), "vr-no-such-receipt.json")], { CI: "true" }, out.write)).toBe(2);
-    expect(out.lines.join("\n")).toContain("Run validationroom verify first");
+    const errors = capture();
+    expect(await main(["export", join(dir, "receipt.json")], { CI: "true" }, out.write, errors.write)).toBe(2);
+    expect(errors.lines.join("\n")).toContain("Run validationroom verify first");
   });
 });
