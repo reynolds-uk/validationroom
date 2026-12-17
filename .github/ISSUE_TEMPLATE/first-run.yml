@@ -21,6 +21,16 @@ body:
     validations:
       required: true
   - type: dropdown
+    id: uses-supabase
+    attributes:
+      label: Does your app use Supabase?
+      options:
+        - "Yes"
+        - "No"
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
     id: how-far
     attributes:
       label: How far did you get?

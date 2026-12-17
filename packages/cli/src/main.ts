@@ -34,6 +34,7 @@ import {
   proposeHypotheses,
   readAiConfig,
   readPublicChoice,
+  readUsersAnswer,
   renderExplanation,
   runInit,
   validateHypotheses,
@@ -70,7 +71,7 @@ import { logo, makeStyle, useColour, type Style } from "./style.js";
 import { withLocalDefaults } from "./local-env.js";
 import { withCredentials } from "./credentials.js";
 import { nextStep, renderChecks, runChecks, wrap } from "./doctor.js";
-import { preflight, projectDir, SUPPORTED_STACK } from "./project.js";
+import { describeProject, preflight, projectDir, SUPPORTED_STACK } from "./project.js";
 import { readLocalCopy } from "./start.js";
 import { coverage, renderResults, type Coverage } from "./results.js";
 import { renderSurface, surface, surfaceMarkdown, type WayIn } from "./surface.js";
@@ -505,6 +506,16 @@ export async function runInitCommand(
       const asked = await askIntent(promptOwner);
       return { correction, ...(asked === undefined ? {} : { intent: asked }) };
     },
+    ...(promptOwner === undefined
+      ? {}
+      : {
+          askUsers: async () => {
+            const answer = await promptOwner(
+              "Does more than one person sign in to this app? yes or no (Enter to skip)",
+            );
+            return readUsersAnswer(answer);
+          },
+        }),
     ...(promptOwner === undefined || checked.mode !== "app-only"
       ? {}
       : {
@@ -567,20 +578,29 @@ export async function runPromptsCommand(
   const appDir = resolve(readFlag(argv, "app-dir") ?? process.cwd());
   const contractPath = resolve(readFlag(argv, "contract") ?? "validationroom.yaml");
   const receiptPath = resolve(readFlag(argv, "receipt") ?? join(".validationroom", "receipt.json"));
-  const model = await discoverApp({
-    supabaseUrl: required(
-      readSetting(argv, "supabase-url", env, ["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]),
-      "--supabase-url",
-      "SUPABASE_URL",
-    ),
-    anonKey: required(
-      readSetting(argv, "anon-key", env, ["NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_ANON_KEY"]),
-      "--anon-key",
-      "NEXT_PUBLIC_SUPABASE_ANON_KEY",
-    ),
-    dbUrl: required(readSetting(argv, "db-url", env, ["DATABASE_URL"]), "--db-url", "DATABASE_URL"),
-    appDir,
-  });
+  // An app with no Supabase project needs none of the Supabase settings: its
+  // prompts are made from its routes, which are read from the source.
+  const model =
+    !hasSupabaseUrl(argv, env) && describeProject(appDir).mode === "app-only"
+      ? discoverAppFromSource(appDir)
+      : await discoverApp({
+          supabaseUrl: required(
+            readSetting(argv, "supabase-url", env, ["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]),
+            "--supabase-url",
+            "SUPABASE_URL",
+          ),
+          anonKey: required(
+            readSetting(argv, "anon-key", env, ["NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_ANON_KEY"]),
+            "--anon-key",
+            "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+          ),
+          dbUrl: required(
+            readSetting(argv, "db-url", env, ["DATABASE_URL"]),
+            "--db-url",
+            "DATABASE_URL",
+          ),
+          appDir,
+        });
   const contract = existsSync(contractPath)
     ? readContract(readFileSync(contractPath, "utf-8"), contractPath)
     : undefined;

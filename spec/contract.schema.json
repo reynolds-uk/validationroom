@@ -24,6 +24,11 @@
           "description": "The production URL, as you declare it. ValidationRoom never tests it."
         },
         "owner": { "type": "string", "description": "Who is responsible for the app, e.g. a team name." },
+        "users": {
+          "type": "string",
+          "enum": ["one", "many"],
+          "description": "Whether more than one person signs in to the app. With \"one\", rules about one user reaching another's data are not applicable, because there is nobody else's data to reach."
+        },
         "data": {
           "type": "string",
           "enum": ["none", "internal", "personal", "sensitive"],

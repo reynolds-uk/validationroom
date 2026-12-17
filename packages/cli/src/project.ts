@@ -165,8 +165,9 @@ export function preflight(options: PreflightOptions): PreflightResult {
     );
   } else if (mode === "app-only" && (!project.hasNext || project.nextAppFolder === undefined)) {
     notes.push(
-      `${dir} isn't a Next.js App Router or TanStack Start app, so ValidationRoom can't list its ` +
-        "routes from the code. A check you write yourself can still call any route.",
+      `${dir} isn't a Next.js App Router or TanStack Start app, so ValidationRoom reads its routes ` +
+        "by pattern from the code (app.get(\"/path\") and the like). That list may be incomplete: " +
+        "add any route it misses under routes: in validationroom.yaml.",
     );
   } else if (!project.hasNext || project.nextAppFolder === undefined) {
     notes.push(

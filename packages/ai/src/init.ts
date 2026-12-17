@@ -7,6 +7,7 @@ import {
   type AppIntent,
   type AppModel,
   type Contract,
+  ruleIsAboutOtherUsers,
   type Rule,
 } from "@validationroom/core";
 import type { PromptCache } from "./cache.js";
@@ -158,6 +159,12 @@ export interface InitOptions {
    * a guess at the public ones, returns the routes the owner says a visitor
    * who isn't signed in may use. Without it the guess is written as it is.
    */
+  /**
+   * Asks whether more than one person signs in to the app. Called when the
+   * contract doesn't already say. "one" keeps rules about one user reaching
+   * another's data out of the contract; the answer is written to app.users.
+   */
+  askUsers?: () => Promise<"one" | "many" | undefined>;
   askPublicRoutes?: (found: string[], guess: string[]) => Promise<string[] | undefined>;
   onFacts?: (facts: string[]) => Promise<{ correction?: string; intent?: AppIntent } | undefined>;
   /** The app's source folder, read for signs of sign-in. Defaults to appDir. */
@@ -363,6 +370,16 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
     }
   }
 
+  // With one user there is nobody else's data to reach, so no rule about it is drafted.
+  const users = options.existingContract?.app.users ?? (await options.askUsers?.());
+  if (users === "one") {
+    merge = {
+      ...merge,
+      rules: merge.rules.filter((rule) => !ruleIsAboutOtherUsers(rule)),
+      questions: merge.questions.filter((question) => !ruleIsAboutOtherUsers(question.base)),
+    };
+  }
+
   if (options.existingContract !== undefined) {
     merge = filterCovered(merge, options.existingContract.rules);
   }
@@ -431,6 +448,7 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
         options.appName ??
         options.existingContract?.app.name ??
         basename(options.cwd).replace(/[^a-zA-Z0-9-]+/g, "-"),
+      ...(users === undefined ? {} : { users }),
       ...(intent === undefined ? {} : { intent }),
     },
     ...(routes === undefined ? {} : { routes }),

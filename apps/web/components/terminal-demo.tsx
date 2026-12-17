@@ -8,9 +8,9 @@ type Line =
   | { kind: "command"; text: string }
   | { kind: "output"; text: string; tone?: Tone; mark?: "✓" | "✗" | "!" };
 
-// An example session against the test expenses app in fixtures/, which has one
-// planted flaw. The output follows what the CLI prints; timings are shortened.
-const SCRIPT: Line[] = [
+// Example sessions against two test apps in fixtures/, each with flaws planted
+// on purpose. The output follows what the CLI prints; timings are shortened.
+const SUPABASE_SCRIPT: Line[] = [
   { kind: "command", text: "npx validationroom doctor" },
   { kind: "output", mark: "✓", tone: "pass", text: "Node.js     version 22.11.0" },
   { kind: "output", mark: "✓", tone: "pass", text: "Docker      running" },
@@ -62,6 +62,66 @@ const SCRIPT: Line[] = [
   { kind: "output", tone: "dim", text: "Passport: .validationroom/passport.json (1 run)" },
 ];
 
+const NODE_SCRIPT: Line[] = [
+  { kind: "command", text: "npx validationroom start" },
+  {
+    kind: "output",
+    tone: "dim",
+    text: "This app doesn't use Supabase, so there's no database to start.",
+  },
+  { kind: "output", tone: "dim", text: "Start your app (npm run dev), then run npx validationroom." },
+  { kind: "command", text: "npx validationroom init" },
+  { kind: "output", tone: "plain", text: "What ValidationRoom found in your app:" },
+  {
+    kind: "output",
+    tone: "dim",
+    text: "  - No Supabase project, so there are no tables to test. The app's own routes are tested.",
+  },
+  {
+    kind: "output",
+    tone: "dim",
+    text: "  - 6 API routes: GET /, GET /login, GET /api/notes, POST /api/notes, GET /api/secret, ...",
+  },
+  {
+    kind: "output",
+    tone: "plain",
+    text: "Which of these should a visitor who isn't signed in be able to use?",
+  },
+  { kind: "output", tone: "dim", text: "  Numbers, all, none, or Enter to take the guess: 1, 2" },
+  {
+    kind: "output",
+    tone: "plain",
+    text: "Note: Found 6 routes by reading the code. There may be more.",
+  },
+  { kind: "output", tone: "plain", text: "Contract: validationroom.yaml (4 rules)" },
+  { kind: "command", text: "npx validationroom verify" },
+  { kind: "output", tone: "bold", text: "ValidationRoom verify: node-notes" },
+  { kind: "output", tone: "fail-bold", text: "2 problems found" },
+  { kind: "output", mark: "✗", tone: "fail", text: "The notes API needs a signed-in user" },
+  { kind: "output", tone: "dim", text: "    GET /api/notes answered anon with HTTP 200." },
+  { kind: "output", mark: "✗", tone: "fail", text: "The dashboard shows nothing private to a visitor" },
+  {
+    kind: "output",
+    tone: "dim",
+    text: "    GET /dashboard showed text from the rule's list (must_not_contain[0])",
+  },
+  { kind: "output", tone: "dim", text: "    to a visitor who isn't signed in (HTTP 200)." },
+  { kind: "output", tone: "bold", text: "Held up under test (2)" },
+  { kind: "output", mark: "✓", tone: "pass", text: "The account page sends visitors to sign in" },
+  { kind: "output", mark: "✓", tone: "pass", text: "No secret key is written into the code or reaches the browser" },
+  { kind: "output", tone: "bold", text: "Ways into your data" },
+  { kind: "output", mark: "✓", tone: "pass", text: "Tables           reached through the app only" },
+  { kind: "output", mark: "✓", tone: "pass", text: "API routes       6 of 6 have a rule" },
+  { kind: "output", tone: "plain", text: "Results: 2 failed · 2 held · 0 not tested · 0 notes" },
+  { kind: "output", tone: "dim", text: "Receipt: .validationroom/receipt.json (app-only run, no database tests)" },
+  { kind: "output", tone: "fail-bold", text: "Policy: failed: 2 rules failed." },
+];
+
+const SCRIPTS = [
+  { label: "A Supabase app", folder: "~/expenses", lines: SUPABASE_SCRIPT, caption: "An example run on the test expenses app in the repo, which has one flaw planted on purpose. Timings are shortened." },
+  { label: "Any other app", folder: "~/node-notes", lines: NODE_SCRIPT, caption: "An example run on a small Node app in the repo with no database, which has two flaws planted on purpose. Timings are shortened." },
+] as const;
+
 const TONE_CLASS: Record<Tone, string> = {
   plain: "text-[var(--fg)]",
   dim: "text-[var(--subtle)]",
@@ -90,17 +150,20 @@ export function TerminalDemo() {
   const [shown, setShown] = useState(0);
   const [typed, setTyped] = useState(0);
   const [run, setRun] = useState(0);
+  const [which, setWhich] = useState(0);
+  const chosen = SCRIPTS[which] ?? SCRIPTS[0];
+  const script: readonly Line[] = chosen.lines;
   const bodyRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (prefersReducedMotion()) {
-      setShown(SCRIPT.length);
+      setShown(script.length);
       return;
     }
-    if (shown >= SCRIPT.length) {
+    if (shown >= script.length) {
       return;
     }
-    const next = SCRIPT[shown];
+    const next = script[shown];
     let timer: ReturnType<typeof setTimeout>;
     if (next?.kind === "command" && typed < next.text.length) {
       timer = setTimeout(() => setTyped((count) => count + 1), typed === 0 ? 700 : 35);
@@ -114,7 +177,7 @@ export function TerminalDemo() {
       );
     }
     return () => clearTimeout(timer);
-  }, [shown, typed, run]);
+  }, [shown, typed, run, script]);
 
   useEffect(() => {
     const body = bodyRef.current;
@@ -123,8 +186,8 @@ export function TerminalDemo() {
     }
   }, [shown, typed]);
 
-  const pending = SCRIPT[shown];
-  const finished = shown >= SCRIPT.length;
+  const pending = script[shown];
+  const finished = shown >= script.length;
 
   return (
     <figure className="m-0">
@@ -133,7 +196,25 @@ export function TerminalDemo() {
           <span className="h-2.5 w-2.5 rounded-full bg-[var(--border-strong)]" />
           <span className="h-2.5 w-2.5 rounded-full bg-[var(--border-strong)]" />
           <span className="h-2.5 w-2.5 rounded-full bg-[var(--border-strong)]" />
-          <span className="ml-2 font-mono text-xs text-[var(--subtle)]">~/expenses</span>
+          <span className="ml-2 font-mono text-xs text-[var(--subtle)]">{chosen.folder}</span>
+          <div className="ml-auto flex gap-1" role="group" aria-label="Choose an example">
+            {SCRIPTS.map((item, index) => (
+              <button
+                key={item.label}
+                type="button"
+                aria-pressed={which === index}
+                onClick={() => {
+                  setWhich(index);
+                  setShown(0);
+                  setTyped(0);
+                  setRun((count) => count + 1);
+                }}
+                className={`rounded px-2 py-0.5 font-mono text-xs hover:bg-[var(--hover)] hover:text-[var(--fg)] ${which === index ? "text-[var(--fg)]" : "text-[var(--subtle)]"}`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
           <button
             type="button"
             onClick={() => {
@@ -141,7 +222,7 @@ export function TerminalDemo() {
               setTyped(0);
               setRun((count) => count + 1);
             }}
-            className="ml-auto rounded px-2 py-0.5 font-mono text-xs text-[var(--subtle)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+            className="rounded px-2 py-0.5 font-mono text-xs text-[var(--subtle)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
           >
             {finished ? "Replay" : "Restart"}
           </button>
@@ -151,7 +232,7 @@ export function TerminalDemo() {
           className="h-[25rem] overflow-y-auto px-4 py-3 font-mono text-[12.5px] leading-[1.7] sm:text-[13px]"
           aria-hidden="true"
         >
-          {SCRIPT.slice(0, shown).map((line, index) => (
+          {script.slice(0, shown).map((line, index) => (
             <TerminalLine key={`${run}-${index}`} line={line} first={index === 0} />
           ))}
           {pending?.kind === "command" ? (
@@ -169,7 +250,7 @@ export function TerminalDemo() {
           ) : null}
         </div>
         <ol className="sr-only">
-          {SCRIPT.map((line, index) => (
+          {script.map((line, index) => (
             <li key={index}>
               {line.kind === "command" ? `Command: ${line.text}` : `${line.mark ?? ""} ${line.text}`}
             </li>
@@ -177,8 +258,7 @@ export function TerminalDemo() {
         </ol>
       </div>
       <figcaption className="mt-3 text-sm text-[var(--subtle)]">
-        An example run on the test expenses app in the repo, which has one flaw planted on
-        purpose. Timings are shortened.
+        {chosen.caption}
       </figcaption>
     </figure>
   );

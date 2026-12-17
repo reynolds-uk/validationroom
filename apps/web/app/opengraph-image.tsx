@@ -44,7 +44,7 @@ export default function OpenGraphImage() {
             Check that your app&rsquo;s users can&rsquo;t see each other&rsquo;s data.
           </div>
           <div style={{ fontSize: 30, color: "#a1a1a1" }}>
-            Free, open-source tests for Next.js and Supabase apps built with AI tools.
+            Free, open-source tests for web apps built with AI tools.
           </div>
         </div>
         <div style={{ fontSize: 26, color: "#a1a1a1" }}>validationroom.com</div>

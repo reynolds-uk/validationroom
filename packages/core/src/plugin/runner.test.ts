@@ -4,7 +4,14 @@ import { ScopeError } from "../context.js";
 import type { AppModel } from "../types/app-model.js";
 import type { Contract, Rule } from "../types/contract.js";
 import { makeObservation } from "./observation.js";
-import { manifestDigest, NO_SUPABASE_REASON, ruleNeedsSupabase, runProbes } from "./runner.js";
+import {
+  manifestDigest,
+  NO_SUPABASE_REASON,
+  ONE_USER_REASON,
+  ruleIsAboutOtherUsers,
+  ruleNeedsSupabase,
+  runProbes,
+} from "./runner.js";
 import type { ProbeCase, ProbeObservation, ProbePlugin, RuleJudgement } from "./types.js";
 
 const MODEL: AppModel = {
@@ -581,5 +588,46 @@ describe("app-only mode", () => {
         reason: "Every route in this rule is listed as public in the routes: block.",
       },
     ]);
+  });
+});
+
+describe("an app with one user", () => {
+  it("makes rules about one user reaching another's data not applicable, and runs the rest", async () => {
+    const check: Rule = {
+      id: "app-check",
+      type: "check",
+      as: "anon",
+      request: "GET /api/notes",
+      fail_if: { status: "2xx" },
+    };
+    const route: Rule = { id: "route-iso", type: "route_isolation", table: "public.notes", routes: ["GET /api/notes/*"] };
+    const result = await runProbes({
+      contract: {
+        version: "0.1",
+        app: { name: "solo", users: "one" },
+        rules: [ISOLATION, route, check],
+      },
+      model: MODEL,
+      context: fakeContext(),
+      plugins: [plugin({ handles: ["isolation", "route_isolation", "check"] })],
+    });
+    const byRule = Object.fromEntries(result.results.map((item) => [item.rule, item]));
+    expect(byRule[ISOLATION.id]).toEqual({ rule: ISOLATION.id, outcome: "not_applicable", reason: ONE_USER_REASON });
+    expect(byRule["route-iso"]?.outcome).toBe("not_applicable");
+    expect(byRule["app-check"]?.outcome).not.toBe("not_applicable");
+    expect(ONE_USER_REASON).toBe("This app has one user, so there is nobody else's data to reach.");
+    expect(ruleIsAboutOtherUsers(check)).toBe(false);
+  });
+
+  it("changes nothing when the contract says many, or says nothing", async () => {
+    for (const users of [undefined, "many" as const]) {
+      const result = await runProbes({
+        contract: { version: "0.1", app: { name: "x", ...(users === undefined ? {} : { users }) }, rules: [ISOLATION] },
+        model: MODEL,
+        context: fakeContext(),
+        plugins: [plugin()],
+      });
+      expect(result.results[0]?.outcome).not.toBe("not_applicable");
+    }
   });
 });

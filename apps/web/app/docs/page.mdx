@@ -1,7 +1,7 @@
 export const metadata = {
-  title: "Docs: test a Supabase app's access rules",
+  title: "Docs: test whether your app keeps private things private",
   description:
-    "How to run ValidationRoom on a Supabase app (Lovable, Next.js, TanStack Start): install, draft the rules, run the tests, read the results, publish them from GitHub Actions and use it from Claude Code over MCP.",
+    "How to run ValidationRoom on a web app built with AI, with or without Supabase (Lovable, Next.js, TanStack Start, Express): install, draft the rules, run the tests, read the results, publish them from GitHub Actions and use it from Claude Code over MCP.",
   alternates: { canonical: "/docs" },
 };
 
@@ -27,7 +27,7 @@ contract also gets the rules every app needs: no secret key written into the cod
 browser, and, where the app has them, webhook routes that refuse unsigned requests and debug or
 test routes that need sign-in. `verify` never needs a key.
 
-This is version 0.16, a developer preview, [on npm](https://www.npmjs.com/package/validationroom).
+This is version 0.17, a developer preview, [on npm](https://www.npmjs.com/package/validationroom).
 The other commands are `start` (local Supabase, built from your migrations), `doctor` (the setup
 check on its own), `use-local` (point your app at the local copy), `prompts` (show what would be
 sent to AI models), `pqc` (the encryption check), `repos` (clone one of your GitHub repos and
@@ -44,7 +44,8 @@ start its Supabase), `check` (is a receipt still valid), `publish` and `mcp`.
 An app with no Supabase runs in app-only mode. `doctor`, `init` and `verify` say so first, skip
 Docker and Supabase, skip the rules that need a database (they come back `not_applicable`, with
 the reason "This app has no Supabase project.") and test the app's own routes: route rules,
-webhook routes, secret keys in the code and the bundle, the encryption check, and checks you
+pages that must not show private text to a visitor, webhook routes, secret keys in the code, in
+the bundle and in the scripts the running app serves, the encryption check, and checks you
 write yourself. The receipt records `"mode": "app-only"`, so anyone reading it can tell no database
 tests were run. `start` has nothing to start in this mode: start your app (`npm run dev`) and run
 `npx validationroom`. `init` finds the API routes of a
@@ -54,6 +55,44 @@ on plain Vite, runs with a note: the database and storage checks go to Supabase 
 `init` can't find its API routes. We've run it this way on 25 public Lovable apps; 22 ran from start
 to finish. The
 post-quantum check works for any public website.
+
+## Without Supabase
+
+In an app with no Supabase project, `init` reads the app's routes. For Next.js and TanStack Start
+it reads the files that declare them. For an Express, Fastify or plain Node server it reads the
+code for the calls that declare a route (`app.get("/path", …)` and the same on a router), so the
+list may miss some. It then asks which routes a visitor who isn't signed in may use and writes the
+answer as a `routes:` block in `validationroom.yaml`:
+
+```yaml
+routes:
+  public:
+    - GET /
+    - GET /login
+  private:
+    - GET /api/notes
+```
+
+A route under `public` is never tested as one that needs a sign-in. A route under `private` is
+tested as one that does. A route you don't list stays in whatever rule `init` drafted for it.
+
+To check that a page doesn't show private text to a visitor, add a `private_content` rule with
+text you know is private, such as the name on a test account, and the routes to look in. The page
+is read, never kept, and a match is reported by the position in your list, not by the text.
+
+```yaml
+- id: dashboard-shows-nothing-private
+  type: private_content
+  routes: [GET /dashboard]
+  must_not_contain: ["Jane Example"]
+```
+
+`init` also asks whether more than one person signs in. If you say no, it writes
+`app: { users: one }`, and rules about one user reaching another's data come back
+`not_applicable`, with the reason "This app has one user, so there is nobody else's data to
+reach." Without Supabase there is no seeded data, so ValidationRoom can show that a stranger
+reaches something. It can't show that one signed-in user reaches another's data; that needs the
+app's own sign-in, which is the next thing being built.
 
 Many apps built with AI tools have migrations that don't replay on a fresh database, so
 `supabase start` stops part way. `npx validationroom start` works round the usual causes (see

@@ -3,6 +3,7 @@ import {
   guessRoutes,
   patternRoutesNote,
   readPublicChoice,
+  readUsersAnswer,
   routeList,
   routesFrom,
 } from "./routes-block.js";
@@ -75,5 +76,16 @@ describe("the scan", () => {
   });
   it("says routes read by pattern may be incomplete", () => {
     expect(patternRoutesNote(model)).toContain("Found 1 route by reading the code. There may be more.");
+  });
+});
+
+describe("readUsersAnswer", () => {
+  it("reads yes and no, and leaves anything else unsaid", () => {
+    expect(readUsersAnswer("Yes")).toBe("many");
+    expect(readUsersAnswer("more than one")).toBe("many");
+    expect(readUsersAnswer("no")).toBe("one");
+    expect(readUsersAnswer("just me")).toBe("one");
+    expect(readUsersAnswer("")).toBeUndefined();
+    expect(readUsersAnswer("not sure")).toBeUndefined();
   });
 });

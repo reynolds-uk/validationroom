@@ -22,7 +22,7 @@ import type { ProbeCase, ProbePlugin, RuleJudgement } from "./types.js";
 // (issuer supabase-demo) are public, so they don't count in the source; in a
 // built bundle they do, since the same build would ship the real key.
 
-export type SecretPlace = "browser bundle" | "browser code" | "server code";
+export type SecretPlace = "browser bundle" | "browser code" | "server code" | "served script";
 
 export interface SecretFinding {
   /** What was found, such as "Supabase service-role key" or "browser variable VITE_STRIPE_SECRET". */
@@ -40,7 +40,73 @@ export interface SecretScan {
   bundleFiles: number;
   /** Source files read. */
   sourceFiles: number;
+  /** Scripts fetched from the running app's front page, when it was running. */
+  servedFiles?: number;
+  /** Set when the running app's front page couldn't be fetched, and why. */
+  servedNote?: string;
   findings: SecretFinding[];
+}
+
+/** The most scripts read from the running app, and the most bytes across them. */
+export const MAX_SERVED_FILES = 40;
+export const MAX_SERVED_BYTES = 5 * 1024 * 1024;
+
+/** Same-origin script addresses in a page, in order, without duplicates. */
+export function scriptSources(html: string, baseUrl: string): string[] {
+  const base = new URL(baseUrl);
+  const found: string[] = [];
+  for (const match of html.matchAll(/<script\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']/gi)) {
+    try {
+      const url = new URL(match[1] ?? "", base);
+      const path = `${url.pathname}${url.search}`;
+      if (url.origin === base.origin && !found.includes(path)) {
+        found.push(path);
+      }
+    } catch {
+      // Not an address.
+    }
+  }
+  return found;
+}
+
+/**
+ * Reads the scripts the running app's front page loads, as an anonymous
+ * visitor would get them. Only addresses on the app itself (the client given
+ * can't call anything else), at most MAX_SERVED_FILES files and
+ * MAX_SERVED_BYTES bytes. Values are not kept.
+ */
+export async function scanServedScripts(
+  http: { baseUrl: string; request: (input: { path: string; headers?: Record<string, string> }) => Promise<{ status: number; body: string }> },
+): Promise<{ files: number; findings: SecretFinding[]; note?: string }> {
+  let page;
+  try {
+    page = await http.request({ path: "/", headers: { Accept: "text/html" } });
+  } catch {
+    return { files: 0, findings: [], note: "the app wasn't running, so its scripts weren't read" };
+  }
+  if (page.status >= 400) {
+    return { files: 0, findings: [], note: `its front page answered HTTP ${page.status}, so its scripts weren't read` };
+  }
+  const findings: SecretFinding[] = [];
+  let files = 0;
+  let bytes = 0;
+  for (const path of scriptSources(page.body, http.baseUrl).slice(0, MAX_SERVED_FILES)) {
+    let script;
+    try {
+      script = await http.request({ path, headers: { Accept: "*/*" } });
+    } catch {
+      continue;
+    }
+    bytes += script.body.length;
+    if (script.status >= 400 || bytes > MAX_SERVED_BYTES) {
+      continue;
+    }
+    files += 1;
+    for (const hit of [...secretsIn(script.body), ...secretBrowserVariables(script.body)]) {
+      findings.push({ ...hit, file: path.split("?")[0] ?? path, place: "served script" });
+    }
+  }
+  return { files, findings };
 }
 
 const SHAPES: { kind: string; pattern: RegExp }[] = [
@@ -343,9 +409,9 @@ function describeFinding(finding: SecretFinding): string {
 
 export const clientSecretsPlugin: ProbePlugin = {
   id: "vr/client-secrets",
-  version: "0.2.0",
+  version: "0.3.0",
   handles: ["client_secrets"],
-  permissions: { targets: ["app-files"], needsServiceRole: false },
+  permissions: { targets: ["app-files", "app-http"], needsServiceRole: false },
 
   plan(rule: Rule, _model: AppModel): ProbeCase[] {
     if (rule.type !== "client_secrets") {
@@ -368,7 +434,23 @@ export const clientSecretsPlugin: ProbePlugin = {
       return failedObservation(probeCase, "read", request, "This run had no app folder to read.");
     }
     const scan = scanClientSecrets(context.files.appDir);
-    return makeObservation({ probeCase, operation: "read", request, status: 200, body: scan });
+    // The scripts the running app serves, as a visitor gets them. The app being
+    // off is not a failure: the files on disk were still read.
+    let served: Awaited<ReturnType<typeof scanServedScripts>>;
+    try {
+      served = await scanServedScripts(context.http.as("anon"));
+    } catch {
+      served = { files: 0, findings: [] };
+    }
+    const full: SecretScan = {
+      ...scan,
+      servedFiles: served.files,
+      ...(served.note === undefined ? {} : { servedNote: served.note }),
+      findings: [...scan.findings, ...served.findings].sort(
+        (a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.kind.localeCompare(b.kind),
+      ),
+    };
+    return makeObservation({ probeCase, operation: "read", request, status: 200, body: full });
   },
 
   judge(rule: Rule, observations): RuleJudgement {
@@ -383,7 +465,7 @@ export const clientSecretsPlugin: ProbePlugin = {
       return { outcome: "not_tested", reason: observation.error ?? "No scan result." };
     }
     const scan = observation.body;
-    if (scan.bundleFiles + scan.sourceFiles === 0) {
+    if (scan.bundleFiles + scan.sourceFiles + (scan.servedFiles ?? 0) === 0) {
       return { outcome: "not_tested", reason: "No source files or browser bundle were found." };
     }
 
@@ -393,10 +475,18 @@ export const clientSecretsPlugin: ProbePlugin = {
       (finding) => finding.place !== "server code" || finding.written === true,
     );
     const server = scan.findings.filter((finding) => !failing.includes(finding));
+    const served = scan.servedFiles ?? 0;
+    const servedText =
+      served > 0
+        ? ` Read ${served} ${served === 1 ? "script" : "scripts"} from the running app.`
+        : scan.servedNote === undefined
+          ? ""
+          : ` The running app's scripts weren't read: ${scan.servedNote}.`;
     const read =
-      scan.bundleFiles > 0
+      (scan.bundleFiles > 0
         ? `Read ${scan.bundleFiles} built browser files and ${scan.sourceFiles} source files.`
-        : `Read ${scan.sourceFiles} source files. The app hasn't been built here, so its browser bundle wasn't read.`;
+        : `Read ${scan.sourceFiles} source files. The app hasn't been built here, so its browser bundle wasn't read.`) +
+      servedText;
     const serverNote =
       server.length === 0
         ? ""

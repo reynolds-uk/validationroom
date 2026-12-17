@@ -2,8 +2,13 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
-## Unreleased
+## 0.17.0
 
+- ValidationRoom now says which scripts it read. The `client_secrets` rule (plugin vr/client-secrets 0.3.0) also fetches the front page of the running app and up to 40 scripts it points to on the same address (5 MB each at most), and looks for secret keys in them. A key found there is reported as "a served script". If the app isn't running, the detail says the scripts weren't read; a run with no findings is still `not_reproduced`, with that note.
+- The contract has an optional `app.users: one | many`. With `one`, rules about one user reaching another's data (`isolation` and `route_isolation`) are `not_applicable` with "This app has one user, so there is nobody else's data to reach." `init` asks "Does more than one person sign in to this app?" and writes the answer.
+- `validationroom prompts` works on an app with no Supabase settings.
+- The terminal note for an app that isn't Next.js or TanStack Start now says routes are read by pattern and may be incomplete.
+- The website says in its first line that it works on any web app on your machine and goes deeper on Supabase, shows a second terminal example for an app with no database, and has a new FAQ entry for apps with one user.
 - `init` reads the routes of a plain Node server, by pattern, from the calls that declare them (`app.get("/path", …)` and the same on a router, Fastify's `fastify`, `app.all`, and an `http` server that compares the method and the path). Each route found this way is marked as a pattern match, and `init` says the list may be incomplete.
 - The contract has an optional `routes:` block, where you say which routes a visitor who isn't signed in may use (`public`) and which only a signed-in user may use (`private`). A public route is never tested as one that must refuse a visitor. A private route that no rule names is tested with a `route_auth` rule of its own.
 - In an app with no Supabase project, `init` lists the routes it found, asks which of them a visitor may use, and writes the `routes:` block and a `route_auth` rule. With no terminal it writes a guess and says so.
