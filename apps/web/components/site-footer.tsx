@@ -22,20 +22,11 @@ export function SiteFooter() {
           >
             GitHub
           </a>
-          <Link className="hover:text-[var(--fg)]" href="/spec">
-            Spec
-          </Link>
           <Link className="hover:text-[var(--fg)]" href="/docs">
             Docs
           </Link>
-          <Link className="hover:text-[var(--fg)]" href="/plugins">
-            Plugins
-          </Link>
           <Link className="hover:text-[var(--fg)]" href="/trust">
             Trust
-          </Link>
-          <Link className="hover:text-[var(--fg)]" href="/accuracy">
-            Accuracy
           </Link>
           <Link className="hover:text-[var(--fg)]" href="/verify">
             Check a receipt
@@ -43,13 +34,6 @@ export function SiteFooter() {
           <Link className="hover:text-[var(--fg)]" href="/legal">
             Legal
           </Link>
-          <a
-            className="hover:text-[var(--fg)]"
-            href="https://www.bestpractices.dev/projects/18053"
-            rel="noreferrer noopener"
-          >
-            OpenSSF Best Practices: passing
-          </a>
         </nav>
       </div>
     </footer>
