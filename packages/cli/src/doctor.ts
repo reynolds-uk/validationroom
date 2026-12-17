@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { remoteDataSettings } from "./app-env.js";
 import { migrationProblems } from "./migrations.js";
 import { readSupabaseStatus, runCommand, type CommandRunner, type Env } from "./local-env.js";
-import { describeProject } from "./project.js";
+import { describeProject, nestedAppsNote } from "./project.js";
 import { dockerFix, supabaseCliFix } from "./setup-advice.js";
 import { SYMBOLS, type Style } from "./style.js";
 
@@ -83,12 +83,21 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
         "Go to your app's folder (for example cd ~/code/my-app) and run ValidationRoom there. " +
         "Or run npx validationroom and type /repos to pick one of your GitHub repos.",
     });
+    // Outside an app there is nothing to start, so Docker and the app's own
+    // checks would only be noise.
+    checks.push(aiKeyCheck(env));
+    return checks;
   } else if (project.mode === "app-only") {
-    checks.push({
-      name: "App",
-      level: "ok",
-      detail: `${label}: no Supabase, so the database tests are skipped and the app's own routes are tested.`,
-    });
+    const nested = nestedAppsNote(cwd);
+    checks.push(
+      nested === undefined
+        ? {
+            name: "App",
+            level: "ok",
+            detail: `${label}: no Supabase, so the database tests are skipped and the app's own routes are tested.`,
+          }
+        : { name: "App", level: "warn", detail: `${label}: no routes in this folder`, fix: nested },
+    );
     // No database to start, so no Docker or Supabase lines.
     checks.push(aiKeyCheck(env));
     checks.push(await appServerCheck(env, options.fetchImpl ?? fetch));
@@ -130,12 +139,6 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
           fix: dockerFix(dockerInstalled, platform),
         },
   );
-
-  // Outside an app, the app's own checks would only be noise.
-  if (notAnApp) {
-    checks.push(aiKeyCheck(env));
-    return checks;
-  }
 
   const supabaseCli = run("supabase", ["--version"], cwd);
   const supabase = supabaseCli === undefined ? undefined : readSupabaseStatus(cwd, run);

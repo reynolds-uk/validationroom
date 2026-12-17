@@ -1,4 +1,4 @@
-import type { AppModel, Contract, Rule } from "@validationroom/core";
+import { routeKey, type AppModel, type Contract, type Rule } from "@validationroom/core";
 
 // For an app with no Supabase project, init lists the routes it found and asks
 // which ones a visitor who isn't signed in may use. The answer becomes the
@@ -13,7 +13,7 @@ export interface RouteLists {
 
 /** Path segments that a visitor has to be able to reach to sign in or to be checked on. */
 const OPEN_SEGMENT =
-  /^(?:login|log-in|signin|sign-in|signup|sign-up|register|logout|sign-out|signout|auth|health|healthz|ready|ping|status|version|favicon\.ico|robots\.txt)$/i;
+  /^(?:login|log-in|signin|sign-in|signup|sign-up|register|logout|sign-out|signout|auth|session|csrf|health|healthz|ready|ping|status|version|favicon\.ico|robots\.txt)$/i;
 
 /** Every route the scan found, as "METHOD /path", in a stable order. */
 export function routeList(model: AppModel): string[] {
@@ -101,13 +101,32 @@ export function routesFrom(
   };
 }
 
+/**
+ * Takes out drafted route_auth rules that the routes: block already covers, so
+ * no route is tested twice and the report has no two lines that say the same
+ * thing. A rule is covered when every route in it is in the block. Rules with
+ * the given ids (the owner's own, and the block's rule) are kept.
+ */
+export function withoutCoveredRouteRules(rules: Rule[], routes: RouteLists, keep: Set<string>): Rule[] {
+  const listed = new Set([...routes.public, ...routes.private].map(routeKey));
+  return rules.filter(
+    (rule) =>
+      keep.has(rule.id) ||
+      rule.type !== "route_auth" ||
+      !rule.routes.every((route) => listed.has(routeKey(route))),
+  );
+}
+
 /** True when the contract already says which routes are public and private. */
 export function hasRoutesBlock(contract: Contract | undefined): boolean {
   return contract?.routes !== undefined;
 }
 
 export function patternRoutesNote(model: AppModel): string | undefined {
-  const count = model.api_routes.filter((route) => route.confidence === "pattern").length;
+  // Counted the way the list is shown: one for each method of each path.
+  const count = model.api_routes
+    .filter((route) => route.confidence === "pattern")
+    .reduce((total, route) => total + route.methods.length, 0);
   return count === 0
     ? undefined
     : `Found ${count} ${count === 1 ? "route" : "routes"} by reading the code. There may be more. ` +

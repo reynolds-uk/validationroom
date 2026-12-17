@@ -111,7 +111,7 @@ const NODE_SCRIPT: Line[] = [
   { kind: "output", mark: "✓", tone: "pass", text: "No secret key is written into the code or reaches the browser" },
   { kind: "output", tone: "bold", text: "Ways into your data" },
   { kind: "output", mark: "✓", tone: "pass", text: "Tables           reached through the app only" },
-  { kind: "output", mark: "✓", tone: "pass", text: "API routes       6 of 6 have a rule" },
+  { kind: "output", mark: "✓", tone: "pass", text: "API routes       4 of 4 have a rule; 2 listed as public" },
   { kind: "output", tone: "plain", text: "Results: 2 failed · 2 held · 0 not tested · 0 notes" },
   { kind: "output", tone: "dim", text: "Receipt: .validationroom/receipt.json (app-only run, no database tests)" },
   { kind: "output", tone: "fail-bold", text: "Policy: failed: 2 rules failed." },

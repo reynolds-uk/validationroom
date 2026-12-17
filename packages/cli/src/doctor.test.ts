@@ -122,7 +122,7 @@ describe("runChecks", () => {
     dirs.push(dir);
     writeFileSync(join(dir, ".env.local"), "SUPABASE_URL=https://abcdefgh.supabase.co\n");
     const checks = await runChecks({ cwd: dir, env: {}, run: allUp, fetchImpl: up, nodeVersion: "22.0.0" });
-    expect(checks.map((check) => check.name)).toEqual(["Node.js", "App", "Docker", "AI key"]);
+    expect(checks.map((check) => check.name)).toEqual(["Node.js", "App", "AI key"]);
     expect(byName(checks, "App")?.detail).toBe(`${dir} isn't an app folder (no package.json or supabase/ folder)`);
     expect(nextStep(checks)).toMatch(/^Go to your app's folder/);
   });
@@ -245,8 +245,15 @@ describe("install advice for the machine", () => {
   it("tells a stopped Docker from a missing one", async () => {
     const stopped: typeof nothingUp = (command, args) =>
       command === "docker" && args[0] === "--version" ? "Docker version 27" : undefined;
+    // Docker is only looked for in an app that has a database to start.
+    const dir = mkdtempSync(join(tmpdir(), "vr-doctor-"));
+    dirs.push(dir);
+    writeFileSync(
+      join(dir, "package.json"),
+      JSON.stringify({ dependencies: { next: "15.5.29", "@supabase/supabase-js": "2.0.0" } }),
+    );
     const checks = await runChecks({
-      cwd: tmpdir(),
+      cwd: dir,
       env: {},
       run: stopped,
       fetchImpl: up,

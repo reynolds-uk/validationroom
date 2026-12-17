@@ -192,9 +192,22 @@ describe("startLocalCopy", () => {
     const shown: string[] = [];
     expect(await startLocalCopy(folder, (line) => lines.push(line), undefined, fakeExec(shown), deps(tempDir()))).toBe(true);
     expect(lines.join("\n")).toContain(
-      "This app doesn't use Supabase, so there's no database to start. Start your app (npm run dev), then run npx validationroom.",
+      "This app doesn't use Supabase, so there's no database to start. Start your app, then run npx validationroom.",
     );
     expect(shown).toEqual([]);
+  });
+
+  it("names the app's own start command when package.json has one", async () => {
+    for (const [scripts, command] of [
+      [{ dev: "vite", start: "node server.js" }, "npm run dev"],
+      [{ start: "node server.js" }, "npm start"],
+    ] as const) {
+      const folder = tempDir();
+      writeFileSync(join(folder, "package.json"), JSON.stringify({ scripts }));
+      const lines: string[] = [];
+      await startLocalCopy(folder, (line) => lines.push(line), undefined, fakeExec([]), deps(tempDir()));
+      expect(lines.join("\n")).toContain(`Start your app (${command}), then run npx validationroom.`);
+    }
   });
 
   it("offers to stop other projects when start fails, and retries", async () => {
@@ -311,6 +324,9 @@ describe("afterStart", () => {
     writeFileSync(join(folder, ".env.local"), "NEXT_PUBLIC_SUPABASE_URL=https://abcdefgh.supabase.co\n");
     const lines = afterStart(folder);
     expect(lines[0]).toContain("npx validationroom use-local");
-    expect(lines[1]).toBe("Next: start your app (npm run dev), then run: npx validationroom verify");
+    expect(lines[1]).toBe("Next: start your app, then run: npx validationroom verify");
+    writeFileSync(join(folder, "package.json"), JSON.stringify({ scripts: { dev: "next dev" }, dependencies: { "@supabase/supabase-js": "2.0.0" } }),
+    );
+    expect(afterStart(folder)[1]).toBe("Next: start your app (npm run dev), then run: npx validationroom verify");
   });
 });

@@ -94,6 +94,19 @@ reach." Without Supabase there is no seeded data, so ValidationRoom can show tha
 reaches something. It can't show that one signed-in user reaches another's data; that needs the
 app's own sign-in, which is the next thing being built.
 
+The guess `init` offers treats sign-in, session and health routes as public, and every other
+route under `/api` or that changes something as private. Check it: a route listed as public is
+never tested.
+
+If your project holds more than one app (`apps/server`, `apps/web` and so on), run ValidationRoom
+in the folder of the app you want to test. From the top folder it finds no routes, and it tells
+you which folders inside have some. If the app listens on a port other than 3000, say where:
+
+```bash
+cd apps/server
+APP_URL=http://127.0.0.1:4317 npx validationroom
+```
+
 Many apps built with AI tools have migrations that don't replay on a fresh database, so
 `supabase start` stops part way. `npx validationroom start` works round the usual causes (see
 below) and says which tables, if any, may not match your live app. To fix the migrations for

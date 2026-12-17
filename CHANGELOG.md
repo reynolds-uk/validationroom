@@ -2,6 +2,21 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.17.1
+
+Fixes from the first run on a real app with no Supabase.
+
+- The guess at public routes now treats a session route (`/api/session`) as public, as it does a sign-in route. Before, the route a page calls to ask "am I signed in?" was reported as a failure.
+- In an app with no Supabase, a drafted `route_auth` rule is dropped when the `routes:` block already covers its routes. Before, each private route was tested twice and the report had lines that said the same thing.
+- A route listed as public in `routes:` is no longer counted as a part of the app with no rule. The line reads "4 of 4 have a rule; 2 listed as public, so they aren't tested".
+- "Found N routes by reading the code" counts one for each method of each path, as the list above it does.
+- In an app with no Supabase the key rule reads "No secret key is written into the code or reaches the browser." It no longer names a Supabase key.
+- "Start your app" names the app's own command, read from package.json (`npm run dev`, else `npm start`), and names none when it has neither.
+- In a project that holds several apps (`apps/server`, `apps/web`), `init`, `verify` and the setup screen say which folders inside have routes and to run ValidationRoom there. The routes are not merged, because each app may be a separate server.
+- In a folder that isn't an app, the setup screen no longer shows a Docker line, and `init` and `verify` say the folder isn't an app instead of "No Supabase project was found".
+- A question that already says what Enter does is no longer followed by "(press Enter to skip)".
+- Release: the `validationroom` package is published to npm after every package it needs, so an install can't fail part-way through a release.
+
 ## 0.17.0
 
 - ValidationRoom now says which scripts it read. The `client_secrets` rule (plugin vr/client-secrets 0.3.0) also fetches the front page of the running app and up to 40 scripts it points to on the same address (5 MB each at most), and looks for secret keys in them. A key found there is reported as "a served script". If the app isn't running, the detail says the scripts weren't read; a run with no findings is still `not_reproduced`, with that note.

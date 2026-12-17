@@ -95,14 +95,23 @@ jobs:
             echo "::error::Trusted publishing needs npm 11.5.1 or later; this runner has $npm_version."
             exit 1
           fi
-          for tarball in "$RUNNER_TEMP"/release/*.tgz; do
-            spec="$(tar -xOzf "$tarball" package/package.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);console.log(j.name+"@"+j.version)})')"
-            if npm view "$spec" version >/dev/null 2>&1; then
-              echo "$spec is already on npm; skipping."
-              continue
-            fi
-            npm publish "$tarball" --access public
-            sleep 2
+          # The validationroom package is what people install, and it needs
+          # every other package. It goes last, so nobody can fetch it while a
+          # package it needs is still missing from npm.
+          for pass in others main; do
+            for tarball in "$RUNNER_TEMP"/release/*.tgz; do
+              spec="$(tar -xOzf "$tarball" package/package.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);console.log(j.name+"@"+j.version)})')"
+              case "$spec" in
+                validationroom@*) [ "$pass" = main ] || continue ;;
+                *) [ "$pass" = others ] || continue ;;
+              esac
+              if npm view "$spec" version >/dev/null 2>&1; then
+                echo "$spec is already on npm; skipping."
+                continue
+              fi
+              npm publish "$tarball" --access public
+              sleep 2
+            done
           done
       - name: Create the GitHub release
         env:

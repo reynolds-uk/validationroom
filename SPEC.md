@@ -201,6 +201,8 @@ In app-only mode `init` lists the routes it found and asks which of them a visit
 
 `route_auth` doesn't call a web page a bypass (plugin vr/next-route-auth 0.2.0). A 2xx answer that is an HTML document with none of the seed's markers in it is the same for everyone, because a single-page app answers every address with its shell and loads its data after sign-in. That result is `not_tested`, with the reason, and the owner is pointed to the API route the page calls or to a `private_content` rule.
 
+From 0.17.1: the guess treats a path with a sign-in, session or health segment as public. In app-only mode `init` drops a drafted `route_auth` rule whose routes are all in the `routes:` block, so no route is tested twice. A route listed as public is not counted as a part of the app with no rule. A project folder with no routes of its own that holds apps in `apps/*`, `packages/*` or `services/*` gets a note naming the ones with routes; they are never merged into one list, because each may be a separate server.
+
 ## 8. The receipt
 
 An in-toto Statement in a DSSE envelope, with predicate type `https://validationroom.com/spec/receipt/v0.1`.

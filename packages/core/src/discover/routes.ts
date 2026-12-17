@@ -215,3 +215,43 @@ function exportedMethods(source: string): HttpMethod[] {
 function toPosix(value: string): string {
   return value.split(sep).join("/");
 }
+
+/** A folder inside a project that holds an app of its own, and how many routes were read there. */
+export interface NestedApp {
+  /** Path from the project folder, with forward slashes, e.g. "apps/server". */
+  folder: string;
+  routes: number;
+}
+
+/**
+ * Apps kept inside a project that holds several (apps/*, packages/*,
+ * services/*), each with its own package.json and at least one route. They
+ * are listed, never merged into the project's own routes: each may be a
+ * separate server on its own port, and a route asked of the wrong server
+ * would look refused when it was never reached.
+ */
+export function discoverNestedApps(appDir: string): NestedApp[] {
+  const found: NestedApp[] = [];
+  for (const parent of ["apps", "packages", "services"]) {
+    let names: string[];
+    try {
+      names = readdirSync(join(appDir, parent), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
+        .map((entry) => entry.name)
+        .sort();
+    } catch {
+      continue;
+    }
+    for (const name of names.slice(0, 50)) {
+      const dir = join(appDir, parent, name);
+      if (!existsSync(join(dir, "package.json"))) {
+        continue;
+      }
+      const routes = discoverApiRoutes(dir).reduce((total, route) => total + route.methods.length, 0);
+      if (routes > 0) {
+        found.push({ folder: `${parent}/${name}`, routes });
+      }
+    }
+  }
+  return found;
+}

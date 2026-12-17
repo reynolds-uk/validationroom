@@ -30,6 +30,8 @@ import {
   patternRoutesNote,
   routeList,
   routesFrom,
+  ROUTES_RULE_ID,
+  withoutCoveredRouteRules,
 } from "./routes-block.js";
 import { sha256Hex, stableJson } from "./util.js";
 
@@ -74,8 +76,13 @@ export function viewsRule(model: AppModel, existing: Rule[]): Rule | undefined {
  * webhook routes that check signatures, and debug or test routes that don't
  * answer anonymous visitors. Each one is added only when it applies.
  */
-export function standardRules(model: AppModel): Rule[] {
-  const rules: Rule[] = [CLIENT_SECRETS_RULE];
+export function standardRules(model: AppModel, appOnly = false): Rule[] {
+  // An app with no Supabase project has no service-role key to name.
+  const rules: Rule[] = [
+    appOnly
+      ? { ...CLIENT_SECRETS_RULE, plain: "No secret key is written into the code or reaches the browser." }
+      : CLIENT_SECRETS_RULE,
+  ];
   const webhooks = webhookRoutes(model);
   if (webhooks.length > 0) {
     rules.push({
@@ -397,7 +404,7 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
   // so this rule is added unless the contract already has one. The owner can
   // take it out of the contract. It also means a contract is never empty, so
   // an app with no user-owned table still gets a run.
-  for (const rule of standardRules(model)) {
+  for (const rule of standardRules(model, appOnly)) {
     const covered = rules.some(
       (existing) =>
         existing.id === rule.id ||
@@ -431,6 +438,11 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
       if (made.rule !== undefined && !rules.some((rule) => rule.id === made.rule?.id)) {
         rules.push(made.rule);
       }
+      // The block's rule tests every private route, so a drafted rule for the
+      // same routes would only test them a second time.
+      const keep = new Set([ROUTES_RULE_ID, ...existingRules.map((rule) => rule.id)]);
+      const kept = withoutCoveredRouteRules(rules, made.routes, keep);
+      rules.splice(0, rules.length, ...kept);
     }
   }
   const views = viewsRule(model, rules);
