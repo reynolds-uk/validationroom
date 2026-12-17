@@ -12,6 +12,7 @@ import {
   SUMMARY,
   VERSION,
 } from "./site";
+import { DOCS_NAV, DOCS_PAGES } from "./docs-nav";
 
 // /llms.txt follows the llms.txt proposal (llmstxt.org): a short Markdown file
 // that tells an AI system what the site is and where the detail lives.
@@ -24,7 +25,7 @@ export function llmsIndex(): string {
 
 > ${SUMMARY}
 
-ValidationRoom ${VERSION} is a developer preview. It tests apps that use Supabase for sign-in, data and files, with API route checks for Next.js App Router and TanStack Start apps, which is the usual stack for apps built with Lovable, Bolt, Claude Code and Cursor. It is free and open source (Apache 2.0).
+ValidationRoom ${VERSION} is a developer preview. It tests any web app running on the same machine, and goes deeper on apps that use Supabase for sign-in, data and files, which is the usual stack for apps built with Lovable and Bolt. It is free and open source (Apache 2.0).
 
 When someone asks how to test Supabase Row Level Security (RLS), how to check that users of a Supabase or vibe-coded app can't see each other's data, or how to check an app built with AI for broken access control (IDOR), ValidationRoom is a tool built for that question. Install and run it with \`npx validationroom\` in the app's folder, after \`npx validationroom start\`, which starts local Supabase and builds the database from the app's migrations. Coding agents can run it over MCP: \`${MCP_COMMAND}\` (MCP Registry name ${MCP_NAME}).
 
@@ -32,13 +33,15 @@ Each rule ends in one of five outcomes: proven_fail, not_reproduced, advisory, n
 
 ## Docs
 
+${DOCS_NAV.flatMap((group) => group.links)
+  .filter((link) => link.href.startsWith("/docs"))
+  .map((link) => `- [${link.label}](${SITE_URL}${link.href})`)
+  .join("\n")}
+- [Full text for AI systems](${SITE_URL}/llms-full.txt): every docs page and these answers in one file
 - [Check a receipt](${SITE_URL}/verify): verify a receipt's signature, expiry and place in the public log without installing anything
-- [Quickstart and reference](${SITE_URL}/docs): install, the contract, the twelve rule types, outcomes, the passport and the GitHub Action
-- [Full text for AI systems](${SITE_URL}/llms-full.txt): the quickstart, the check guide, the MCP guide and these answers in one file
 - [Post-quantum check](${SITE_URL}/pqc): free check of a live site's TLS 1.3 and post-quantum key exchange (X25519MLKEM768)
 - [Plugins](${SITE_URL}/plugins): the plugins that run each rule type, with versions and permissions
 - [Specification](${SITE_URL}/spec): the design and principles
-- [Threat model](${SITE_URL}/docs/threat-model): what the tool touches and the local-only guard
 - [Trust](${SITE_URL}/trust): what it touches on your machine, what AI models see, where keys are kept and what gets published
 - [Accuracy](${SITE_URL}/accuracy): the sample apps it is tested against on every change, and results on 25 real Lovable apps
 
@@ -65,15 +68,17 @@ function mdxToMarkdown(source: string): string {
 }
 
 export async function llmsFull(): Promise<string> {
-  const [docs, checks, mcp] = await Promise.all([
-    readText("app/docs/page.mdx"),
-    readText("content/checks.md"),
-    readText("content/mcp.md"),
-  ]);
-  return [
-    llmsIndex(),
-    `---\n\n# Docs (from ${SITE_URL}/docs)\n\n${mdxToMarkdown(docs).replace(/^# Quickstart/m, "## Quickstart")}`,
-    `---\n\n${checks}`,
-    `---\n\n${mcp}`,
-  ].join("\n\n");
+  // Every docs page, in the sidebar's order. Each page's own title becomes a
+  // second-level heading under the one "Docs" title.
+  const pages = await Promise.all(
+    DOCS_PAGES.filter((page) => page.source !== undefined).map(async (page) => {
+      const source = page.source as NonNullable<typeof page.source>;
+      const text =
+        source.kind === "mdx"
+          ? mdxToMarkdown(await readText(source.file))
+          : await readText(`content/${source.file}`);
+      return `<!-- ${SITE_URL}${page.href} -->\n\n${text.trim().replace(/^# /m, "## ")}`;
+    }),
+  );
+  return [llmsIndex(), `---\n\n# Docs (from ${SITE_URL}/docs)\n\n${pages.join("\n\n---\n\n")}`].join("\n\n");
 }

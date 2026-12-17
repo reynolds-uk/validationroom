@@ -5,7 +5,7 @@
 ## How to work
 - The work queue is `docs/next/PLAN.md`. Take the first unit not ticked, build only that, with tests, and don't start the next until CI (build-test and the fixture gate) is green. Then tick it.
 - `scripts/agent-loop.sh` runs this unattended with OpenCode, one unit per session.
-- Keep docs in step with the code in the same commit: README, `apps/web/app/docs/page.mdx`, SPEC.md, the homepage's "Where it is" list and the questions in `apps/web/lib/site.ts` (they also feed `/llms.txt`). When something on ROADMAP.md ships, take it off the roadmap in the same commit.
+- Keep docs in step with the code in the same commit: README, the docs section (`apps/web/app/docs/`, whose sidebar is `apps/web/lib/docs-nav.ts`; the pages for checks, MCP, the Action, Vercel and the receipt format render `docs/*.md` and `action/README.md` directly), SPEC.md, the homepage's "Where it is" list and the questions in `apps/web/lib/site.ts` (they also feed `/llms.txt`). When something on ROADMAP.md ships, take it off the roadmap in the same commit.
 - If something is ambiguous, choose the simplest option that matches SPEC.md §3 (principles), and say so in the commit message.
 
 ## Non-negotiables (SPEC §3)

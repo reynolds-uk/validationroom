@@ -1,0 +1,26 @@
+export const metadata = {
+  title: "How it works",
+  description:
+    "What a ValidationRoom run does, step by step: read the app, make test data, try to break each rule, judge, clean up and write the result.",
+  alternates: { canonical: "/docs/how-it-works" },
+};
+
+# How it works
+
+1. **Discover.** Read tables, columns, RLS policies, storage buckets and API routes from the local
+   app. No data rows are read.
+2. **Seed.** Create the test personas and marked rows (`VR-<run>-…`) through the local admin API.
+3. **Probe.** Run each rule against each persona with the matching plugin. Bodies stay local and
+   are redacted in evidence.
+4. **Judge.** Turn the observations into one outcome per rule. Only the judge sets an outcome.
+5. **Teardown.** Remove the personas, rows and objects the run created.
+
+## Run the fixtures
+
+The repository ships twelve fixture apps: six with a seeded flaw and six fixed twins.
+
+```bash
+pnpm fixtures
+```
+
+The gate passes when every seeded flaw is `proven_fail` and no fixed twin is.

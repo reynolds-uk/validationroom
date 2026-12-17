@@ -6,8 +6,6 @@ const GITHUB_URL = "https://github.com/reynolds-uk/validationroom";
 
 const links = [
   { href: "/docs", label: "Docs" },
-  { href: "/#faq", label: "Questions" },
-  { href: "/pqc", label: "Encryption check" },
   { href: "/trust", label: "Trust" },
   { href: GITHUB_URL, label: "GitHub", external: true },
 ];

@@ -1,11 +1,11 @@
 export const metadata = {
-  title: "Docs: test whether your app keeps private things private",
+  title: "Docs: quick start",
   description:
-    "How to run ValidationRoom on a web app built with AI, with or without Supabase (Lovable, Next.js, TanStack Start, Express): install, draft the rules, run the tests, read the results, publish them from GitHub Actions and use it from Claude Code over MCP.",
+    "Install ValidationRoom, draft the rules for your app and run the tests. Works on any web app on your machine, with or without Supabase.",
   alternates: { canonical: "/docs" },
 };
 
-# Quickstart
+# Quick start
 
 ValidationRoom tests whether the users of your app can reach each other's data. It runs on your
 machine against a local copy of the app: it creates test users, has them try to break the access
@@ -17,21 +17,13 @@ your setup, tells you what to do next and opens a session where you type the sam
 `/init`, `/verify` and `/passport`. So you only type the long name once. Installed with
 `npm install -g validationroom`, it's also available as `vr`.
 
-`init` works best with a key for one AI model vendor. OpenRouter and OpenCode Zen have free
-models, and Anthropic, OpenAI and Google work too; `/connect` saves a key for you. With keys from
-two vendors, the second checks the first one's rules. Without a key (or with `init --no-ai`), it
-drafts the rules from the database schema alone: tables with a column that holds the signed-in
-user's id, columns such as `role` or `plan` on those rows, and private storage buckets. A table
-whose own policies let everyone read it only gets its writes checked. With or without a key, every
-contract also gets the rules every app needs: no secret key written into the code or reaching the
-browser, and, where the app has them, webhook routes that refuse unsigned requests and debug or
-test routes that need sign-in. `verify` never needs a key.
+```bash
+cd your-app
+npx validationroom start
+npx validationroom
+```
 
-This is version 0.19, a developer preview, [on npm](https://www.npmjs.com/package/validationroom).
-The other commands are `start` (local Supabase, built from your migrations), `doctor` (the setup
-check on its own), `use-local` (point your app at the local copy), `prompts` (show what would be
-sent to AI models), `pqc` (the encryption check), `repos` (clone one of your GitHub repos and
-start its Supabase), `check` (is a receipt still valid), `publish` and `mcp`.
+Then type `/init` to draft the rules and `/verify` to test them.
 
 ## What you need
 
@@ -56,442 +48,28 @@ on plain Vite, runs with a note: the database and storage checks go to Supabase 
 to finish. The
 post-quantum check works for any public website.
 
-## Without Supabase
-
-In an app with no Supabase project, `init` reads the app's routes. For Next.js and TanStack Start
-it reads the files that declare them. For an Express, Fastify or plain Node server it reads the
-code for the calls that declare a route (`app.get("/path", …)` and the same on a router), for a
-method and path compared in an `if`, and for a path matched by a regular expression to take an
-id, which is listed with `*` in place of the id. The list may still miss some. It then asks which routes a visitor who isn't signed in may use and writes the
-answer as a `routes:` block in `validationroom.yaml`:
-
-```yaml
-routes:
-  public:
-    - GET /
-    - GET /login
-  private:
-    - GET /api/notes
-```
-
-A route under `public` is never tested as one that needs a sign-in. A route under `private` is
-tested as one that does. A route you don't list stays in whatever rule `init` drafted for it.
-
-To check that a page doesn't show private text to a visitor, add a `private_content` rule with
-text you know is private, such as the name on a test account, and the routes to look in. The page
-is read, never kept, and a match is reported by the position in your list, not by the text.
-
-```yaml
-- id: dashboard-shows-nothing-private
-  type: private_content
-  routes: [GET /dashboard]
-  must_not_contain: ["Jane Example"]
-```
-
-`init` also asks whether more than one person signs in. If you say no, it writes
-`app: { users: one }`, and rules about one user reaching another's data come back
-`not_applicable`, with the reason "This app has one user, so there is nobody else's data to
-reach." Without Supabase there is no seeded data, so ValidationRoom can show that a stranger
-reaches something. To show that one signed-in user can't reach another's data, the app needs its
-own sign-in and the contract an `auth:` block: see "Apps with their own sign-in" below.
-
-The guess `init` offers treats sign-in, session and health routes as public, and every other
-route under `/api` or that changes something as private. Check it: a route listed as public is
-never tested.
-
-If your project holds more than one app (`apps/server`, `apps/web` and so on), run ValidationRoom
-in the folder of the app you want to test. From the top folder it finds no routes, and it tells
-you which folders inside have some. If the app listens on a port other than 3000, say where:
-
-```bash
-cd apps/server
-APP_URL=http://127.0.0.1:4317 npx validationroom
-```
-
-Many apps built with AI tools have migrations that don't replay on a fresh database, so
-`supabase start` stops part way. `npx validationroom start` works round the usual causes (see
-below) and says which tables, if any, may not match your live app. To fix the migrations for
-good, `npx validationroom doctor` names each problem and its fix: two migrations with one version,
-a migration that changes `storage.objects` or inserts a real user's id, version files cached
-from the hosted project in `supabase/.temp`, and a `.env` line the Supabase CLI can't read. A
-table that a migration uses before any migration creates it was usually made in the Supabase
-dashboard: `supabase db pull` captures it as a migration.
-
-Coding agents such as Claude Code and Cursor can use the same commands through the MCP server
-(`claude mcp add validationroom -- npx -y validationroom mcp`; it's in the MCP Registry as
-`io.github.reynolds-uk/validationroom`). Its `vr_doctor` tool is the place to start, and
-`vr_start` starts local Supabase when it isn't running. The tools
-work on the server's folder unless given `app_dir`, and name the folder they used. See
-[docs/mcp.md](https://github.com/reynolds-uk/validationroom/blob/main/docs/mcp.md).
-
-The target must run on loopback: `127.0.0.1`, `::1` or `localhost`. The runner refuses any other
-Supabase or app URL.
-
-## Apps with their own sign-in
-
-An app with no Supabase project and its own accounts can be tested with two signed-in users. Tell
-the contract how to sign in, with an `auth:` block:
-
-```yaml
-auth:
-  sign_up: POST /api/auth/sign-up   # leave out if sign_in makes the account
-  sign_in: POST /api/auth/sign-in
-  # fields: { email: email, password: password }   # the JSON field names, if yours differ
-  # extra: { name: ValidationRoom Test }           # other fields the requests need
-```
-
-On each run ValidationRoom makes two made-up users, `user_a` and `user_b`, by sending those
-requests with an address at `validationroom.test` and a random password, and keeps the session
-cookie each is given. The passwords and cookies stay in memory and are never written anywhere.
-
-Then add an `ownership` rule for each kind of record a user owns:
-
-```yaml
-- id: notes-are-the-owners
-  plain: A note can only be read, changed or deleted by the user who made it.
-  type: ownership
-  create: POST /api/notes
-  body: { text: "{marker}" }
-  read: GET /api/notes/{id}
-  change: PATCH /api/notes/{id}    # optional
-  delete: DELETE /api/notes/{id}   # optional
-  # record_id: data.id             # where the new id is in the create answer; default is id
-```
-
-`user_a` makes a record and reads it back. `user_b` then tries to read it, change it and delete
-it. The rule fails if `user_b` sees the marker, or if `user_a` afterwards finds the record changed
-or gone. A status code alone never decides. If `user_a` can't make a record or read it back, the
-rule is `not_tested` and says why.
-
-What this can't do yet:
-
-- The session has to be a cookie set by the sign-in request. An app that returns a token for the
-  page to keep can't be signed in to yet.
-- If sign-up wants an email confirmed, a captcha solved, or a sign-in with another company, the
-  run stops there, says so, and marks the rule `not_tested`. It never tries to get round it. Turn
-  those off for local runs.
-- There is no database to clean up in, so the two made-up users stay in your local app's data.
-  Run it against a local copy, as with everything else here.
-- We test this on our own small app with a cookie session. The requests above are the shape
-  Better Auth and similar libraries use, but we haven't yet run it against each of them.
-
-## 1. Start Supabase locally
-
-```bash
-npx validationroom start
-```
-
-Run it in your app's folder. It starts local Supabase in Docker and builds the database from
-the migrations in `supabase/migrations`. Each migration is applied whole where it can be, as
-`supabase start` would. One that fails on a fresh database is applied a statement at a time: a
-row that can't be inserted (often for a user that only exists in your live project) is skipped,
-since ValidationRoom makes its own test rows; something an earlier migration already created
-keeps its first version; a change only Supabase may make, such as to `storage.objects`, is
-skipped; and anything else is tried again after the later migrations, in case it needs something
-they create. Your files aren't changed, and nothing contacts your live project.
-
-Everything that didn't apply as written is listed in `.validationroom/local-copy.json`, with the
-kind of statement, its table and the first line of the error. When that touches a table's
-structure or policies, the report says so in a section of its own and next to each result on
-that table, because the local copy of that table may not match your live app. Running
-`supabase start` yourself also works; ValidationRoom then uses that database as it is.
-
-ValidationRoom reads the API URL, the keys and the database URL from `supabase status` itself,
-so you don't need to copy them. The service-role key is used for seeding and teardown only. It
-is never passed to a plugin or a model. Coding agents can do this step with the MCP server's
-`vr_start` tool.
-
-## 2. Write the contract
-
-The contract lists the access rules you want checked. Commit it to the repo. You can write it by
-hand, or draft it with `validationroom init`, which reads the app, proposes rules with one or more
-model vendors and asks plain-English questions before it writes the file.
-
-`init` first says what it found in the app: which tables only the server can touch, the views,
-routes and buckets, and whether anyone signs in with Supabase. On a terminal it asks whether
-that's right, then what the app is for, who uses it and what must never happen. You
-can give the answers as flags instead: `--purpose`, `--users` and `--never` (once for each thing).
-They go into the contract under `app.intent`, and the models use them to choose rules, including
-journeys for things that take more than one request to show. Your answers describe the app; they
-never decide whether a rule passes. Without an AI key they are kept in the contract, but nothing is
-drafted from them.
-
-`validationroom prompts` prints, word for word, everything that would be sent to an AI model for
-your app: the instructions and the prompt for drafting rules, for suggesting extra test cases and
-for writing the summary. It sends nothing. The models get your database's structure (tables,
-columns, access policies, storage buckets and API routes), the contract and your answers above.
-They never get rows, keys or passwords. Every prompt is also checked just before it is sent, and
-one that looks like it holds a key, a token, a database password or test data is refused.
-
-```yaml
-version: 0.1
-app:
-  name: expenses-portal
-  intent:
-    purpose: Staff claim expenses and managers approve them.
-    never: ["A member of staff sees someone else's expenses.", "Staff approve their own claims."]
-personas:
-  member: { role: authenticated }
-  admin: { role: authenticated, claims: { app_role: admin } }
-rules:
-  - id: expenses-owner-only
-    type: isolation
-    table: public.expenses
-    owner: user_id
-    operations: [select, update, delete]
-    plain: "Staff can only see and change their own expenses."
-  - id: no-public-data
-    type: private
-    tables: [public.expenses, public.profiles]
-  - id: receipts-bucket
-    type: storage_private
-    bucket: receipts
-    owner_path: "{uid}/*"
-  - id: api-requires-login
-    type: route_auth
-    routes: ["POST /api/expenses", "GET /api/expenses/*"]
-  - id: no-self-promotion
-    type: protected_columns
-    table: public.profiles
-    owner: id
-    columns: [role]
-    plain: "Staff can't make themselves admin."
-```
-
-These are the fourteen rule types:
-
-| Type              | What it checks                                               |
-| ----------------- | ------------------------------------------------------------ |
-| `isolation`       | Each user only sees and changes their own rows.              |
-| `role_access`     | A named role can reach the rows the rule names.              |
-| `private`         | Anonymous visitors cannot read the listed tables or views. With `signed_in: true`, signed-in users cannot either: only the server can. |
-| `route_isolation` | An app route that takes a row id returns only the caller's own row. |
-| `protected_columns` | A user can't change columns such as their own role, plan, price or credits. A test user tries, on their own row, and the result is read back. `values:` sets the value to try. |
-| `check`           | A check you write in YAML: one request as one test user, and what counts as a failure. |
-| `journey`         | A check in several steps, as one or more test users, with values carried between steps: for rules such as "a slot can't be booked twice". |
-| `tls`             | The public HTTPS endpoint uses TLS 1.3, refuses TLS 1.0 and 1.1, and (if required) offers post-quantum key exchange. |
-| `webhook_signature` | Webhook routes refuse a made-up event with no signature or a wrong one. `init` adds this rule for routes whose path names webhooks. |
-| `ownership`       | In an app with its own sign-in and no Supabase: a record one signed-in user makes can't be read, changed or deleted by another. Needs an `auth:` block. |
-| `private_content` | A page or route doesn't show text you list as private to a visitor who isn't signed in. Without Supabase, list made-up text you know is private test data. |
-| `client_secrets`  | No secret key, such as the Supabase service-role key, is written into the code or reaches the browser. Read from the built bundle, if the app has been built, and the source files git tracks. Key values are never shown. `init` adds this rule. |
-| `storage_private` | Storage objects are private to the person who owns the path. |
-| `route_auth`      | The listed API routes reject a caller with no session.       |
-
-## 3. Run a verify
-
-Start your app (`npm run dev`), then from its folder. The app has to use the local Supabase too:
-if its `.env.local` points at your hosted project, run `npx validationroom use-local`. It writes
-the local URL and keys to `.env.development.local`, which the dev server reads first, and checks
-that git ignores it. Otherwise `verify` doesn't run the
-tests that go through the app, so nothing can reach real data, and says why; `doctor` warns
-about it first. If you started the app with local settings another way, add
-`--app-uses-local-supabase`.
-
-```bash
-npx validationroom verify
-```
-
-It reads `validationroom.yaml` and finds the local Supabase URL and keys through
-`supabase status`, so there is nothing to export. If your app runs on a port other than 3000, set
-`APP_URL`. You can still pass every setting as a flag or environment variable; `--help` lists them.
-
-Add `--require-complete` in CI to fail the run when a rule couldn't be tested or a table has no
-rule.
-
-The command writes two files:
-
-- `.validationroom/report.md`
-- `.validationroom/receipt.json`, unsigned on a local run
-
-The terminal shows each rule as a sentence with what happened, and how many of the app's tables
-your rules cover.
-
-Exit codes: `0` when the run meets the contract's policy, `1` when it doesn't, and `2` when the
-run itself fails. A proven failure always fails the policy. You can add more:
-
-```yaml
-policy:
-  fail_on_not_tested: true
-  min_coverage: 0.8
-```
-
-A run ends with the ways into your data: tables, views, database functions, storage buckets, API
-routes, server functions, server actions and edge functions, and how many of each a rule tests.
-The report then names each part that has no rule and says why it matters; these are notes and don't
-fail a run. Next.js server actions and Supabase edge functions are listed but can't be tested yet. A TanStack
-Start server function can be tested with a check, such as `GET serverfn:<name>` as `anon`. `init` doesn't draft rules for database functions or
-server functions, because calling one runs its code. You can test a database function with a check
-of your own, such as `POST supabase:/rest/v1/rpc/<name>` as `anon` with `fail_if: { status: 2xx }`.
-
-`fail_on_not_tested` fails a run when any rule couldn't be tested. `min_coverage` is the share of
-the app's tables that must have a rule; a view that Supabase's API serves counts as one, because
-it is another way to read the tables. `--require-complete` sets both as strictly as possible.
-The receipt records the evidence; the policy is your decision about it, and is recorded in the
-passport rather than in the signed receipt.
-
-## Post-quantum check
-
-```bash
-npx validationroom pqc your-app.com
-```
-
-This needs no setup. It makes three ordinary TLS handshakes with the site, the same a browser
-makes, and reports whether it offers post-quantum key exchange (X25519MLKEM768, standardised in
-RFC 10024), whether it uses TLS 1.3, and whether it still accepts TLS 1.0 or 1.1. It only sees the
-public endpoint, not your backend's connections, tokens or stored data. Testing post-quantum key
-exchange needs OpenSSL 3.5 or later on your machine, which Node 22.20 and later include. There is
-also a [checker on this site](/pqc).
-
-To keep checking it on every run, add a `tls` rule. It checks `app.url` unless you give a `url`:
-
-```yaml
-rules:
-  - id: transport
-    type: tls
-    require: [tls13, no_legacy_protocols, pq_key_exchange]
-```
-
-`require` lists what must hold. Without it, TLS 1.3 and refusing TLS 1.0 and 1.1 are required and
-post-quantum key exchange is reported but not required. This is the only rule that contacts
-anything outside your machine, and it only makes handshakes with the URL the contract names.
-
-## The passport
-
-Each run is added to the app's passport, `.validationroom/passport.json`. See it with:
-
-```bash
-npx validationroom passport
-```
-
-It shows the app's identity, where it stands now (passing, failing, stale when the commit has
-changed, or expired after 30 days) and every run, newest first. Old runs are never rewritten. You
-can declare a production URL, an owner and the kind of data the app holds in the contract; they
-are shown as declared.
-
-```yaml
-app:
-  name: expenses-portal
-  url: https://expenses.acme.example
-  owner: Finance operations
-  data: personal
-```
-
-When CI publishes signed receipts to the public log, the passport also has a public page at
-`/p/<owner>/<repo>` and a badge for your README. The GitHub Action publishes from pushes to `main`
-for public repos by default (`publish: auto`; set `true` or `false` to choose) and prints both in
-the job summary. Failed runs are published too, so the passport shows the app's real history. The
-public receipt says which rules failed but not which request got through; that stays in the job's
-report. [ValidationRoom's own passport](/p/reynolds-uk/validationroom) is published this
-way on every push; there is also [an example with sample data](/p/example/expenses).
-
-Every report, receipt and passport ends with the same statement of what a run shows and what it
-doesn't, tied to a versioned method (`vr-core/0.2`).
-
-## 4. Check a receipt
-
-```bash
-npx validationroom check .validationroom/receipt.json
-npx validationroom check <receipt id> --log-url http://127.0.0.1:3000
-```
-
-A file check verifies the signature when there is one, the 30-day expiry and the commit the
-receipt is for. An id check reads the receipt from the log and also reports the log's hash-chain
-inclusion. The command exits `1` when the receipt is stale, expired or invalid.
-
-Without installing anything, [/verify](/verify) does the same checks: paste a receipt id or link,
-or choose a receipt file. A file is checked on the server and not kept.
-
-## Stop a merge or a release
-
-The GitHub Action runs a verify on every push and pull request and fails the job when a rule is
-broken. Copy the workflow from
-[examples/release-gate](https://github.com/reynolds-uk/validationroom/tree/main/examples/release-gate):
-its job is named `ValidationRoom`, and that is the name of the check. Make it a required check in
-GitHub's branch rules to stop a merge. To hold a Vercel production build back until it passes, see
-[docs/vercel.md](https://github.com/reynolds-uk/validationroom/blob/main/docs/vercel.md). The
-Action works on an app with no Supabase project, and its job summary says which kind of run it was.
-
-## A result other tools can read
-
-```bash
-npx validationroom export
-```
-
-This writes `.validationroom/receipt.intoto.json` from the last receipt: an in-toto statement
-about the git commit, with the test-result predicate (v0.1). Rules a probe broke are in
-`failedTests`, rules that held are in `passedTests`, and rules that couldn't be tested are in
-`warnedTests`. A rule that doesn't apply to the app is in none of them. The result is `FAILED`
-when any rule failed, `WARNED` when any couldn't be tested or nothing was tested, and `PASSED`
-otherwise. The statement is a view of the receipt and holds less than it. It isn't signed by this
-command: the signed evidence is still `receipt.dsse.json`, made in CI.
-
-## What happens during a run
-
-1. **Discover.** Read tables, columns, RLS policies, storage buckets and API routes from the local
-   app. No data rows are read.
-2. **Seed.** Create the test personas and marked rows (`VR-<run>-…`) through the local admin API.
-3. **Probe.** Run each rule against each persona with the matching plugin. Bodies stay local and
-   are redacted in evidence.
-4. **Judge.** Turn the observations into one outcome per rule. Only the judge sets an outcome.
-5. **Teardown.** Remove the personas, rows and objects the run created.
-
-## Outcomes
-
-Every rule ends in one of five states:
-
-- `proven_fail`: a probe reproduced the failure.
-- `not_reproduced`: the probes ran and did not reproduce it.
-- `advisory`: advice from an advisory plugin. It is never a verdict.
-- `not_tested`: the probe could not run. The reason is recorded.
-- `not_applicable`: the rule does not apply to this app.
-
-There is no overall pass or fail, and no wording that calls an app secure.
-
-## Write a plugin
-
-A plugin plans probes, runs them with scoped persona clients, and judges what it observed. It never
-receives a raw key, and it cannot reach a host outside the targets its manifest declares.
-
-```ts
-import type { ProbePlugin } from "@validationroom/core";
-
-export const plugin: ProbePlugin = {
-  id: "acme/expenses-isolation",
-  version: "0.1.0",
-  handles: ["isolation"],
-  permissions: { targets: ["supabase-rest"], needsServiceRole: false },
-
-  plan(rule) {
-    // one ProbeCase per persona and operation
-  },
-
-  async run(probe, ctx) {
-    // ctx.personas[probe.persona] has a scoped session, never a raw key
-  },
-
-  judge(rule, observations) {
-    // pure and deterministic: the only place an outcome is set
-  },
-};
-```
-
-The judge is a pure function. No model output reaches it, so a model can propose what to probe but
-cannot change an outcome.
-
-## Run the fixtures
-
-The repository ships twelve fixture apps: six with a seeded flaw and six fixed twins.
-
-```bash
-pnpm fixtures
-```
-
-The gate passes when every seeded flaw is `proven_fail` and no fixed twin is.
-
-## More
-
-- [Plugin guide](/docs/plugin-sdk): the full plugin interface, permissions and how to publish one.
-- [Threat model](/docs/threat-model): what the tool touches, the local-only guard and the CMA section 3A posture.
-- [The spec](/spec): the build specification.
-- [Plugins](/plugins): the probe plugins and what each one tests.
-- [Accuracy](/accuracy): the sample apps and the numbers from real apps.
+## An AI key is optional
+
+`init` works best with a key for one AI model vendor. OpenRouter and OpenCode Zen have free
+models, and Anthropic, OpenAI and Google work too; `/connect` saves a key for you. With keys from
+two vendors, the second checks the first one's rules. Without a key (or with `init --no-ai`), it
+drafts the rules from the database schema alone: tables with a column that holds the signed-in
+user's id, columns such as `role` or `plan` on those rows, and private storage buckets. A table
+whose own policies let everyone read it only gets its writes checked. With or without a key, every
+contract also gets the rules every app needs: no secret key written into the code or reaching the
+browser, and, where the app has them, webhook routes that refuse unsigned requests and debug or
+test routes that need sign-in. `verify` never needs a key.
+
+## Other commands
+
+The other commands are `start` (local Supabase, built from your migrations), `doctor` (the setup
+check on its own), `use-local` (point your app at the local copy), `prompts` (show what would be
+sent to AI models), `pqc` (the encryption check), `repos` (clone one of your GitHub repos and
+start its Supabase), `check` (is a receipt still valid), `publish` and `mcp`.
+
+## Where to go next
+
+- [How it works](/docs/how-it-works): what a run does, step by step.
+- [Apps without Supabase](/docs/without-supabase) and [apps with their own sign-in](/docs/own-sign-in).
+- [The rules file](/docs/contract): what `init` writes and how to change it.
+- [Stop a release](/docs/vercel) when a rule breaks.

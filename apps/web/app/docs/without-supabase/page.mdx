@@ -1,0 +1,60 @@
+export const metadata = {
+  title: "Apps without Supabase",
+  description:
+    "How ValidationRoom tests an app with no Supabase project: its routes, pages, secret keys and webhooks.",
+  alternates: { canonical: "/docs/without-supabase" },
+};
+
+# Apps without Supabase
+
+In an app with no Supabase project, `init` reads the app's routes. For Next.js and TanStack Start
+it reads the files that declare them. For an Express, Fastify or plain Node server it reads the
+code for the calls that declare a route (`app.get("/path", …)` and the same on a router), for a
+method and path compared in an `if`, and for a path matched by a regular expression to take an
+id, which is listed with `*` in place of the id. The list may still miss some. It then asks which routes a visitor who isn't signed in may use and writes the
+answer as a `routes:` block in `validationroom.yaml`:
+
+```yaml
+routes:
+  public:
+    - GET /
+    - GET /login
+  private:
+    - GET /api/notes
+```
+
+A route under `public` is never tested as one that needs a sign-in. A route under `private` is
+tested as one that does. A route you don't list stays in whatever rule `init` drafted for it.
+
+To check that a page doesn't show private text to a visitor, add a `private_content` rule with
+text you know is private, such as the name on a test account, and the routes to look in. The page
+is read, never kept, and a match is reported by the position in your list, not by the text.
+
+```yaml
+- id: dashboard-shows-nothing-private
+  type: private_content
+  routes: [GET /dashboard]
+  must_not_contain: ["Jane Example"]
+```
+
+`init` also asks whether more than one person signs in. If you say no, it writes
+`app: { users: one }`, and rules about one user reaching another's data come back
+`not_applicable`, with the reason "This app has one user, so there is nobody else's data to
+reach." Without Supabase there is no seeded data, so ValidationRoom can show that a stranger
+reaches something. To show that one signed-in user can't reach another's data, the app needs its
+own sign-in and the contract an `auth:` block: see [Apps with their own sign-in](/docs/own-sign-in).
+
+The guess `init` offers treats sign-in, session and health routes as public, and every other
+route under `/api` or that changes something as private. Check it: a route listed as public is
+never tested.
+
+If your project holds more than one app (`apps/server`, `apps/web` and so on), run ValidationRoom
+in the folder of the app you want to test. From the top folder it finds no routes, and it tells
+you which folders inside have some. If the app listens on a port other than 3000, say where:
+
+```bash
+cd apps/server
+APP_URL=http://127.0.0.1:4317 npx validationroom
+```
+
+The app must run on this machine: `127.0.0.1`, `::1` or `localhost`. ValidationRoom refuses any other address.
