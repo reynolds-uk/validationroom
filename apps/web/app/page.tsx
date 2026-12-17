@@ -50,7 +50,7 @@ const checkGroups = [
     scope: "Any app",
     items: [
       "Routes that need a login refuse requests without one.",
-      "On a Supabase app, a route that takes an id returns only the caller's own record, even when your server code reads with the service key.",
+      "A route that takes an id returns only the caller's own record.",
       "Webhook routes refuse a request with no signature or a wrong one.",
       "Debug, test and seed routes don't answer visitors who aren't signed in.",
       "A page or route doesn't show text you list as private to a visitor who isn't signed in.",
@@ -61,7 +61,7 @@ const checkGroups = [
     title: "Your keys",
     scope: "Any app",
     items: [
-      "No secret key, such as the Supabase service-role key, is written into your code, and none sits in a script your running app serves to the browser.",
+      "No secret key is written into your code or sits in a script the browser downloads.",
     ],
   },
   {
@@ -75,9 +75,9 @@ const checkGroups = [
   },
   {
     title: "What you said must never happen",
-    scope: "Any app; journeys with test users need Supabase",
+    scope: "Any app",
     items: [
-      "Journeys: checks in several steps, as different test users, for things one request can't show, such as a slot booked twice or a refund claimed twice. init proposes them from your answers.",
+      "Checks in several steps, for things one request can't show, such as a slot booked twice or a refund claimed twice.",
       "Your own checks in a few lines of YAML, as one request or a journey.",
     ],
     link: { href: `${GITHUB_URL}/blob/main/docs/checks.md`, label: "How checks and journeys work" },
@@ -99,17 +99,17 @@ const steps = [
   {
     title: "It reads your app",
     command: "init",
-    text: "It reads your routes, and on a Supabase app your tables and access rules, and tells you what it found in plain sentences. You say what the app is for, what must never happen and which routes a visitor may use. It drafts the rules the app should follow, such as “Staff can only see their own expenses”, and saves them in your repo for you to check.",
+    text: "It reads your routes, and on a Supabase app your tables and access rules. You say what the app is for and what must never happen. It drafts the rules the app should follow, such as “Staff can only see their own expenses”, and saves them in your repo for you to check.",
   },
   {
     title: "It tries to break in",
     command: "verify",
-    text: "It sends real requests to your app on your own machine that try to break each rule, starting with calling every private route without signing in. On a Supabase app it also makes test users and test rows on a local copy, has them try to read each other's rows and change their own role, then deletes what it made. An AI model never decides a result.",
+    text: "It sends real requests that try to break each rule: calling private routes without signing in, and, with test users, reading each other's data or making themselves admin. Then it deletes what it made. An AI model never decides a result.",
   },
   {
     title: "It shows you what got through",
     command: "passport",
-    text: "Each failure names the request that got through and comes with a prompt you can give your AI builder to fix it. A rule that held names the routes it was tried on. The run also lists every way into your data it found and what it couldn't test. In GitHub Actions each result is signed and published, with a public page and a badge for your README.",
+    text: "Each failure names the request that got through and comes with a prompt you can give your AI builder to fix it. The run also says what it couldn't test. In GitHub Actions each result is signed, with a public page and a badge for your README.",
   },
 ];
 
@@ -135,37 +135,26 @@ const differences = [
 const status = [
   [
     "Works now",
-    "Any web app on your machine: its routes, the pages it shows to a visitor, its secret keys (in the code and in the scripts it serves) and its webhooks are tested, and the database tests are skipped when there is no Supabase project. Apps that use Supabase for sign-in, data and files get more. The database and storage checks work whatever the front end is; the API route checks read Next.js and TanStack Start apps. Every new contract also checks that no secret key, such as the Supabase service-role key, is written into the code or reaches the browser, and, where the app has them, that webhook routes refuse unsigned requests and debug routes need sign-in. Everything on this page, from the terminal, in GitHub Actions, and from coding agents through MCP. This site and an example app publish their results from every push.",
+    "Any web app on your machine gets tests of its routes, the pages a visitor sees, its secret keys and its webhooks. A Supabase app also gets tests of its tables, views and storage, with test users trying to reach each other's data. An app with its own sign-in can be tested with two signed-in users. It runs from the terminal, in GitHub Actions, and from coding agents through MCP.",
   ],
   [
-    "New in 0.19",
-    "Two signed-in test users on an app with its own sign-in and no Supabase. You say which requests sign a user up and in, and name the requests that make, read, change and delete a record. One made-up user makes a record and a second tries to read, change and delete it. What the first user sees afterwards decides the result. The session has to be a cookie for now, and sign-in that needs a confirmed email or a captcha stops the run with the reason. We test this on our own small app; we haven't yet run it against Better Auth, Auth.js or Clerk.",
-  ],
-  [
-    "New in 0.18",
-    "The GitHub Action runs on an app with no Supabase project, and its job summary says how many rules failed, held and couldn't be tested, and whether the database was tested. A workflow you can copy gives every commit a check called ValidationRoom, which can stop a merge in GitHub and a release on Vercel. validationroom export writes the result as an in-toto test-result statement for tools that read that format. A run says so when the contract has changed since the last one.",
-  ],
-  [
-    "New in 0.17",
-    "An app with no Supabase project is tested, not turned away. init reads the routes of a Node server by pattern, including a route that takes an id, asks which ones a visitor may use, and the new private_content rule checks that a page doesn't show text you list as private to someone who isn't signed in. A secret key in a script the running app serves is found, not only one in the code. You can say your app has one user, and the rules about one user reaching another's data are then not applicable. The receipt says whether a run was app-only. We ran it on one of our own apps with no database and fixed what that showed: a rule that held now names the routes it was tried on, and a project that holds several apps is told which folder to run in. 0.16 let a check call a server function in a newer Lovable app (TanStack Start). 0.15 made setup advice fit your machine: macOS, Windows or Linux. Since 0.14 every run ends with the ways into your data it found (tables, views, database functions, buckets, routes, server functions and actions) and how much of each a rule tests, including what it can't test yet, and init says what it found in your app, in plain words, before drafting any rule. 0.13 added tests for views, which can hand out rows that the tables' own rules keep private.",
-  ],
-  [
-    "Tried on real apps",
-    "We ran it on 25 public Lovable apps, with rules drafted from each app's schema. validationroom start built a local copy of all 25, working round migrations that don't replay on a fresh database in 13 of them. 22 ran from start to finish, including 2 with no table tied to a user, which got the checks every app gets. In 3, Supabase couldn't create test users because the app's sign-up trigger fails on the local copy, in two of them because it needs a table that was made in the dashboard. One app had its service-role key committed to its public repo.",
-  ],
-  [
-    "Not yet used outside our tests",
-    "The MCP server inside Claude Code and Cursor. It passes our tests, but nobody has reported using it on their own app yet.",
-  ],
-  [
-    "Being built next",
-    "Signing in to apps that keep the session in a token, and the two-user test run against Better Auth, Auth.js and Clerk apps. Drafting the server function checks for newer Lovable apps (TanStack Start) for you; today you write each one.",
-  ],
-  [
-    "Not supported",
-    "Two signed-in users on an app whose sign-in needs a confirmed email, a captcha or another company's sign-in, or that keeps the session in a token. Testing your live site, apart from the encryption check: everything else runs on a local copy.",
+    "Not yet",
+    "Sign-in that needs a confirmed email, a captcha or another company's sign-in, or that keeps the session in a token. Testing your live site, apart from the encryption check: everything else runs on a local copy.",
   ],
 ] as const;
+
+// The homepage shows the questions most people ask first. The full list is in /llms.txt.
+const HOME_QUESTIONS = new Set([
+  "What is ValidationRoom?",
+  "Who is it for?",
+  "Does it work without Supabase?",
+  "Does it touch my live site or real data?",
+  "Do I need an AI key?",
+  "What does a passing run mean?",
+  "Can it stop a bad release?",
+  "Is it free?",
+]);
+const HOME_FAQS = FAQS.filter((faq) => HOME_QUESTIONS.has(faq.question));
 
 const structuredData = [
   {
@@ -192,7 +181,7 @@ const structuredData = [
   {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    mainEntity: FAQS.map((faq) => ({
+    mainEntity: HOME_FAQS.map((faq) => ({
       "@type": "Question",
       name: faq.question,
       acceptedAnswer: { "@type": "Answer", text: faq.answer },
@@ -215,14 +204,12 @@ export default function HomePage() {
               Find out if your app keeps private things private.
             </h1>
             <p className="mt-5 max-w-[34rem] text-[17px] leading-7 text-[var(--muted)]">
-              ValidationRoom works on any web app on your machine. It sends the requests a
-              stranger would send and lists what got through, in plain English, with the request
-              that did it. On a Supabase app it goes deeper: test users on a copy of your database
-              try to read and change each other&rsquo;s data.
+              ValidationRoom sends your app the requests a stranger would send and tells you, in
+              plain English, what got through. On a Supabase app it also makes test users who try
+              to read and change each other&rsquo;s data.
             </p>
             <p className="mt-4 max-w-[34rem] text-[15px] leading-6 text-[var(--muted)]">
-              It runs on your own machine against a local copy of your app, so nothing touches
-              your live site. No account is needed.
+              It runs on your own machine, so nothing touches your live site. No account is needed.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link href="#start" className="vr-btn vr-btn-primary">
@@ -250,20 +237,15 @@ export default function HomePage() {
           <div className="space-y-4 text-[17px] leading-7 text-[var(--muted)]">
             <p>
               AI tools build apps that work, and a working app doesn&rsquo;t show what a stranger
-              can reach. A route that should need a sign-in answers anyone, a page prints
-              someone&rsquo;s details to a visitor, a key sits in a script the browser downloads.
+              can reach. A route that should need a sign-in answers anyone. A page prints
+              someone&rsquo;s details to a visitor. A key sits in a script the browser downloads.
               Nothing looks wrong when you use the app.
             </p>
             <p>
-              In a Supabase app there is one more way in: the browser talks to the database
-              directly, using a public key that is in your site&rsquo;s code. Row Level Security policies decide which rows each
-              user gets back.
-            </p>
-            <p>
-              If a policy is missing or too loose, nothing looks wrong when you use the app. You
-              only see your own data because the app only asks for yours. Anyone who sends their own
-              request with that public key can ask for everyone&rsquo;s. ValidationRoom sends those
-              requests on purpose, as test users, so you find out first.
+              In a Supabase app the browser talks to the database directly, with a public key that
+              is in your site&rsquo;s code. If an access rule is missing or too loose, anyone who
+              sends their own request with that key can ask for everyone&rsquo;s data.
+              ValidationRoom sends those requests on purpose, so you find out first.
             </p>
           </div>
         </div>
@@ -287,10 +269,9 @@ export default function HomePage() {
             ))}
           </dl>
           <p className="mt-4 max-w-[42rem] text-sm leading-6 text-[var(--muted)]">
-            Another {REAL_APPS.notTested} rules couldn&rsquo;t be tested, and the run says why
-            for each. The rules were drafted from each app&rsquo;s schema, and we haven&rsquo;t yet checked
-            each failure with the app&rsquo;s owner, who is the one to judge it. We publish totals
-            only and name no app.{" "}
+            Another {REAL_APPS.notTested} rules couldn&rsquo;t be tested. The rules were drafted
+            from each app&rsquo;s schema, and each failure is for the app&rsquo;s owner to judge. We
+            name no app.{" "}
             <Link href="/accuracy" className={linkClass}>
               See how the numbers were counted
             </Link>
@@ -336,15 +317,10 @@ export default function HomePage() {
           </h2>
           <div className="space-y-4 text-[17px] leading-7 text-[var(--muted)]">
             <p>
-              Run it once and you know where you stand today. Run it on every push and you find
-              out the day a change breaks a rule. The GitHub Action gives each commit a check
-              called ValidationRoom. It is red when a rule is broken, and the report names the
-              request that got through.
-            </p>
-            <p>
-              GitHub can refuse to merge a pull request while that check is red. Vercel can hold a
-              production build back from your domain until it is green. Both are settings you
-              turn on, and the guide has the steps and a workflow to copy.
+              Run it on every push and you find out the day a change breaks a rule. The GitHub
+              Action gives each commit a check that is red when a rule is broken. GitHub can
+              refuse to merge while it is red, and Vercel can hold a production build back until
+              it is green.
             </p>
             <p className="text-sm">
               <a href={`${GITHUB_URL}/blob/main/docs/vercel.md`} rel="noreferrer noopener" className={linkClass}>
@@ -372,9 +348,8 @@ export default function HomePage() {
             <ol className="mt-4 list-decimal space-y-3 pl-5 text-[17px] leading-7 text-[var(--muted)]">
               <li>
                 In your app&rsquo;s folder, run{" "}
-                <code className="font-mono text-[15px]">npx validationroom start</code>. On a
-                Supabase app it starts a local copy of your database from your migrations. On any
-                other app it tells you to start your app.
+                <code className="font-mono text-[15px]">npx validationroom start</code>. It starts
+                a local copy of your database, or tells you to start your app if there is none.
               </li>
               <li>
                 Run <code className="font-mono text-[15px]">npx validationroom</code>. It checks
@@ -386,10 +361,8 @@ export default function HomePage() {
               </li>
             </ol>
             <p className="mt-4 text-[15px] leading-7 text-[var(--muted)]">
-              You need Node 22 or later. On a Supabase app you also need Docker and the Supabase CLI.
-              On any other app, start it with its usual command and run ValidationRoom next to it. An AI key is optional: without
-              one, the rules are drafted from your database; with one (OpenRouter and OpenCode Zen
-              have free models), the draft also covers your API routes.
+              You need Node 22 or later, and for a Supabase app Docker and the Supabase CLI. An AI
+              key is optional and makes the drafted rules better.
             </p>
             <p className="mt-4 text-sm">
               <Link href="/docs" className={linkClass}>
@@ -467,7 +440,7 @@ export default function HomePage() {
             Questions
           </h2>
           <div className="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)]">
-            {FAQS.map((faq) => (
+            {HOME_FAQS.map((faq) => (
               <details key={faq.question} className="group p-4">
                 <summary className="cursor-pointer list-none text-[15px] font-medium text-[var(--fg)] [&::-webkit-details-marker]:hidden">
                   <span className="flex items-start justify-between gap-4">
@@ -494,8 +467,17 @@ export default function HomePage() {
               Where it is
             </h2>
             <p className="mt-3 text-[17px] leading-7 text-[var(--muted)]">
-              A developer preview, version {SHORT_VERSION}. Twelve sample apps, six of them with a
-              planted flaw, check on every commit that it finds what it should and nothing more.
+              A developer preview, version {SHORT_VERSION}. Sample apps with planted flaws check
+              on every commit that it finds what it should and nothing more.
+            </p>
+            <p className="mt-3 text-sm">
+              <a href={`${GITHUB_URL}/blob/main/CHANGELOG.md`} rel="noreferrer noopener" className={linkClass}>
+                What changed in each version
+              </a>
+              {" · "}
+              <a href={`${GITHUB_URL}/blob/main/ROADMAP.md`} rel="noreferrer noopener" className={linkClass}>
+                What is next
+              </a>
             </p>
           </div>
           <dl className="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)]">
