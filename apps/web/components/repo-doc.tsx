@@ -23,7 +23,12 @@ export async function repoDocHtml(file: string): Promise<string> {
       .replaceAll("<table>", '<table tabindex="0">')
       // Headings get ids, for the list of what is on the page.
       .replace(/<h([23])>([\s\S]*?)<\/h\1>/g, (_all, level: string, inner: string) => {
-        const id = slugify(inner.replace(/<[^>]+>/g, ""));
+        // The heading's words without its tags. Only letters and digits reach the id.
+        const words = inner
+          .split("<")
+          .map((part, index) => (index === 0 ? part : part.slice(part.indexOf(">") + 1)))
+          .join("");
+        const id = slugify(words);
         return `<h${level} id="${id}">${inner}</h${level}>`;
       })
       .replace(/href="([^"]+)"/g, (_all, href: string) => {
