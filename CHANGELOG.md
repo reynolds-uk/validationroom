@@ -2,6 +2,13 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.17.2
+
+- The route reader now reads a path matched by a regular expression, the usual way a small Node server takes an id from the address (`path.match(/^\/api\/jobs\/([^/]+)$/)`). The id becomes `*`, an optional ending such as `(\/undo|\/history)?` becomes its own route, and the method comes from the test beside the match. A pattern that isn't plainly a path is left alone.
+- A `route_auth` or `private_content` rule that held now lists the routes it was tried on, so "held" says what it covers.
+- In a session, a note is said once, not again on every command.
+- Website: the homepage says why this goes wrong before how the tool works, shows the totals from the 25 real apps, and marks each group of checks as for any app or for Supabase apps.
+
 ## 0.17.1
 
 Fixes from the first run on a real app with no Supabase.

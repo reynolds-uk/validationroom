@@ -1,6 +1,6 @@
 import type { AppModel, Contract } from "@validationroom/core";
 import { describe, expect, it } from "vitest";
-import { coverage, renderResults } from "./results.js";
+import { coverage, renderResults, routesTried } from "./results.js";
 import { makeStyle } from "./style.js";
 
 const contract: Contract = {
@@ -176,5 +176,17 @@ describe("views and serious linter findings", () => {
     expect(text).toContain("Worth a look (1)");
     expect(text).toContain("Security Definer View: View `public.totals` is defined with the SECURITY DEFINER property.");
     expect(text).toContain("1 other advisory note");
+  });
+});
+
+describe("routesTried", () => {
+  it("names the routes a rule that held was tried on", () => {
+    const routes: [string, ...string[]] = ["GET /a", "POST /a", "GET /b", "GET /c", "GET /d", "GET /e", "GET /f", "GET /g"];
+    expect(routesTried({ id: "r", type: "route_auth", routes })).toBe(
+      "Tried 8 routes: GET /a, POST /a, GET /b, GET /c, GET /d, GET /e and 2 more",
+    );
+    expect(routesTried({ id: "r", type: "route_auth", routes: ["GET /a"] })).toBeUndefined();
+    expect(routesTried({ id: "k", type: "client_secrets" })).toBeUndefined();
+    expect(routesTried(undefined)).toBeUndefined();
   });
 });

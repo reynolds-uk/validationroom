@@ -7,6 +7,7 @@ import type { ApiRoute } from "../types/app-model.js";
 // module. This reads the calls that declare a route by pattern:
 //   app.get("/api/notes", ...)      router.post("/login", ...)
 //   if (req.method === "GET" && url.pathname === "/api/notes") ...
+//   const job = path.match(/^\/api\/jobs\/([^/]+)$/); if (job && method === "GET") ...
 // It is a hint list, not a claim of completeness: a router mounted under a
 // prefix is listed by its own path, and a route built at run time is missed.
 // Every route found this way is marked `confidence: "pattern"`. No source is
@@ -95,6 +96,73 @@ function contractPath(path: string): string {
   return withParams.length > 1 ? withParams.replace(/\/+$/, "") : withParams;
 }
 
+// A path matched by a regular expression, the usual way a small server reads
+// an id out of the address:
+//   const job = path.match(/^\\/api\\/jobs\\/([^/]+)$/);
+//   if (job && method === "GET") ...
+// Only a pattern that is plainly a path is read: fixed segments, a group for
+// one segment (an id), and an optional last group of fixed endings such as
+// (\\/undo|\\/history)?. Anything else is left alone, not guessed at.
+const PATH_MATCH = new RegExp(
+  String.raw`(?:(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*)?(?:[\w$.]*pathname|req(?:uest)?\.url|url|path)\s*\.match\(\s*\/\^((?:\\.|\[[^\]]*\]|[^\/\n\\\[])+?)\$?\/[a-z]*\s*\)`,
+  "g",
+);
+const ONE_SEGMENT = /\((?:\?:)?(?:\[\^\/\]\+|\[\^\/\]\*|\\d\+|\\w\+|\[[^\]]+\]\+)\)|\[\^\/\]\+|\\d\+|\\w\+/g;
+const ENDINGS = /\(((?:\\\/[\w-]+)(?:\|\\\/[\w-]+)*)\)\?$/;
+const escapeForRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** A regular expression body as a contract path, or undefined when it isn't plainly a path. */
+function pathFromPattern(body: string): string | undefined {
+  const path = body.replace(ONE_SEGMENT, "*").replace(/\\\//g, "/").replace(/\\([.-])/g, "$1");
+  return /^\/[\w\-./*]*$/.test(path) ? path : undefined;
+}
+
+/** Routes matched by a regular expression on the path, with the methods tested beside the match. */
+export function patternRoutesIn(code: string): { path: string; methods: Method[] }[] {
+  const routes: { path: string; methods: Method[] }[] = [];
+  for (const match of code.matchAll(PATH_MATCH)) {
+    const name = match[1];
+    let body = match[2] as string;
+    const endings = ENDINGS.exec(body);
+    const tails = endings === null ? [] : (endings[1] as string).split("|").map((tail) => tail.replace(/\\\//g, "/"));
+    if (endings !== null) {
+      body = body.slice(0, endings.index);
+    }
+    const base = pathFromPattern(body);
+    if (base === undefined) {
+      continue;
+    }
+    const methodsBy = new Map<string, Set<Method>>([[base, new Set()]]);
+    for (const tail of tails) {
+      methodsBy.set(`${base}${tail}`, new Set());
+    }
+    if (name !== undefined) {
+      const id = escapeForRegExp(name);
+      const method = String.raw`(?:req(?:uest)?\.method|method)\s*===?\s*["'](GET|POST|PUT|PATCH|DELETE)["']`;
+      // `job && method === "GET"`, `method === "GET" && job`, and `!one[2] && method === "GET"`.
+      const plain = [
+        new RegExp(String.raw`(?<![\w$.])!?${id}(?:\[\d+\])?\s*&&\s*${method}`, "g"),
+        new RegExp(String.raw`${method}\s*&&\s*!?${id}\b(?!\s*\[\d+\]\s*===)`, "g"),
+      ];
+      for (const test of plain) {
+        for (const hit of code.matchAll(test)) {
+          methodsBy.get(base)?.add(hit[1] as Method);
+        }
+      }
+      // `one[2] === "/undo" && method === "POST"`: the method belongs to that ending.
+      const ending = new RegExp(String.raw`(?<![\w$.])${id}\[\d+\]\s*===?\s*["'](\/[\w-]+)["']\s*&&\s*${method}`, "g");
+      for (const hit of code.matchAll(ending)) {
+        methodsBy.get(`${base}${hit[1] as string}`)?.add(hit[2] as Method);
+      }
+    }
+    for (const [path, methods] of methodsBy) {
+      // No method tested beside it: any method could reach it.
+      routes.push({ path, methods: methods.size > 0 ? [...methods] : ["GET", "POST"] });
+    }
+  }
+  return routes;
+}
+
 /** The routes one source file declares, as path and methods. */
 export function expressRoutesIn(source: string): Pick<ApiRoute, "path" | "methods">[] {
   const code = codeOnly(source);
@@ -127,6 +195,10 @@ export function expressRoutesIn(source: string): Pick<ApiRoute, "path" | "method
     if (!withMethod.has(path) && !found.has(path)) {
       add(path, ["GET", "POST"]);
     }
+  }
+
+  for (const route of patternRoutesIn(code)) {
+    add(route.path, route.methods);
   }
 
   return [...found.entries()].map(([path, methods]) => ({

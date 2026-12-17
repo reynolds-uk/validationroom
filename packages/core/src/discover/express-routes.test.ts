@@ -118,3 +118,45 @@ describe("discoverExpressRoutes", () => {
     expect(routes.find((route) => route.path === "/api/a")?.confidence).toBe("pattern");
   });
 });
+
+describe("a path matched by a regular expression", () => {
+  const source = `
+    const approvalOne = path.match(/^\\/api\\/approvals\\/([^/]+)$/);
+    if (approvalOne && method === "POST") {}
+    const jobStop = path.match(/^\\/api\\/jobs\\/([^/]+)\\/stop$/);
+    if (jobStop && method === "POST") {}
+    const jobOne = path.match(/^\\/api\\/jobs\\/([^/]+)$/);
+    if (method === "GET" && jobOne) {}
+    const one = path.match(/^\\/api\\/records\\/(\\d+)(\\/undo|\\/history)?$/);
+    if (one) {
+      if (!one[2] && method === "GET") {}
+      if (one[2] === "/history" && method === "GET") {}
+      if (one[2] === "/undo" && method === "POST") {}
+    }
+    const file = url.pathname.match(/^\\/files\\/([\\w-]+)$/);
+    // const old = path.match(/^\\/api\\/old\\/(\\d+)$/);
+    const loose = path.match(/^\\/any\\/(.+)$/);
+    const cookie = header.match(/sid=([a-z]+)/);
+  `;
+
+  it("reads the path, an id as *, and the method tested beside the match", () => {
+    const routes = Object.fromEntries(expressRoutesIn(source).map((route) => [route.path, route.methods]));
+    expect(routes).toEqual({
+      "/api/approvals/*": ["POST"],
+      "/api/jobs/*/stop": ["POST"],
+      "/api/jobs/*": ["GET"],
+      "/api/records/*": ["GET"],
+      "/api/records/*/history": ["GET"],
+      "/api/records/*/undo": ["POST"],
+      // No method beside it, so either could reach it.
+      "/files/*": ["GET", "POST"],
+    });
+  });
+
+  it("leaves alone a pattern that isn't plainly a path, a comment, and a match on something else", () => {
+    const paths = expressRoutesIn(source).map((route) => route.path);
+    expect(paths).not.toContain("/api/old/*");
+    expect(paths.some((path) => path.startsWith("/any"))).toBe(false);
+    expect(paths.some((path) => path.includes("sid"))).toBe(false);
+  });
+});

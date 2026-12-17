@@ -55,6 +55,22 @@ export interface Coverage {
  * Supabase's API serves it to visitors or signed-in users, because it is one
  * more way to read the tables. Storage and routes are left out.
  */
+/**
+ * The routes a rule that held was tried on, so "held" says what it covers.
+ * Only for a rule that lists more than one route; one route is in its wording already.
+ */
+export function routesTried(rule: Rule | undefined): string | undefined {
+  if (rule === undefined || (rule.type !== "route_auth" && rule.type !== "private_content")) {
+    return undefined;
+  }
+  const routes = rule.routes;
+  if (routes.length < 2) {
+    return undefined;
+  }
+  const shown = routes.slice(0, 6).join(", ");
+  return `Tried ${routes.length} routes: ${shown}${routes.length > 6 ? ` and ${routes.length - 6} more` : ""}`;
+}
+
 export function coverage(contract: Contract, model: AppModel): Coverage {
   const views = (model.views ?? [])
     .filter((view) => view.anon_can_select || view.authenticated_can_select)
@@ -106,6 +122,10 @@ export function renderResults(options: {
     lines.push(style.bold(`  Held up under test (${passed.length})`));
     for (const result of passed) {
       lines.push(`  ${style.green(SYMBOLS.pass)} ${plainText(rules.get(result.rule), result.rule)}`);
+      const tried = routesTried(rules.get(result.rule));
+      if (tried !== undefined) {
+        lines.push(style.dim(`    ${tried}`));
+      }
     }
     lines.push("");
   }

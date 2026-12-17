@@ -399,6 +399,22 @@ function aiSetup(
   return { config, models, cache, clients };
 }
 
+// In a session one writer serves every command, so a note said for /init is
+// not said again for /verify. A one-off command has its own writer and says each once.
+const notesSaid = new WeakMap<(line: string) => void, Set<string>>();
+
+/** Writes each note the first time this writer sees it. */
+export function sayNotes(write: (line: string) => void, notes: string[]): void {
+  const said = notesSaid.get(write) ?? new Set<string>();
+  notesSaid.set(write, said);
+  for (const note of notes) {
+    if (!said.has(note)) {
+      said.add(note);
+      write(`Note: ${note}`);
+    }
+  }
+}
+
 async function terminalPrompt(question: string): Promise<string> {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
@@ -436,9 +452,7 @@ export async function runInitCommand(
     appDir,
     supabaseFound: hasSupabaseUrl(argv, env),
   });
-  for (const note of checked.notes) {
-    write(`Note: ${note}`);
-  }
+  sayNotes(write, checked.notes);
 
   // An app with no Supabase project needs none of the Supabase settings.
   const supabase =
@@ -683,9 +697,7 @@ export async function runVerify(
     contractPath,
     supabaseFound: hasSupabaseUrl(argv, env),
   });
-  for (const note of checked.notes) {
-    write(`Note: ${note}`);
-  }
+  sayNotes(write, checked.notes);
 
   const appOnly = checked.mode === "app-only";
   // An app with no Supabase project needs none of the Supabase settings.
