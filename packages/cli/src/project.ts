@@ -1,6 +1,7 @@
 import { dockerFix, supabaseCliFix } from "./setup-advice.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { discoverAppFromSource, discoverNestedApps } from "@validationroom/core";
 import { runCommand, type CommandRunner } from "./local-env.js";
 
 // What kind of project a folder holds, and the checks that run before init
@@ -111,6 +112,55 @@ export function describeProject(appDir: string): ProjectInfo {
   };
 }
 
+/**
+ * How to start the app, read from its package.json scripts: "npm run dev",
+ * else "npm start". Undefined when it has neither, so nothing is made up.
+ */
+export function startCommand(appDir: string): string | undefined {
+  const scripts = readPackageJson(projectDir(appDir))?.["scripts"];
+  if (typeof scripts !== "object" || scripts === null) {
+    return undefined;
+  }
+  const named = scripts as Record<string, unknown>;
+  if (typeof named["dev"] === "string") {
+    return "npm run dev";
+  }
+  return typeof named["start"] === "string" ? "npm start" : undefined;
+}
+
+/** "start your app (npm run dev)", or "start your app" when its start command isn't known. */
+export function startYourApp(appDir: string): string {
+  const command = startCommand(appDir);
+  return command === undefined ? "start your app" : `start your app (${command})`;
+}
+
+/**
+ * A project that holds several apps (apps/server, apps/web and so on) has no
+ * routes in its top folder. Says which folders inside it do, so the owner runs
+ * ValidationRoom in the one they mean to test. Undefined when the top folder
+ * has routes of its own, or nothing was found inside.
+ */
+export function nestedAppsNote(appDir: string): string | undefined {
+  const dir = projectDir(appDir);
+  if (discoverAppFromSource(dir).api_routes.length > 0) {
+    return undefined;
+  }
+  // The app with the most routes first: it is the likeliest one to test.
+  const nested = discoverNestedApps(dir).sort((a, b) => b.routes - a.routes);
+  const first = nested[0];
+  if (first === undefined) {
+    return undefined;
+  }
+  const list = nested
+    .slice(0, 6)
+    .map((app) => `${app.folder} (${app.routes} ${app.routes === 1 ? "route" : "routes"})`)
+    .join(", ");
+  return (
+    `No routes were found in ${dir} itself, but it holds more than one app: ${list}. ` +
+    `Run ValidationRoom in the folder of the app you want to test, for example: cd ${first.folder}`
+  );
+}
+
 export class PreflightError extends Error {
   constructor(message: string) {
     super(message);
@@ -152,8 +202,8 @@ export function preflight(options: PreflightOptions): PreflightResult {
 
   if (mode === "app-only" && !project.hasPackageJson) {
     throw new PreflightError(
-      `${SUPPORTED_STACK} No Supabase project was found in ${dir}: there's no package.json and no supabase/ folder. ` +
-        "If your app is in another folder, pass --app-dir (app_dir in the MCP tools).",
+      `${dir} isn't an app folder: there's no package.json and no supabase/ folder in it. ` +
+        "Go to your app's folder and run this there, or pass --app-dir (app_dir in the MCP tools).",
     );
   }
 
@@ -189,6 +239,10 @@ export function preflight(options: PreflightOptions): PreflightResult {
   }
 
   if (mode === "app-only") {
+    const nested = nestedAppsNote(dir);
+    if (nested !== undefined) {
+      notes.push(nested);
+    }
     notes.unshift(
       `${dir} doesn't use Supabase, so the database tests are skipped and the app's own routes are tested.`,
     );

@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import type { AppModel, Contract, Rule } from "@validationroom/core";
+import { routeKey, type AppModel, type Contract, type Rule } from "@validationroom/core";
 import { coverage } from "./results.js";
 import { SYMBOLS, type Style } from "./style.js";
 
@@ -21,6 +21,8 @@ export interface WayIn {
   hint?: string;
   /** Said instead of counts, for a kind with nothing to count. */
   note?: string;
+  /** Routes the owner listed as public. They are meant to answer anyone, so they are in neither list. */
+  open?: number;
 }
 
 const DYNAMIC = /^(\[.*\]|:.*|\{.*\}|\$.*|\*)$/;
@@ -142,9 +144,14 @@ export function surface(
     contract.rules.flatMap((rule) => (rule.type === "storage_private" ? [rule.bucket] : [])),
   );
   const edge = edgeFunctions(root);
-  const routes = model.api_routes.flatMap((route) =>
+  // A route the owner listed as public is meant to answer anyone, so it is
+  // not a way in that lacks a rule. It is counted apart and left out of the gaps.
+  const listedPublic = new Set((contract.routes?.public ?? []).map(routeKey));
+  const everyRoute = model.api_routes.flatMap((route) =>
     route.methods.map((method) => ({ method, path: route.path, label: `${method} ${route.path}` })),
   );
+  const routes = everyRoute.filter((route) => !listedPublic.has(routeKey(route.label)));
+  const openRoutes = everyRoute.length - routes.length;
 
   const ways: WayIn[] = [
     { kind: "Tables", found: tables, tested: tables.filter((name) => isCovered.has(name)), testable: true },
@@ -176,6 +183,7 @@ export function surface(
         .filter((route) => all.some((request) => routeCovered(request, route.method, route.path)))
         .map((route) => route.label),
       testable: true,
+      ...(openRoutes === 0 ? {} : { open: openRoutes }),
     },
     {
       kind: "Server functions",
@@ -195,7 +203,7 @@ export function surface(
       testable: false,
     },
   ];
-  const shown = ways.filter((way) => way.found.length > 0);
+  const shown = ways.filter((way) => way.found.length > 0 || (way.open ?? 0) > 0);
   return appOnly
     ? [
         { kind: "Tables", found: [], tested: [], testable: false, note: "reached through the app only" },
@@ -249,8 +257,14 @@ export function surfaceLines(ways: WayIn[]): { mark: "pass" | "warn" | "skip"; k
       return { mark: "skip", kind: way.kind, text: way.note };
     }
     const untested = way.found.filter((name) => !way.tested.includes(name));
+    const open =
+      way.open === undefined ? "" : `; ${way.open} listed as public, so ${way.open === 1 ? "it isn't" : "they aren't"} tested`;
     if (untested.length === 0) {
-      return { mark: "pass", kind: way.kind, text: `${way.tested.length} of ${way.found.length} have a rule` };
+      return {
+        mark: "pass",
+        kind: way.kind,
+        text: `${way.tested.length} of ${way.found.length} have a rule${open}`,
+      };
     }
     if (!way.testable && way.tested.length === 0) {
       return {
@@ -263,7 +277,7 @@ export function surfaceLines(ways: WayIn[]): { mark: "pass" | "warn" | "skip"; k
       mark: "warn",
       kind: way.kind,
       text:
-        `${way.tested.length} of ${way.found.length} have a rule; none for ${some(untested)}` +
+        `${way.tested.length} of ${way.found.length} have a rule; none for ${some(untested)}${open}` +
         (way.hint === undefined ? "" : `. To test: ${way.hint}`),
     };
   });
@@ -321,7 +335,9 @@ export function surfaceMarkdown(ways: WayIn[]): string {
         : (way.testable ? "" : "ValidationRoom doesn't test these yet: ") +
           untested.join(", ").replace(/\|/g, "\\|") +
           (way.hint === undefined ? "" : `. To test: ${way.hint}`);
-    lines.push(`| ${way.kind} | ${way.found.length} | ${way.tested.length} | ${note} |`);
+    const open = way.open === undefined ? "" : `${way.open} listed as public, so not tested`;
+    const said = [note, open].filter((part) => part.length > 0).join(". ");
+    lines.push(`| ${way.kind} | ${way.found.length} | ${way.tested.length} | ${said} |`);
   }
   const gaps = uncovered(ways);
   if (gaps.length > 0) {

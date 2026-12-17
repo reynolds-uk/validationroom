@@ -122,7 +122,7 @@ describe("runChecks", () => {
     dirs.push(dir);
     writeFileSync(join(dir, ".env.local"), "SUPABASE_URL=https://abcdefgh.supabase.co\n");
     const checks = await runChecks({ cwd: dir, env: {}, run: allUp, fetchImpl: up, nodeVersion: "22.0.0" });
-    expect(checks.map((check) => check.name)).toEqual(["Node.js", "App", "Docker", "AI key"]);
+    expect(checks.map((check) => check.name)).toEqual(["Node.js", "App", "AI key"]);
     expect(byName(checks, "App")?.detail).toBe(`${dir} isn't an app folder (no package.json or supabase/ folder)`);
     expect(nextStep(checks)).toMatch(/^Go to your app's folder/);
   });

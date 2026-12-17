@@ -64,14 +64,20 @@ import { splinterPlugin } from "@validationroom/plugin-splinter";
 import { checkPassed, formatCheckOutcome, readReceiptTarget } from "./check-command.js";
 import { publishReceipt } from "./publish-command.js";
 import { gitCommit, gitRepo } from "./git.js";
-import { isRecord } from "./util.js";
+import { isRecord, promptLine } from "./util.js";
 import { banner, canDrawBlocks, colourDepth } from "./banner.js";
 import { forShell } from "./shell-words.js";
 import { logo, makeStyle, useColour, type Style } from "./style.js";
 import { withLocalDefaults } from "./local-env.js";
 import { withCredentials } from "./credentials.js";
 import { nextStep, renderChecks, runChecks, wrap } from "./doctor.js";
-import { describeProject, preflight, projectDir, SUPPORTED_STACK } from "./project.js";
+import {
+  describeProject,
+  preflight,
+  projectDir,
+  startYourApp,
+  SUPPORTED_STACK,
+} from "./project.js";
 import { readLocalCopy } from "./start.js";
 import { coverage, renderResults, type Coverage } from "./results.js";
 import { renderSurface, surface, surfaceMarkdown, type WayIn } from "./surface.js";
@@ -396,7 +402,7 @@ function aiSetup(
 async function terminalPrompt(question: string): Promise<string> {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
-    return await rl.question(`${question}\n  (press Enter to skip): `);
+    return await rl.question(promptLine(question));
   } finally {
     rl.close();
   }
@@ -561,7 +567,7 @@ export async function runInitCommand(
   write(`Contract: ${contractPath} (${result.contract.rules.length} rules)`);
   write("");
   write("Read the rules in that file and change any that are wrong; it's yours to edit.");
-  write("Next: start your app (npm run dev), then run: npx validationroom verify");
+  write(`Next: ${startYourApp(appDir)}, then run: npx validationroom verify`);
   return 0;
 }
 

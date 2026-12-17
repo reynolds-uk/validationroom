@@ -9,7 +9,7 @@ import { withLocalDefaults } from "./local-env.js";
 import { renderResults } from "./results.js";
 import { renderSurface, type WayIn } from "./surface.js";
 import type { Style } from "./style.js";
-import { isRecord } from "./util.js";
+import { isRecord, promptLine } from "./util.js";
 import type { Contract, RuleResult } from "@validationroom/core";
 
 // The interactive session: `validationroom` on a terminal ends up here. Slash
@@ -198,7 +198,7 @@ export async function runShell(options: ShellOptions): Promise<number> {
         runUseLocal(process.cwd(), write);
       } else if (name === "/init") {
         await commands.init(["init", ...args], settings(env), says, ask, async (question) =>
-          (await readLine(`${question}\n  (press Enter to skip): `)) ?? "",
+          (await readLine(promptLine(question))) ?? "",
         );
       } else if (name === "/verify") {
         await commands.verify(["verify", ...args], settings(env), says);

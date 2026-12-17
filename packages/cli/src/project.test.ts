@@ -3,7 +3,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { CommandRunner } from "./local-env.js";
-import { describeProject, preflight, PreflightError, projectDir } from "./project.js";
+import {
+  describeProject,
+  nestedAppsNote,
+  preflight,
+  PreflightError,
+  projectDir,
+  startCommand,
+  startYourApp,
+} from "./project.js";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -93,10 +101,10 @@ describe("preflight", () => {
     const message = messageOf(() =>
       preflight({ command: "init", appDir: dir, supabaseFound: false, run: noCli }),
     );
-    expect(message).toContain("Works on any web app running on this machine");
     expect(message).toContain(
-      `No Supabase project was found in ${dir}: there's no package.json and no supabase/ folder`,
+      `${dir} isn't an app folder: there's no package.json and no supabase/ folder in it.`,
     );
+    expect(message).not.toContain("Supabase project");
   });
 
   it("treats a folder with a Supabase package as supabase mode", () => {
@@ -189,5 +197,51 @@ describe("preflight", () => {
   it("trusts a Supabase URL that was passed in, even with no Supabase files in the folder", () => {
     const dir = folder({ "package.json": PLAIN_NODE });
     expect(() => preflight({ command: "init", appDir: dir, supabaseFound: true })).not.toThrow();
+  });
+});
+
+describe("startCommand and startYourApp", () => {
+  it("reads the app's own start command, and makes none up", () => {
+    const withScripts = (scripts: Record<string, string>) =>
+      folder({ "package.json": JSON.stringify({ scripts }) });
+    expect(startCommand(withScripts({ dev: "vite", start: "node s.js" }))).toBe("npm run dev");
+    expect(startCommand(withScripts({ start: "node s.js" }))).toBe("npm start");
+    expect(startCommand(withScripts({ build: "tsc" }))).toBeUndefined();
+    expect(startYourApp(withScripts({ start: "node s.js" }))).toBe("start your app (npm start)");
+    expect(startYourApp(folder({}))).toBe("start your app");
+  });
+});
+
+describe("a project that holds several apps", () => {
+  function several(): string {
+    const dir = folder({ "package.json": JSON.stringify({ name: "many" }) });
+    for (const [name, source] of [
+      ["server", 'app.get("/api/a", a);\napp.post("/api/a", b);\napp.get("/api/b", c);'],
+      ["gateway", 'app.post("/keys", k);'],
+      ["web", "export const x = 1;"],
+    ] as const) {
+      mkdirSync(join(dir, "apps", name, "src"), { recursive: true });
+      writeFileSync(join(dir, "apps", name, "package.json"), "{}");
+      writeFileSync(join(dir, "apps", name, "src", "main.ts"), source);
+    }
+    return dir;
+  }
+
+  it("says which folders inside it have routes, the one with most first", () => {
+    const dir = several();
+    const note = nestedAppsNote(dir);
+    expect(note).toContain(`No routes were found in ${dir} itself, but it holds more than one app: `);
+    expect(note).toContain("apps/server (3 routes), apps/gateway (1 route)");
+    expect(note).toContain("for example: cd apps/server");
+    expect(note).not.toContain("apps/web");
+    const checked = preflight({ command: "init", appDir: dir, supabaseFound: false, run: noCli });
+    expect(checked.notes.join("\n")).toContain("for example: cd apps/server");
+  });
+
+  it("says nothing inside one of those apps, or in a project with routes of its own", () => {
+    const dir = several();
+    expect(nestedAppsNote(join(dir, "apps", "server"))).toBeUndefined();
+    writeFileSync(join(dir, "server.js"), 'app.get("/", home);');
+    expect(nestedAppsNote(dir)).toBeUndefined();
   });
 });

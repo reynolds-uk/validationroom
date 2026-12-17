@@ -13,7 +13,7 @@ import {
 import { remoteDataSettings } from "./app-env.js";
 import { readSupabaseStatus, type LocalSupabase } from "./local-env.js";
 import { migrationProblems } from "./migrations.js";
-import { describeProject } from "./project.js";
+import { describeProject, startYourApp } from "./project.js";
 import type { Choose } from "./shell.js";
 
 // `validationroom start` starts a local Supabase for the app and builds its
@@ -224,7 +224,7 @@ export async function startLocalCopy(
   if (project.hasPackageJson && project.mode === "app-only") {
     write(
       "This app doesn't use Supabase, so there's no database to start. " +
-        "Start your app (npm run dev), then run npx validationroom.",
+        `S${startYourApp(folder).slice(1)}, then run npx validationroom.`,
     );
     return true;
   }
@@ -318,7 +318,7 @@ export function afterStart(folder: string): string[] {
   }
   lines.push(
     existsSync(join(folder, "validationroom.yaml"))
-      ? "Next: start your app (npm run dev), then run: npx validationroom verify"
+      ? `Next: ${startYourApp(folder)}, then run: npx validationroom verify`
       : "Next: draft the rules your app should follow: npx validationroom init",
   );
   return lines;

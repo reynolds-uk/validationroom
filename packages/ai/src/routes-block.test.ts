@@ -4,10 +4,11 @@ import {
   patternRoutesNote,
   readPublicChoice,
   readUsersAnswer,
+  withoutCoveredRouteRules,
   routeList,
   routesFrom,
 } from "./routes-block.js";
-import type { AppModel } from "@validationroom/core";
+import type { AppModel, Rule } from "@validationroom/core";
 
 const FOUND = [
   "DELETE /api/notes/*",
@@ -75,7 +76,7 @@ describe("the scan", () => {
     expect(routeList(model)).toEqual(["GET /a", "GET /b", "POST /b"]);
   });
   it("says routes read by pattern may be incomplete", () => {
-    expect(patternRoutesNote(model)).toContain("Found 1 route by reading the code. There may be more.");
+    expect(patternRoutesNote(model)).toContain("Found 2 routes by reading the code. There may be more.");
   });
 });
 
@@ -87,5 +88,40 @@ describe("readUsersAnswer", () => {
     expect(readUsersAnswer("just me")).toBe("one");
     expect(readUsersAnswer("")).toBeUndefined();
     expect(readUsersAnswer("not sure")).toBeUndefined();
+  });
+});
+
+describe("what the AGNTI run showed", () => {
+  it("guesses that a session route is public, as a sign-in route is", () => {
+    const lists = guessRoutes(["GET /api/session", "POST /api/session", "GET /api/chat", "GET /api/health"]);
+    expect(lists.public).toEqual(["GET /api/session", "POST /api/session", "GET /api/health"]);
+    expect(lists.private).toEqual(["GET /api/chat"]);
+  });
+
+  it("counts routes found by pattern the way the list shows them", () => {
+    const model = {
+      tables: [],
+      storage_buckets: [],
+      auth: {},
+      api_routes: [
+        { path: "/api/chat", methods: ["GET", "POST"], file: "src/server.ts", confidence: "pattern" },
+        { path: "/api/health", methods: ["GET"], file: "src/server.ts", confidence: "pattern" },
+      ],
+    } as unknown as AppModel;
+    expect(patternRoutesNote(model)).toContain("Found 3 routes by reading the code.");
+  });
+
+  it("takes out a drafted rule whose routes the routes: block already covers", () => {
+    const block = { public: ["GET /api/health"], private: ["GET /api/chat", "POST /api/chat"] };
+    const rules: Rule[] = [
+      { id: "chat-get", type: "route_auth", routes: ["get /api/chat"] },
+      { id: "chat-post", type: "route_auth", routes: ["POST /api/chat"] },
+      { id: "other", type: "route_auth", routes: ["GET /api/chat", "GET /api/not-in-the-block"] },
+      { id: "routes-need-sign-in", type: "route_auth", routes: ["GET /api/chat", "POST /api/chat"] },
+      { id: "mine", type: "route_auth", routes: ["GET /api/chat"] },
+      { id: "keys", type: "client_secrets" },
+    ];
+    const kept = withoutCoveredRouteRules(rules, block, new Set(["routes-need-sign-in", "mine"]));
+    expect(kept.map((rule) => rule.id)).toEqual(["other", "routes-need-sign-in", "mine", "keys"]);
   });
 });

@@ -5,6 +5,8 @@ import { introspectDatabase } from "./postgres.js";
 import { discoverApiRoutes } from "./routes.js";
 import { discoverServerFunctions } from "./server-functions.js";
 
+export { discoverNestedApps, type NestedApp } from "./routes.js";
+
 export interface DiscoverOptions {
   /** Local Supabase API URL, e.g. http://127.0.0.1:54321. */
   supabaseUrl: string;

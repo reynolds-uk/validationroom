@@ -140,6 +140,25 @@ describe("an app with no Supabase project", () => {
     expect(surfaceMarkdown(ways)).toContain("| Tables | 0 | 0 | reached through the app only |");
   });
 
+  it("doesn't call a route the owner listed as public a gap", () => {
+    const model: AppModel = {
+      ...appOnlyModel,
+      api_routes: [
+        { path: "/api/notes", methods: ["GET"], confidence: "pattern" },
+        { path: "/api/health", methods: ["GET"], confidence: "pattern" },
+      ],
+    };
+    const listed = { ...contract, routes: { public: ["get /api/health"] } } as Contract;
+    const ways = surface(listed, model, app(), true);
+    const routes = ways.find((way) => way.kind === "API routes");
+    expect(routes).toMatchObject({ found: ["GET /api/notes"], tested: ["GET /api/notes"], open: 1 });
+    expect(uncovered(ways)).toEqual([]);
+    expect(renderSurface(ways, makeStyle(false)).join("\n")).toMatch(
+      /✓ API routes\s+1 of 1 have a rule; 1 listed as public, so it isn't tested/,
+    );
+    expect(surfaceMarkdown(ways)).toContain("| API routes | 1 | 1 | 1 listed as public, so not tested |");
+  });
+
   it("leaves the line out for a Supabase app", () => {
     expect(surface(contract, appOnlyModel, app()).some((way) => way.note !== undefined)).toBe(false);
   });

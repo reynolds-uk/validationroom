@@ -529,6 +529,26 @@ describe("runInit on an app with no Supabase project", () => {
     expect(result.warnings.join("\n")).not.toContain("is a guess");
   });
 
+  it("drops a drafted rule for routes the block already covers, so no route is tested twice", async () => {
+    const calls = { count: 0 };
+    const drafted = [
+      { id: "notes-get", type: "route_auth", routes: ["GET /api/notes"], plain: "Notes need a sign-in." },
+      { id: "notes-post", type: "route_auth", routes: ["POST /api/notes"], plain: "Notes need a sign-in." },
+    ];
+    const result = await runInit({
+      ...options(nodeApp()),
+      clients: [client("anthropic", drafted, calls)],
+    });
+    const ids = result.contract.rules.map((rule) => rule.id);
+    expect(ids).toContain("routes-need-sign-in");
+    expect(ids).not.toContain("notes-get");
+    expect(ids).not.toContain("notes-post");
+    // No Supabase, so the key rule doesn't name a Supabase key.
+    expect(result.contract.rules.find((rule) => rule.type === "client_secrets")?.plain).toBe(
+      "No secret key is written into the code or reaches the browser.",
+    );
+  });
+
   it("keeps a routes block the contract already has, and asks nothing", async () => {
     const existing = {
       version: "0.1",
