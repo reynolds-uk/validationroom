@@ -2,6 +2,14 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.20.0
+
+The version to try. Since 0.16 the tool has gone from Supabase apps only to any web app on your machine (0.17), a failed run that blocks a release (0.18), two signed-in users through an app's own sign-in (0.19), and a session that says which AI chose the tests and is picked through with the arrow keys (0.19.1 to 0.19.4). This release changes no behaviour.
+
+- The site, FAQ and trust page no longer say that everything the tool makes is deleted at the end. That is true on a Supabase app. On an app with its own sign-in, the two made-up users stay in your local copy, and the pages now say so.
+- The FAQ names Google's free tier beside the OpenRouter and OpenCode Zen free models, as the docs do.
+- `pnpm usage` prints what is known about use, for maintainers: npm downloads, GitHub stars, visitors and clones, first-run reports, and the repos in the public log. ValidationRoom itself sends nothing home, so these are the only signals there are.
+
 ## 0.19.4
 
 - The setup screen asks each AI provider whether it accepts its key, when a person is at the terminal. A refused key is named and isn't counted as a model. Before, the screen could read "2 AI vendors" with a key that didn't work. Not done in CI or when output is piped.
