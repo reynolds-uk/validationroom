@@ -81,7 +81,7 @@ const SECOND: McpQuestion = {
 };
 
 describe("MCP server tools", () => {
-  it("lists the six tools", async () => {
+  it("lists the seven tools", async () => {
     const { client } = await connect(fakeWorkspace());
     const tools = await client.listTools();
     expect(tools.tools.map((tool) => tool.name).sort()).toEqual([

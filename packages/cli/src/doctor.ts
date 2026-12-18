@@ -4,6 +4,7 @@ import { remoteDataSettings } from "./app-env.js";
 import { migrationProblems } from "./migrations.js";
 import { readSupabaseStatus, runCommand, type CommandRunner, type Env } from "./local-env.js";
 import { describeEyes, detectBuilderVendor, readAiConfig } from "@validationroom/ai";
+import { refusedProviders } from "./credentials.js";
 import { describeProject, nestedAppsNote, startYourApp } from "./project.js";
 import { dockerFix, supabaseCliFix } from "./setup-advice.js";
 import { SYMBOLS, type Style } from "./style.js";
@@ -30,6 +31,8 @@ export interface DoctorOptions {
   nodeVersion?: string;
   /** The machine's platform, so advice names the right install command. */
   platform?: NodeJS.Platform;
+  /** Ask each AI provider whether it accepts its key. Off in CI and in tests. */
+  checkKeys?: boolean;
 }
 
 export { dockerFix, supabaseCliFix } from "./setup-advice.js";
@@ -46,7 +49,15 @@ async function appResponds(url: string, fetchImpl: typeof fetch): Promise<boolea
 export async function runChecks(options: DoctorOptions): Promise<Check[]> {
   const run = options.run ?? runCommand;
   const checks: Check[] = [];
-  const { cwd, env } = options;
+  const { cwd } = options;
+  // A key its provider refuses isn't a model that will take part, so it isn't counted as one.
+  const refused =
+    options.checkKeys === true ? await refusedProviders(options.env, options.fetchImpl ?? fetch) : [];
+  const env: Env = { ...options.env };
+  for (const provider of refused) {
+    delete env[provider.envName];
+  }
+  const aiKeyCheck = (keys: Env, folder: string): Check => aiKeys(keys, folder, refused.map((provider) => provider.name));
 
   const nodeVersion = options.nodeVersion ?? process.versions.node;
   const major = Number(nodeVersion.split(".")[0]);
@@ -283,9 +294,21 @@ export function wrap(text: string, width: number): string[] {
   return lines;
 }
 
-function aiKeyCheck(env: Env, cwd: string): Check {
+function aiKeys(env: Env, cwd: string, refused: string[]): Check {
   // Which vendors will take part, and whether any is not the one that built the app.
   const eyes = describeEyes(detectBuilderVendor({ cwd }), readAiConfig(env).vendors);
+  if (refused.length > 0) {
+    const names = refused.join(" and ");
+    return {
+      name: "AI key",
+      level: "warn",
+      detail: `${names} refused ${refused.length === 1 ? "its key" : "their keys"}. ${eyes.line}`,
+      fix:
+        `Run validationroom and type /connect to replace ${refused.length === 1 ? "it" : "them"}, ` +
+        "or /disconnect to remove." +
+        (eyes.advice === undefined ? "" : ` ${eyes.advice}`),
+    };
+  }
   return {
     name: "AI key",
     // No model, or only the builder's own, is worth a warning. Neither stops a run.

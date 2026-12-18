@@ -223,7 +223,12 @@ export function renderPassport(
   lines.push("");
   lines.push(style.bold("  History (newest first)"));
   for (const entry of [...passport.entries].reverse().slice(0, 10)) {
-    const mark = entry.policy.passed ? style.green(SYMBOLS.pass) : style.red(SYMBOLS.fail);
+    // A run that met the policy with rules not tested isn't shown as a clean pass.
+    const mark = !entry.policy.passed
+      ? style.red(SYMBOLS.fail)
+      : entry.summary.not_tested > 0
+        ? style.amber(SYMBOLS.warn)
+        : style.green(SYMBOLS.pass);
     const coverage =
       entry.coverage === undefined ? "" : `, ${entry.coverage.covered}/${entry.coverage.tables} tables`;
     lines.push(

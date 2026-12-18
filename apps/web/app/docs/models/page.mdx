@@ -68,7 +68,8 @@ saved on your machine, readable only by you, and are never sent to ValidationRoo
 When you paste a key, Anthropic, OpenAI, Google or OpenRouter is asked whether it accepts it, with
 a request that reads nothing and costs nothing. A key the provider refuses isn't saved. If the
 provider can't be reached, the key is saved and tried on the next run. `/disconnect` removes a
-saved key.
+saved key. The setup screen asks again each time you open a session, and names a key that has
+stopped working.
 
 Free tiers may keep prompts for training. The prompts hold the names of your tables, columns and
 routes, and your answers. They never hold rows, keys or passwords. `npx validationroom prompts`

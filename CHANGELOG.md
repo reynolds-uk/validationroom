@@ -2,6 +2,11 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.19.4
+
+- The setup screen asks each AI provider whether it accepts its key, when a person is at the terminal. A refused key is named and isn't counted as a model. Before, the screen could read "2 AI vendors" with a key that didn't work. Not done in CI or when output is piped.
+- `/passport` history marks a run that met the policy with rules not tested with an amber `!`, not a green tick.
+
 ## 0.19.3
 
 The session is easier to use at a terminal.
