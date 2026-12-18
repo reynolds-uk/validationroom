@@ -51,7 +51,8 @@ true when the builder is known and a vendor other than the builder took part alo
 
 ## It needn't cost anything
 
-Type `/connect` in the session and pick a provider. You can connect as many as you like.
+Type `/connect` in the session and pick a provider with the arrow keys. You can connect as many as
+you like. Esc leaves the list, or the key prompt, with nothing changed.
 
 | Provider | What to know |
 | --- | --- |
@@ -63,6 +64,11 @@ Type `/connect` in the session and pick a provider. You can connect as many as y
 
 You make the key on the provider's own site; a free one still needs a sign-up there. Keys are
 saved on your machine, readable only by you, and are never sent to ValidationRoom.
+
+When you paste a key, Anthropic, OpenAI, Google or OpenRouter is asked whether it accepts it, with
+a request that reads nothing and costs nothing. A key the provider refuses isn't saved. If the
+provider can't be reached, the key is saved and tried on the next run. `/disconnect` removes a
+saved key.
 
 Free tiers may keep prompts for training. The prompts hold the names of your tables, columns and
 routes, and your answers. They never hold rows, keys or passwords. `npx validationroom prompts`

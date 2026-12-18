@@ -2,6 +2,16 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.19.3
+
+The session is easier to use at a terminal.
+
+- Lists are picked from with the arrow keys: up and down to move, Enter to choose, Esc to leave. A number still picks that line. This covers `/connect`, `/repos`, `/start` and the questions `init` asks, where the list starts on the usual answer. A long list scrolls. Piped input still gets the numbered list.
+- `/connect` can be left. Esc at the list or at the key prompt changes nothing, and so does Enter with nothing typed.
+- `/connect` no longer saves whatever was typed. Something too short to be a key, or with a space in it, is turned away. A key that looks right is checked with Anthropic, OpenAI, Google or OpenRouter before it is saved, with a request that reads nothing and costs nothing, and a key the provider refuses isn't saved. If the provider can't be reached, the key is saved as before.
+- New `/disconnect` removes a saved key.
+- `/connect` shows which providers already have a saved key and where to make one, and the line after it counts every saved key. Before, it counted only the one just added.
+
 ## 0.19.2
 
 Fixes from a real run of 0.19.1.

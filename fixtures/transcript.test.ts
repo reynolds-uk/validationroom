@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Client } from "pg";
@@ -29,8 +29,14 @@ interface Session {
   columns: number;
   env: Record<string, string>;
   cwd: string;
-  commands: string[];
+  commands: Step[];
 }
+
+/** A command, or a command followed by keys pressed one at a time once it is running. */
+type Step = string | { type: string; keys: string[] };
+
+const DOWN = `${String.fromCharCode(27)}[B`;
+const ESC = String.fromCharCode(27);
 
 /** Runs the CLI under `script`, sending each command once the prompt is back. */
 function runSession(session: Session): Promise<string> {
@@ -50,8 +56,14 @@ function runSession(session: Session): Promise<string> {
     if (seen > prompts) {
       prompts = seen;
       const next = queue.shift();
-      if (next !== undefined) {
+      if (typeof next === "string") {
         setTimeout(() => child.stdin.write(`${next}\r`), 300);
+      } else if (next !== undefined) {
+        // Keys go in slowly: a lone Esc is only told from an arrow key by the pause after it.
+        setTimeout(() => child.stdin.write(`${next.type}\r`), 300);
+        next.keys.forEach((key, index) => {
+          setTimeout(() => child.stdin.write(key), 1300 + index * 900);
+        });
       }
     }
   });
@@ -132,6 +144,39 @@ describe.skipIf(!enabled)("the terminal, as a person sees it", () => {
     expect(screen).toContain("That isn't a ValidationRoom command.");
     expect(screen).toContain("Bye.");
   }, 180_000);
+
+  it("picks from a list with the arrow keys, and Esc leaves without changing anything", async () => {
+    const transcript = await runSession({
+      columns: 100,
+      env,
+      cwd: appDir,
+      commands: [
+        // Down to OpenAI, then Esc at the list.
+        { type: "/connect", keys: [DOWN, ESC] },
+        // Enter takes the first provider, then Esc at the key.
+        { type: "/connect", keys: ["\r", ESC] },
+        // Something that is plainly not a key.
+        { type: "/connect", keys: [DOWN, DOWN, DOWN, "\r", "4\r"] },
+        "/disconnect",
+        "/exit",
+      ],
+    });
+    show("menu-100", transcript);
+    const screen = transcript.replace(ANSI, "");
+    expect(screen).toContain("↑ ↓ to move");
+    expect(screen).toContain("  › Anthropic");
+    expect(screen).toContain("  › OpenAI");
+    expect(screen).toContain("Paste the Anthropic key");
+    expect(screen).toContain("Paste the OpenRouter key");
+    expect(screen.split("Nothing changed.").length - 1).toBe(2);
+    expect(screen).toContain("That doesn't look like a key, so nothing changed.");
+    expect(screen).toContain("No key is saved");
+    // Keys pressed in a list never end up typed at the prompt.
+    expect(screen).not.toContain("Unknown command");
+    expect(screen).not.toContain("That isn't a ValidationRoom command.");
+    expect(screen).toContain("Bye.");
+    expect(readdirSync(home).some((name) => name.includes("credentials"))).toBe(false);
+  }, 120_000);
 
   it("fits a narrow window and a 256-colour terminal", async () => {
     const narrowEnv = { ...env };

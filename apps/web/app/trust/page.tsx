@@ -86,7 +86,8 @@ const sections: { id: string; title: string; body: React.ReactNode }[] = [
     body: (
       <p>
         Keys you add with <code>/connect</code> are kept in{" "}
-        <code>~/.config/validationroom/credentials.json</code>, readable only by you. Keys and
+        <code>~/.config/validationroom/credentials.json</code>, readable only by you, and{" "}
+        <code>/disconnect</code> removes one. Keys and
         passwords are never written to reports, receipts or logs. ValidationRoom has no server of its
         own that your keys or code pass through.
       </p>
