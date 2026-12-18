@@ -65,7 +65,7 @@ describe("refusedProviders", () => {
     const asked: string[] = [];
     const spy = (async (url: string) => {
       asked.push(url);
-      return new Response("{}", { status: url.includes("anthropic") ? 401 : 200 });
+      return new Response("{}", { status: new URL(url).hostname === "api.anthropic.com" ? 401 : 200 });
     }) as unknown as typeof fetch;
     const { refusedProviders } = await import("./credentials.js");
     const refused = await refusedProviders(

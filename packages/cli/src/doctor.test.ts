@@ -145,7 +145,9 @@ describe("runChecks", () => {
     dirs.push(dir);
     writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "dashboard", dependencies: {} }));
     const anthropicRefuses = (async (url: string) =>
-      new Response("{}", { status: String(url).includes("api.anthropic.com") ? 401 : 200 })) as typeof fetch;
+      new Response("{}", {
+        status: new URL(String(url)).hostname === "api.anthropic.com" ? 401 : 200,
+      })) as typeof fetch;
     const env = { ANTHROPIC_API_KEY: "k".repeat(30), OPENROUTER_API_KEY: "r".repeat(30) };
     const asked = await runChecks({ cwd: dir, env, run: nothingUp, fetchImpl: anthropicRefuses, nodeVersion: "22.0.0", checkKeys: true });
     const key = byName(asked, "AI key");
