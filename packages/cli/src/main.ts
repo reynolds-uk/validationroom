@@ -75,7 +75,7 @@ import { banner, canDrawBlocks, colourDepth } from "./banner.js";
 import { forShell } from "./shell-words.js";
 import { logo, makeStyle, useColour, type Style } from "./style.js";
 import { withLocalDefaults } from "./local-env.js";
-import { withCredentials } from "./credentials.js";
+import { refusedProviders, withCredentials } from "./credentials.js";
 import { nextStep, renderChecks, runChecks, wrap } from "./doctor.js";
 import {
   describeProject,
@@ -963,10 +963,19 @@ export async function runVerify(
     write(style.amber(`Note: ${result.teardownWarning}`));
   }
   // Who chose what to test. It never changes a result, and it is in the receipt.
+  // A run that needed no model never finds out that a key is refused, so at a
+  // terminal each provider is asked, and the line agrees with the setup screen.
+  const refusedNow = !keyRejected && isInteractive(env) ? await refusedProviders(env) : [];
   write(
     keyRejected
       ? style.amber("AI: a saved key was refused during this run, so check it with /connect or /models.")
-      : style.dim(`AI: ${describeEyes(builder, independence.models.map((item) => item.vendor)).line}`),
+      : refusedNow.length > 0
+        ? style.amber(
+            `AI: ${refusedNow.map((provider) => provider.name).join(" and ")} refused ` +
+              `${refusedNow.length === 1 ? "its key" : "their keys"}, so replace ` +
+              `${refusedNow.length === 1 ? "it" : "them"} with /connect or remove with /disconnect. No model was needed for this run.`,
+          )
+        : style.dim(`AI: ${describeEyes(builder, independence.models.map((item) => item.vendor)).line}`),
   );
   write(`Report: ${reportPath}`);
   write(

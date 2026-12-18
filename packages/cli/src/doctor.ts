@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { remoteDataSettings } from "./app-env.js";
 import { migrationProblems } from "./migrations.js";
 import { readSupabaseStatus, runCommand, type CommandRunner, type Env } from "./local-env.js";
-import { describeEyes, detectBuilderVendor, readAiConfig } from "@validationroom/ai";
+import { describeEyes, detectBuilderVendor, FREE_MODELS_NOTE, readAiConfig } from "@validationroom/ai";
 import { refusedProviders } from "./credentials.js";
 import { describeProject, nestedAppsNote, startYourApp } from "./project.js";
 import { dockerFix, supabaseCliFix } from "./setup-advice.js";
@@ -305,8 +305,7 @@ function aiKeys(env: Env, cwd: string, refused: string[]): Check {
       detail: `${names} refused ${refused.length === 1 ? "its key" : "their keys"}. ${eyes.line}`,
       fix:
         `Run validationroom and type /connect to replace ${refused.length === 1 ? "it" : "them"}, ` +
-        "or /disconnect to remove." +
-        (eyes.advice === undefined ? "" : ` ${eyes.advice}`),
+        `or /disconnect to remove ${refused.length === 1 ? "it" : "them"}. ${FREE_MODELS_NOTE}`,
     };
   }
   return {
