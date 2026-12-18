@@ -1,4 +1,5 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -8,6 +9,7 @@ import {
   buildIndependence,
   describeEyes,
   detectBuilderVendor,
+  isRejectedKey,
   normaliseVendor,
 } from "./independence.js";
 
@@ -210,6 +212,35 @@ describe("describeEyes", () => {
         const models = vendors.map((vendor) => ({ vendor, model: "m", roles: ["rules" as const] }));
         expect(describeEyes(builder, vendors).independent).toBe(buildIndependence(builder, models).cross_vendor);
       }
+    }
+  });
+});
+
+describe("isRejectedKey", () => {
+  it("tells a refused key from any other failure", () => {
+    for (const message of ["invalid x-api-key", "Incorrect API key provided", "401 Unauthorized", "API key not valid"]) {
+      expect(isRejectedKey(message), message).toBe(true);
+    }
+    for (const message of ["fetch failed", "rate limit exceeded (429)", "model overloaded", "timeout after 30000ms"]) {
+      expect(isRejectedKey(message), message).toBe(false);
+    }
+  });
+});
+
+describe("the builder, from the top of the repository", () => {
+  it("finds an agent's files there when the app is in a folder below", () => {
+    const top = mkdtempSync(join(tmpdir(), "vr-top-"));
+    try {
+      execFileSync("git", ["init", "-q"], { cwd: top });
+      writeFileSync(join(top, "CLAUDE.md"), "notes");
+      const app = join(top, "apps", "server");
+      mkdirSync(app, { recursive: true });
+      expect(detectBuilderVendor({ cwd: app, readGitLog: () => "" })).toEqual({
+        vendor: "anthropic",
+        source: "agent-files",
+      });
+    } finally {
+      rmSync(top, { recursive: true, force: true });
     }
   });
 });

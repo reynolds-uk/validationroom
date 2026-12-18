@@ -2,6 +2,16 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.19.2
+
+Fixes from a real run of 0.19.1.
+
+- When a vendor refuses a saved key, the run says so: which vendor, and to replace the key with `/connect`. The "AI:" line then says a key was refused. Before, it still read "One AI model, from Anthropic".
+- The AI that built the app is also looked for at the top of the git repository, not only in the folder the app is in.
+- A run that passes its policy with rules not tested says "Policy: passed, with 1 rule not tested", in amber, so it isn't read as a clean pass.
+- The setup screen and the "not tested" reason no longer say `npm run dev` for an app with no such script. They name the app's own start command, or none, and say to set `APP_URL` for another port.
+- The advice after `/connect` no longer tells you to run validationroom and type `/connect`.
+
 ## 0.19.1
 
 - The tool now says, in one line, who chose what to test: no AI model, one model from the vendor that built the app, one model from another vendor, or two or more vendors that check each other's rules. The setup screen, `init`, `verify`, `/models` and `/connect` all use the same words. One model from the builder's own vendor is a warning, with how to add a second. It never stops a run.
