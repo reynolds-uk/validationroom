@@ -19,6 +19,7 @@ import {
 import {
   buildIndependence,
   describeEyes,
+  isRejectedKey,
   createAiClients,
   describeApp,
   detectBuilderVendor,
@@ -39,6 +40,7 @@ import {
   renderExplanation,
   runInit,
   validateHypotheses,
+  vendorName,
   withCostLog,
   withPromptCache,
   type Explanation,
@@ -818,6 +820,8 @@ export async function runVerify(
   // AI only adds suggested test cases and an explanation. If a model fails
   // (a revoked key, an outage), the checks still run without it.
   let aiFailed = false;
+  // Set when a vendor refused the saved key, so the run can say so plainly.
+  let keyRejected = false;
   if (ai.clients.length > 0) {
     model = await discoverModel();
     try {
@@ -843,6 +847,9 @@ export async function runVerify(
       aiFailed = true;
       // The receipt must not name models that took no part.
       independence = buildIndependence(builder, []);
+      if (isRejectedKey(errorText(error))) {
+        keyRejected = true;
+      }
       write(
         `Note: the AI step failed (${errorText(error)}), so the run uses the contract's rules ` +
           "without extra suggested cases. Use /connect to replace a rejected key.",
@@ -889,7 +896,15 @@ export async function runVerify(
         cache: ai.cache,
       });
     } catch (error) {
-      write(`Note: no written explanation this time (${errorText(error)}).`);
+      if (isRejectedKey(errorText(error))) {
+        keyRejected = true;
+        write(
+          `Note: ${vendorName(explainClient.spec.vendor)} refused the saved key (${errorText(error)}), ` +
+            "so there is no written explanation this time. Replace the key with /connect.",
+        );
+      } else {
+        write(`Note: no written explanation this time (${errorText(error)}).`);
+      }
     }
   }
 
@@ -949,9 +964,9 @@ export async function runVerify(
   }
   // Who chose what to test. It never changes a result, and it is in the receipt.
   write(
-    style.dim(
-      `AI: ${describeEyes(builder, independence.models.map((item) => item.vendor)).line}`,
-    ),
+    keyRejected
+      ? style.amber("AI: a saved key was refused during this run, so check it with /connect or /models.")
+      : style.dim(`AI: ${describeEyes(builder, independence.models.map((item) => item.vendor)).line}`),
   );
   write(`Report: ${reportPath}`);
   write(
@@ -968,6 +983,7 @@ export async function runVerify(
     result.probe.results,
     tableCoverage,
   );
+  const notTestedCount = result.receipt.summary.not_tested ?? 0;
   // A changed contract changes what a result means, so it is never silent.
   const changed = contractChange(loadPassport(join(outDir, "passport.json")), result.receipt);
   if (changed !== undefined) {
@@ -990,7 +1006,11 @@ export async function runVerify(
   );
   write(
     policy.passed
-      ? style.green("Policy: passed.")
+      ? notTestedCount > 0
+        ? style.amber(
+            `Policy: passed, with ${notTestedCount} ${notTestedCount === 1 ? "rule" : "rules"} not tested. Nothing was tried against a rule that wasn't tested.`,
+          )
+        : style.green("Policy: passed.")
       : style.red(`Policy: failed: ${policy.reasons.join("; ")}.`),
   );
   write(

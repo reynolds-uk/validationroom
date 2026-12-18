@@ -27,7 +27,8 @@ checked by another's.
 
 ValidationRoom also works out which AI built the app. It looks at `builder:` in the contract,
 then at the trailers on your commits, then for files such as `CLAUDE.md` or a `.cursor` or
-`.lovable` folder. To say it yourself:
+`.lovable` folder, in the app's folder and at the top of the repository. If it can't tell, it says
+the builder is unknown and never guesses. To say it yourself:
 
 ```yaml
 app:

@@ -4,7 +4,7 @@ import { remoteDataSettings } from "./app-env.js";
 import { migrationProblems } from "./migrations.js";
 import { readSupabaseStatus, runCommand, type CommandRunner, type Env } from "./local-env.js";
 import { describeEyes, detectBuilderVendor, readAiConfig } from "@validationroom/ai";
-import { describeProject, nestedAppsNote } from "./project.js";
+import { describeProject, nestedAppsNote, startYourApp } from "./project.js";
 import { dockerFix, supabaseCliFix } from "./setup-advice.js";
 import { SYMBOLS, type Style } from "./style.js";
 
@@ -92,7 +92,7 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
     );
     // No database to start, so no Docker or Supabase lines.
     checks.push(aiKeyCheck(env, cwd));
-    checks.push(await appServerCheck(env, options.fetchImpl ?? fetch));
+    checks.push(await appServerCheck(env, options.fetchImpl ?? fetch, cwd));
     checks.push(contractCheck(cwd));
     return checks;
   } else if (project.tanStackRoutesFolder !== undefined) {
@@ -163,7 +163,7 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
 
   checks.push(aiKeyCheck(env, cwd));
 
-  checks.push(await appServerCheck(env, options.fetchImpl ?? fetch));
+  checks.push(await appServerCheck(env, options.fetchImpl ?? fetch, cwd));
 
   // Things in the repo that stop its migrations rebuilding the database.
   const problems = migrationProblems(cwd);
@@ -200,7 +200,7 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
   return checks;
 }
 
-async function appServerCheck(env: Env, fetchImpl: typeof fetch): Promise<Check> {
+async function appServerCheck(env: Env, fetchImpl: typeof fetch, cwd: string): Promise<Check> {
   const appUrl = env["APP_URL"] ?? env["VR_APP_URL"] ?? "http://127.0.0.1:3000";
   return (await appResponds(appUrl, fetchImpl))
     ? { name: "App server", level: "ok", detail: `responding at ${appUrl}` }
@@ -208,7 +208,7 @@ async function appServerCheck(env: Env, fetchImpl: typeof fetch): Promise<Check>
         name: "App server",
         level: "warn",
         detail: `nothing at ${appUrl}`,
-        fix: "Start your app (npm run dev) before verify. Set APP_URL if it uses another port.",
+        fix: `S${startYourApp(cwd).slice(1)} before verify. Set APP_URL if it uses another port, for example APP_URL=http://127.0.0.1:4000.`,
       };
 }
 
