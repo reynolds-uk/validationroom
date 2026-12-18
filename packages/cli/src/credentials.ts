@@ -39,6 +39,7 @@ export async function checkKey(
   id: ProviderId,
   key: string,
   fetchImpl: typeof fetch = fetch,
+  timeoutMs = 8000,
 ): Promise<KeyCheck> {
   const requests: Partial<Record<ProviderId, { url: string; headers: Record<string, string> }>> = {
     anthropic: {
@@ -59,7 +60,7 @@ export async function checkKey(
   try {
     const response = await fetchImpl(request.url, {
       headers: request.headers,
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (response.ok) {
       return "ok";
@@ -147,4 +148,20 @@ export function withCredentials(env: Env): { env: Env; fromSaved: string[] } {
 /** Shows that a key is set without showing the key. */
 export function maskKey(value: string): string {
   return value.length <= 8 ? "set" : `…${value.slice(-4)}`;
+}
+
+/**
+ * The providers that plainly refuse the key that is set for them. Asked all
+ * at once and briefly, so the setup screen isn't held up: a provider that
+ * doesn't answer in time counts as not refused.
+ */
+export async function refusedProviders(
+  env: Env,
+  fetchImpl: typeof fetch = fetch,
+): Promise<(typeof PROVIDERS)[number][]> {
+  const held = PROVIDERS.filter((provider) => (env[provider.envName] ?? "").trim().length > 0);
+  const answers = await Promise.all(
+    held.map((provider) => checkKey(provider.id, (env[provider.envName] ?? "").trim(), fetchImpl, 3000)),
+  );
+  return held.filter((_, index) => answers[index] === "refused");
 }

@@ -59,3 +59,20 @@ describe("checkKey", () => {
     expect(seen.join(" ")).not.toContain("secret-key-value");
   });
 });
+
+describe("refusedProviders", () => {
+  it("names the providers that refuse their key, and asks only those with one", async () => {
+    const asked: string[] = [];
+    const spy = (async (url: string) => {
+      asked.push(url);
+      return new Response("{}", { status: url.includes("anthropic") ? 401 : 200 });
+    }) as unknown as typeof fetch;
+    const { refusedProviders } = await import("./credentials.js");
+    const refused = await refusedProviders(
+      { ANTHROPIC_API_KEY: "k".repeat(30), OPENROUTER_API_KEY: "k".repeat(30), OPENAI_API_KEY: " " },
+      spy,
+    );
+    expect(refused.map((provider) => provider.name)).toEqual(["Anthropic"]);
+    expect(asked).toHaveLength(2);
+  });
+});

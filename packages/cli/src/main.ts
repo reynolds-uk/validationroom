@@ -1206,6 +1206,7 @@ async function runWelcome(
     const checks = await runChecks({
       cwd,
       env: withLocalDefaults(withCredentials(env).env, cwd).env,
+      checkKeys: true,
     });
     write(style.bold("  Setup"));
     for (const line of renderChecks(checks, style, shell ? forShell : undefined)) {
@@ -1240,7 +1241,8 @@ export async function runDoctor(
   // for the app, the saved one was chosen for ValidationRoom.
   const saved = withCredentials(env);
   const filled = withLocalDefaults(saved.env, cwd);
-  const checks = await runChecks({ cwd, env: filled.env });
+  // At a terminal, each provider is asked whether it accepts its key. Not in CI or when piped.
+  const checks = await runChecks({ cwd, env: filled.env, checkKeys: isInteractive(env) });
   const style = styleFor(env);
   write(style.bold(`ValidationRoom doctor: ${cwd}`));
   // Inside the interactive session, advice names /commands.

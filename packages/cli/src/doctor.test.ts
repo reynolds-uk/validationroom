@@ -140,6 +140,24 @@ describe("runChecks", () => {
     expect(nextStep(checks)).toBe("Draft your rules: npx validationroom init");
   });
 
+  it("doesn't count a key its provider refuses, and says which", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "vr-doctor-"));
+    dirs.push(dir);
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "dashboard", dependencies: {} }));
+    const anthropicRefuses = (async (url: string) =>
+      new Response("{}", { status: String(url).includes("api.anthropic.com") ? 401 : 200 })) as typeof fetch;
+    const env = { ANTHROPIC_API_KEY: "k".repeat(30), OPENROUTER_API_KEY: "r".repeat(30) };
+    const asked = await runChecks({ cwd: dir, env, run: nothingUp, fetchImpl: anthropicRefuses, nodeVersion: "22.0.0", checkKeys: true });
+    const key = byName(asked, "AI key");
+    expect(key?.level).toBe("warn");
+    expect(key?.detail).toContain("Anthropic refused its key.");
+    expect(key?.detail).toContain("One AI model, from OpenRouter");
+    expect(key?.fix).toContain("/disconnect");
+    // Without the check, both are taken at their word, as before.
+    const unasked = await runChecks({ cwd: dir, env, run: nothingUp, fetchImpl: anthropicRefuses, nodeVersion: "22.0.0" });
+    expect(byName(unasked, "AI key")?.detail).toContain("2 AI vendors");
+  });
+
   it("shows only Node, App, AI key, App server and Contract for an app with no Supabase", async () => {
     const dir = mkdtempSync(join(tmpdir(), "vr-doctor-"));
     dirs.push(dir);
