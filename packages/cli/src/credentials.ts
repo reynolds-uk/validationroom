@@ -10,14 +10,72 @@ import { join } from "node:path";
 export type Env = Record<string, string | undefined>;
 
 /** The providers /connect offers, with the environment variable each one sets. */
+// `where` is where a person makes a key, shown before they are asked for one.
 export const PROVIDERS = [
-  { id: "anthropic", label: "Anthropic", envName: "ANTHROPIC_API_KEY", free: false },
-  { id: "openai", label: "OpenAI", envName: "OPENAI_API_KEY", free: false },
-  { id: "google", label: "Google (has a free tier)", envName: "GOOGLE_GENERATIVE_AI_API_KEY", free: true },
-  { id: "openrouter", label: "OpenRouter (free models)", envName: "OPENROUTER_API_KEY", free: true },
-  { id: "opencode", label: "OpenCode Zen (free models)", envName: "OPENCODE_API_KEY", free: true },
-  { id: "gateway", label: "Vercel AI Gateway", envName: "AI_GATEWAY_API_KEY", free: false },
+  { id: "anthropic", name: "Anthropic", label: "Anthropic", envName: "ANTHROPIC_API_KEY", free: false, where: "console.anthropic.com, under API keys" },
+  { id: "openai", name: "OpenAI", label: "OpenAI", envName: "OPENAI_API_KEY", free: false, where: "platform.openai.com/api-keys" },
+  { id: "google", name: "Google", label: "Google (has a free tier)", envName: "GOOGLE_GENERATIVE_AI_API_KEY", free: true, where: "aistudio.google.com/apikey" },
+  { id: "openrouter", name: "OpenRouter", label: "OpenRouter (free models)", envName: "OPENROUTER_API_KEY", free: true, where: "openrouter.ai/keys" },
+  { id: "opencode", name: "OpenCode Zen", label: "OpenCode Zen (free models)", envName: "OPENCODE_API_KEY", free: true, where: "opencode.ai, under Zen" },
+  { id: "gateway", name: "Vercel AI Gateway", label: "Vercel AI Gateway", envName: "AI_GATEWAY_API_KEY", free: false, where: "your Vercel dashboard, under AI Gateway" },
 ] as const;
+
+export type ProviderId = (typeof PROVIDERS)[number]["id"];
+
+/** False for what is plainly not a key: too short, or with a space in it. */
+export function looksLikeKey(value: string): boolean {
+  return value.length >= 20 && !/\s/.test(value);
+}
+
+export type KeyCheck = "ok" | "refused" | "unknown";
+
+/**
+ * Asks the provider whether it accepts a key, with a request that reads
+ * nothing and costs nothing. "refused" only when the provider said so
+ * plainly. Anything else (no network, an address that has moved, a provider
+ * with no such request) is "unknown", and the key is saved as before.
+ */
+export async function checkKey(
+  id: ProviderId,
+  key: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<KeyCheck> {
+  const requests: Partial<Record<ProviderId, { url: string; headers: Record<string, string> }>> = {
+    anthropic: {
+      url: "https://api.anthropic.com/v1/models?limit=1",
+      headers: { "x-api-key": key, "anthropic-version": "2023-06-01" },
+    },
+    openai: { url: "https://api.openai.com/v1/models", headers: { Authorization: `Bearer ${key}` } },
+    google: {
+      url: "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
+      headers: { "x-goog-api-key": key },
+    },
+    openrouter: { url: "https://openrouter.ai/api/v1/key", headers: { Authorization: `Bearer ${key}` } },
+  };
+  const request = requests[id];
+  if (request === undefined) {
+    return "unknown";
+  }
+  try {
+    const response = await fetchImpl(request.url, {
+      headers: request.headers,
+      signal: AbortSignal.timeout(8000),
+    });
+    if (response.ok) {
+      return "ok";
+    }
+    if (response.status === 401 || response.status === 403) {
+      return "refused";
+    }
+    // Google answers a bad key with 400 and says so in the body.
+    if (response.status === 400 && /api key not valid|API_KEY_INVALID/i.test(await response.text())) {
+      return "refused";
+    }
+    return "unknown";
+  } catch {
+    return "unknown";
+  }
+}
 
 export function configDir(env: Env): string {
   if (env["VR_CONFIG_DIR"]) {

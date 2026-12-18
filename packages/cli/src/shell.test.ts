@@ -122,7 +122,7 @@ describe("runShell", () => {
     const { text } = await session(["/connect", "4", "sk-or-secret-key-9999", "/exit"], {
       VR_CONFIG_DIR: dir,
     });
-    expect(text).toContain("Saved OPENROUTER_API_KEY (…9999)");
+    expect(text).toContain("Saved the OpenRouter key (…9999)");
     expect(text).not.toContain("sk-or-secret-key-9999");
     expect(loadCredentials({ VR_CONFIG_DIR: dir })).toEqual({
       OPENROUTER_API_KEY: "sk-or-secret-key-9999",
@@ -136,7 +136,7 @@ describe("runShell", () => {
       { VR_CONFIG_DIR: dir },
       true,
     );
-    expect(text).toContain("Saved ANTHROPIC_API_KEY (…4321)");
+    expect(text).toContain("Saved the Anthropic key (…4321)");
     expect(text).not.toContain("sk-ant-terminal-secret");
   });
 
@@ -261,6 +261,42 @@ describe("runShell", () => {
     const empty = await session(["/connect", "1", "", "/exit"], { VR_CONFIG_DIR: dir });
     expect(empty.text).toContain("Nothing changed.");
     expect(loadCredentials({ VR_CONFIG_DIR: dir })).toEqual({});
+  });
+
+  it("refuses what is plainly not a key, and saves nothing", async () => {
+    const dir = tempDir();
+    const { text } = await session(["/connect", "4", "4", "/exit"], { VR_CONFIG_DIR: dir });
+    expect(text).toContain("That doesn't look like a key, so nothing changed.");
+    expect(loadCredentials({ VR_CONFIG_DIR: dir })).toEqual({});
+  });
+
+  it("counts every saved key after /connect, not only the new one", async () => {
+    const dir = tempDir();
+    saveCredential({ VR_CONFIG_DIR: dir }, "ANTHROPIC_API_KEY", "sk-ant-earlier-saved-key-1111");
+    const { text } = await session(["/connect", "4", "sk-or-secret-key-9999", "/exit"], {
+      VR_CONFIG_DIR: dir,
+    });
+    expect(text).toContain("Anthropic  · key saved");
+    expect(text).not.toContain("One AI model, from OpenRouter");
+    expect(text).toContain("Anthropic");
+    expect(text).toContain("/disconnect removes it");
+  });
+
+  it("removes a saved key with /disconnect", async () => {
+    const dir = tempDir();
+    saveCredential({ VR_CONFIG_DIR: dir }, "ANTHROPIC_API_KEY", "sk-ant-earlier-saved-key-1111");
+    saveCredential({ VR_CONFIG_DIR: dir }, "OPENROUTER_API_KEY", "sk-or-secret-key-9999");
+    const cancelled = await session(["/disconnect", "", "/exit"], { VR_CONFIG_DIR: dir });
+    expect(cancelled.text).toContain("OpenRouter (…9999)");
+    expect(cancelled.text).not.toContain("sk-or-secret-key-9999");
+    expect(cancelled.text).toContain("Nothing changed.");
+    const removed = await session(["/disconnect", "2", "/exit"], { VR_CONFIG_DIR: dir });
+    expect(removed.text).toContain("Removed the saved OpenRouter key.");
+    expect(loadCredentials({ VR_CONFIG_DIR: dir })).toEqual({
+      ANTHROPIC_API_KEY: "sk-ant-earlier-saved-key-1111",
+    });
+    const none = await session(["/disconnect", "/exit"], { VR_CONFIG_DIR: tempDir() });
+    expect(none.text).toContain("No key is saved");
   });
 
   it("ends when input ends, as Ctrl-D does", async () => {

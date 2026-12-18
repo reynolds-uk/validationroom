@@ -9,7 +9,18 @@ import {
   readAiConfig,
   type RuleQuestion,
 } from "@validationroom/ai";
-import { maskKey, PROVIDERS, saveCredential, withCredentials, type Env } from "./credentials.js";
+import {
+  checkKey,
+  loadCredentials,
+  looksLikeKey,
+  maskKey,
+  PROVIDERS,
+  removeCredential,
+  saveCredential,
+  withCredentials,
+  type Env,
+} from "./credentials.js";
+import { runMenu, type MenuKey } from "./menu.js";
 import { forShell } from "./shell-words.js";
 import { withLocalDefaults } from "./local-env.js";
 import { renderResults } from "./results.js";
@@ -68,6 +79,7 @@ export const SHELL_COMMANDS: [string, string][] = [
   ["/pqc <site>", "does a live site offer post-quantum key exchange"],
   ["/models", "show the AI models in use"],
   ["/connect", "add an AI key (saved for next time)"],
+  ["/disconnect", "remove a saved AI key"],
   ["/repos", "pick one of your GitHub repos to test"],
   ["/cd <folder>", "test a different app folder"],
   ["/help", "show these commands"],
@@ -142,15 +154,73 @@ export async function runShell(options: ShellOptions): Promise<number> {
     },
   });
 
-  const readLine = createLineReader(rl, terminal && (options.input ?? process.stdin) === process.stdin && process.stdin.isTTY === true);
+  const input = options.input ?? process.stdin;
+  // A person at a real terminal, where keys can be read one at a time.
+  const interactive = terminal && input === process.stdin && process.stdin.isTTY === true;
+  const readLine = createLineReader(rl, interactive);
 
-  const ask: Ask = async (question) =>
-    (await readLine(
+  // Key presses, for menus and for Esc. readline already reads the keyboard a
+  // key at a time and announces each one on the input stream.
+  const onKey = (listener: (key: MenuKey) => void): (() => void) => {
+    const heard = (text: string | undefined, key: MenuKey | undefined): void => {
+      listener({ name: key?.name, sequence: text ?? key?.sequence, ctrl: key?.ctrl });
+    };
+    input.on("keypress", heard);
+    return () => {
+      input.off("keypress", heard);
+    };
+  };
+  // While a menu or a hidden question owns the keyboard, readline still sees
+  // the keys. Its echo is hidden, and whatever it gathered is thrown away.
+  const quietly = async <T>(work: () => Promise<T>): Promise<T> => {
+    readLine.hold(true);
+    echo.muted = true;
+    try {
+      return await work();
+    } finally {
+      rl.write(null, { ctrl: true, name: "u" });
+      echo.muted = false;
+      readLine.hold(false);
+    }
+  };
+
+  const menuTerminal = {
+    onKey,
+    show: (text: string) => echo.show(text),
+    get rows() {
+      return process.stdout.rows;
+    },
+    get columns() {
+      return process.stdout.columns;
+    },
+  };
+  const paint = {
+    current: (text: string) => style.green(text),
+    other: (text: string) => text,
+    dim: (text: string) => style.dim(text),
+  };
+
+  const ask: Ask = async (question) => {
+    if (interactive && question.options.length > 0) {
+      // The usual answer is the line it starts on. Esc takes the usual answer.
+      const picked = await quietly(() =>
+        runMenu(menuTerminal, question.question, question.options, paint, question.options.indexOf(question.default)),
+      );
+      return picked === undefined ? "" : (question.options[picked] ?? "");
+    }
+    return (
+      (await readLine(
       `${question.question}\n  ${question.options.join(" / ")} (default: ${question.default}): `,
-      true,
-    )) ?? "";
+        true,
+      )) ?? ""
+    );
+  };
 
   const choose: Choose = async (prompt, choices) => {
+    if (interactive) {
+      // Arrow keys at a real terminal. "(number)" in a prompt is for the typed list below.
+      return quietly(() => runMenu(menuTerminal, prompt.replace(/\s*\(number\)\s*$/, ""), choices, paint));
+    }
     choices.forEach((choice, index) => write(`  ${String(index + 1).padStart(2)}. ${choice}`));
     const answer = ((await readLine(`${prompt} `)) ?? "").trim();
     const number = Number(answer);
@@ -223,7 +293,9 @@ export async function runShell(options: ShellOptions): Promise<number> {
       } else if (name === "/models") {
         printModels(write, style, settings(env));
       } else if (name === "/connect") {
-        await connect(write, style, env, echo, readLine, choose);
+        await connect(write, style, env, echo, readLine, choose, interactive ? onKey : undefined);
+      } else if (name === "/disconnect") {
+        await disconnect(write, env, choose);
       } else if (name === "/cd") {
         changeFolder(args.join(" "), write);
       } else if (name === "/repos") {
@@ -334,7 +406,13 @@ function printModels(write: Write, style: Style, env: Env): void {
   write(style.dim("  Change a model with VR_MODEL_<VENDOR>, e.g. VR_MODEL_OPENROUTER."));
 }
 
-type ReadLine = (prompt: string, fresh?: boolean) => Promise<string | undefined>;
+interface ReadLine {
+  (prompt: string, fresh?: boolean): Promise<string | undefined>;
+  /** While held, lines that arrive are thrown away: a menu owns the keyboard. */
+  hold(on: boolean): void;
+  /** Answers the question that is waiting with an empty line, as if nothing was typed. */
+  cancel(): void;
+}
 
 /**
  * Lines are queued as they arrive, so typed-ahead or pasted input isn't lost
@@ -345,7 +423,11 @@ function createLineReader(rl: Interface, interactive = false): ReadLine {
   const queue: string[] = [];
   const waiting: ((line: string | undefined) => void)[] = [];
   let ended = false;
+  let held = false;
   rl.on("line", (line: string) => {
+    if (held) {
+      return;
+    }
     const next = waiting.shift();
     if (next === undefined) {
       queue.push(line);
@@ -359,7 +441,7 @@ function createLineReader(rl: Interface, interactive = false): ReadLine {
       next(undefined);
     }
   });
-  return (prompt, fresh = false) => {
+  const read = ((prompt: string, fresh = false) => {
     // A key pressed before a question was on the screen isn't an answer to it.
     // At a real terminal such lines are dropped, so the question is always
     // shown and waited on. Piped input is a script, and keeps its lines.
@@ -375,8 +457,17 @@ function createLineReader(rl: Interface, interactive = false): ReadLine {
     }
     rl.setPrompt(prompt);
     rl.prompt();
-    return new Promise((resolveLine) => waiting.push(resolveLine));
+    return new Promise<string | undefined>((resolveLine) => waiting.push(resolveLine));
+  }) as ReadLine;
+  read.hold = (on) => {
+    held = on;
   };
+  read.cancel = () => {
+    // Whatever was typed so far goes too, or it would start the next command.
+    rl.write(null, { ctrl: true, name: "u" });
+    waiting.shift()?.("");
+  };
+  return read;
 }
 
 async function connect(
@@ -386,32 +477,86 @@ async function connect(
   echo: MutableOutput,
   readLine: ReadLine,
   choose: Choose,
+  onKey?: (listener: (key: MenuKey) => void) => () => void,
 ): Promise<void> {
+  // The provider is only asked about a key when a person is at the terminal.
+  const atTerminal = onKey !== undefined;
+  const saved = loadCredentials(env);
   const index = await choose(
     "Which provider? (number)",
-    PROVIDERS.map((provider) => provider.label),
+    PROVIDERS.map((provider) => `${provider.label}${provider.envName in saved ? "  · key saved" : ""}`),
   );
   const provider = index === undefined ? undefined : PROVIDERS[index];
   if (provider === undefined) {
     write("Nothing changed.");
     return;
   }
-  const key = ((await hiddenQuestion(echo, readLine, `Paste the ${provider.label} key: `)) ?? "")
-    .trim();
+  write(style.dim(`  Make a key at ${provider.where}.`));
+  const key = (
+    (await hiddenQuestion(
+      echo,
+      readLine,
+      `Paste the ${provider.name} key and press Enter. Enter alone, or Esc, cancels: `,
+      onKey,
+    )) ?? ""
+  ).trim();
   if (key.length === 0) {
     write("Nothing changed.");
     return;
   }
+  if (!looksLikeKey(key)) {
+    write("That doesn't look like a key, so nothing changed. A key is a long string with no spaces.");
+    return;
+  }
+  // Ask the provider before saving, so a mistyped key is caught here and not in the middle of a run.
+  const checked = atTerminal ? await checkKey(provider.id, key) : "unknown";
+  if (checked === "refused") {
+    write(
+      style.red(`${provider.name} refused that key, so it wasn't saved.`) +
+        " Check that all of it was copied, and that it hasn't been deleted or replaced.",
+    );
+    return;
+  }
   const path = saveCredential(env, provider.envName, key);
-  write(style.green(`Saved ${provider.envName} (${maskKey(key)}) in ${path}, readable only by you.`));
+  write(
+    style.green(
+      `Saved the ${provider.name} key (${maskKey(key)})${checked === "ok" ? `, and ${provider.name} accepts it` : ""}.`,
+    ),
+  );
+  write(style.dim(`  It is in ${path}, readable only by you. /disconnect removes it.`));
   // What that changes: how many vendors now take part, and what would add to it.
   const eyes = describeEyes(
     detectBuilderVendor({ cwd: process.cwd() }),
-    readAiConfig({ ...env, [provider.envName]: key }).vendors,
+    readAiConfig(withCredentials({ ...env, [provider.envName]: key }).env).vendors,
   );
   write(`  ${eyes.line}`);
   if (eyes.advice !== undefined) {
-    write(style.dim(`  ${eyes.advice}`));
+    // Already in the session, so the advice needn't say where /connect is.
+    write(style.dim(`  ${eyes.advice.replace(" in a validationroom session", "")}`));
+  }
+}
+
+/** Removes a saved key, picked from the ones that are saved. */
+async function disconnect(write: Write, env: Env, choose: Choose): Promise<void> {
+  const saved = loadCredentials(env);
+  const held = PROVIDERS.filter((provider) => provider.envName in saved);
+  if (held.length === 0) {
+    write("No key is saved, so there is nothing to remove.");
+    return;
+  }
+  const index = await choose(
+    "Remove which key? (number)",
+    held.map((provider) => `${provider.name} (${maskKey(saved[provider.envName] ?? "")})`),
+  );
+  const provider = index === undefined ? undefined : held[index];
+  if (provider === undefined) {
+    write("Nothing changed.");
+    return;
+  }
+  removeCredential(env, provider.envName);
+  write(`Removed the saved ${provider.name} key.`);
+  if (env[provider.envName]) {
+    write(`${provider.envName} is also set in your environment or .env, and that one is still used.`);
   }
 }
 
@@ -445,12 +590,23 @@ async function hiddenQuestion(
   echo: MutableOutput,
   readLine: ReadLine,
   prompt: string,
+  onKey?: (listener: (key: MenuKey) => void) => () => void,
 ): Promise<string | undefined> {
   echo.show(prompt);
   echo.muted = true;
+  let escaped = false;
+  // Esc leaves without an answer, whatever was typed before it.
+  const stop = onKey?.((key) => {
+    if (key.name === "escape") {
+      escaped = true;
+      readLine.cancel();
+    }
+  });
   try {
-    return await readLine("");
+    const answer = await readLine("", true);
+    return escaped ? "" : answer;
   } finally {
+    stop?.();
     echo.muted = false;
     echo.show("\n");
   }
