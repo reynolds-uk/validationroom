@@ -6,7 +6,7 @@ describe("noAnswer", () => {
     expect(noAnswer({ request: "POST /api/expenses", error: "fetch failed" })).toContain(
       "the app wasn't running",
     );
-    expect(noAnswer({ request: "POST /api/expenses" })).toContain("npm run dev");
+    expect(noAnswer({ request: "POST /api/expenses" })).toContain("set APP_URL");
   });
 
   it("passes any other error on with the request", () => {
