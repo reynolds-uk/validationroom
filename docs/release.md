@@ -32,8 +32,8 @@ npm holds new versions for a short review before they install, usually 10 to
 
 ```bash
 git pull
-git tag v0.20.0
-git push origin v0.20.0
+git tag v0.20.1
+git push origin v0.20.1
 ```
 
 The tag (with the new version) runs `.github/workflows/release.yml`. It
@@ -50,7 +50,7 @@ release leaves `v0` alone. If that job ever fails, move it by hand:
 
 ```bash
 git fetch --tags
-git tag -f v0 v0.20.0
+git tag -f v0 v0.20.1
 git push -f origin v0
 ```
 
@@ -68,7 +68,7 @@ If that job fails, the release still stands. To run only that job again, for
 a tag that's already released:
 
 ```bash
-gh workflow run release.yml -f tag=v0.20.0 -f registry_only=true
+gh workflow run release.yml -f tag=v0.20.1 -f registry_only=true
 ```
 
 Or list the version by hand once `npm view validationroom version` shows it:

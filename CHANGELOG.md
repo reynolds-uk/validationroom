@@ -2,6 +2,11 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.20.1
+
+- After a run that needed no AI model, the "AI:" line could still read "One AI model, from Anthropic" when that key is refused. At a terminal the run now asks, and says which provider refused its key, as the setup screen does.
+- The setup screen's advice for a refused key no longer says the same thing twice.
+
 ## 0.20.0
 
 The version to try. Since 0.16 the tool has gone from Supabase apps only to any web app on your machine (0.17), a failed run that blocks a release (0.18), two signed-in users through an app's own sign-in (0.19), and a session that says which AI chose the tests and is picked through with the arrow keys (0.19.1 to 0.19.4). This release changes no behaviour.
