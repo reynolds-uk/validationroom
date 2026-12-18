@@ -6,7 +6,7 @@ ValidationRoom checks that an app's data access rules actually work. It reads yo
 
 It's aimed at apps built with AI coding tools, where the same model often writes the code and then reviews it. ValidationRoom asks AI models what to test, ideally from more than one vendor, but a rule only fails if a test reproduces the failure.
 
-Status: developer preview, version 0.19, [on npm](https://www.npmjs.com/package/validationroom). The design is in [SPEC.md](SPEC.md).
+Status: developer preview, version 0.20, [on npm](https://www.npmjs.com/package/validationroom). The design is in [SPEC.md](SPEC.md).
 
 ## What it covers
 
@@ -35,7 +35,7 @@ npx validationroom
 
 `start` starts local Supabase and builds the database from the migrations in your repo. Many apps built with AI tools have migrations that `supabase start` can't replay on a fresh database (a row for a user that only exists in the live project, a policy created twice, a table made in the dashboard). `start` works round these, changes none of your files, and says which tables, if any, may not match your live app; the report repeats it next to each result it affects. If you'd rather use `supabase start` yourself, that works too.
 
-The second command checks your setup and opens a session with slash commands: `/start`, `/init`, `/verify`, `/report`, `/passport`, `/models`, `/connect` (add an AI key, free OpenRouter and OpenCode Zen models included), `/disconnect` (remove one), `/repos` (pick one of your GitHub repos, clone it and start its Supabase), `/cd` and `/exit`. The same commands work without the session (`npx validationroom verify`), for CI and agents. You type the long name once: everything after that is a short slash command in the session. If you'd like a shorter name in your terminal, install it with `npm install -g validationroom` and type `vr` instead.
+The second command checks your setup and opens a session with slash commands: `/start`, `/init`, `/verify`, `/report`, `/passport`, `/models`, `/connect` (add an AI key, free Google, OpenRouter and OpenCode Zen models included), `/disconnect` (remove one), `/repos` (pick one of your GitHub repos, clone it and start its Supabase), `/cd` and `/exit`. The same commands work without the session (`npx validationroom verify`), for CI and agents. You type the long name once: everything after that is a short slash command in the session. If you'd like a shorter name in your terminal, install it with `npm install -g validationroom` and type `vr` instead.
 
 `init` reads the app first and says what it found: which tables only the server can touch, which views and routes there are, and whether anyone signs in. It asks whether that's right, then what the app is for, who uses it and what must never happen. Then it drafts the rules the app should follow, asking you about any it isn't sure of, and writes them to `validationroom.yaml`. Some rules are journeys: checks in several steps, for things like a slot being booked twice. `verify` runs the checks and prints what got through, then lists every way into your data it found and how much of each a rule tests. The report names each part that no rule covers. Both are saved with a report and a receipt in `.validationroom/`. You can run the setup check on its own with `npx validationroom doctor`, and see word for word what would be sent to AI models with `npx validationroom prompts` (it sends nothing).
 

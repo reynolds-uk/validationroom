@@ -1,6 +1,6 @@
 # ValidationRoom specification
 
-**Status:** Developer preview, version 0.19 · **Owner:** David Reynolds · **Started:** 10th December 2026
+**Status:** Developer preview, version 0.20 · **Owner:** David Reynolds · **Started:** 10th December 2026
 **Purpose:** The single source of truth for what ValidationRoom does and how it works. Build from this. Every change to scope goes in this file first. Planned work is in `docs/next/PLAN.md`.
 
 ---
@@ -377,7 +377,7 @@ M3 is the critical gate. If deterministic probes can't hit 100% and 0 on the fix
 - Name: npm package `validationroom`; the repo is `reynolds-uk/validationroom`.
 - Licence: Apache-2.0 for code. The spec is published openly. "ValidationRoom" is held as a trademark by GIE Capital Ltd.
 - Language: TypeScript throughout.
-- First stack: Next.js + Supabase only.
+- First stack: Next.js + Supabase only. Widened in 0.17 to any web app on the machine, with the database tests kept for Supabase apps.
 - Active testing is local-only. Remote, preview and hosted testing waits for legal review. Passive TLS handshakes are the one exception (§3.5, decided 11th December 2026).
 - No accounts. Identity = repo (via the Sigstore OIDC identity).
 - The public log is opt-in (`publish`) and only from main in CI.

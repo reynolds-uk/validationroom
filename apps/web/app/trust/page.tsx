@@ -29,7 +29,8 @@ const sections: { id: string; title: string; body: React.ReactNode }[] = [
         </p>
         <p>
           It never reads rows that were already there. It creates its own test users and test rows,
-          each marked so they can be told apart, tests only those, and deletes them at the end. The
+          each marked so they can be told apart, tests only those, and deletes them at the end. On an app with its own sign-in and no
+          Supabase, the two made-up users it signs up stay in your local copy. The
           service-role key is used to create those rows and for nothing else; it isn&rsquo;t passed
           to any plugin or AI model.
         </p>

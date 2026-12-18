@@ -86,7 +86,7 @@ const steps = [
   {
     title: "It tries to break in",
     command: "verify",
-    text: "It sends real requests that try to break each rule: calling private routes without signing in, and, with test users, reading each other's data or making themselves admin. Then it deletes what it made. An AI model never decides a result.",
+    text: "It sends real requests that try to break each rule: calling private routes without signing in, and, with test users, reading each other's data or making themselves admin. On a Supabase app it then deletes what it made. An AI model never decides a result.",
   },
   {
     title: "It shows you what got through",

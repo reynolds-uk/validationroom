@@ -18,6 +18,7 @@
     "lint": "eslint . --ext .ts,.tsx",
     "typecheck": "pnpm -r typecheck && tsc -p tsconfig.fixtures.json",
     "format": "prettier --write .",
+    "usage": "bash scripts/usage.sh",
     "try:real-models": "VR_REAL_MODELS=1 vitest run fixtures/real-models.test.ts"
   },
   "devDependencies": {

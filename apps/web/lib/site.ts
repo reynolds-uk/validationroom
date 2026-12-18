@@ -9,7 +9,7 @@ export const NPM_URL = "https://www.npmjs.com/package/validationroom";
 export const EXAMPLE_REPO_URL = "https://github.com/reynolds-uk/validationroom-example";
 export const MCP_NAME = "io.github.reynolds-uk/validationroom";
 
-export const VERSION = "0.19.4";
+export const VERSION = "0.20.0";
 /** The version as the site prints it in running text. */
 export const SHORT_VERSION = VERSION.split(".").slice(0, 2).join(".");
 
@@ -52,7 +52,7 @@ export const FAQS: Faq[] = [
   {
     question: "How does it know what my app is meant to do?",
     answer:
-      "It asks. `init` starts with three questions: what the app is for, who uses it, and what must never happen, such as one customer seeing another's orders or a slot being booked twice. Your answers are kept in the contract, and the AI models use them with your database schema to propose rules. Some of those are journeys: checks in several steps, as different test users, for things one request can't show. You read the rules before anything runs, and a rule only fails when a real request breaks it.",
+      "It asks. `init` starts with three questions: what the app is for, who uses it, and what must never happen, such as one customer seeing another's orders or a slot being booked twice. Your answers are kept in the contract, and the AI models use them with your database schema, or your app's routes when there is no Supabase, to propose rules. Some of those are journeys: checks in several steps, as different test users, for things one request can't show. You read the rules before anything runs, and a rule only fails when a real request breaks it.",
   },
   {
     question: "Why would one user be able to see another user's data?",
@@ -67,12 +67,12 @@ export const FAQS: Faq[] = [
   {
     question: "Does it touch my live site or real data?",
     answer:
-      "No. It runs against your app, and Supabase if the app uses it, on your own machine or in GitHub Actions, refuses any address that isn't local, and only acts on test rows it created itself, which it deletes at the end. Your app has to use the local copy too: if its settings point at your hosted database, the tests that go through the app don't run, and it tells you how to switch. The one exception is the encryption check, which makes ordinary TLS handshakes with the public address you give it. The trust page (validationroom.com/trust) sets out everything it touches, and `npx validationroom prompts` shows word for word what would be sent to an AI model.",
+      "No. It runs against your app, and Supabase if the app uses it, on your own machine or in GitHub Actions, refuses any address that isn't local, and only acts on what it created itself. On a Supabase app it deletes its test users and rows at the end. On an app with its own sign-in, the two made-up users it signs up stay in your local copy, because it has no access to that database to remove them. Your app has to use the local copy too: if its settings point at your hosted database, the tests that go through the app don't run, and it tells you how to switch. The one exception is the encryption check, which makes ordinary TLS handshakes with the public address you give it. The trust page (validationroom.com/trust) sets out everything it touches, and `npx validationroom prompts` shows word for word what would be sent to an AI model.",
   },
   {
     question: "Do I need an AI key?",
     answer:
-      "No. Without one, init drafts the rules from your database schema alone: tables with a column holding the signed-in user's id, columns such as role or plan on those rows, and private storage buckets. Every app also gets the check that no secret key is written into the code or reaches the browser, and, where it has them, checks that webhook routes refuse unsigned requests and debug routes need sign-in. An AI key gives a fuller draft that also covers API routes and what the app is for. OpenRouter and OpenCode Zen have free models, and Anthropic, OpenAI and Google keys work too; with keys from two vendors, the second checks the first one's rules. Testing the rules never needs a key, because no AI model decides a result.",
+      "No. Without one, init drafts the rules from your database schema alone: tables with a column holding the signed-in user's id, columns such as role or plan on those rows, and private storage buckets. Every app also gets the check that no secret key is written into the code or reaches the browser, and, where it has them, checks that webhook routes refuse unsigned requests and debug routes need sign-in. An AI key gives a fuller draft that also covers API routes and what the app is for. Google has a free tier, OpenRouter and OpenCode Zen have free models, and Anthropic and OpenAI keys work too; with keys from two vendors, the second checks the first one's rules. Testing the rules never needs a key, because no AI model decides a result.",
   },
   {
     question: "How is it different from the tests my coding agent writes?",
