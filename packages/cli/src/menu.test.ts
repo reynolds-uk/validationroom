@@ -111,7 +111,10 @@ describe("runMenu", () => {
   it("cuts a line wider than the window, so the redraw stays in step", async () => {
     const io = terminal();
     void runMenu({ ...io.terminal, columns: 30 }, "Which?", ["x".repeat(80), "short"]);
-    const widest = Math.max(...io.shown.join("").split("\r\n").map((line) => line.replace(/\u001b\[[0-9;]*[A-Za-z]|\r/g, "").length));
+    // The two lines of the list, which are the part that is redrawn.
+    const list = (io.shown.at(-1) ?? "").split("\r\n").filter((line) => line.length > 0);
+    expect(list).toHaveLength(2);
+    const widest = Math.max(...list.map((line) => line.slice(line.lastIndexOf("\r") + 1).length));
     expect(widest).toBeLessThanOrEqual(29);
   });
 });
