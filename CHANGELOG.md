@@ -2,9 +2,19 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
-## 0.20.2
+## 0.21.0
 
-Update to this version if you use ValidationRoom on an app without Supabase.
+See who can reach what in your app with one command. It needs no rules, no AI key and no account.
+
+- New `validationroom map` (`/map` in the session). It asks your running app for every `GET` route and page it finds, as a stranger, and shows which answered. On a Supabase app it also asks for a test user's row in each table, as a visitor and as another user. It shows the names of the fields that came back and never their values.
+- You say which open routes are meant to be open. The answer is saved in `validationroom.map.json`, which is made to be committed. Later runs say what opened up, and something that opened stays reported until a person says it should be open.
+- If the app isn't running, it offers to start it with the app's own script, and stops it afterwards.
+- It prints a prompt for your coding agent, built from the requests that got through. No model writes it.
+- A session in an app with no map yet offers to make one first. `init` uses the map's answers for its guess at which routes are public.
+- `--check` leaves the file alone and `--json` prints the result for a script.
+- `route_auth` (plugin 0.3.0) no longer reports a redirect to the sign-in page, a 404 for a made-up id, or a complaint about the input as a proven failure. A redirect holds. The others are not tested, and the reason names each route. An unexpected 405 is now not tested, where it used to hold.
+
+**Update to this version if you use ValidationRoom on an app without Supabase:**
 
 - **A run could reach a hosted database.** The app is local, but the data it uses may not be. A guard is meant to send the app nothing when its settings point at a hosted database. It only looked for this when the contract held some types of rule. It missed `ownership`, `webhook_signature`, `private_content`, and a contract with only a `routes:` block, which is what `init` writes for most apps without Supabase. On such an app, with a hosted database in its settings, a run could send POST requests or make test users and records there. The guard now looks at the settings alone and covers every request, including sign-up. A test runs each type of rule against a server that counts its requests.
 - The guard knew only Supabase and Postgres settings, by name. It now recognises MongoDB, MySQL, Redis, Turso, Convex, Firebase, SQL Server and others by their address, and reads a server folder's settings, the repository's own, and the environment.

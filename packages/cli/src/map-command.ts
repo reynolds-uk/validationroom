@@ -1,0 +1,362 @@
+import { existsSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
+import {
+  accessRoutes,
+  askRoutes,
+  askTables,
+  createProbeContext,
+  discoverApp,
+  discoverAppFromSource,
+  discoverPages,
+  isExposed,
+  newRunId,
+  routeKey,
+  scanClientSecrets,
+  scanServedScripts,
+  withSeededApp,
+  type AccessEntry,
+  type AppModel,
+  type Contract,
+  type SecretFinding,
+} from "@validationroom/core";
+import {
+  compareMap,
+  loadMap,
+  MAP_FILE,
+  mapText,
+  needsOwner,
+  nextMap,
+  renderMap,
+  saveMap,
+  type Comparison,
+} from "./access-map.js";
+import { remoteDataSettings, saysAppIsLocal } from "./app-env.js";
+import { answers, appCommand, startApp, type RunningApp } from "./app-process.js";
+import type { Env } from "./local-env.js";
+import { describeProject, nestedAppsNote, projectDir } from "./project.js";
+import { AGENT_LAST_LINE } from "./shell-words.js";
+import { SYMBOLS, type Style } from "./style.js";
+
+// `validationroom map`: who can reach what in this app. It needs no contract,
+// no AI key and no account. It sends the running app GET requests with no
+// session, and on a Supabase app asks the local database for a test user's
+// rows as a visitor and as another user. The first run saves the map; each
+// later run says what changed.
+
+type Write = (line: string) => void;
+
+export interface MapPrompts {
+  /** Yes or no. */
+  confirm: (question: string) => Promise<boolean>;
+  /** Which of these; undefined when the person would rather decide later. */
+  tick: (question: string, choices: string[]) => Promise<number[] | undefined>;
+}
+
+export interface MapOptions {
+  env: Env;
+  write: Write;
+  style: Style;
+  /** Left out when nobody is at a terminal. Only a person can say something is meant to be open. */
+  prompts?: MapPrompts;
+  /** Keeps an app this command started running, for a session that goes on to use it. */
+  onStarted?: (app: RunningApp) => void;
+}
+
+function flag(argv: readonly string[], name: string): string | undefined {
+  const at = argv.indexOf(`--${name}`);
+  const value = at === -1 ? undefined : argv[at + 1];
+  return value === undefined || value.startsWith("--") ? undefined : value;
+}
+
+/** The app's address: named, already answering, or started here once the person agrees. */
+async function findApp(
+  folder: string,
+  argv: readonly string[],
+  options: MapOptions,
+): Promise<{ url: string; started?: RunningApp } | undefined> {
+  const { env, write } = options;
+  const named = flag(argv, "app-url") ?? env["APP_URL"] ?? env["VR_APP_URL"];
+  const url = named ?? "http://127.0.0.1:3000";
+  const wantsStart = argv.includes("--start");
+  if (!wantsStart && (await answers(url))) {
+    return { url };
+  }
+  const how = appCommand(folder);
+  const mayStart =
+    named === undefined || wantsStart
+      ? how !== undefined &&
+        (wantsStart || (await options.prompts?.confirm(`Nothing answers at ${url}. Start the app with ${how.text}?`)) === true)
+      : false;
+  if (!mayStart) {
+    write(
+      `Nothing answers at ${url}. Start the app, then run this again` +
+        (named === undefined ? ". If it uses another port, set APP_URL (APP_URL=http://127.0.0.1:5173)." : "."),
+    );
+    return undefined;
+  }
+  write(`Starting the app with ${how?.text ?? ""}…`);
+  const started = await startApp(folder);
+  write(`It answers at ${started.url}.`);
+  return { url: started.url, started };
+}
+
+interface SupabaseSettings {
+  supabaseUrl: string;
+  anonKey: string;
+  serviceKey: string;
+  dbUrl: string;
+}
+
+function supabaseSettings(env: Env): SupabaseSettings | undefined {
+  const supabaseUrl = env["SUPABASE_URL"] ?? env["NEXT_PUBLIC_SUPABASE_URL"];
+  const anonKey = env["NEXT_PUBLIC_SUPABASE_ANON_KEY"] ?? env["SUPABASE_ANON_KEY"];
+  const serviceKey = env["SUPABASE_SERVICE_ROLE_KEY"];
+  const dbUrl = env["DATABASE_URL"];
+  return supabaseUrl && anonKey && serviceKey && dbUrl ? { supabaseUrl, anonKey, serviceKey, dbUrl } : undefined;
+}
+
+/** Test rows are made for every table, which takes a contract that names them. It is never written anywhere. */
+function contractFor(name: string, tables: string[]): Contract {
+  return {
+    version: "0.1",
+    app: { name },
+    rules: [{ id: "map", type: "private", tables: tables as [string, ...string[]], plain: "For the access map." }],
+  } as unknown as Contract;
+}
+
+async function askDatabase(
+  name: string,
+  model: AppModel,
+  settings: SupabaseSettings,
+  appUrl: string,
+  write: Write,
+): Promise<AccessEntry[]> {
+  const tables = model.tables
+    .filter((table) => table.schema === "public")
+    .map((table) => `${table.schema}.${table.name}`)
+    .sort();
+  if (tables.length === 0) {
+    return [];
+  }
+  return withSeededApp(
+    {
+      runId: newRunId(),
+      supabaseUrl: settings.supabaseUrl,
+      anonKey: settings.anonKey,
+      serviceKey: settings.serviceKey,
+      contract: contractFor(name, tables),
+      model,
+    },
+    (seed) =>
+      askTables(
+        createProbeContext({
+          supabaseUrl: settings.supabaseUrl,
+          anonKey: settings.anonKey,
+          appUrl,
+          personas: seed.personas,
+          seeded: seed.rows,
+        }),
+        seed,
+        tables,
+      ),
+    (error) => write(`Note: ${error.message}. The leftover test rows are only in your local Supabase.`),
+  );
+}
+
+function secretLines(findings: SecretFinding[], style: Style): string[] {
+  if (findings.length === 0) {
+    return [];
+  }
+  return [
+    style.red(`  ${SYMBOLS.fail} Secret keys a stranger could read (${findings.length})`),
+    ...findings.slice(0, 8).map((item) => `    ${item.kind} in ${item.file}:${item.line} (${item.place})`),
+    ...(findings.length > 8 ? [`    and ${findings.length - 8} more`] : []),
+    "",
+  ];
+}
+
+/**
+ * Exit codes: 0 when everything open is meant to be, 1 when something needs
+ * the owner, 2 when the app couldn't be asked.
+ */
+export async function runMap(
+  argv: string[],
+  options: MapOptions,
+  /** The contract, when there is one. Its routes: public list counts as the owner's word. */
+  readContract?: (path: string) => Contract,
+): Promise<number> {
+  const { env, write, style } = options;
+  const folder = projectDir(resolve(flag(argv, "app-dir") ?? process.cwd()));
+  const json = argv.includes("--json");
+  const say: Write = json ? () => undefined : write;
+  const project = describeProject(folder);
+  if (!project.hasPackageJson && !project.hasSupabaseFolder) {
+    write(`${folder} isn't an app folder: there's no package.json or supabase folder in it. Go to your app's folder and run this there.`);
+    return 2;
+  }
+
+  // The same guard as verify, before anything is started or asked.
+  const remote = saysAppIsLocal(argv, env) ? [] : remoteDataSettings(folder, env);
+  const first = remote[0];
+  if (first !== undefined) {
+    write(
+      `Nothing was sent to the app: ${first.variable} in ${first.file} points at ${first.host}, which isn't on this machine, ` +
+        "and a map must not touch real data. " +
+        (project.mode === "supabase"
+          ? "Run npx validationroom start, then npx validationroom use-local, and restart the app."
+          : "Give the app a test database on this machine and restart it.") +
+        " If the app you started already uses local data, add --app-uses-local-data.",
+    );
+    return 2;
+  }
+
+  const path = join(folder, MAP_FILE);
+  const saved = loadMap(path);
+  const app = await findApp(folder, argv, { ...options, write: say });
+  if (app === undefined) {
+    if (json) {
+      write(JSON.stringify({ ran: false, reason: "the app isn't running" }));
+    }
+    return 2;
+  }
+
+  try {
+    const settings = project.mode === "supabase" ? supabaseSettings(env) : undefined;
+    const model =
+      settings === undefined
+        ? discoverAppFromSource(folder)
+        : await discoverApp({ ...settings, appDir: folder });
+    const { ask, leave } = accessRoutes(model, discoverPages(folder));
+    const nested = ask.length === 0 ? nestedAppsNote(folder) : undefined;
+    if (nested !== undefined) {
+      say(`Note: ${nested}`);
+    }
+    if (ask.length === 0 && settings === undefined) {
+      write("No routes or pages were found in this app's code, so there is nothing to ask for. The docs list the frameworks it reads: https://validationroom.com/docs/map");
+      return 2;
+    }
+    say(`Asking for ${ask.length} ${ask.length === 1 ? "route or page" : "routes and pages"} as a visitor who isn't signed in…`);
+    const visitor = createProbeContext({ appUrl: app.url, personas: [] }).http;
+    const routes = await askRoutes(visitor, ask);
+    const name = project.name ?? basename(folder);
+    if (project.mode === "supabase" && settings === undefined) {
+      say("Note: local Supabase isn't running, so tables aren't in this map. Run npx validationroom start to add them.");
+    }
+    if (settings !== undefined) {
+      say("Asking the local database for a test user's rows, as a visitor and as another user…");
+    }
+    const tables = settings === undefined ? [] : await askDatabase(name, model, settings, app.url, say);
+    const entries = [...tables, ...routes];
+
+    const scan = scanClientSecrets(folder);
+    const served = await scanServedScripts(visitor.as("anon")).catch(() => ({ findings: [] as SecretFinding[] }));
+    const secrets = [...scan.findings, ...served.findings].filter(isExposed);
+
+    const contractPath = join(folder, "validationroom.yaml");
+    const contract =
+      readContract !== undefined && existsSync(contractPath) ? readContract(contractPath) : undefined;
+    const listed = new Set((contract?.routes?.public ?? []).map(routeKey));
+    const publicRoutes = new Set(entries.map((entry) => entry.way).filter((way) => listed.has(routeKey(way))));
+    const comparison = compareMap(entries, saved, publicRoutes);
+
+    if (json) {
+      write(JSON.stringify(jsonResult(comparison, secrets, saved === undefined), null, 2));
+    } else {
+      write("");
+      renderMap(name, comparison, { style, first: saved === undefined, left: leave }).forEach(write);
+      if (secrets.length > 0) {
+        write("");
+        secretLines(secrets, style).forEach(write);
+      }
+    }
+
+    const asking = [...comparison.opened, ...comparison.unconfirmed];
+    const meant = new Set<string>();
+    let decided = false;
+    if (asking.length > 0 && options.prompts !== undefined && !json) {
+      write("");
+      const ticked = await options.prompts.tick(
+        "Which of these are meant to be open to everyone? Tick only those.",
+        asking.map((entry) => `${entry.way}  ${entry.who === "a visitor" ? "" : `(${entry.who}) `}${entry.detail}`),
+      );
+      decided = ticked !== undefined;
+      for (const index of ticked ?? []) {
+        const entry = asking[index];
+        if (entry !== undefined) {
+          meant.add(`${entry.who} ${entry.way}`);
+        }
+      }
+    }
+    if (!argv.includes("--check")) {
+      const next = nextMap(entries, saved, meant);
+      say("");
+      if (saved !== undefined && mapText(saved) === mapText(next)) {
+        say(`${MAP_FILE} is unchanged.`);
+      } else {
+        saveMap(path, next);
+        say(`${saved === undefined ? "Saved" : "Updated"} ${MAP_FILE}. Commit it: a change to who can reach what then shows in review.`);
+      }
+    }
+
+    const open = asking.filter((entry) => !meant.has(`${entry.who} ${entry.way}`));
+    if (open.length > 0) {
+      say("");
+      say(style.bold(`${open.length === 1 ? "1 way in needs" : `${open.length} ways in need`} closing${decided ? "" : ", or your word that it's meant to be open"}.`));
+      say("Paste this to the AI that builds your app:");
+      say("");
+      fixPrompt(open).forEach((line) => say(`  ${line}`));
+    } else if (!json && needsOwner(comparison)) {
+      say("Everything that's open is meant to be.");
+    }
+    return open.length > 0 || secrets.length > 0 ? 1 : 0;
+  } finally {
+    if (app.started !== undefined) {
+      if (options.onStarted === undefined) {
+        app.started.stop();
+      } else {
+        options.onStarted(app.started);
+      }
+    }
+  }
+}
+
+/** What to tell a coding agent, built from what was asked and what came back. No model writes it. */
+export function fixPrompt(open: readonly AccessEntry[]): string[] {
+  const routes = open.filter((entry) => entry.way.startsWith("GET "));
+  const tables = open.filter((entry) => entry.way.startsWith("table "));
+  const lines: string[] = [];
+  if (routes.length > 0) {
+    lines.push(
+      `These answer a request with no session: ${routes.map((entry) => entry.way).join(", ")}.`,
+      "Make each one check for a signed-in user on the server before it reads any data, and answer 401 when there isn't one.",
+      "Where the data belongs to a user, return only the caller's own.",
+    );
+  }
+  if (tables.length > 0) {
+    lines.push(
+      `These tables give a user's row to someone else: ${tables.map((entry) => `${entry.way.slice(6)} (to ${entry.who})`).join(", ")}.`,
+      "Add a migration that turns on row level security for each and lets a user read only their own rows.",
+    );
+  }
+  lines.push(
+    "Don't change what a signed-in user can do with their own data.",
+    AGENT_LAST_LINE,
+  );
+  return lines;
+}
+
+function jsonResult(comparison: Comparison, secrets: SecretFinding[], first: boolean): unknown {
+  const brief = (entries: readonly (AccessEntry & { before?: string })[]) =>
+    entries.map(({ way, who, detail, before }) => ({ way, who, detail, ...(before === undefined ? {} : { before }) }));
+  return {
+    ran: true,
+    first_map: first,
+    opened: brief(comparison.opened),
+    open_unconfirmed: brief(comparison.unconfirmed),
+    closed: comparison.closed.length,
+    open_on_purpose: comparison.onPurpose.length,
+    pages: comparison.pages.length,
+    unclear: brief(comparison.unclear),
+    secrets: secrets.map(({ kind, file, line, place }) => ({ kind, file, line, place })),
+  };
+}

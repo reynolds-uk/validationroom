@@ -26,6 +26,7 @@ import {
 } from "./rules.js";
 import { describeApp, leftOutNote, needsSignIn, usesSupabaseSignIn } from "./sign-in.js";
 import {
+  guessFromMap,
   guessRoutes,
   ownershipHint,
   patternRoutesNote,
@@ -137,6 +138,8 @@ export type DiscoverFunction = (options: {
 }) => Promise<AppModel>;
 
 export interface InitOptions {
+  /** What the access map already says: routes the owner confirmed as open, and routes that refused a visitor. */
+  knownRoutes?: { open: string[]; closed: string[] };
   appDir: string;
   /** The three Supabase settings are left out for an app with no Supabase project. */
   supabaseUrl?: string;
@@ -425,7 +428,7 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
     }
     const found = routeList(model);
     if (routes === undefined && found.length > 0) {
-      const guess = guessRoutes(found).public;
+      const guess = guessFromMap(guessRoutes(found).public, found, options.knownRoutes);
       const said = await options.askPublicRoutes?.(found, guess);
       if (said === undefined) {
         warnings.push(

@@ -251,8 +251,27 @@ describe("judge", () => {
     expect(judgement.evidence_case).toBe("route:GET:/api/expenses/*:anon");
   });
 
-  it("treats a 404 as an answer, because the flawed route hides the row but still ran", () => {
-    expect(nextRouteAuthPlugin.judge(RULE, [observation("anon", 404)]).outcome).toBe("proven_fail");
+  it("treats a 404 for a row the run made as an answer, because the route hid the row but still ran", () => {
+    const seeded = observation("anon", 404, { request: "GET /api/expenses/<seeded>" });
+    expect(nextRouteAuthPlugin.judge(RULE, [seeded]).outcome).toBe("proven_fail");
+  });
+
+  it("can't tell from a 404 for a made-up id, or from a complaint about the input", () => {
+    for (const status of [400, 404, 422, 429, 500]) {
+      const judged = nextRouteAuthPlugin.judge(RULE, [
+        observation("anon", 401, { request: "GET /api/notes" }),
+        observation("anon", status, { request: "GET /api/notes/<id>" }),
+      ]);
+      expect(judged.outcome, String(status)).toBe("not_tested");
+      expect(judged.reason).toContain(`GET /api/notes/<id> answered HTTP ${status}`);
+      expect(judged.reason).toContain("The other route refused.");
+    }
+  });
+
+  it("holds when the visitor is sent to sign in", () => {
+    for (const status of [302, 307]) {
+      expect(nextRouteAuthPlugin.judge(RULE, [observation("anon", status)]).outcome).toBe("not_reproduced");
+    }
   });
 
   it("does not reproduce when anon was refused", () => {
@@ -264,9 +283,7 @@ describe("judge", () => {
   });
 
   it("does not treat 405 as a bypass, because the contract named the wrong method", () => {
-    expect(nextRouteAuthPlugin.judge(RULE, [observation("anon", 405)]).outcome).toBe(
-      "not_reproduced",
-    );
+    expect(nextRouteAuthPlugin.judge(RULE, [observation("anon", 405)]).outcome).toBe("not_tested");
   });
 
   it("marks an errored anon probe as not_tested", () => {

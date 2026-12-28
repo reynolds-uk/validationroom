@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ownershipHint,
+  guessFromMap,
   guessRoutes,
   patternRoutesNote,
   readPublicChoice,
@@ -136,5 +137,14 @@ describe("ownershipHint", () => {
 
   it("says nothing when there is no such pair", () => {
     expect(ownershipHint(["POST /api/session", "GET /api/session", "GET /api/notes/*"])).toBeUndefined();
+  });
+});
+
+describe("guessFromMap", () => {
+  it("takes the owner's answers and what the app refused over the guess", () => {
+    const found = ["GET /api/health", "GET /api/notes/*", "GET /api/plans", "POST /api/notes"];
+    const known = { open: ["GET /api/plans"], closed: ["GET /api/health"] };
+    expect(guessFromMap(["GET /api/health"], found, known)).toEqual(["GET /api/plans"]);
+    expect(guessFromMap(["GET /api/health"], found, undefined)).toEqual(["GET /api/health"]);
   });
 });

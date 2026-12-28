@@ -25,6 +25,7 @@ export const DOCS_NAV: DocsGroup[] = [
     title: "Start",
     links: [
       { href: "/docs", label: "Quick start", source: mdx("") },
+      { href: "/docs/map", label: "The access map", source: mdx("map") },
       { href: "/docs/how-it-works", label: "How it works", source: mdx("how-it-works") },
       { href: "/docs/outcomes", label: "What a result means", source: mdx("outcomes") },
       { href: "/docs/models", label: "A second AI checks the first", source: mdx("models") },

@@ -1,0 +1,100 @@
+export const metadata = {
+  title: "The access map",
+  description:
+    "Ask your running app who can reach what, with one command. See which routes, pages and tables answer a stranger, and what changed since last time.",
+  alternates: { canonical: "/docs/map" },
+};
+
+# The access map
+
+The map shows who can reach what in your app. It is made by asking the app, so it says what the app
+does, whatever the code was meant to do. It needs no rules file, no AI key and no account.
+
+```bash
+npx validationroom map
+```
+
+If the app isn't running, it offers to start it with the app's own `dev` script.
+
+```text
+Who can reach what: shop
+
+  ✗ Opened up since the last map (1)
+    GET /api/invoices   answered with 12 items: email, total, id. It was closed before
+
+  ! Open, and nobody has said it should be (1)
+    GET /api/products   answered with 40 items: price, id, name
+
+  ✓ Closed (9)  GET /api/orders, GET /api/orders/*, GET /account and 6 more
+  ✓ Open on purpose (2)  GET /api/health, GET /api/plans
+```
+
+## What you do with it
+
+The first time, it lists what is open and asks which of those are meant to be. Tick only the ones a
+stranger should reach. Everything else needs closing, and it prints a prompt you can give the AI
+that builds your app.
+
+Your answers are saved in `validationroom.map.json`, beside your code. Commit that file. Run the
+command again after a change and it tells you what opened up.
+
+## What each word means
+
+| In the map | What happened |
+| --- | --- |
+| Closed | The app refused the request, or sent the visitor to another page, usually to sign in. |
+| Open | The app answered with data, or with an empty list where data would be. |
+| Open on purpose | It answers, and you said it should. |
+| Pages that open | A web page opened. What it loads afterwards comes from the routes, so look at those. |
+| Couldn't tell | The answer didn't say either way: an error, a page that wasn't found, or a complaint about the input. It is never counted as closed. |
+| Not asked | Asking would change something, such as a `POST` or a route called `/api/cron/tidy`. |
+
+An empty list counts as open because nobody was refused. Your local database may only be empty.
+
+## What it asks for
+
+- Every `GET` route and page it finds, as a visitor who isn't signed in. It reads them from Next.js
+  and TanStack Start files, and by pattern from Express, Fastify, Hono, Koa and plain Node servers,
+  so it can miss some.
+- On a Supabase app with local Supabase running, a test user's row in each table, first as a visitor
+  and then as a different signed-in user. It makes the rows and removes them afterwards.
+- The scripts your front page loads and the files git tracks, for secret keys.
+
+Where a path has a variable part, such as `/api/orders/*`, it asks for an id that doesn't exist.
+
+It shows the names of the fields that came back. It doesn't show or save any value from them.
+
+## What it doesn't show
+
+- Whether one signed-in user can reach another's data through your app's routes. Rules do that: see
+  [Apps with their own sign-in](/docs/own-sign-in) and [Supabase apps](/docs/supabase).
+- Whether a stranger can change something. Those requests aren't sent. Rules test them, and `init`
+  drafts the rules from the map.
+- Anything about your live site. It only talks to the copy on your machine, and it sends nothing
+  when the app's settings [point at a hosted database](/docs/verify).
+
+## Keeping it honest
+
+When something that was closed opens up, the file keeps saying `closed` until you say otherwise. So
+it is reported every time, and can't become normal by being ignored.
+
+Only a person at a terminal is asked what is meant to be open. A coding agent that runs the command
+is never asked. It could still edit the file, as it can edit any file, and that edit would show in
+your review as one changed line:
+
+```diff
+-    "GET /api/invoices": "closed",
++    "GET /api/invoices": "open on purpose",
+```
+
+## Options
+
+| Option | What it does |
+| --- | --- |
+| `--start` | Starts the app without asking first. |
+| `--check` | Compares with the saved map and leaves the file alone. For CI. |
+| `--json` | Prints the result as JSON, for a script or a coding agent. |
+| `--app-url`, `--app-dir` | Where the app answers, and its folder. |
+
+It exits with 0 when everything open is meant to be, 1 when something needs you, and 2 when it
+couldn't ask the app.

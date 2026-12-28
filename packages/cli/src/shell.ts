@@ -20,13 +20,15 @@ import {
   withCredentials,
   type Env,
 } from "./credentials.js";
-import { runMenu, type MenuKey } from "./menu.js";
+import { runChecklist, runMenu, type MenuKey } from "./menu.js";
 import { forShell } from "./shell-words.js";
 import { withLocalDefaults } from "./local-env.js";
 import { renderResults } from "./results.js";
 import { renderSurface, type WayIn } from "./surface.js";
 import type { Style } from "./style.js";
 import { isRecord, promptLine } from "./util.js";
+import type { RunningApp } from "./app-process.js";
+import type { MapPrompts } from "./map-command.js";
 import type { Contract, RuleResult } from "@validationroom/core";
 
 // The interactive session: `validationroom` on a terminal ends up here. Slash
@@ -52,6 +54,8 @@ export interface ShellCommands {
   passport?: (argv: string[], env: Env, write: Write) => number;
   /** Starts the local copy of the app's database (start.ts). */
   start?: (folder: string, write: Write, choose: Choose) => Promise<boolean>;
+  /** Asks the app who can reach what (map-command.ts). */
+  map?: (argv: string[], env: Env, write: Write, prompts: MapPrompts | undefined, onStarted: (app: RunningApp) => void) => Promise<number>;
   /** Reads a contract file the same way the CLI does. */
   readContract: (path: string) => Contract;
 }
@@ -64,11 +68,14 @@ export interface ShellOptions {
   style: Style;
   input?: Readable;
   output?: Writable;
+  /** Offer the map before the first prompt: an app that doesn't have one yet. */
+  offerMap?: boolean;
   /** False in tests: no prompt redraws or key hiding. */
   terminal?: boolean;
 }
 
 export const SHELL_COMMANDS: [string, string][] = [
+  ["/map", "ask the app who can reach what, and what changed"],
   ["/doctor", "check your setup"],
   ["/start", "start a local copy of the app's database from its migrations"],
   ["/use-local", "point the app's dev server at the local Supabase"],
@@ -229,6 +236,45 @@ export async function runShell(options: ShellOptions): Promise<number> {
       : undefined;
   };
 
+  // The app /map started, if it did. It keeps running so /verify can use it.
+  let running: { app: RunningApp; folder: string } | undefined;
+  const stopApp = (): void => {
+    running?.app.stop();
+    if (running !== undefined && env["APP_URL"] === running.app.url) {
+      delete env["APP_URL"];
+    }
+    running = undefined;
+  };
+  const map = async (args: string[]): Promise<void> => {
+    if (commands.map === undefined) {
+      write("The map isn't available in this build.");
+      return;
+    }
+    const prompts: MapPrompts | undefined = interactive
+      ? {
+          confirm: async (question) => (await choose(question, ["yes", "no"])) === 0,
+          tick: (question, choices) => quietly(() => runChecklist(menuTerminal, question, choices, paint)),
+        }
+      : undefined;
+    await commands.map(["map", ...args], settings(env), says, prompts, (app) => {
+      stopApp();
+      running = { app, folder: process.cwd() };
+      env["APP_URL"] = app.url;
+      write(style.dim(`The app stays running at ${app.url} until you leave this session.`));
+    });
+  };
+
+  if (interactive && options.offerMap === true) {
+    if ((await choose("See who can reach what in this app now? It takes about a minute and needs no AI key.", ["yes", "not now"])) === 0) {
+      try {
+        await map([]);
+      } catch (error) {
+        write(style.red(error instanceof Error ? error.message : String(error)));
+      }
+      write("");
+    }
+  }
+
   write(style.dim("Type a command, or /help. Tab completes."));
   for (;;) {
     const read = await readLine(`${style.green("vr")} ${style.dim("›")} `);
@@ -260,6 +306,8 @@ export async function runShell(options: ShellOptions): Promise<number> {
         printHelp(write, style);
       } else if (name === "/doctor") {
         await commands.doctor(["doctor", ...args], settings(env), says);
+      } else if (name === "/map") {
+        await map(args);
       } else if (name === "/start") {
         if (commands.start === undefined) {
           const { afterStart, startLocalCopy } = await import("./start.js");
@@ -298,6 +346,10 @@ export async function runShell(options: ShellOptions): Promise<number> {
         await disconnect(write, env, choose);
       } else if (name === "/cd") {
         changeFolder(args.join(" "), write);
+        if (running !== undefined && running.folder !== process.cwd()) {
+          // It belongs to the folder just left.
+          stopApp();
+        }
       } else if (name === "/repos") {
         if (commands.repos === undefined) {
           write("Repo picking isn't available in this build.");
@@ -320,6 +372,7 @@ export async function runShell(options: ShellOptions): Promise<number> {
     }
   }
 
+  stopApp();
   rl.close();
   write(style.dim("Bye."));
   return 0;

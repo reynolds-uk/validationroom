@@ -92,7 +92,7 @@ There are fourteen.
 | `private_content` | A page or route doesn't show text you list as private to a visitor who isn't signed in. Without Supabase, list made-up text you know is private test data. |
 | `client_secrets`  | No secret key, such as the Supabase service-role key, is written into the code or reaches the browser. Read from the built bundle, if the app has been built, and the source files git tracks. Key values are never shown. `init` adds this rule. |
 | `storage_private` | Storage objects are private to the person who owns the path. |
-| `route_auth`      | The listed API routes reject a caller with no session.       |
+| `route_auth`      | The listed API routes reject a caller with no session. A refusal or a redirect to sign in holds, and an answer with data fails. An error, or a 404 for a made-up id, is reported as not tested. |
 
 To write a `check` or a `journey`, see [Write your own check](/docs/checks). For `ownership`, see
 [Apps with their own sign-in](/docs/own-sign-in). For `private_content` and the `routes:` block,

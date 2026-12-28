@@ -30,6 +30,8 @@ interface Session {
   env: Record<string, string>;
   cwd: string;
   commands: Step[];
+  /** What to press before the first prompt: each key goes in once its text is on the screen. */
+  first?: { see: string; press: string }[];
 }
 
 /** A command, or a command followed by keys pressed one at a time once it is running. */
@@ -50,8 +52,14 @@ function runSession(session: Session): Promise<string> {
   let screen = "";
   let prompts = 0;
   const queue = [...session.commands];
+  const first = [...(session.first ?? [])];
   child.stdout.on("data", (chunk: Buffer) => {
     screen += chunk.toString("utf-8");
+    const wanted = first[0];
+    if (wanted !== undefined && screen.replace(ANSI, "").includes(wanted.see)) {
+      first.shift();
+      setTimeout(() => child.stdin.write(wanted.press), 500);
+    }
     const seen = screen.replace(ANSI, "").split("vr › ").length - 1;
     if (seen > prompts) {
       prompts = seen;
@@ -102,6 +110,8 @@ describe.skipIf(!enabled)("the terminal, as a person sees it", () => {
     await waitForAuth(supabase);
     appDir = prepareAppDir("isolation-broken", "flawed");
     writeFileSync(join(appDir, "validationroom.yaml"), contractSourceFor("isolation-broken", "flawed"));
+    // With a map already there, the session opens straight at the prompt. The offer has a test of its own.
+    writeFileSync(join(appDir, "validationroom.map.json"), JSON.stringify({ "a visitor": {} }));
     home = mkdtempSync(join(tmpdir(), "vr-home-"));
     // No CI variable: the CLI treats this as a person at a terminal.
     env = {
@@ -144,6 +154,47 @@ describe.skipIf(!enabled)("the terminal, as a person sees it", () => {
     expect(screen).toContain("That isn't a ValidationRoom command.");
     expect(screen).toContain("Bye.");
   }, 180_000);
+
+  it("offers the map to an app without one, starts the app, and saves what the owner says", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "vr-first-"));
+    writeFileSync(
+      join(dir, "package.json"),
+      JSON.stringify({ name: "first-look", scripts: { dev: "node server.cjs" } }),
+    );
+    writeFileSync(
+      join(dir, "server.cjs"),
+      `const http = require("http");
+const server = http.createServer((req, res) => {
+  if (req.method === "GET" && req.url === "/api/health") { res.end('{"ok":true}'); return; }
+  if (req.method === "GET" && req.url === "/api/notes") { res.statusCode = 401; res.end("{}"); return; }
+  res.statusCode = 404; res.end();
+});
+server.listen(0, "127.0.0.1", () => console.log("Local: http://127.0.0.1:" + server.address().port));
+`,
+    );
+    const transcript = await runSession({
+      columns: 100,
+      env: { HOME: home, PATH: process.env["PATH"] ?? "", LANG: "C.UTF-8", TERM: "xterm-256color" },
+      cwd: dir,
+      first: [
+        { see: "See who can reach what in this app now?", press: "\r" },
+        { see: "Start the app with npm run dev?", press: "\r" },
+        { see: "[ ] GET /api/health", press: " " },
+        { see: "[x] GET /api/health", press: "\r" },
+      ],
+      commands: ["/map", "/exit"],
+    });
+    show("first-map-100", transcript);
+    const screen = transcript.replace(ANSI, "");
+    expect(screen).toContain("Everything that's open is meant to be.");
+    // The app it started is still there for the second /map, which has nothing left to ask.
+    expect(screen).toContain("Open on purpose (1)");
+    expect(screen).toContain("validationroom.map.json is unchanged.");
+    expect(screen).toContain("Bye.");
+    const saved = JSON.parse(readFileSync(join(dir, "validationroom.map.json"), "utf-8")) as Record<string, unknown>;
+    expect(saved["a visitor"]).toEqual({ "GET /api/health": "open on purpose", "GET /api/notes": "closed" });
+    rmSync(dir, { recursive: true, force: true });
+  }, 120_000);
 
   it("picks from a list with the arrow keys, and Esc leaves without changing anything", async () => {
     const transcript = await runSession({

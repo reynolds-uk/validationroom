@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { MAP_FILE } from "./access-map.js";
 import { remoteDataSettings, saysAppIsLocal } from "./app-env.js";
 import { migrationProblems } from "./migrations.js";
 import { readSupabaseStatus, runCommand, type CommandRunner, type Env } from "./local-env.js";
@@ -115,6 +116,7 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
           "nothing to the app, so nothing reaches real data.",
       });
     }
+    checks.push(mapCheck(cwd));
     checks.push(contractCheck(cwd));
     return checks;
   } else if (project.tanStackRoutesFolder !== undefined) {
@@ -217,6 +219,7 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
         },
   );
 
+  checks.push(mapCheck(cwd));
   checks.push(contractCheck(cwd));
 
   return checks;
@@ -231,6 +234,17 @@ async function appServerCheck(env: Env, fetchImpl: typeof fetch, cwd: string): P
         level: "warn",
         detail: `nothing at ${appUrl}`,
         fix: `S${startYourApp(cwd).slice(1)} before verify. Set APP_URL if it uses another port, for example APP_URL=http://127.0.0.1:4000.`,
+      };
+}
+
+function mapCheck(cwd: string): Check {
+  return existsSync(join(cwd, MAP_FILE))
+    ? { name: "Access map", level: "ok", detail: `${MAP_FILE} found` }
+    : {
+        name: "Access map",
+        level: "warn",
+        detail: "none yet",
+        fix: "Run: npx validationroom map",
       };
 }
 
@@ -250,6 +264,10 @@ export function nextStep(checks: Check[]): string {
   const blocking = checks.find((check) => check.level === "fail");
   if (blocking !== undefined) {
     return blocking.fix ?? `Fix: ${blocking.name}`;
+  }
+  // The map comes first: it needs no rules and no key, and says what the rules should be about.
+  if (checks.find((check) => check.name === "Access map")?.level === "warn") {
+    return "See who can reach what in this app: npx validationroom map";
   }
   const contract = checks.find((check) => check.name === "Contract");
   if (contract?.level !== "ok") {
