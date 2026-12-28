@@ -163,6 +163,52 @@ export function patternRoutesIn(code: string): { path: string; methods: Method[]
   return routes;
 }
 
+const ANY_METHOD_TEST =
+  /(?:(?:req(?:uest)?\.)?\bmethod\s*===?|\bcase)\s*["'](GET|POST|PUT|PATCH|DELETE)["']/g;
+const MOST_OF_A_BLOCK = 20_000;
+
+/**
+ * The code a path test governs: the rest of its condition, and the block or
+ * statement after it. `from` is just past the test, inside the `if (`.
+ */
+function governedBy(code: string, from: number): string {
+  const last = Math.min(code.length, from + MOST_OF_A_BLOCK);
+  let i = from;
+  for (let depth = 0; i < last; i += 1) {
+    const char = code[i];
+    if (char === "(") {
+      depth += 1;
+    } else if (char === ")") {
+      depth -= 1;
+      if (depth < 0) {
+        break;
+      }
+    } else if (depth === 0 && (char === ";" || char === "{" || char === "}")) {
+      // Not inside an `if (`: the test is part of some other expression.
+      return code.slice(from, i);
+    }
+  }
+  i += 1;
+  while (i < last && (code[i] as string).trim() === "") {
+    i += 1;
+  }
+  if (code[i] !== "{") {
+    const end = code.indexOf(";", i);
+    return code.slice(from, end === -1 || end > last ? last : end);
+  }
+  for (let depth = 0; i < last; i += 1) {
+    if (code[i] === "{") {
+      depth += 1;
+    } else if (code[i] === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        break;
+      }
+    }
+  }
+  return code.slice(from, i);
+}
+
 /** The routes one source file declares, as path and methods. */
 export function expressRoutesIn(source: string): Pick<ApiRoute, "path" | "methods">[] {
   const code = codeOnly(source);
@@ -189,11 +235,20 @@ export function expressRoutesIn(source: string): Pick<ApiRoute, "path" | "method
     add(match[2] as string, [match[4] as Method]);
     withMethod.add(contractPath(match[2] as string));
   }
-  // A path compared with no method beside it: any method could reach it.
+  // A path compared first and the method inside: `if (path === "/x") { if (method === "DELETE") ... }`.
+  // With no method beside the path a GET may reach it too, so GET is always
+  // listed, and POST as well when no method is named anywhere in the block.
+  const declared = new Set(found.keys());
   for (const match of code.matchAll(PATH_ONLY)) {
     const path = contractPath(match[2] as string);
-    if (!withMethod.has(path) && !found.has(path)) {
-      add(path, ["GET", "POST"]);
+    const inside = [...governedBy(code, match.index + match[0].length).matchAll(ANY_METHOD_TEST)].map(
+      (hit) => hit[1] as Method,
+    );
+    if (inside.length > 0) {
+      add(path, inside);
+    }
+    if (!withMethod.has(path) && !declared.has(path)) {
+      add(path, inside.length > 0 ? ["GET"] : ["GET", "POST"]);
     }
   }
 
