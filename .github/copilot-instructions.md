@@ -1,1 +1,1 @@
-Read and follow `AGENTS.md` and `SPEC.md` in the repository root before making any change. SPEC.md is the source of truth; take work from `docs/next/PLAN.md` one unit at a time; never let model output decide a rule outcome; only loopback targets are tested.
+Read and follow `AGENTS.md` and `SPEC.md` in the repository root before making any change. SPEC.md is the source of truth; planned work is in `ROADMAP.md`, one thing at a time; never let model output decide a rule outcome; only loopback targets are tested.

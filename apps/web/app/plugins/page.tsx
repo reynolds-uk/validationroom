@@ -13,8 +13,7 @@ export default function PluginsPage() {
   return (
     <div className="vr-container py-12 sm:py-16">
       <div className="max-w-[46rem]">
-        <p className="vr-eyebrow">Registry</p>
-        <h1 className="vr-heading mt-3 text-3xl font-semibold sm:text-4xl">Plugins</h1>
+        <h1 className="vr-heading text-3xl font-semibold sm:text-4xl">Plugins</h1>
         <p className="mt-4 text-[17px] leading-7 text-[var(--muted)]">
           An entry names the rule types a plugin proves and the targets it may reach. The runner
           enforces the manifest for every plugin and every target, and a plugin never receives a

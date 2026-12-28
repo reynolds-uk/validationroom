@@ -1,23 +1,15 @@
 # Listings
 
-Where ValidationRoom is listed, and how to list it. Each of these needs the
-owner's own account, so they're done by hand from these notes.
+Where ValidationRoom is listed, and how to list it. Apart from the MCP Registry, each
+needs the owner's own account.
 
 ## Official MCP Registry
 
 `server.json` in the repo root describes the MCP server. The npm package
 `validationroom` carries the matching `mcpName` (`io.github.reynolds-uk/validationroom`),
-which is how the registry checks that the package belongs to this repo. Once the
-version in `server.json` is on npm:
-
-```bash
-brew install mcp-publisher
-cd ~/Code/validationroom
-mcp-publisher login github
-mcp-publisher publish
-```
-
-`docs/release.md` repeats the last two commands for each release.
+which is how the registry checks that the package belongs to this repo. The release workflow
+lists each new version by itself. [release.md](release.md) says how to run that step again if it
+fails.
 
 ## Supabase partner programme
 
@@ -30,8 +22,9 @@ Website: https://validationroom.com
 
 Category: Security / developer tools
 
-What it does: ValidationRoom tests that the users of a Supabase app can only see
-and change their own data. It reads the app's schema, policies and API routes,
+What it does: ValidationRoom shows who can reach what in an app, says what opened up
+when the app changes, and tests that the users of a Supabase app can only see and
+change their own data. For the tests it reads the app's schema, policies and API routes,
 drafts the access rules the app should follow (which the owner confirms), then
 starts the app and a local copy of its Supabase database, creates test users and
 test rows, and tries to break each rule: reading another user's rows, calling a
@@ -49,10 +42,11 @@ Pricing: free and open source (Apache-2.0).
 Links: https://github.com/reynolds-uk/validationroom and
 https://www.npmjs.com/package/validationroom
 
-## Claude and Cursor
+## Claude Code and Cursor
 
-The MCP Registry listing went live on the 11th (io.github.reynolds-uk/validationroom 0.6.0). Next, submit the MCP server to the Claude connector
-directory and the Cursor marketplace. Both review submissions; neither is done yet.
+The Claude Code plugin is served from this repository, which is its own marketplace
+(`claude plugin marketplace add reynolds-uk/validationroom`). It isn't listed in Anthropic's
+plugin directory, and the MCP server isn't listed in the Cursor marketplace.
 
 ## Search engines and AI assistants
 

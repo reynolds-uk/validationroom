@@ -80,8 +80,7 @@ export default async function ReceiptPage({ params }: PageProps) {
     return (
       <div className="vr-container py-12 sm:py-16">
         <div className="mx-auto max-w-[56rem]">
-          <p className="vr-eyebrow">Example receipt</p>
-          <h1 className="vr-heading mt-3 text-2xl font-semibold sm:text-3xl">
+          <h1 className="vr-heading text-2xl font-semibold sm:text-3xl">
             One failure found: one test user could read another user&rsquo;s expenses
           </h1>
           <p className="mt-4 text-[17px] leading-7 text-[var(--muted)]">
@@ -100,8 +99,7 @@ export default async function ReceiptPage({ params }: PageProps) {
     return (
       <div className="vr-container py-12 sm:py-16">
         <div className="mx-auto max-w-[56rem]">
-          <p className="vr-eyebrow">Public receipt</p>
-          <h1 className="vr-heading mt-3 text-2xl font-semibold sm:text-3xl">The log is offline</h1>
+          <h1 className="vr-heading text-2xl font-semibold sm:text-3xl">The log is offline</h1>
           <p className="mt-4 text-[17px] leading-7 text-[var(--muted)]">
             This deployment is not connected to a receipt log. Set the Supabase URL and keys to read
             receipts here.
@@ -122,10 +120,9 @@ export default async function ReceiptPage({ params }: PageProps) {
   return (
     <div className="vr-container py-12 sm:py-16">
       <div className="mx-auto max-w-[56rem]">
-        <p className="vr-eyebrow">Public receipt</p>
-        <h1 className="vr-heading mt-3 break-all text-2xl font-semibold sm:text-3xl">{entry.id}</h1>
+        <h1 className="vr-heading break-all text-2xl font-semibold sm:text-3xl">{entry.id}</h1>
         <p className="mt-3 text-sm text-[var(--muted)]">
-          {entry.repo} at commit <span className="font-mono">{entry.commit.slice(0, 7)}</span>,
+          A public receipt for {entry.repo} at commit <span className="font-mono">{entry.commit.slice(0, 7)}</span>,
           published {formatOrdinalDate(entry.createdAt)}.
         </p>
 

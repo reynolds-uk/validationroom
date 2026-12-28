@@ -1,40 +1,77 @@
 import Link from "next/link";
 
+import { GITHUB_URL, NPM_URL } from "@/lib/site";
+
+const groups: { title: string; links: { href: string; label: string }[] }[] = [
+  {
+    title: "Use it",
+    links: [
+      { href: "/docs", label: "Quick start" },
+      { href: "/docs/map", label: "The access map" },
+      { href: "/docs/claude-code", label: "Claude Code" },
+      { href: "/docs/github-actions", label: "GitHub Actions" },
+      { href: "/docs/contract", label: "Writing rules" },
+    ],
+  },
+  {
+    title: "Check it",
+    links: [
+      { href: "/trust", label: "What it can touch" },
+      { href: "/accuracy", label: "How well it finds problems" },
+      { href: "/p/reynolds-uk/validationroom", label: "Our own results" },
+      { href: "/verify", label: "Check a receipt" },
+      { href: "/pqc", label: "Encryption check" },
+    ],
+  },
+  {
+    title: "The project",
+    links: [
+      { href: GITHUB_URL, label: "GitHub" },
+      { href: NPM_URL, label: "npm" },
+      { href: "/spec", label: "Specification" },
+      { href: "/plugins", label: "Plugins" },
+      { href: "/legal", label: "Legal" },
+    ],
+  },
+];
+
+const linkClass = "text-[var(--muted)] hover:text-[var(--fg)]";
+
 export function SiteFooter() {
   return (
-    <footer className="border-t border-[var(--border)]">
-      <div className="vr-container flex flex-col gap-4 py-10 text-sm text-[var(--muted)] sm:flex-row sm:items-center sm:justify-between">
-        <p>
-          Open source ·{" "}
+    <footer className="mt-10 border-t border-[var(--border)]">
+      <div className="vr-container grid gap-10 py-12 text-[15px] sm:grid-cols-3 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
+        <p className="max-w-[18rem] leading-6 text-[var(--muted)] sm:col-span-3 lg:col-span-1">
+          ValidationRoom is open source under the{" "}
           <a
-            className="hover:text-[var(--fg)]"
+            className="underline underline-offset-4 hover:text-[var(--fg)]"
             href="https://www.apache.org/licenses/LICENSE-2.0"
             rel="noreferrer noopener"
           >
-            Apache-2.0
-          </a>
+            Apache 2.0 licence
+          </a>{" "}
+          and run by GIE Capital Limited.
         </p>
-        <nav aria-label="Footer" className="flex flex-wrap items-center gap-5">
-          <a
-            className="hover:text-[var(--fg)]"
-            href="https://github.com/reynolds-uk/validationroom"
-            rel="noreferrer noopener"
-          >
-            GitHub
-          </a>
-          <Link className="hover:text-[var(--fg)]" href="/docs">
-            Docs
-          </Link>
-          <Link className="hover:text-[var(--fg)]" href="/trust">
-            Trust
-          </Link>
-          <Link className="hover:text-[var(--fg)]" href="/verify">
-            Check a receipt
-          </Link>
-          <Link className="hover:text-[var(--fg)]" href="/legal">
-            Legal
-          </Link>
-        </nav>
+        {groups.map((group) => (
+          <nav key={group.title} aria-label={group.title}>
+            <p className="font-semibold">{group.title}</p>
+            <ul className="mt-3 space-y-2">
+              {group.links.map((link) => (
+                <li key={link.href}>
+                  {link.href.startsWith("http") ? (
+                    <a className={linkClass} href={link.href} rel="noreferrer noopener">
+                      {link.label}
+                    </a>
+                  ) : (
+                    <Link className={linkClass} href={link.href}>
+                      {link.label}
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
       </div>
     </footer>
   );

@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
+
+import { useCopy } from "@/components/code-block";
 
 export type CodeTab = {
   id: string;
@@ -8,46 +10,11 @@ export type CodeTab = {
   code: string;
 };
 
-function legacyCopy(text: string) {
-  const area = document.createElement("textarea");
-  area.value = text;
-  area.setAttribute("readonly", "");
-  area.style.position = "fixed";
-  area.style.opacity = "0";
-  document.body.appendChild(area);
-  area.select();
-  try {
-    document.execCommand("copy");
-  } finally {
-    document.body.removeChild(area);
-  }
-}
-
 export function CodeTabs({ tabs }: { tabs: CodeTab[] }) {
   const [selected, setSelected] = useState(0);
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopy();
   const baseId = useId();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (copiedTimer.current) clearTimeout(copiedTimer.current);
-    };
-  }, []);
-
-  async function copy() {
-    const text = tabs[selected].code;
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      legacyCopy(text);
-    }
-    setCopied(true);
-    if (copiedTimer.current) clearTimeout(copiedTimer.current);
-    copiedTimer.current = setTimeout(() => setCopied(false), 1500);
-  }
-
   function onKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
     const last = tabs.length - 1;
     let next: number | null = null;
@@ -85,7 +52,7 @@ export function CodeTabs({ tabs }: { tabs: CodeTab[] }) {
                 tabIndex={active ? 0 : -1}
                 onClick={() => setSelected(index)}
                 onKeyDown={(event) => onKeyDown(event, index)}
-                className={`h-11 shrink-0 border-b-2 px-4 font-mono text-xs transition-colors duration-150 ${
+                className={`h-11 shrink-0 border-b-2 px-4 text-[13px] transition-colors duration-150 ${
                   active
                     ? "border-[var(--fg)] text-[var(--fg)]"
                     : "border-transparent text-[var(--muted)] hover:text-[var(--fg)]"
@@ -98,8 +65,8 @@ export function CodeTabs({ tabs }: { tabs: CodeTab[] }) {
         </div>
         <button
           type="button"
-          onClick={copy}
-          className="mr-2 inline-flex h-8 w-20 shrink-0 items-center justify-center rounded-md border border-[var(--border)] font-mono text-xs text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+          onClick={() => copy(tabs[selected].code)}
+          className="mr-2 inline-flex h-8 w-20 shrink-0 items-center justify-center rounded-md border border-[var(--border)] text-[13px] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
           aria-label="Copy code to clipboard"
         >
           {copied ? "Copied" : "Copy"}

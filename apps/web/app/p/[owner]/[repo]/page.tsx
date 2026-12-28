@@ -63,8 +63,7 @@ export default async function PassportPage({ params }: PageProps) {
     return (
       <div className="vr-container py-12 sm:py-16">
         <div className="mx-auto max-w-[56rem]">
-          <p className="vr-eyebrow">Passport</p>
-          <h1 className="vr-heading mt-3 text-2xl font-semibold sm:text-3xl">The log is offline</h1>
+          <h1 className="vr-heading text-2xl font-semibold sm:text-3xl">The log is offline</h1>
           <p className="mt-4 text-[17px] leading-7 text-[var(--muted)]">
             Public passports are read from the receipt log, which this deployment isn&rsquo;t
             connected to yet. <Link className="underline underline-offset-4 hover:no-underline" href="/p/example/expenses">See an example</Link>.
@@ -86,9 +85,11 @@ export default async function PassportPage({ params }: PageProps) {
   return (
     <div className="vr-container py-12 sm:py-16">
       <div className="mx-auto max-w-[56rem]">
-        <p className="vr-eyebrow">{example ? "Example passport" : "Passport"}</p>
-        <h1 className="vr-heading mt-3 text-2xl font-semibold sm:text-3xl">{app.name}</h1>
-        <p className="mt-2 font-mono text-sm text-[var(--muted)]">{passport.repo}</p>
+        <h1 className="vr-heading text-2xl font-semibold sm:text-3xl">{app.name}</h1>
+        <p className="mt-2 text-[15px] text-[var(--muted)]">
+          {example ? "Example passport" : "The passport"} for{" "}
+          <span className="font-mono text-sm">{passport.repo}</span>
+        </p>
         {example ? (
           <p className="mt-4 text-[15px] leading-7 text-[var(--muted)]">
             This is a made-up example showing the format. The first run found a failure; the next
@@ -131,7 +132,7 @@ export default async function PassportPage({ params }: PageProps) {
                 <span className="font-mono text-[var(--muted)]">{run.commit.slice(0, 7)}</span>
                 <span className="text-[var(--muted)]">
                   {run.receipt.summary.proven_fail} failed, {run.receipt.summary.not_reproduced}{" "}
-                  held, {run.receipt.summary.not_tested} not tested ·{" "}
+                  held, {run.receipt.summary.not_tested} not tested.{" "}
                   <Link className="underline underline-offset-4 hover:no-underline" href={`/r/${example ? "example" : run.id}`}>
                     receipt
                   </Link>

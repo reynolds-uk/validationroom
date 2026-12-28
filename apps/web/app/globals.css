@@ -14,7 +14,6 @@
   --card: #0a0a0a;
   --code-bg: #0d0d0d;
   --hover: #1a1a1a;
-  --grid: rgba(255, 255, 255, 0.05);
   --button-bg: #ededed;
   --button-fg: #000000;
   --proven-fail: #e5484d;
@@ -35,7 +34,6 @@
   --card: #fafafa;
   --code-bg: #f5f5f5;
   --hover: #f0f0f0;
-  --grid: rgba(0, 0, 0, 0.06);
   --button-bg: #171717;
   --button-fg: #ffffff;
   --proven-fail: #d32f34;
@@ -99,34 +97,16 @@
   }
 
   .vr-section {
-    @apply border-t border-[var(--border)] py-16 sm:py-24;
-  }
-
-  .vr-eyebrow {
-    @apply text-xs font-medium uppercase tracking-[0.14em] text-[var(--muted)];
+    @apply py-12 sm:py-16;
   }
 
   .vr-heading {
     letter-spacing: -0.03em;
   }
 
-  .vr-hero-texture {
-    position: relative;
-    isolation: isolate;
-  }
-
-  .vr-hero-texture::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background-image:
-      linear-gradient(to right, var(--grid) 1px, transparent 1px),
-      linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
-    background-size: 64px 64px;
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 85%);
-    mask-image: linear-gradient(to bottom, #000 0%, transparent 85%);
-    pointer-events: none;
+  .vr-h2 {
+    @apply text-[1.75rem] font-semibold leading-tight sm:text-[2.25rem];
+    letter-spacing: -0.03em;
   }
 
   .vr-pill {
@@ -177,6 +157,334 @@
   :root[data-theme="light"] .theme-icon-moon {
     display: block;
   }
+}
+
+/* The access map on the homepage, drawn as a floor plan. The wall runs down the
+   whole table; an open route is a gap in it that the request goes through. */
+.vr-plan {
+  --plan-gap: 0.75rem;
+  --plan-wall: calc(50% - 0.75rem);
+  margin: 0;
+  border-top: 2px solid var(--fg);
+}
+
+.vr-plan-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.75rem;
+  padding: 0.75rem 0 1.5rem;
+}
+
+.vr-plan-switch span {
+  align-self: center;
+  color: var(--subtle);
+  font-size: 0.9375rem;
+}
+
+@media (min-width: 860px) {
+  .vr-plan-switch span {
+    margin-left: auto;
+  }
+}
+
+.vr-plan-switch button {
+  padding: 0.375rem 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.vr-plan-switch button:hover {
+  color: var(--fg);
+}
+
+.vr-plan-switch button[aria-pressed="true"] {
+  border-bottom-color: var(--fg);
+  color: var(--fg);
+  font-weight: 500;
+}
+
+.vr-plan table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.vr-plan thead :is(th, td) {
+  padding-bottom: 0.75rem;
+  color: var(--subtle);
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+
+.vr-plan thead td {
+  padding-right: 1.5rem;
+  text-align: center;
+}
+
+.vr-plan tbody th,
+.vr-plan tbody td {
+  height: 3.5rem;
+  padding: 0;
+  vertical-align: middle;
+}
+
+.vr-plan tbody th {
+  width: 14rem;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+
+.vr-plan-answer {
+  width: 15rem;
+  font-size: 1rem;
+}
+
+.vr-plan-state {
+  width: 11.5rem;
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.vr-plan-track {
+  position: relative;
+}
+
+.vr-plan-in,
+.vr-plan-out {
+  position: absolute;
+  top: calc(50% - 1px);
+  height: 2px;
+  background: var(--border-strong);
+}
+
+.vr-plan-in {
+  left: 0;
+  right: calc(100% - var(--plan-wall));
+}
+
+.vr-plan-out {
+  left: var(--plan-wall);
+  right: 1.5rem;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 450ms ease-out;
+}
+
+/* Two halves of one wall, drawn from the top and the bottom of the row, that
+   part to leave a doorway. */
+.vr-plan-wall::before,
+.vr-plan-wall::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--plan-wall) - 3px);
+  width: 6px;
+  height: 50%;
+  background: var(--fg);
+  transition: height 250ms ease-out;
+}
+
+.vr-plan-wall::before {
+  top: 0;
+}
+
+.vr-plan-wall::after {
+  bottom: 0;
+}
+
+.vr-plan [data-look="open"] .vr-plan-wall::before,
+.vr-plan [data-look="open"] .vr-plan-wall::after,
+.vr-plan [data-look="opened"] .vr-plan-wall::before,
+.vr-plan [data-look="opened"] .vr-plan-wall::after {
+  height: calc(50% - var(--plan-gap));
+}
+
+.vr-plan [data-look="open"] .vr-plan-out,
+.vr-plan [data-look="opened"] .vr-plan-out {
+  transform: scaleX(1);
+}
+
+.vr-plan [data-look="open"] :is(.vr-plan-in, .vr-plan-out) {
+  background: var(--muted);
+}
+
+.vr-plan [data-look="opened"] :is(.vr-plan-in, .vr-plan-out) {
+  top: calc(50% - 2px);
+  height: 4px;
+  background: var(--proven-fail);
+}
+
+.vr-plan [data-look="opened"] .vr-plan-out {
+  transition-delay: 200ms;
+}
+
+.vr-plan [data-look="closed"] .vr-plan-answer {
+  color: var(--muted);
+}
+
+.vr-plan [data-look="opened"] :is(th, .vr-plan-answer) {
+  font-weight: 600;
+}
+
+.vr-plan [data-look="opened"] .vr-plan-state {
+  color: var(--proven-fail);
+  font-weight: 600;
+}
+
+.vr-plan figcaption {
+  min-height: 3.5rem;
+  max-width: 48rem;
+  margin-top: 1.5rem;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.75;
+}
+
+.vr-plan figcaption strong {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+/* On a narrow screen the wall moves to the left edge and the words stack
+   beside it. */
+@media (max-width: 859px) {
+  .vr-plan thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .vr-plan table,
+  .vr-plan tbody {
+    display: block;
+  }
+
+  .vr-plan tbody tr {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    column-gap: 1rem;
+  }
+
+  .vr-plan tbody th,
+  .vr-plan tbody td {
+    width: auto;
+    height: auto;
+    grid-column: 2;
+  }
+
+  .vr-plan tbody th {
+    grid-row: 1;
+    padding-top: 0.75rem;
+  }
+
+  .vr-plan tbody .vr-plan-track {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+  }
+
+  .vr-plan {
+    --plan-wall: 50%;
+  }
+
+  .vr-plan-out {
+    right: 0;
+  }
+
+  .vr-plan tbody .vr-plan-answer,
+  .vr-plan tbody .vr-plan-state {
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+
+  .vr-plan tbody .vr-plan-state {
+    padding-bottom: 0.75rem;
+  }
+}
+
+/* The three steps beside the terminal. The whole step can be pressed. */
+.vr-steps {
+  list-style: none;
+}
+
+.vr-steps li {
+  position: relative;
+  padding: 0 0 2rem 1.5rem;
+  border-left: 2px solid var(--border);
+}
+
+.vr-steps li:last-child {
+  padding-bottom: 0;
+}
+
+.vr-steps li[data-current="true"] {
+  border-left-color: var(--fg);
+}
+
+.vr-steps button {
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-align: left;
+}
+
+.vr-steps button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.vr-steps p {
+  margin-top: 0.5rem;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.vr-steps code {
+  display: inline-block;
+  margin-top: 0.75rem;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.875rem;
+}
+
+/* One mark for each rule in the real-apps run. */
+.vr-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.25rem;
+}
+
+.vr-marks i,
+.vr-mark-label::before {
+  width: 0.375rem;
+  height: 1.375rem;
+  background: var(--not-reproduced);
+}
+
+.vr-marks i[data-kind="failed"],
+.vr-mark-label[data-kind="failed"]::before {
+  background: var(--proven-fail);
+}
+
+.vr-marks i[data-kind="untested"],
+.vr-mark-label[data-kind="untested"]::before {
+  border: 1px solid var(--neutral);
+  background: none;
+}
+
+.vr-mark-label {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--fg);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.vr-mark-label::before {
+  content: "";
 }
 
 /* Long-form text for docs and the spec. Rendered from trusted repository files. */

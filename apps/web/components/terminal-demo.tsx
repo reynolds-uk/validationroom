@@ -92,22 +92,49 @@ function prefersReducedMotion(): boolean {
   );
 }
 
-export function TerminalDemo() {
+/** Plays an example session once it is on screen. The page around it chooses which. */
+export function TerminalDemo({ which, onChoose }: { which: number; onChoose: (index: number) => void }) {
   // shown = lines fully visible; typed = characters of the next command typed so far
   const [shown, setShown] = useState(0);
   const [typed, setTyped] = useState(0);
   const [run, setRun] = useState(0);
-  const [which, setWhich] = useState(0);
+  const [seen, setSeen] = useState(false);
+  const figureRef = useRef<HTMLElement | null>(null);
   const chosen = SCRIPTS[which] ?? SCRIPTS[0];
   const script: readonly Line[] = chosen.lines;
   const bodyRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const figure = figureRef.current;
+    if (figure === null || typeof IntersectionObserver === "undefined") {
+      setSeen(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setSeen(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.35 },
+    );
+    observer.observe(figure);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    setShown(0);
+    setTyped(0);
+    setRun((count) => count + 1);
+  }, [which]);
 
   useEffect(() => {
     if (prefersReducedMotion()) {
       setShown(script.length);
       return;
     }
-    if (shown >= script.length) {
+    if (!seen || shown >= script.length) {
       return;
     }
     const next = script[shown];
@@ -124,7 +151,7 @@ export function TerminalDemo() {
       );
     }
     return () => clearTimeout(timer);
-  }, [shown, typed, run, script]);
+  }, [shown, typed, run, script, seen]);
 
   useEffect(() => {
     const body = bodyRef.current;
@@ -137,26 +164,18 @@ export function TerminalDemo() {
   const finished = shown >= script.length;
 
   return (
-    <figure className="m-0">
-      <div className="overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--code-bg)] shadow-[0_0_0_1px_var(--border),0_24px_60px_-30px_rgba(0,0,0,0.6)]">
+    <figure className="m-0" ref={figureRef}>
+      <div className="overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--code-bg)]">
         <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] px-4 py-2.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-[var(--border-strong)]" />
-          <span className="h-2.5 w-2.5 rounded-full bg-[var(--border-strong)]" />
-          <span className="h-2.5 w-2.5 rounded-full bg-[var(--border-strong)]" />
-          <span className="ml-2 font-mono text-xs text-[var(--subtle)]">{chosen.folder}</span>
-          <div className="ml-auto flex flex-wrap gap-1" role="group" aria-label="Choose an example">
+          <span className="hidden font-mono text-[13px] text-[var(--subtle)] lg:inline">{chosen.folder}</span>
+          <div className="-ml-2 mr-auto flex flex-wrap lg:hidden" role="group" aria-label="Choose an example">
             {SCRIPTS.map((item, index) => (
               <button
                 key={item.label}
                 type="button"
                 aria-pressed={which === index}
-                onClick={() => {
-                  setWhich(index);
-                  setShown(0);
-                  setTyped(0);
-                  setRun((count) => count + 1);
-                }}
-                className={`rounded px-2 py-0.5 font-mono text-xs hover:bg-[var(--hover)] hover:text-[var(--fg)] ${which === index ? "text-[var(--fg)]" : "text-[var(--subtle)]"}`}
+                onClick={() => onChoose(index)}
+                className={`rounded px-2 py-0.5 text-[13px] hover:bg-[var(--hover)] hover:text-[var(--fg)] ${which === index ? "text-[var(--fg)]" : "text-[var(--subtle)]"}`}
               >
                 {item.label}
               </button>
@@ -169,14 +188,14 @@ export function TerminalDemo() {
               setTyped(0);
               setRun((count) => count + 1);
             }}
-            className="rounded px-2 py-0.5 font-mono text-xs text-[var(--subtle)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+            className="rounded px-2 py-0.5 text-[13px] text-[var(--subtle)] lg:ml-auto hover:bg-[var(--hover)] hover:text-[var(--fg)]"
           >
             {finished ? "Replay" : "Restart"}
           </button>
         </div>
         <div
           ref={bodyRef}
-          className="h-[25rem] overflow-y-auto px-4 py-3 font-mono text-[12.5px] leading-[1.7] sm:text-[13px]"
+          className="h-[23.5rem] sm:h-[27.5rem] overflow-y-auto px-4 py-3 font-mono text-[11px] leading-[1.7] sm:text-[13px]"
           aria-hidden="true"
         >
           {script.slice(0, shown).map((line, index) => (

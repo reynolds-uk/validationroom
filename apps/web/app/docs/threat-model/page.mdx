@@ -9,11 +9,11 @@ export const metadata = {
 
 This covers what ValidationRoom runs, what it touches and what can go wrong. It is a working document, not a legal opinion. The repository version is `docs/threat-model.md`, and `SPEC.md` §12 has the one-page summary.
 
-ValidationRoom tests a Supabase app (with a Next.js or TanStack Start front end, or any front end for the database and storage checks) running on your machine or in CI. It discovers the schema, seeds marked synthetic rows, probes data access as a few test personas, judges the results, writes a receipt and tears the rows down. It never actively tests a remote deployment. The one exception is passive: the `tls` rule and `validationroom pqc` make ordinary TLS handshakes with a public HTTPS site, the same a browser makes. They send no request and read nothing from the app, and the website's checker only connects to public addresses on port 443.
+ValidationRoom tests a web app running on your machine or in CI. The access map asks the app's routes and pages as a stranger. On a Supabase app a run of the rules discovers the schema, seeds marked synthetic rows, probes data access as a few test personas, judges the results, writes a receipt and tears the rows down. It never actively tests a remote deployment. The one exception is passive: the `tls` rule and `validationroom pqc` make ordinary TLS handshakes with a public HTTPS site, the same a browser makes. They send no request and read nothing from the app, and the website's checker only connects to public addresses on port 443.
 
 ## What we protect
 
-- Your app's real data. ValidationRoom must not read it.
+- Your app's real data. ValidationRoom must not reach it, and must not keep any value from your local copy.
 - The local Supabase keys, especially the service-role key.
 - The model keys you bring.
 - The integrity of the receipt log and its published head.
@@ -45,12 +45,22 @@ A few steps touch the local database or your app's files directly, all on your m
 - The `client_secrets` rule reads your app's files: the source files git tracks and, if the app has been built, the files a browser downloads. It records the kind of key, the file and the line, never the key.
 - The `webhook_signature` rule sends your local app's webhook routes a made-up event marked `VR-webhook-…`, with no signature and with one that can't verify.
 
+## The access map
+
+The map sends your local app one `GET` request for each route and page it finds, with no session. What your app answers can include data already in your local copy. It is read in memory, the names of the fields are shown, and no value is kept or sent to a model. When your app's settings point at a hosted database, nothing is sent.
+
+A coding agent can edit the saved map, as it can edit any file. The change shows in review, and the GitHub Action lists what a pull request itself marks as open.
+
+## Signing in through your app
+
+On an app with its own sign-in, two test users sign in through the app. Made-up users have addresses at `validationroom.test` and random passwords. Accounts or sessions you supply are sent only to your local app. None of them is written to a report, a receipt or the terminal.
+
 ## The CMA section 3A posture
 
 Section 3A of the Computer Misuse Act 1990 covers making, supplying or obtaining articles for use in computer misuse offences. ValidationRoom is built to stay clearly outside that use:
 
 - It tests only a system on loopback, on the machine or CI runner you control.
-- It creates its own synthetic users and rows. It does not read or change real accounts or data.
+- It creates its own synthetic users and rows. It does not change real accounts or data, and sends nothing to an app whose settings point at a hosted database.
 - It reproduces access-control failures with ordinary requests. It uses no exploit payloads, malware, privilege escalation, persistence, lateral movement or exfiltration.
 - It does not try to bypass network controls or attack the host.
 - Active remote and third-party testing is out of scope until legal review. Passive TLS handshakes are the only remote contact.

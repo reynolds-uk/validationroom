@@ -15,8 +15,7 @@ export default function PqcPage() {
   return (
     <div className="vr-container py-12 sm:py-16">
       <div className="mx-auto max-w-[46rem]">
-        <p className="vr-eyebrow">Free check · No sign-up</p>
-        <h1 className="vr-heading mt-3 text-3xl font-semibold sm:text-4xl">
+        <h1 className="vr-heading text-3xl font-semibold sm:text-4xl">
           Does your site offer post-quantum key exchange?
         </h1>
         <p className="mt-4 text-[17px] leading-7 text-[var(--muted)]">
@@ -63,8 +62,8 @@ export default function PqcPage() {
             About ValidationRoom
           </h2>
           <p className="mt-3 text-[15px] leading-7 text-[var(--muted)]">
-            This check is a free part of ValidationRoom, an open-source tool that tests whether the
-            users of a Supabase app can reach each other&rsquo;s data.{" "}
+            This check is a free part of ValidationRoom, an open-source tool that shows who can
+            reach what in your app, each time your AI changes it.{" "}
             <Link className="underline underline-offset-4 hover:no-underline" href="/">
               See what else it checks
             </Link>

@@ -14,7 +14,7 @@ const config: Config = {
         mono: ["var(--font-geist-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
       },
       maxWidth: {
-        page: "1080px",
+        page: "1160px",
       },
       transitionDuration: {
         DEFAULT: "150ms",

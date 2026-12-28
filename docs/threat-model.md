@@ -4,11 +4,11 @@ This covers what ValidationRoom runs, what it touches and what can go wrong. It 
 
 ## What it does
 
-ValidationRoom tests a web app running on the user's own machine or in CI. A Supabase app gets the database and storage checks whatever its front end; any other app gets route, page, key and webhook checks (app-only mode). It discovers the app's schema, seeds marked synthetic rows, probes data access as a few test personas, judges the results, writes a receipt and tears the rows down. It never actively tests a remote deployment. The one exception is passive: the `tls` rule and `validationroom pqc` make ordinary TLS handshakes with a public HTTPS site, the same a browser makes. They send no request and read nothing from the app, and the website's checker only connects to public addresses on port 443.
+ValidationRoom tests a web app running on the user's own machine or in CI. A Supabase app gets the database and storage checks whatever its front end; any other app gets route, page, key and webhook checks (app-only mode). It discovers the app's schema, seeds marked synthetic rows, probes data access as a few test personas, judges the results, writes a receipt and tears the rows down. The access map asks the app's own routes with no seeded data. It never actively tests a remote deployment. The one exception is passive: the `tls` rule and `validationroom pqc` make ordinary TLS handshakes with a public HTTPS site, the same a browser makes. They send no request and read nothing from the app, and the website's checker only connects to public addresses on port 443.
 
 ## Assets
 
-- The app's real data. ValidationRoom must not read it.
+- The app's real data. ValidationRoom must not reach it, and must not keep any value from the local copy.
 - The local Supabase keys, especially the service-role key.
 - The model keys the user brings.
 - The integrity of the receipt log and its published head.
@@ -41,9 +41,19 @@ A few steps touch the local database or the app's files directly, all on this ma
 - The `client_secrets` rule reads the app's files: the source files git tracks (it runs `git ls-files`) and, if the app has been built, the files a browser downloads. It records the kind of key, the file and the line, never the key.
 - The `webhook_signature` rule sends the local app's webhook routes a made-up event marked `VR-webhook-…`, with no signature and with one that can't verify.
 
+## The access map
+
+`validationroom map` has no seeded rows of its own to look for in the app's routes, so it works differently. It sends the local app one `GET` request for each route and page it finds, with no session, and with a made-up id where a path has a variable part. It leaves out paths whose name says that asking does something. What the app answers can include data already in the local copy. The answer is read in memory to tell whether it is data, a refusal or a page; the names of the fields are shown and no value is kept or sent to a model. When the app's settings point at a hosted database, nothing is sent. On a Supabase app the tables are asked with seeded rows, as in any other run.
+
+The saved map, `validationroom.map.json`, holds routes and whether each is open on purpose or closed. A coding agent can edit that file, as it can edit any file. The change shows in review, and the GitHub Action lists what a pull request itself marks as open.
+
+## The Claude Code plugin
+
+The plugin's script runs when a message is sent and when Claude finishes. It compares file sizes and times, and uses `lsof` and `ps` to see which program answers on the app's port. It doesn't read the conversation, call a model or send anything off the machine. It runs `validationroom map --check` at the plugin's own version, which writes nothing to the project.
+
 ## App-only mode
 
-With no Supabase project there is no seeded data and only one persona, `anon`. That weakens what a clean run shows. A `not_reproduced` result means a stranger's request did not reach the thing, not that no signed-in user can reach another's data, which app-only mode can't test. A route the pattern reader missed is not tested unless the owner lists it. A `private_content` rule finds only the text the owner lists, so a clean result covers those strings and no others. The receipt records `"mode": "app-only"` so a reader can tell. The secret scan of served scripts fetches the front page and up to 40 same-origin scripts from the app on the loopback address; it keeps no body, and a script the app does not serve is not read.
+With no Supabase project there is no seeded data and only one persona, `anon`, unless the app has its own sign-in and the contract says how to use it (see below). That weakens what a clean run shows. A `not_reproduced` result for `anon` means a stranger's request did not reach the thing, not that no signed-in user can reach another's data. Only an `ownership` rule tests that. A route the pattern reader missed is not tested unless the owner lists it. A `private_content` rule finds only the text the owner lists, so a clean result covers those strings and no others. The receipt records `"mode": "app-only"` so a reader can tell. The secret scan of served scripts fetches the front page and up to 40 same-origin scripts from the app on the loopback address; it keeps no body, and a script the app does not serve is not read.
 
 ## Signing in through the app
 
@@ -58,7 +68,7 @@ The service-role key is used for seeding and teardown only. It is not passed to 
 Section 3A of the Computer Misuse Act 1990 covers making, supplying or obtaining articles for use in computer misuse offences. ValidationRoom is built to stay clearly outside that use:
 
 - It only tests a system on loopback, on the machine or CI runner the user controls.
-- It creates its own synthetic users and rows. It does not read or change real accounts or real data.
+- It creates its own synthetic users and rows. It does not change real accounts or real data, and sends nothing to an app whose settings point at a hosted database.
 - It reproduces access-control failures with ordinary requests. It does not use exploit payloads, malware, privilege-escalation chains, persistence, lateral movement or data exfiltration.
 - It does not try to bypass network controls or attack the host.
 - Actively testing a remote or third-party system is out of scope. It waits for legal review, as `SPEC.md` §16 says. Passive TLS handshakes are the only remote contact.
