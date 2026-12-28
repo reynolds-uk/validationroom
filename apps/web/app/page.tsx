@@ -154,7 +154,7 @@ export default function HomePage() {
       <JsonLd data={structuredData} />
 
       <section className="vr-container pb-12 pt-12 sm:pb-16 sm:pt-20">
-        <h1 className="vr-heading max-w-[62rem] text-[clamp(2.4rem,5.6vw,4.25rem)] font-semibold leading-[1.04]">
+        <h1 className="vr-heading text-balance text-[clamp(2.4rem,5.6vw,4.25rem)] font-semibold leading-[1.04]">
           See who can reach what in your app, each time your AI changes it.
         </h1>
         <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-16">
