@@ -30,9 +30,14 @@ npx validationroom use-local
 It writes the local address and keys to `.env.development.local`, which the dev server reads
 first, and checks that git ignores the file.
 
-If the app still points at a hosted project, `verify` doesn't run the tests that go through the
-app, so nothing can reach real data, and it says why. `doctor` warns about this first. If you
-started the app with local settings some other way, add `--app-uses-local-supabase`.
+Any other app needs a database on this machine too, or a file such as SQLite.
+
+`verify` reads the app's `.env` files before it sends anything. If they name a hosted database of
+any kind, it sends the app nothing, marks those rules as not tested and says why. `doctor` warns
+about this first. If the app you started already uses local data, add `--app-uses-local-data`.
+
+It can't see an address written into your code, or one your app fetches from a secrets service
+when it starts. If yours does either, point it at a test database before you run `verify`.
 
 ## What you get
 

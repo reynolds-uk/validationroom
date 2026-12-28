@@ -19,7 +19,9 @@ own machine. It has five steps.
    redacted in the evidence.
 4. **Judge.** Each rule gets one outcome from what the requests showed. Only the judge sets an
    outcome. An AI model never does.
-5. **Tear down.** It removes the users, rows and files the run made.
+5. **Tear down.** On a Supabase app it removes the users, rows and files the run made. On an app
+   with its own sign-in, the two made-up users stay in your local data, because the run has no way
+   into that database to remove them.
 
 The run then writes a report for you (`.validationroom/report.md`) and a receipt
 (`.validationroom/receipt.json`), and adds the run to the app's [passport](/docs/passport).

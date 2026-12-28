@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { remoteDataSettings } from "./app-env.js";
+import { remoteDataSettings, saysAppIsLocal } from "./app-env.js";
 import { migrationProblems } from "./migrations.js";
 import { readSupabaseStatus, runCommand, type CommandRunner, type Env } from "./local-env.js";
 import { describeEyes, detectBuilderVendor, FREE_MODELS_NOTE, readAiConfig } from "@validationroom/ai";
@@ -104,6 +104,17 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
     // No database to start, so no Docker or Supabase lines.
     checks.push(aiKeyCheck(env, cwd));
     checks.push(await appServerCheck(env, options.fetchImpl ?? fetch, cwd));
+    const hosted = remoteDataSettings(cwd, env)[0];
+    if (hosted !== undefined && !saysAppIsLocal([], env)) {
+      checks.push({
+        name: "App data",
+        level: "warn",
+        detail: `${hosted.variable} in ${hosted.file} points at ${hosted.host}`,
+        fix:
+          "Give the app a test database on this machine and restart it. Until then verify sends " +
+          "nothing to the app, so nothing reaches real data.",
+      });
+    }
     checks.push(contractCheck(cwd));
     return checks;
   } else if (project.tanStackRoutesFolder !== undefined) {
@@ -192,7 +203,7 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
 
   // An app started with its usual settings may talk to its hosted database.
   // Route tests would then reach real data, so verify skips them.
-  const remote = remoteDataSettings(cwd);
+  const remote = remoteDataSettings(cwd, env);
   checks.push(
     remote.length === 0
       ? { name: "App data", level: "ok", detail: "no hosted database in the app's .env files" }

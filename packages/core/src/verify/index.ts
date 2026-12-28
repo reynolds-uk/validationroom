@@ -145,15 +145,17 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
   // once, when a rule needs them. Their cookies stay in memory.
   const appUsers =
     appOnly &&
-    options.appBlocked === undefined &&
     contract.auth !== undefined &&
     contract.rules.some((rule) => rule.type === "ownership")
-      ? await signInAppUsers({
-          auth: contract.auth,
-          appUrl: options.appUrl,
-          runId,
-          ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
-        })
+      ? options.appBlocked === undefined
+        ? await signInAppUsers({
+            auth: contract.auth,
+            appUrl: options.appUrl,
+            runId,
+            ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
+          })
+        : // No request may go to the app, and signing up is one.
+          { sessions: [], problem: options.appBlocked }
       : undefined;
 
   const runWithContext = async (seed: SeedResult): Promise<ProbeRunResult> => {

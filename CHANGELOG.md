@@ -2,6 +2,18 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.20.2
+
+Update to this version if you use ValidationRoom on an app without Supabase.
+
+- **A run could reach a hosted database.** The app is local, but the data it uses may not be. A guard is meant to send the app nothing when its settings point at a hosted database. It only looked for this when the contract held some types of rule. It missed `ownership`, `webhook_signature`, `private_content`, and a contract with only a `routes:` block, which is what `init` writes for most apps without Supabase. On such an app, with a hosted database in its settings, a run could send POST requests or make test users and records there. The guard now looks at the settings alone and covers every request, including sign-up. A test runs each type of rule against a server that counts its requests.
+- The guard knew only Supabase and Postgres settings, by name. It now recognises MongoDB, MySQL, Redis, Turso, Convex, Firebase, SQL Server and others by their address, and reads a server folder's settings, the repository's own, and the environment.
+- For a plain Node server, which reads only `.env`, a local address in `.env.development.local` no longer hides a hosted one in `.env`.
+- The GitHub Action told `verify` that every app used local data. It now says so only for a Supabase app, which it starts with the local values. The new `app-uses-local-data` input says it for others.
+- An SQLite address such as `file:./dev.db` is no longer taken for a hosted database.
+- `--app-uses-local-data` replaces `--app-uses-local-supabase`, which still works.
+- The docs page on how it works said the test users are always removed. On an app with its own sign-in they stay.
+
 ## 0.20.1
 
 - After a run that needed no AI model, the "AI:" line could still read "One AI model, from Anthropic" when that key is refused. At a terminal the run now asks, and says which provider refused its key, as the setup screen does.

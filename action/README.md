@@ -40,7 +40,9 @@ If the app's server code uses the Supabase service-role key (to read data on the
 
 In a repository that holds more than one app, set `app-dir` to the folder of the app to test, for example `apps/web`.
 
-Inputs: `publish`, `contract`, `supabase` (`auto`, `true` or `false`), `app-dir`, `app-service-role-key`, `app-start-command`, `app-url`, `install-command`, `cli-command`, `log-url`, `node-version` (default 22; the CLI needs 22 or later).
+If the app's settings name a hosted database, the action sends the app nothing and those rules come back not tested. Give the app a database in the job, such as a Postgres service. When it already has one and the setting is only left over, set `app-uses-local-data: "true"`.
+
+Inputs: `publish`, `contract`, `supabase` (`auto`, `true` or `false`), `app-dir`, `app-uses-local-data`, `app-service-role-key`, `app-start-command`, `app-url`, `install-command`, `cli-command`, `log-url`, `node-version` (default 22; the CLI needs 22 or later).
 
 [validationroom-example](https://github.com/reynolds-uk/validationroom-example) shows it in a separate repo, including a pull request it fails. This repository also runs the action on itself: see [.github/workflows/validationroom.yml](../.github/workflows/validationroom.yml).
 
