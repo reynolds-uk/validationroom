@@ -46,6 +46,10 @@ inputs:
     description: "Whether the app uses Supabase. \"auto\" looks for a supabase/ folder or an @supabase/ package in app-dir, the folder above it and the repository root. Set \"false\" for an app with no Supabase in a repository that has one elsewhere, and \"true\" to always start it."
     required: false
     default: "auto"
+  app-uses-local-data:
+    description: "Set \"true\" to say the app started in this job uses only data in this job, when its settings name a hosted database it doesn't use here. Without it, nothing is sent to such an app."
+    required: false
+    default: "false"
   node-version:
     description: "Node version for the app and the CLI. The CLI needs 22 or later."
     required: false
@@ -154,9 +158,10 @@ runs:
       continue-on-error: true
       env:
         APP_URL: ${{ inputs.app-url }}
-        # The app was started after the local Supabase URL and key were exported
-        # above, and those override anything in its .env files.
-        VR_APP_USES_LOCAL_SUPABASE: "1"
+        # On a Supabase app the local URL and key were exported above, before the
+        # app started, and they override anything in its .env files. For any
+        # other app nobody has said where its data is, so verify looks for itself.
+        VR_APP_USES_LOCAL_DATA: ${{ (steps.detect.outputs.supabase == 'true' || inputs.app-uses-local-data == 'true') && '1' || '' }}
         # The receipt will go to the public log: keep failure details out of it.
         WILL_PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && (inputs.publish == 'true' || (inputs.publish == 'auto' && github.event.repository.private == false)) }}
         USES_SUPABASE: ${{ steps.detect.outputs.supabase }}

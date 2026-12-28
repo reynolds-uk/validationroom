@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { appBlockedReason, contractCallsApp, remoteDataSettings } from "./app-env.js";
+import { appBlockedReason, contractCallsApp, remoteDataSettings, saysAppIsLocal } from "./app-env.js";
 import { askIntent, intentFromArgs } from "./intent.js";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -147,10 +147,9 @@ Verify options:
   --public-receipt      The receipt will be published: a failed rule keeps its outcome, but which
                         request got through stays in the report, not the receipt
   --target <local|ci>   Target recorded in the receipt (default: local, or ci in GitHub Actions)
-  --app-uses-local-supabase
-                        Say the app was started with local Supabase settings. Without it, tests
-                        that go through the app don't run when its .env files point at a
-                        database that isn't on this machine
+  --app-uses-local-data Say the app you started uses only data on this machine. Without it, nothing
+                        is sent to the app when its settings point at a database that isn't on
+                        this machine (--app-uses-local-supabase means the same)
 
 Check options:
   --commit <sha>        Commit to compare against (default: git HEAD)
@@ -775,15 +774,13 @@ export async function runVerify(
   }
   const requireComplete = argv.includes("--require-complete");
 
-  // Tests that go through the app only run when the app's own settings keep it
-  // on local data. See app-env.ts.
+  // Nothing is sent to the app unless its own settings keep it on local data,
+  // whatever the rules are. See app-env.ts.
   let appBlocked: string | undefined;
-  if (contractCallsApp(contract.rules)) {
-    const remote = remoteDataSettings(appDir);
-    const confirmed =
-      argv.includes("--app-uses-local-supabase") || env["VR_APP_USES_LOCAL_SUPABASE"] === "1";
-    if (remote.length > 0 && !confirmed) {
-      appBlocked = appBlockedReason(remote);
+  const remote = saysAppIsLocal(argv, env) ? [] : remoteDataSettings(appDir, env);
+  if (remote.length > 0) {
+    appBlocked = appBlockedReason(remote);
+    if (contractCallsApp(contract)) {
       write(
         `Note: the app's settings point it at ${remote.map((item) => `${item.host} (${item.variable} in ${item.file})`).join(", ")}. ` +
           "The tests that go through the app won't run, so nothing reaches real data. The rest run as normal.",
