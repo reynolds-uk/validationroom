@@ -10,7 +10,7 @@ The interface is in `packages/core/src/plugin/types.ts` and `advisory.ts`. The e
 interface ProbePlugin {
   id: string; // "vr/supabase-isolation"
   version: string; // "0.1.0"
-  handles: RuleType[]; // isolation, role_access, private, storage_private, route_auth
+  handles: RuleType[]; // the rule types it tests, such as isolation or route_auth
   permissions: {
     targets: ("supabase-rest" | "supabase-storage" | "app-http" | "public-tls" | "app-files")[];
     needsServiceRole: boolean; // must be false for probe plugins

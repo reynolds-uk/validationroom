@@ -1,7 +1,7 @@
 # ValidationRoom specification
 
 **Status:** Developer preview, version 0.23 · **Owner:** David Reynolds · **Started:** 10th December 2026
-**Purpose:** The single source of truth for what ValidationRoom does and how it works. Build from this. Every change to scope goes in this file first. Planned work is in `docs/next/PLAN.md`.
+**Purpose:** The single source of truth for what ValidationRoom does and how it works. Build from this. Every change to scope goes in this file first. Planned work is in `ROADMAP.md`.
 
 ---
 
@@ -24,7 +24,7 @@ ValidationRoom is an open-source framework that **independently verifies that an
 3. **Honest outcomes.** Every rule ends in one of five states: `proven_fail`, `not_reproduced`, `advisory`, `not_tested`, `not_applicable`. There is no overall "secure" or "safe" verdict, ever.
 4. **Bound and expiring.** A receipt describes one commit, one schema and one contract. Any change makes it stale, and it expires after 30 days regardless.
 5. **Local-first.** Active probes (test users, seeded data, reads and writes) run only against systems on the user's own machine or CI, never remotely. The one exception is passive: the `tls` rule and `validationroom pqc` make ordinary TLS handshakes with a public HTTPS endpoint, the same a browser makes, sending no request and reading nothing from the app. In a contract they may only reach the URL the contract names. (Owner's decision, 11th December 2026.)
-6. **Synthetic data only.** Probes create and use their own marked test records. Real data is never read, and no model sees response bodies.
+6. **Synthetic data only.** Probes create and use their own marked test records, and a rule's outcome rests on those alone. The access map (§7) reads what the local app answers, which can include data already in the local copy; it keeps the names of the fields and no value. A hosted database is never reached, and no model sees response bodies.
 7. **Open rail, stewarded centre.** Code and spec are Apache-2.0. The spec, the plugin registry and the public receipt log are run by ValidationRoom.
 8. **Lean cost.** Users bring their own model keys and compute. Nothing runs on a schedule. Cost is logged on every run.
 
@@ -33,15 +33,15 @@ ValidationRoom is an open-source framework that **independently verifies that an
 ### In scope now
 - **Target stack:** any web app that runs on the user's machine. Next.js (App Router) or TanStack Start + Supabase (Auth, Postgres/RLS, PostgREST, Storage) get the most: run **locally** via `validationroom start` (or `supabase start`) plus `next build && next start`, either on a laptop or inside GitHub Actions. An app with no Supabase runs in **app-only mode** (§7a).
 - **Property family:** **data access control**, meaning who can read, write and delete what, through the database and through the app's own API routes. Plus checks every app gets where they apply (no secret key written into the code or reaching the browser, webhook routes that check signatures, debug routes that need sign-in; §7), and one passive check of the live site's encryption (the `tls` rule, §3.5).
-- **Interfaces:** CLI, MCP server, GitHub Action.
-- **Outputs:** the contract file (`validationroom.yaml`), a receipt (JSON, signed in CI), a human-readable report (Markdown), fix prompts, and the app's passport (§8a).
+- **Interfaces:** CLI, Claude Code plugin, MCP server, GitHub Action.
+- **Outputs:** the access map (`validationroom.map.json`), the contract file (`validationroom.yaml`), a receipt (JSON, signed in CI), a human-readable report (Markdown), fix prompts, and the app's passport (§8a).
 - **Public pieces:** the public receipt log, a verify page and API, a plugin registry (read-only, first-party plugins listed), and the docs site.
 - **Extensibility:** checks written in YAML (`docs/checks.md`), the plugin SDK, and the first-party plugins (§9).
 - **Multi-vendor AI:** through the Vercel AI SDK and AI Gateway, using the user's own keys (BYOK), with direct provider keys also supported.
 
 ### Not in scope yet (deliberately)
 - Active testing of remote, preview or production deployments; the hosted runner; domain challenges. These wait for legal review.
-- Vercel Marketplace integration and Deployment Checks (planned: `docs/next/PLAN.md` unit H).
+- Vercel Marketplace integration. (Holding a Vercel release until the GitHub Action passes works today: `docs/vercel.md`.)
 - Other backends (Firebase, Clerk, Prisma/Neon), Stripe, payments, journeys that check features work rather than that a rule holds, MCP servers as test targets → **later**
 - Accounts, billing, dashboards → **not planned**
 
@@ -398,13 +398,13 @@ M3 is the critical gate. If deterministic probes can't hit 100% and 0 on the fix
 - No accounts. Identity = repo (via the Sigstore OIDC identity).
 - The public log is opt-in (`publish`) and only from main in CI.
 
-## 17. Website (issue W1, runs in parallel)
+## 17. Website
 
-`apps/web` follows `docs/design/website-brief.md`: a minimal, Vercel-like aesthetic with ValidationRoom's own identity. Pages: home, docs, spec, plugins and receipt view (`/r/[id]`).
+`apps/web` follows `docs/design/website-brief.md`: a minimal, Vercel-like aesthetic with ValidationRoom's own identity. Pages: home, docs, spec, trust, accuracy, plugins, legal, the encryption check (`/pqc`), the receipt checker (`/verify`), receipts (`/r/[id]`) and passports (`/p/[owner]/[repo]`).
 
 ## 18. Later (not built)
 
-The near-term queue is `docs/next/PLAN.md`. Beyond it:
+The near-term queue is `ROADMAP.md`. Beyond it:
 
 - **After solicitor review and insurance:** hosted runner (Vercel Sandbox, egress allowlisted), an engine-enforced authorisation flow (identity, authority, scoped consent, withdrawal, audit trail), a provider policy registry (block when uncertain), domain-challenge authorisation, testing Vercel previews (Pro/Enterprise only), Vercel Marketplace integration with blocking Deployment Checks.
 - `/.well-known/validationroom.json` linking a declared domain to its passport, and an agent-facing lookup API. (The live status badge exists: §8a.)

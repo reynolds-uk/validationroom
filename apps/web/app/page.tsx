@@ -1,9 +1,10 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 
-import { CodeTabs } from "@/components/code-tabs";
+import { AccessPlan } from "@/components/access-plan";
+import { CodeBlock } from "@/components/code-block";
+import { HowItWorks } from "@/components/how-it-works";
 import { JsonLd } from "@/components/json-ld";
-import { TerminalDemo } from "@/components/terminal-demo";
 import { REAL_APPS } from "@/lib/accuracy";
 import {
   FAQS,
@@ -23,24 +24,38 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
-const terminalCode = `cd your-app
-npx validationroom map`;
-
-const claudeCode = `claude plugin marketplace add reynolds-uk/validationroom
-claude plugin install validationroom@validationroom
-
-# then, in Claude Code with your app running:
-/validationroom:map`;
-
-const actionCode = `- uses: reynolds-uk/validationroom/action@v0
+const starts = [
+  {
+    title: "In your terminal",
+    text: "See where your app stands today. Start your app first, then run this in its folder.",
+    code: "npx validationroom map",
+    docs: [{ href: "/docs", label: "Quick start" }],
+  },
+  {
+    title: "In Claude Code",
+    text: "Be told as things change. Install the plugin, then type /validationroom:map in Claude Code with your app running.",
+    code: `claude plugin marketplace add reynolds-uk/validationroom
+claude plugin install validationroom@validationroom`,
+    docs: [
+      { href: "/docs/claude-code", label: "How the plugin works" },
+      { href: "/docs/agents", label: "Cursor and other agents" },
+    ],
+  },
+  {
+    title: "On each pull request",
+    text: "Have the check go red, with a comment that says what opened, before anything is merged.",
+    code: `- uses: reynolds-uk/validationroom/action@v0
   with:
     install-command: npm ci
-    app-start-command: npm run dev`;
+    app-start-command: npm run dev`,
+    docs: [{ href: "/docs/github-actions", label: "Setting up the GitHub Action" }],
+  },
+];
 
 const checkGroups = [
   {
     title: "What a stranger can reach",
-    scope: "Any app · the map, one command",
+    scope: "The map covers this, in any app.",
     items: [
       "Every route and page it finds, asked without signing in.",
       "Whether a secret key is in your code or in a script the browser downloads.",
@@ -49,7 +64,7 @@ const checkGroups = [
   },
   {
     title: "What one user can do to another",
-    scope: "Apps with sign-in · rules you agree to",
+    scope: "Rules you agree to, in apps with sign-in.",
     items: [
       "Reading, changing or deleting a record someone else made.",
       "On a Supabase app, other people's rows and files, and changing their own role, plan or credits.",
@@ -58,7 +73,7 @@ const checkGroups = [
   },
   {
     title: "What answers when it shouldn't",
-    scope: "Any app · rules you agree to",
+    scope: "Rules you agree to, in any app.",
     items: [
       "Routes that change something and don't ask who is calling.",
       "Webhooks that accept a request with no signature.",
@@ -67,34 +82,12 @@ const checkGroups = [
   },
 ];
 
-const found = [
-  { value: REAL_APPS.rules, label: "rules tested with real requests", tone: "" },
-  { value: REAL_APPS.failed, label: "rules failed: a request got through that the rule said shouldn't", tone: "text-[var(--proven-fail)]" },
-  { value: REAL_APPS.held, label: "rules held", tone: "text-[var(--not-reproduced)]" },
-  {
-    value: REAL_APPS.secretKeys,
-    label: "app had its Supabase service-role key committed to its public repo",
-    tone: "text-[var(--proven-fail)]",
-  },
-];
-
-const steps = [
-  {
-    title: "See it",
-    command: "npx validationroom map",
-    text: "It asks your running app for every route and page it can find, as a stranger would, and shows what answered. You tick what is meant to be open. The rest needs closing, and it gives you the words to paste to your AI.",
-  },
-  {
-    title: "Keep it",
-    command: "/validationroom:map in Claude Code",
-    text: "Your answers are saved in a small file beside your code. When a change opens something that was closed, Claude is told the exact request before it finishes, and a pull request says so at the top.",
-  },
-  {
-    title: "Test further",
-    command: "npx validationroom",
-    text: "Agree to rules such as “only the person who wrote a note can read it”. Two test users then sign in and try to break each one. Real requests decide every result. An AI model never does.",
-  },
-];
+// One mark for each rule in the real-apps run, grouped by how it came out.
+const marks = [
+  { kind: "held", count: REAL_APPS.held },
+  { kind: "failed", count: REAL_APPS.failed },
+  { kind: "untested", count: REAL_APPS.notTested },
+] as const;
 
 const status = [
   [
@@ -160,49 +153,43 @@ export default function HomePage() {
     <>
       <JsonLd data={structuredData} />
 
-      <section className="vr-hero-texture overflow-hidden border-b border-[var(--border)]">
-        <div className="vr-container grid gap-10 py-16 sm:py-24 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
-          <div className="min-w-0">
-            <p className="vr-eyebrow">Free and open source · For apps built with AI</p>
-            <h1 className="vr-heading mt-4 text-[clamp(2.2rem,5vw,3.6rem)] font-semibold leading-[1.07]">
-              See who can reach what in your app, each time your AI changes it.
-            </h1>
-            <p className="mt-5 max-w-[34rem] text-[17px] leading-7 text-[var(--muted)]">
-              ValidationRoom asks your running app the way a stranger would and shows you what
-              answers. You say what is meant to be open. After that, when a change opens something
-              else, you and your coding agent find out before it ships.
+      <section className="vr-container pb-12 pt-12 sm:pb-16 sm:pt-20">
+        <h1 className="vr-heading max-w-[62rem] text-[clamp(2.4rem,5.6vw,4.25rem)] font-semibold leading-[1.04]">
+          See who can reach what in your app, each time your AI changes it.
+        </h1>
+        <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-16">
+          <p className="max-w-[36rem] text-lg leading-8 text-[var(--muted)]">
+            ValidationRoom asks your running app the way a stranger would and shows you what
+            answers. You say what is meant to be open. After that, when a change opens something
+            else, you and your coding agent find out before it ships.
+          </p>
+          <div>
+            <CodeBlock code="npx validationroom map" label="the command that makes the map" prompt />
+            <p className="mt-3 text-[15px] leading-6 text-[var(--muted)]">
+              Free and open source. It runs on your own machine and never contacts your live site.
+              No account and no AI key.
             </p>
-            <p className="mt-4 max-w-[34rem] text-[15px] leading-6 text-[var(--muted)]">
-              It runs on your own machine and never contacts your live site. No account and no AI
-              key.
-            </p>
-            <div className="mt-6 max-w-[34rem] overflow-x-auto rounded-md border border-[var(--border-strong)] bg-[var(--code-bg)] px-4 py-3 font-mono text-[14px]">
-              <span className="text-[var(--not-reproduced)]">$ </span>npx validationroom map
-            </div>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Link href="#start" className="vr-btn vr-btn-primary">
-                Ways to start
-              </Link>
-              <Link href="/docs" className="vr-btn vr-btn-outline">
-                Docs
+            <div className="mt-5 flex flex-wrap gap-3">
+              <Link href="/docs" className="vr-btn vr-btn-primary">
+                Read the quick start
               </Link>
               <a href={GITHUB_URL} rel="noreferrer noopener" className="vr-btn vr-btn-outline">
-                GitHub
+                View on GitHub
               </a>
             </div>
           </div>
-          <div className="w-full min-w-0">
-            <TerminalDemo />
-          </div>
+        </div>
+        <div className="mt-14 sm:mt-16">
+          <AccessPlan />
         </div>
       </section>
 
       <section className="vr-section" aria-labelledby="why-heading">
-        <div className="vr-container grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
-          <h2 id="why-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
+        <div className="vr-container">
+          <h2 id="why-heading" className="vr-h2">
             Why this goes wrong
           </h2>
-          <div className="space-y-4 text-[17px] leading-7 text-[var(--muted)]">
+          <div className="mt-6 grid gap-x-16 gap-y-5 text-[17px] leading-7 text-[var(--muted)] lg:grid-cols-2">
             <p>
               AI tools build apps that work, and a working app doesn&rsquo;t show what a stranger
               can reach. A route that should need a sign-in answers anyone. A page prints
@@ -219,44 +206,57 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="how" className="vr-section scroll-mt-20" aria-labelledby="how-heading">
+      <section id="how" className="vr-section scroll-mt-8" aria-labelledby="how-heading">
         <div className="vr-container">
-          <h2 id="how-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
+          <h2 id="how-heading" className="vr-h2">
             How it works
           </h2>
-          <ol className="mt-8 grid gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] lg:grid-cols-3">
-            {steps.map((step) => (
-              <li key={step.command} className="bg-[var(--bg)] p-6">
-                <h3 className="font-semibold">{step.title}</h3>
-                <p className="mt-3 text-[15px] leading-6 text-[var(--muted)]">{step.text}</p>
-                <p className="mt-4 font-mono text-xs text-[var(--subtle)]">{step.command}</p>
-              </li>
-            ))}
-          </ol>
+          <HowItWorks />
         </div>
       </section>
 
       <section className="vr-section" aria-labelledby="found-heading">
         <div className="vr-container">
-          <h2 id="found-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
+          <h2 id="found-heading" className="vr-h2">
             What it found on {REAL_APPS.tried} real apps
           </h2>
-          <p className="mt-3 max-w-[42rem] text-[17px] leading-7 text-[var(--muted)]">
+          <p className="mt-4 max-w-[44rem] text-[17px] leading-7 text-[var(--muted)]">
             We ran it on {REAL_APPS.tried} public apps built with Lovable, all on Supabase.{" "}
-            {REAL_APPS.ranEndToEnd} ran from start to finish.
+            {REAL_APPS.ranEndToEnd} ran from start to finish, with {REAL_APPS.rules} rules between
+            them. Each mark below is one rule.
           </p>
-          <dl className="mt-8 grid gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] sm:grid-cols-2 lg:grid-cols-4">
-            {found.map((item) => (
-              <div key={item.label} className="bg-[var(--bg)] p-6">
-                <dd className={`vr-heading text-4xl font-semibold ${item.tone}`}>{item.value}</dd>
-                <dt className="mt-2 text-[15px] leading-6 text-[var(--muted)]">{item.label}</dt>
-              </div>
-            ))}
+          <div className="vr-marks mt-8" aria-hidden="true">
+            {marks.flatMap(({ kind, count }) =>
+              Array.from({ length: count }, (_, index) => <i key={`${kind}-${index}`} data-kind={kind} />),
+            )}
+          </div>
+          <dl className="mt-8 grid gap-x-16 gap-y-6 text-[15px] leading-6 text-[var(--muted)] md:grid-cols-3">
+            <div>
+              <dt className="vr-mark-label" data-kind="held">
+                {REAL_APPS.held} held
+              </dt>
+              <dd className="mt-1.5">Nothing the test tried broke the rule.</dd>
+            </div>
+            <div>
+              <dt className="vr-mark-label" data-kind="failed">
+                {REAL_APPS.failed} failed
+              </dt>
+              <dd className="mt-1.5">
+                For {REAL_APPS.failed - REAL_APPS.secretKeys}, a request got through that the rule
+                said shouldn&rsquo;t. The other was a Supabase service-role key in an app&rsquo;s
+                public repo.
+              </dd>
+            </div>
+            <div>
+              <dt className="vr-mark-label" data-kind="untested">
+                {REAL_APPS.notTested} couldn&rsquo;t be tested
+              </dt>
+              <dd className="mt-1.5">Each one says why. None is counted as a pass.</dd>
+            </div>
           </dl>
-          <p className="mt-4 max-w-[42rem] text-sm leading-6 text-[var(--muted)]">
-            Another {REAL_APPS.notTested} rules couldn&rsquo;t be tested. The rules were drafted
-            from each app&rsquo;s schema, and each failure is for the app&rsquo;s owner to judge. We
-            name no app.{" "}
+          <p className="mt-8 max-w-[44rem] text-[15px] leading-6 text-[var(--muted)]">
+            The rules were drafted from each app&rsquo;s schema, and each failure is for the
+            app&rsquo;s owner to judge. We name no app.{" "}
             <Link href="/accuracy" className={linkClass}>
               See how the numbers were counted
             </Link>
@@ -265,80 +265,70 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="start" className="vr-section scroll-mt-20" aria-labelledby="start-heading">
-        <div className="vr-container grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
-          <div>
-            <h2 id="start-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
-              Ways to start
-            </h2>
-            <p className="mt-4 text-[17px] leading-7 text-[var(--muted)]">
-              Start in the terminal to see where your app stands. Add the Claude Code plugin to be
-              told as things change, and the GitHub Action to be told on each pull request.
-            </p>
-            <p className="mt-4 text-[15px] leading-7 text-[var(--muted)]">
-              You need Node 22 or later and an app that runs on your machine. To cover a Supabase
-              app&rsquo;s tables you also need Docker and the Supabase CLI, and{" "}
-              <code className="font-mono text-[14px]">npx validationroom start</code> makes the
-              local copy.
-            </p>
-            <p className="mt-4 text-sm">
-              <Link href="/docs" className={linkClass}>
-                Quick start
-              </Link>
-              {" · "}
-              <Link href="/docs/claude-code" className={linkClass}>
-                Inside Claude Code
-              </Link>
-              {" · "}
-              <Link href="/docs/agents" className={linkClass}>
-                Cursor and others
-              </Link>
-              {" · "}
-              <Link href="/docs/github-actions" className={linkClass}>
-                In GitHub Actions
-              </Link>
-            </p>
+      <section id="start" className="vr-section scroll-mt-8" aria-labelledby="start-heading">
+        <div className="vr-container">
+          <h2 id="start-heading" className="vr-h2">
+            Ways to start
+          </h2>
+          <div className="mt-8">
+            {starts.map((start) => (
+              <div
+                key={start.title}
+                className="grid gap-x-16 gap-y-5 border-t border-[var(--border)] py-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]"
+              >
+                <div>
+                  <h3 className="text-lg font-semibold">{start.title}</h3>
+                  <p className="mt-2 text-[15px] leading-6 text-[var(--muted)]">{start.text}</p>
+                  <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-[15px]">
+                    {start.docs.map((doc) => (
+                      <li key={doc.href}>
+                        <Link href={doc.href} className={linkClass}>
+                          {doc.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="min-w-0">
+                  <CodeBlock code={start.code} label={start.title.toLowerCase()} />
+                </div>
+              </div>
+            ))}
           </div>
-          <div className="min-w-0">
-            <CodeTabs
-              tabs={[
-                { id: "cli", label: "Terminal", code: terminalCode },
-                { id: "claude", label: "Claude Code", code: claudeCode },
-                { id: "action", label: "GitHub Action", code: actionCode },
-              ]}
-            />
-          </div>
+          <p className="max-w-[44rem] border-t border-transparent text-[15px] leading-6 text-[var(--muted)]">
+            You need Node 22 or later and an app that runs on your machine. To cover a Supabase
+            app&rsquo;s tables you also need Docker and the Supabase CLI, and{" "}
+            <code className="font-mono text-[14px]">npx validationroom start</code> makes the local
+            copy.
+          </p>
         </div>
       </section>
 
       <section className="vr-section" aria-labelledby="checks-heading">
         <div className="vr-container">
-          <h2 id="checks-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
+          <h2 id="checks-heading" className="vr-h2">
             What it checks
           </h2>
-          <p className="mt-3 max-w-[42rem] text-[17px] leading-7 text-[var(--muted)]">
-            The map covers the first column. You agree to the rules in the other two, and can write
-            your own.{" "}
+          <p className="mt-4 max-w-[44rem] text-[17px] leading-7 text-[var(--muted)]">
+            You can also write rules of your own. The docs list{" "}
             <Link href="/docs/contract" className={linkClass}>
-              Every rule type
-            </Link>
-            {" · "}
+              every rule type
+            </Link>{" "}
+            and say{" "}
             <Link href="/docs/compare" className={linkClass}>
-              Beside other tools
+              where it fits beside other tools
             </Link>
+            .
           </p>
-          <div className="mt-8 grid gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] md:grid-cols-3">
+          <div className="mt-10 grid gap-x-12 gap-y-10 md:grid-cols-3">
             {checkGroups.map((group) => (
-              <div key={group.title} className="bg-[var(--bg)] p-6">
-                <h3 className="font-semibold">{group.title}</h3>
-                <p className="mt-1 font-mono text-xs text-[var(--subtle)]">{group.scope}</p>
-                <ul className="mt-3 space-y-2 text-[15px] leading-6 text-[var(--muted)]">
+              <div key={group.title} className="border-t-2 border-[var(--fg)] pt-5">
+                <h3 className="text-lg font-semibold leading-6">{group.title}</h3>
+                <p className="mt-1.5 text-[15px] leading-6 text-[var(--subtle)]">{group.scope}</p>
+                <ul className="mt-4 divide-y divide-[var(--border)] text-[15px] leading-6 text-[var(--muted)]">
                   {group.items.map((item) => (
-                    <li key={item} className="flex gap-2">
-                      <span aria-hidden="true" className="text-[var(--subtle)]">
-                        ·
-                      </span>
-                      <span>{item}</span>
+                    <li key={item} className="py-3">
+                      {item}
                     </li>
                   ))}
                 </ul>
@@ -349,61 +339,60 @@ export default function HomePage() {
       </section>
 
       <section className="vr-section" aria-labelledby="status-heading">
-        <div className="vr-container grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
-          <div>
-            <h2 id="status-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
-              Where it is
-            </h2>
-            <p className="mt-3 text-[17px] leading-7 text-[var(--muted)]">
-              A developer preview, version {SHORT_VERSION}. Sample apps with planted flaws check
-              on every commit that it finds what it should and nothing more. We also run it on
-              this site, and{" "}
-              <Link href="/p/reynolds-uk/validationroom" className={linkClass}>
-                publish every result
-              </Link>
-              .
-            </p>
-            <p className="mt-3 text-sm">
-              <a href={`${GITHUB_URL}/blob/main/CHANGELOG.md`} rel="noreferrer noopener" className={linkClass}>
-                What changed in each version
-              </a>
-              {" · "}
-              <a href={`${GITHUB_URL}/blob/main/ROADMAP.md`} rel="noreferrer noopener" className={linkClass}>
-                What is next
-              </a>
-            </p>
-          </div>
-          <dl className="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)]">
+        <div className="vr-container">
+          <h2 id="status-heading" className="vr-h2">
+            Where it is
+          </h2>
+          <p className="mt-4 max-w-[44rem] text-[17px] leading-7 text-[var(--muted)]">
+            A developer preview, version {SHORT_VERSION}. Sample apps with planted flaws check on
+            every commit that it finds what it should and nothing more. We also run it on this site,
+            and{" "}
+            <Link href="/p/reynolds-uk/validationroom" className={linkClass}>
+              publish every result
+            </Link>
+            .
+          </p>
+          <dl className="mt-10 grid gap-x-16 gap-y-8 lg:grid-cols-2">
             {status.map(([label, text]) => (
-              <div key={label} className="grid gap-1 p-4 sm:grid-cols-[11rem_1fr] sm:gap-4">
-                <dt className="text-sm font-medium text-[var(--fg)]">{label}</dt>
-                <dd className="text-sm leading-6 text-[var(--muted)]">{text}</dd>
+              <div key={label}>
+                <dt className="text-lg font-semibold">{label}</dt>
+                <dd className="mt-2 text-[15px] leading-7 text-[var(--muted)]">{text}</dd>
               </div>
             ))}
           </dl>
+          <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[15px]">
+            <li>
+              <a href={`${GITHUB_URL}/blob/main/CHANGELOG.md`} rel="noreferrer noopener" className={linkClass}>
+                What changed in each version
+              </a>
+            </li>
+            <li>
+              <a href={`${GITHUB_URL}/blob/main/ROADMAP.md`} rel="noreferrer noopener" className={linkClass}>
+                What is next
+              </a>
+            </li>
+          </ul>
         </div>
       </section>
 
-      <section id="faq" className="vr-section scroll-mt-20" aria-labelledby="faq-heading">
-        <div className="vr-container grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
-          <h2 id="faq-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
+      <section id="faq" className="vr-section scroll-mt-8" aria-labelledby="faq-heading">
+        <div className="vr-container grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)] lg:gap-16">
+          <h2 id="faq-heading" className="vr-h2">
             Questions
           </h2>
-          <div className="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)]">
+          <div className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
             {HOME_FAQS.map((faq) => (
-              <details key={faq.question} className="group p-4">
-                <summary className="cursor-pointer list-none text-[15px] font-medium text-[var(--fg)] [&::-webkit-details-marker]:hidden">
-                  <span className="flex items-start justify-between gap-4">
-                    <span>{faq.question}</span>
-                    <span
-                      aria-hidden="true"
-                      className="text-[var(--subtle)] transition-transform group-open:rotate-45"
-                    >
-                      +
-                    </span>
+              <details key={faq.question} className="group">
+                <summary className="flex cursor-pointer list-none items-start justify-between gap-4 py-4 text-[17px] font-medium leading-7 [&::-webkit-details-marker]:hidden">
+                  <span>{faq.question}</span>
+                  <span
+                    aria-hidden="true"
+                    className="text-[var(--subtle)] transition-transform group-open:rotate-45"
+                  >
+                    +
                   </span>
                 </summary>
-                <p className="mt-3 text-sm leading-6 text-[var(--muted)]">{faq.answer}</p>
+                <p className="max-w-[44rem] pb-5 text-[15px] leading-7 text-[var(--muted)]">{faq.answer}</p>
               </details>
             ))}
           </div>

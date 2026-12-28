@@ -10,8 +10,7 @@ export default function LegalPage() {
   return (
     <div className="vr-container py-12 sm:py-16">
       <div className="max-w-[46rem] text-[15px] leading-7 text-[var(--muted)]">
-        <p className="vr-eyebrow">Legal</p>
-        <h1 className="vr-heading mt-3 text-3xl font-semibold text-[var(--fg)] sm:text-4xl">
+        <h1 className="vr-heading text-3xl font-semibold text-[var(--fg)] sm:text-4xl">
           Legal
         </h1>
 

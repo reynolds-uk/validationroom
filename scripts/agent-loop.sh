@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Runs opencode repeatedly, one unit of docs/next/PLAN.md per session, until no
+# Kept as a record: it worked through docs/next/PLAN.md, which is no longer the plan.
+# Ran opencode repeatedly, one unit of docs/next/PLAN.md per session, until no
 # unit is left unticked. Rotates through free models when one runs out.
 # Rotates through free models: when one hits its usage limit, it moves to the next.
 # When every model is exhausted, it waits and tries again.

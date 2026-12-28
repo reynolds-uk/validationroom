@@ -15,7 +15,7 @@ function Groups({ path, onPick }: { path: string; onPick?: () => void }) {
     <div className="space-y-6">
       {DOCS_NAV.map((group) => (
         <div key={group.title}>
-          <p className="text-xs font-medium uppercase tracking-wider text-[var(--subtle)]">{group.title}</p>
+          <p className="text-sm font-semibold text-[var(--fg)]">{group.title}</p>
           <ul className="mt-2 space-y-0.5">
             {group.links.map((link) => {
               const current = same(path, link.href);
@@ -65,7 +65,7 @@ export function DocsNav() {
           className="flex w-full items-center justify-between rounded-lg border border-[var(--border)] px-3 py-2 text-sm"
         >
           <span>
-            <span className="text-[var(--subtle)]">Docs · </span>
+            <span className="text-[var(--subtle)]">Docs: </span>
             {here?.label ?? "Menu"}
           </span>
           <span aria-hidden="true" className="text-[var(--subtle)]">
@@ -100,12 +100,12 @@ export function DocsPager() {
         <span />
       ) : (
         <Link href={previous.href} className="text-[var(--muted)] hover:text-[var(--fg)]">
-          ← {previous.label}
+          Previous: {previous.label}
         </Link>
       )}
       {next === undefined ? null : (
         <Link href={next.href} className="text-right text-[var(--muted)] hover:text-[var(--fg)]">
-          {next.label} →
+          Next: {next.label}
         </Link>
       )}
     </div>
@@ -133,7 +133,7 @@ export function DocsOnThisPage() {
   }
   return (
     <nav aria-label="On this page" className="text-sm">
-      <p className="text-xs font-medium uppercase tracking-wider text-[var(--subtle)]">On this page</p>
+      <p className="text-sm font-semibold text-[var(--fg)]">On this page</p>
       <ul className="mt-2 space-y-1.5">
         {headings.map((heading) => (
           <li key={heading.id}>

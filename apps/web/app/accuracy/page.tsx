@@ -18,8 +18,7 @@ export default function AccuracyPage() {
   return (
     <div className="vr-container py-12 sm:py-16">
       <div className="max-w-[52rem] text-[15px] leading-7 text-[var(--muted)]">
-        <p className="vr-eyebrow">Accuracy</p>
-        <h1 className="vr-heading mt-3 text-3xl font-semibold text-[var(--fg)] sm:text-4xl">
+        <h1 className="vr-heading text-3xl font-semibold text-[var(--fg)] sm:text-4xl">
           How well it finds problems
         </h1>
         <p className="mt-5 text-[17px]">

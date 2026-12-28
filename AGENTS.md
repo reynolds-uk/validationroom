@@ -3,15 +3,14 @@
 **SPEC.md is the source of truth.** If a task conflicts with SPEC.md, stop and say so. Never change scope silently.
 
 ## How to work
-- The work queue is `docs/next/PLAN.md`. Take the first unit not ticked, build only that, with tests, and don't start the next until CI (build-test and the fixture gate) is green. Then tick it.
-- `scripts/agent-loop.sh` runs this unattended with OpenCode, one unit per session.
+- Planned work is in `ROADMAP.md`. Build one thing at a time, with tests, and don't start the next until CI (build-test and the fixture gate) is green.
 - Keep docs in step with the code in the same commit: README, the docs section (`apps/web/app/docs/`, whose sidebar is `apps/web/lib/docs-nav.ts`; the pages for checks, MCP, the Action, Vercel and the receipt format render `docs/*.md` and `action/README.md` directly), SPEC.md, the homepage's "Where it is" list and the questions in `apps/web/lib/site.ts` (they also feed `/llms.txt`). When something on ROADMAP.md ships, take it off the roadmap in the same commit.
 - If something is ambiguous, choose the simplest option that matches SPEC.md §3 (principles), and say so in the commit message.
 
 ## Non-negotiables (SPEC §3)
 1. **Models suggest, evidence decides.** No model output may ever set a rule outcome. Only `judge()` functions (pure, deterministic) do.
 2. **Local-only for active probes.** The runner must refuse any Supabase or app URL that isn't loopback (127.0.0.1, ::1, localhost). Add a test for this. The only remote contact allowed is passive TLS handshakes (the `tls` rule and `pqc`), to hosts the contract names or the user types, and from the website only to public addresses (SPEC §3.5).
-3. **Synthetic data only.** Never read pre-existing rows. Probes only act on rows created by the seed step (marker `VR-<run>-…`).
+3. **Synthetic data only.** Probes only act on rows created by the seed step (marker `VR-<run>-…`), or on a record a test user made through the app. The access map reads the local app's answers, keeps field names and never a value.
 4. **No secrets anywhere** in receipts, reports, logs, fixtures or model prompts. The service-role key is used only in seeding and is never passed to plugins or models.
 5. **No "secure", "safe" or "certified" wording** in any output.
 

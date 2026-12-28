@@ -1,7 +1,8 @@
 # Releasing a new version
 
-Releases are published to npm from the owner's machine. CI must be green on
-`main` first.
+Pushing a version tag publishes the release: `.github/workflows/release.yml` builds,
+tests, signs and publishes every package to npm, makes the GitHub release, moves `v0`
+and lists the version in the MCP Registry. CI must be green on `main` first.
 
 ## 1. Bump the version
 
@@ -15,24 +16,7 @@ status line and the docs page. Commit and push, and wait for CI.
 The Claude Code plugin is served from the `v0` tag, so people get a new version once the
 release workflow has moved it.
 
-## 2. Publish
-
-```bash
-cd ~/Code/validationroom
-git pull
-pnpm install
-pnpm build
-pnpm -r publish --access public
-```
-
-npm asks you to confirm in the browser, or with the QR code, for the first
-package; the rest follow. It sends one "Successfully published" email per
-package.
-
-npm holds new versions for a short review before they install, usually 10 to
-20 minutes. `npm view validationroom version` shows when the new one is live.
-
-## 3. Tag the release
+## 2. Tag the release
 
 ```bash
 git pull
@@ -41,11 +25,16 @@ git push origin v0.23.0
 ```
 
 The tag (with the new version) runs `.github/workflows/release.yml`. It
-builds and tests that commit, packs every package, signs one SLSA provenance
+builds and tests that commit, packs every package, publishes them to npm with npm's
+provenance, signs one SLSA provenance
 statement over all the tarballs with Sigstore keyless from the workflow's
 GitHub identity, and attaches the tarballs, the signed statement and
 SHA256SUMS to a GitHub release. Anyone can check a package came from this
 repository's workflow at that tag.
+
+npm can take 10 to 20 minutes to serve a new version, and the workflow waits for it. Until
+it has finished, `npm view validationroom version` and the Claude Code plugin still give the
+version before.
 
 When the release job has worked, the workflow moves `v0`, which people use
 the GitHub Action by (`reynolds-uk/validationroom/action@v0`), to the release
@@ -58,7 +47,7 @@ git tag -f v0 v0.23.0
 git push -f origin v0
 ```
 
-## 4. The MCP Registry entry
+## 3. The MCP Registry entry
 
 `server.json` lists ValidationRoom in the official MCP Registry. A test keeps
 its version equal to the CLI's, so it changes with step 1. The release
@@ -85,7 +74,7 @@ mcp-publisher publish
 Run the two together: the registry's login expires within minutes. Install
 `mcp-publisher` once with `brew install mcp-publisher`.
 
-## 5. Check it
+## 4. Check it
 
 ```bash
 cd ~
@@ -93,25 +82,16 @@ npx validationroom@latest --version
 npx validationroom@latest pqc vercel.com
 ```
 
-## Publishing to npm from CI
+## How publishing to npm works
 
-The release workflow can publish to npm itself, with npm's provenance and no
-npm token or login anywhere. It publishes the same tarballs the signed
-statement names, so npm and the GitHub release hold the same bytes, and it
-skips any version already on npm, so running it again is harmless.
+Each of the ten packages trusts `reynolds-uk/validationroom`'s `release.yml` to publish it, so
+there is no npm token or login anywhere. The workflow publishes the same tarballs the signed
+statement names, so npm and the GitHub release hold the same bytes, and it skips any version
+already on npm, so running it again is harmless.
 
-To turn it on, once, from your own machine:
+A new package needs that trust set up once, from the owner's machine:
+`bash scripts/setup-trusted-publishing.sh`, with npm 11.15.0 or later and signed in to npm. The
+repository variable `NPM_TRUSTED_PUBLISHING` turns publishing from CI on and is set to `true`.
 
-1. Update npm if it's older than 11.15.0: `npm install -g npm@latest`.
-2. `npm login` if `npm whoami` doesn't show you.
-3. `bash scripts/setup-trusted-publishing.sh`. It tells npm that
-   `reynolds-uk/validationroom`'s `release.yml` may publish each of the ten
-   packages. npm asks you to confirm in the browser once; tick the option to
-   skip two-factor checks for five minutes and the rest go through.
-4. `gh variable set NPM_TRUSTED_PUBLISHING -R reynolds-uk/validationroom -b true`
-
-From then on, step 2 above isn't needed: pushing the tag in step 3 publishes.
-Check the first one on npmjs.com, where each package shows a provenance
-badge. Once that works, you can set each package to require two-factor
-authentication and disallow tokens (package settings, publishing access), so
-the workflow is the only way to publish.
+To publish without the workflow, run `pnpm install && pnpm build && pnpm -r publish --access public`
+from a clean checkout of the tag. Those packages won't carry npm's provenance.

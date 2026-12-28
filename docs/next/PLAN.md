@@ -1,6 +1,8 @@
+> **Kept as a record.** This was the build plan for the first releases, in December 2026. It isn't kept up to date. [ROADMAP.md](../../ROADMAP.md) says what is next and [CHANGELOG.md](../../CHANGELOG.md) what has shipped.
+
 # Next build loop (from 11th December 2026)
 
-David asked for all of this to be built in a loop. Each unit is built, pushed to
+All of this was built in a loop. Each unit is built, pushed to
 main, and must pass CI (build-test and the fixture gate) before the next starts.
 Any agent picking this up: work top to bottom, tick the box in this file when CI
 is green, and don't start a unit until the one above it is done.

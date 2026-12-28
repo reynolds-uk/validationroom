@@ -34,7 +34,7 @@ function statusOf(expiresAt: string, now: Date) {
   return {
     valid: true,
     label: "Current",
-    detail: `Receipt is current while the code is unchanged · expires in ${days} ${
+    detail: `Receipt is current while the code is unchanged, and expires in ${days} ${
       days === 1 ? "day" : "days"
     }. This is about the receipt, not whether the app passed.`,
   };
@@ -63,7 +63,7 @@ export function ReceiptView({
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-semibold">{example ? "Example receipt" : "Receipt"}</h2>
             {example ? (
-              <span className="rounded border border-[var(--border-strong)] px-1.5 py-0.5 text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
+              <span className="rounded border border-[var(--border-strong)] px-1.5 py-0.5 text-[13px] text-[var(--muted)]">
                 Example
               </span>
             ) : null}
@@ -148,7 +148,7 @@ export function ReceiptView({
 
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="rounded-md border border-[var(--border)] p-4">
-          <h3 className="text-xs font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
+          <h3 className="text-sm font-semibold">
             Independence
           </h3>
           <p className="mt-2 text-sm">
@@ -163,7 +163,7 @@ export function ReceiptView({
               <li key={`${model.vendor}/${model.model}`} className="flex flex-wrap gap-x-2">
                 <span className="font-mono text-[13px]">{model.model}</span>
                 <span className="text-[var(--muted)]">
-                  {model.vendor} · {model.roles.join(", ")}
+                  {model.vendor}, {model.roles.join(", ")}
                 </span>
               </li>
             ))}
@@ -172,12 +172,12 @@ export function ReceiptView({
             Cross-vendor: {receipt.independence.cross_vendor ? "yes" : "no"}
           </p>
           <p className="mt-3 border-t border-[var(--border)] pt-3 font-mono text-[11px] text-[var(--muted)]">
-            {receipt.plugins.map((plugin) => `${plugin.id} ${plugin.version}`).join(" · ")}
+            {receipt.plugins.map((plugin) => `${plugin.id} ${plugin.version}`).join(", ")}
           </p>
         </div>
 
         <div className="rounded-md border border-[var(--border)] p-4">
-          <h3 className="text-xs font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
+          <h3 className="text-sm font-semibold">
             Verify yourself
           </h3>
           <pre

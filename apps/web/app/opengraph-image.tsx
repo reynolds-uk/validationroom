@@ -18,7 +18,7 @@ export default function OpenGraphImage() {
           flexDirection: "column",
           justifyContent: "space-between",
           padding: "72px 80px",
-          background: "#0a0a0a",
+          background: "#000000",
           color: "#ededed",
           fontFamily: "sans-serif",
         }}
@@ -44,10 +44,15 @@ export default function OpenGraphImage() {
             See who can reach what in your app, each time your AI changes it.
           </div>
           <div style={{ fontSize: 30, color: "#a1a1a1" }}>
-            Free and open source. Runs on your own machine.
+            Free and open source. Runs on your own machine. validationroom.com
           </div>
         </div>
-        <div style={{ fontSize: 26, color: "#a1a1a1" }}>validationroom.com</div>
+        {/* The access map as a floor plan: two requests stop at the wall, one goes through. */}
+        <svg width="1040" height="120" viewBox="0 0 1040 120" fill="none">
+          <path d="M0 20h700M0 60h700" stroke="#5a5a5a" strokeWidth="3" />
+          <path d="M703 0v84M703 116v4" stroke="#ededed" strokeWidth="8" />
+          <path d="M0 100h1040" stroke="#e5484d" strokeWidth="6" />
+        </svg>
       </div>
     ),
     size,

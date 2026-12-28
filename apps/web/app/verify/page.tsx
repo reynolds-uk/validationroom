@@ -14,8 +14,7 @@ export default function VerifyPage() {
   return (
     <div className="vr-container py-12 sm:py-16">
       <div className="mx-auto max-w-[46rem]">
-        <p className="vr-eyebrow">Check a receipt · No install</p>
-        <h1 className="vr-heading mt-3 text-3xl font-semibold sm:text-4xl">Check a receipt</h1>
+        <h1 className="vr-heading text-3xl font-semibold sm:text-4xl">Check a receipt</h1>
         <p className="mt-4 text-[17px] leading-7 text-[var(--muted)]">
           A receipt records one ValidationRoom run: the repo and commit, the rules, what happened
           to each, and when it stops counting. A receipt made in CI is signed with Sigstore, so
