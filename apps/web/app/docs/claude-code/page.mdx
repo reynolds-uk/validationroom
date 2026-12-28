@@ -1,0 +1,92 @@
+export const metadata = {
+  title: "Claude Code plugin",
+  description:
+    "When Claude Code finishes a change to your app, the plugin asks the running app who can reach what, and tells Claude when something opened up.",
+  alternates: { canonical: "/docs/claude-code" },
+};
+
+# Claude Code plugin
+
+The plugin checks your app while Claude works on it. When Claude finishes a turn that changed server
+code, sign-in, migrations or access rules, it asks your running app who can reach what. If something
+opened up, Claude is told the request that got through before it finishes.
+
+## Install it
+
+In your terminal:
+
+```bash
+claude plugin marketplace add reynolds-uk/validationroom
+claude plugin install validationroom@validationroom
+```
+
+Start your app, open Claude Code in its folder and type:
+
+```text
+/validationroom:map
+```
+
+Claude makes the first [access map](/docs/map) and you're asked which open routes are meant to be
+open. After that it runs by itself.
+
+## What you see
+
+When nothing opened up, one line:
+
+```text
+ValidationRoom: nothing opened up (9 closed, 2 open on purpose).
+```
+
+When something did, Claude gets this and carries on working:
+
+```text
+ValidationRoom asked the running app (http://localhost:3000) who can reach what after your
+changes. These came from real requests:
+- GET /api/invoices gives data to a request with no session: answered with 12 items: email,
+  total, id. It was closed before.
+```
+
+Claude closes it, and the check runs again. If you asked for the route to be open, Claude leaves it
+and tells you to confirm it with `/validationroom:map`.
+
+## When it can't tell
+
+It says so, and never shows a pass for something it didn't test.
+
+- If the app isn't running, it says the change wasn't tested, and tests it at the end of a later turn
+  once the app is up. It doesn't start your app.
+- If your app's settings point at a hosted database, it sends nothing.
+- If your server doesn't reload by itself after a change, restart it. Otherwise the check asks the old
+  code.
+- If a migration changed, it reminds you that it asked your local database as it is now.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `/validationroom:map` | Shows who can reach what, and asks what is meant to be open. |
+| `/validationroom:rules` | Suggests rules for your app, puts each one to you, then tests them as made-up users. Needs no AI key. |
+
+## What it runs on your machine
+
+A small script runs when you send a message and when Claude finishes. It looks at file sizes and times
+to see what changed. It doesn't read your conversation, call an AI model or send anything off your
+machine. After a change that matters, it runs `npx validationroom map --check` at the plugin's own
+version, which sends `GET` requests to your local app and writes nothing to your project. The first run
+downloads ValidationRoom from npm.
+
+It stops Claude at most twice in a turn, and tells it about the same route at most twice in a session.
+
+Claude could edit the saved map to approve its own change, as it can edit any file. The plugin tells it
+not to, and an edit shows as a changed line in review, but nothing blocks it.
+
+## Turn it off
+
+```bash
+claude plugin disable validationroom@validationroom
+```
+
+## Cursor, Codex and others
+
+The automatic check is for Claude Code only. Other agents can use the same tools through the
+[MCP server](/docs/agents).

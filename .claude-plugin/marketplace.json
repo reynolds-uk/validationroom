@@ -1,0 +1,19 @@
+{
+  "name": "validationroom",
+  "description": "ValidationRoom tests that an AI-built app's private things stay private.",
+  "owner": { "name": "GIE Capital Limited", "url": "https://validationroom.com" },
+  "plugins": [
+    {
+      "name": "validationroom",
+      "displayName": "ValidationRoom",
+      "description": "After Claude changes your app, asks the running app who can reach what, and tells Claude when something opened up.",
+      "homepage": "https://validationroom.com/docs/claude-code",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/reynolds-uk/validationroom.git",
+        "path": "claude-plugin",
+        "ref": "v0"
+      }
+    }
+  ]
+}

@@ -9,7 +9,7 @@ export const NPM_URL = "https://www.npmjs.com/package/validationroom";
 export const EXAMPLE_REPO_URL = "https://github.com/reynolds-uk/validationroom-example";
 export const MCP_NAME = "io.github.reynolds-uk/validationroom";
 
-export const VERSION = "0.21.0";
+export const VERSION = "0.22.0";
 /** The version as the site prints it in running text. */
 export const SHORT_VERSION = VERSION.split(".").slice(0, 2).join(".");
 
@@ -33,6 +33,11 @@ export const FAQS: Faq[] = [
     question: "What is the access map?",
     answer:
       "A list of who can reach what in your app, made by asking it. One command, npx validationroom map, sends your local app a request for each route and page it finds, as a stranger, and shows which answered. You say which are meant to be open and it saves that in a file you commit. After a change it tells you what opened up. It needs no AI key, no rules and no account.",
+  },
+  {
+    question: "Can it check my app while Claude Code works on it?",
+    answer:
+      "Yes, with the Claude Code plugin. When Claude finishes a turn that changed server code, sign-in, migrations or access rules, the plugin asks your running app who can reach what. If something opened up, Claude is told the request that got through and can fix it before it finishes. If the app isn't running, it says the change wasn't tested. Other coding agents can use the same tools through the MCP server.",
   },
   {
     question: "Does it work without Supabase?",
@@ -77,7 +82,7 @@ export const FAQS: Faq[] = [
   {
     question: "Do I need an AI key?",
     answer:
-      "No. Without one, init drafts the rules from your database schema alone: tables with a column holding the signed-in user's id, columns such as role or plan on those rows, and private storage buckets. Every app also gets the check that no secret key is written into the code or reaches the browser, and, where it has them, checks that webhook routes refuse unsigned requests and debug routes need sign-in. An AI key gives a fuller draft that also covers API routes and what the app is for. Google has a free tier, OpenRouter and OpenCode Zen have free models, and Anthropic and OpenAI keys work too; with keys from two vendors, the second checks the first one's rules. Testing the rules never needs a key, because no AI model decides a result.",
+      "No. The access map never uses one, and a coding agent such as Claude Code can suggest the rules without one. Without either, init drafts the rules from your database schema alone: tables with a column holding the signed-in user's id, columns such as role or plan on those rows, and private storage buckets. Every app also gets the check that no secret key is written into the code or reaches the browser, and, where it has them, checks that webhook routes refuse unsigned requests and debug routes need sign-in. An AI key gives a fuller draft that also covers API routes and what the app is for. Google has a free tier, OpenRouter and OpenCode Zen have free models, and Anthropic and OpenAI keys work too; with keys from two vendors, the second checks the first one's rules. Testing the rules never needs a key, because no AI model decides a result.",
   },
   {
     question: "How is it different from the tests my coding agent writes?",
@@ -96,7 +101,7 @@ export const FAQS: Faq[] = [
   },
   {
     question: "Can Claude Code or Cursor run it?",
-    answer: `Yes, through its MCP server: ${MCP_COMMAND}. It is listed in the MCP Registry as ${MCP_NAME}. The agent can check your setup, run the checks, read the report and fix what failed.`,
+    answer: `Yes. Claude Code has a plugin (validationroom.com/docs/claude-code), and other agents can use the MCP server: ${MCP_COMMAND}. It is listed in the MCP Registry as ${MCP_NAME}. The agent can see who can reach what, suggest rules for you to agree, run them and fix what failed.`,
   },
   {
     question: "Is it free?",

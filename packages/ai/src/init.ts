@@ -21,6 +21,7 @@ import {
   mergeRules,
   describeOutcome,
   proposeRulesDetailed,
+  rulesFromAgent,
   type MergeResult,
   type RuleQuestion,
 } from "./rules.js";
@@ -151,6 +152,10 @@ export interface InitOptions {
   clients: ModelClient[];
   /** Asks one question and returns the answer. An empty answer takes the default. */
   ask: (question: RuleQuestion) => Promise<string>;
+  /** Asks several yes or no questions at once. Returns the answers by question id, or undefined to ask one at a time. */
+  askTogether?: (questions: RuleQuestion[]) => Promise<Record<string, string> | undefined>;
+  /** Rules the person's coding agent suggests, read and checked like a model's. No model is asked when they're given. */
+  proposed?: readonly unknown[];
   contractPath?: string;
   cacheDir?: string;
   appName?: string;
@@ -297,10 +302,20 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
       `\n${facts.join("\n")}`,
   );
   const rulesCache = readRulesCache(rulesCachePath);
-  let merge = rulesCache[appModelHash];
+  let merge = options.proposed === undefined ? rulesCache[appModelHash] : undefined;
   const cached = merge !== undefined;
   let proposed = 0;
   const warnings: string[] = [];
+
+  if (options.proposed !== undefined) {
+    // Never cached: the agent may put a rejected rule right and send it again.
+    const read = rulesFromAgent(options.proposed, model);
+    merge = read.merge;
+    proposed = read.merge.questions.length;
+    for (const reason of read.rejected) {
+      warnings.push(`A suggested rule was left out: ${reason}.`);
+    }
+  }
 
   if (merge === undefined && options.clients.length === 0) {
     const drafted = draftRulesFromSchema(model);
@@ -366,7 +381,7 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
   }
 
   // Rules about signed-in users only make sense in an app that signs people in.
-  if (!appOnly && options.clients.length > 0 && !usesSupabaseSignIn(model, sourceDir)) {
+  if (!appOnly && (options.clients.length > 0 || options.proposed !== undefined) && !usesSupabaseSignIn(model, sourceDir)) {
     const leftOut = [
       ...merge.rules.filter(needsSignIn),
       ...merge.questions.map((question) => question.base).filter(needsSignIn),
@@ -395,8 +410,12 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
     merge = filterCovered(merge, options.existingContract.rules);
   }
 
-  const answers: Record<string, string> = {};
+  const together = merge.questions.length > 1 ? await options.askTogether?.(merge.questions) : undefined;
+  const answers: Record<string, string> = { ...together };
   for (const question of merge.questions) {
+    if (answers[question.id] !== undefined) {
+      continue;
+    }
     const answer = (await options.ask(question)).trim();
     answers[question.id] = answer.length > 0 ? answer : question.default;
   }

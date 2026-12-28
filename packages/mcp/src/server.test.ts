@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { createServer } from "./server.js";
 import type { McpQuestion, McpWorkspace } from "./workspace.js";
@@ -80,8 +81,82 @@ const SECOND: McpQuestion = {
   field: "owner",
 };
 
+/** A client whose person fills in forms: `fill` gets the form and returns the ticks, or undefined to close it. */
+async function connectWithForms(
+  workspace: McpWorkspace,
+  fill: (titles: string[]) => Record<string, boolean> | undefined,
+): Promise<Client> {
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const server = createServer(workspace);
+  await server.connect(serverTransport);
+  const client = new Client({ name: "form-client", version: "0.0.0" }, { capabilities: { elicitation: {} } });
+  client.setRequestHandler(ElicitRequestSchema, async (request) => {
+    const params = request.params as { requestedSchema?: { properties?: Record<string, { title?: string }> } };
+    const titles = Object.values(params.requestedSchema?.properties ?? {}).map((field) => field.title ?? "");
+    const content = fill(titles);
+    return content === undefined ? { action: "decline" as const } : { action: "accept" as const, content };
+  });
+  await client.connect(clientTransport);
+  cleanups.push(async () => {
+    await client.close();
+    await server.close();
+  });
+  return client;
+}
+
+describe("asking the person, not the agent", () => {
+  const mapping: Partial<McpWorkspace> = {
+    map: async (_options, askPerson) => {
+      const given = await askPerson?.("Which are meant to be open?", [
+        { id: "health", title: "GET /api/health", default: false },
+        { id: "notes", title: "GET /api/notes", detail: "answered with id", default: false },
+      ]);
+      return { exitCode: 1, output: [askPerson === undefined ? "no form" : JSON.stringify(given ?? "closed the form")] };
+    },
+  };
+
+  it("puts the map's question to the person in a form, and gives the tool their ticks", async () => {
+    const seen: string[][] = [];
+    const client = await connectWithForms(fakeWorkspace(mapping), (titles) => {
+      seen.push(titles);
+      return { q1: true, q2: false };
+    });
+    const result = textOf(await client.callTool({ name: "vr_map", arguments: {} }));
+    expect(seen).toEqual([["GET /api/health", "GET /api/notes"]]);
+    expect(result).toEqual({ text: '{"health":true,"notes":false}', isError: false });
+  });
+
+  it("takes a closed form as no answer, and has no form when the client can't show one", async () => {
+    const closed = await connectWithForms(fakeWorkspace(mapping), () => undefined);
+    expect(textOf(await closed.callTool({ name: "vr_map", arguments: {} })).text).toContain("closed the form");
+    const { client } = await connect(fakeWorkspace(mapping));
+    expect(textOf(await client.callTool({ name: "vr_map", arguments: {} })).text).toBe("no form");
+  });
+
+  it("gives the agent what it needs to suggest rules, then puts them to the person", async () => {
+    const got: unknown[][] = [];
+    const { client } = await connect(
+      fakeWorkspace({
+        rulesBrief: async (options) => `the shape, for ${options.purpose ?? "nobody"}`,
+        propose: async (_options, rules, ask, log) => {
+          got.push(rules);
+          log(`answered ${await ask(FIRST)}`);
+        },
+      }),
+    );
+    const brief = textOf(await client.callTool({ name: "vr_propose_rules", arguments: { purpose: "notes" } }));
+    expect(brief.text).toBe("the shape, for notes");
+    const asked = textOf(await client.callTool({ name: "vr_propose_rules", arguments: { rules: [{ id: "a", type: "private" }] } }));
+    expect(asked.text).toContain(FIRST.question);
+    expect(asked.text).toContain("Do not answer for them.");
+    const done = textOf(await client.callTool({ name: "vr_answer_question", arguments: { question_id: FIRST.id, answer: "no" } }));
+    expect(done.text).toContain("answered no");
+    expect(got).toEqual([[{ id: "a", type: "private" }]]);
+  });
+});
+
 describe("MCP server tools", () => {
-  it("lists the seven tools", async () => {
+  it("lists the tools every workspace has", async () => {
     const { client } = await connect(fakeWorkspace());
     const tools = await client.listTools();
     expect(tools.tools.map((tool) => tool.name).sort()).toEqual([
@@ -385,6 +460,6 @@ describe("MCP server tools", () => {
     );
     expect(result.isError).toBe(false);
     expect(result.text).toContain("No fix prompts");
-    expect(result.text).toContain("no Explanation section");
+    expect(result.text).toContain("no rule was proven_fail");
   });
 });

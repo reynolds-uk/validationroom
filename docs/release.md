@@ -6,10 +6,14 @@ Releases are published to npm from the owner's machine. CI must be green on
 ## 1. Bump the version
 
 Every package in `packages/` and `plugins/` shares one version. Change it in
-each `package.json`, in `server.json` and in `apps/web/lib/site.ts` (for example `0.4.0` to
+each `package.json`, in `server.json`, in `claude-plugin/.claude-plugin/plugin.json` and
+`claude-plugin/.mcp.json`, and in `apps/web/lib/site.ts` (for example `0.4.0` to
 `0.4.1`); tests fail if any of them differ. The site's homepage, structured data and `/llms.txt`
 take the version from `site.ts`. If the minor version changed, also change it in the README
 status line and the docs page. Commit and push, and wait for CI.
+
+The Claude Code plugin is served from the `v0` tag, so people get a new version once the
+release workflow has moved it.
 
 ## 2. Publish
 
@@ -32,8 +36,8 @@ npm holds new versions for a short review before they install, usually 10 to
 
 ```bash
 git pull
-git tag v0.21.0
-git push origin v0.21.0
+git tag v0.22.0
+git push origin v0.22.0
 ```
 
 The tag (with the new version) runs `.github/workflows/release.yml`. It
@@ -50,7 +54,7 @@ release leaves `v0` alone. If that job ever fails, move it by hand:
 
 ```bash
 git fetch --tags
-git tag -f v0 v0.21.0
+git tag -f v0 v0.22.0
 git push -f origin v0
 ```
 
@@ -68,7 +72,7 @@ If that job fails, the release still stands. To run only that job again, for
 a tag that's already released:
 
 ```bash
-gh workflow run release.yml -f tag=v0.21.0 -f registry_only=true
+gh workflow run release.yml -f tag=v0.22.0 -f registry_only=true
 ```
 
 Or list the version by hand once `npm view validationroom version` shows it:

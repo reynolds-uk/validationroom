@@ -14,7 +14,11 @@ does, whatever the code was meant to do. It needs no rules file, no AI key and n
 npx validationroom map
 ```
 
-If the app isn't running, it offers to start it with the app's own `dev` script.
+It finds the app at the address that worked last time, the port your project's own files name, or
+port 3000. If the app isn't running, it offers to start it with the app's own `dev` script.
+
+To have this run by itself while Claude Code changes your app, install the
+[Claude Code plugin](/docs/claude-code).
 
 ```text
 Who can reach what: shop
@@ -78,8 +82,8 @@ It shows the names of the fields that came back. It doesn't show or save any val
 When something that was closed opens up, the file keeps saying `closed` until you say otherwise. So
 it is reported every time, and can't become normal by being ignored.
 
-Only a person at a terminal is asked what is meant to be open. A coding agent that runs the command
-is never asked. It could still edit the file, as it can edit any file, and that edit would show in
+Only you are asked what is meant to be open: at a terminal, or in a form your coding agent's app puts
+in front of you. The agent isn't asked. It could still edit the file, as it can edit any file, and that edit would show in
 your review as one changed line:
 
 ```diff

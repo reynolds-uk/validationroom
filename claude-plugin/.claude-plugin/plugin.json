@@ -1,0 +1,12 @@
+{
+  "name": "validationroom",
+  "displayName": "ValidationRoom",
+  "version": "0.22.0",
+  "description": "After Claude changes your app, asks the running app who can reach what, and tells Claude when something opened up.",
+  "author": { "name": "GIE Capital Limited", "url": "https://validationroom.com" },
+  "homepage": "https://validationroom.com/docs/claude-code",
+  "repository": "https://github.com/reynolds-uk/validationroom",
+  "license": "Apache-2.0",
+  "network": { "hosts": ["registry.npmjs.org", "localhost", "127.0.0.1"] },
+  "keywords": ["access-control", "authorization", "testing", "supabase", "nextjs"]
+}

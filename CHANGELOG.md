@@ -2,6 +2,20 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.22.0
+
+A Claude Code plugin that checks your app while Claude changes it.
+
+- When Claude finishes a turn that changed server code, sign-in, migrations or access rules, the plugin asks your running app who can reach what. If something opened up, Claude is told the request that got through before it finishes. It stops Claude at most twice in a turn. If it couldn't test a change, it says so.
+- `/validationroom:map` makes the map from inside Claude Code, and `/validationroom:rules` suggests rules and tests them.
+- New MCP tool `vr_map`. When the agent's app can show a form, you're asked there which routes are meant to be open, and the agent isn't.
+- New MCP tool `vr_propose_rules`. Your coding agent suggests the rules, you agree each one, and requests decide the results. No AI key is needed.
+- Fix prompts no longer need an AI key. They are built from the request that got through.
+- The app's address is found from the last run, the port in your project's script, `.env` or Vite settings, or port 3000. `map`, `verify` and `doctor` all use it.
+- `map --json` always prints JSON, with the reason when nothing was asked and what to change when something is open.
+- With `app_dir` set, the MCP tools read and write the rules file in that folder. They used the server's own folder before.
+- The MCP setup no longer lists Supabase settings to paste in. They are read from local Supabase.
+
 ## 0.21.0
 
 See who can reach what in your app with one command. It needs no rules, no AI key and no account.
