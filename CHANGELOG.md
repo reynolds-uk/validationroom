@@ -18,6 +18,8 @@ A Claude Code plugin that checks your app while Claude changes it.
 
 ## 0.21.0
 
+Not published on its own. Its changes came out with 0.22.0.
+
 See who can reach what in your app with one command. It needs no rules, no AI key and no account.
 
 - New `validationroom map` (`/map` in the session). It asks your running app for every `GET` route and page it finds, as a stranger, and shows which answered. On a Supabase app it also asks for a test user's row in each table, as a visitor and as another user. It shows the names of the fields that came back and never their values.
