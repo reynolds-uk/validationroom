@@ -17,18 +17,21 @@ Add this to `AGENTS.md`, which many agents read, or to the file yours reads, suc
 ```text
 ## Who can reach what
 
-After changing routes, sign-in, middleware, migrations or access rules, with the app
-running and reloaded, run:
+After changing routes, sign-in, middleware, migrations or
+access rules, with the app running and reloaded, run:
 
     npx -y validationroom map --check --json
 
 - Exit code 0: nothing is open that shouldn't be.
-- Exit code 1: something is open that nobody agreed to. "opened", "open_unconfirmed"
-  and "secrets" name it and "fix" says how to close it. Close it and run this again, or tell me which route it
-  is and why it should be open.
-- Exit code 2: the app couldn't be asked. Say so, and don't call the change tested.
+- Exit code 1: something is open that nobody agreed to.
+  "opened", "open_unconfirmed" and "secrets" name it, and
+  "fix" says how to close it. Close it and run this again,
+  or tell me which route it is and why it should be open.
+- Exit code 2: the app couldn't be asked. Say so, and don't
+  call the change tested.
 
-Don't edit validationroom.map.json. I decide what is meant to be open.
+Don't edit validationroom.map.json. I decide what is meant
+to be open.
 ```
 
 The check sends `GET` requests to your app on this machine and saves nothing. It needs no AI key.
