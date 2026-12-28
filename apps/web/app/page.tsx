@@ -335,8 +335,8 @@ export default function HomePage() {
                 <ul className="mt-3 space-y-2 text-[15px] leading-6 text-[var(--muted)]">
                   {group.items.map((item) => (
                     <li key={item} className="flex gap-2">
-                      <span aria-hidden="true" className="text-[var(--not-reproduced)]">
-                        ✓
+                      <span aria-hidden="true" className="text-[var(--subtle)]">
+                        ·
                       </span>
                       <span>{item}</span>
                     </li>
