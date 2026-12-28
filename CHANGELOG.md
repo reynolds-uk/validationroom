@@ -12,6 +12,7 @@ Update to this version if you use ValidationRoom on an app without Supabase.
 - The GitHub Action told `verify` that every app used local data. It now says so only for a Supabase app, which it starts with the local values. The new `app-uses-local-data` input says it for others.
 - An SQLite address such as `file:./dev.db` is no longer taken for a hosted database.
 - `--app-uses-local-data` replaces `--app-uses-local-supabase`, which still works.
+- `hono`, which the MCP library brings in, is updated for GHSA-fchq-xxfc-3c5m.
 - The docs page on how it works said the test users are always removed. On an app with its own sign-in they stay.
 
 ## 0.20.1
