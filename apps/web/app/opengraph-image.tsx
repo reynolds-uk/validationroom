@@ -3,7 +3,7 @@ import { ImageResponse } from "next/og";
 // The picture shown when a link to the site is shared. One image serves every
 // page unless a page has its own.
 
-export const alt = "ValidationRoom: check that your app's users can't see each other's data";
+export const alt = "ValidationRoom: see who can reach what in your app, each time your AI changes it";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
