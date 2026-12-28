@@ -75,6 +75,19 @@ describe("expressRoutesIn", () => {
     ]);
   });
 
+  it("reads the methods tested inside the block for a matched path", () => {
+    const routes = expressRoutesIn(String.raw`
+      const one = path.match(/^\/api\/notes\/([^/]+)$/);
+      if (one !== null) {
+        if (method === "GET") { return read(one[1]); }
+        if (method === "PATCH") { return change(one[1]); }
+        if (method === "DELETE") { return remove(one[1]); }
+      }
+      if (method === "PUT") { return no(); }
+    `);
+    expect(routes).toEqual([{ path: "/api/notes/*", methods: ["GET", "PATCH", "DELETE"] }]);
+  });
+
   it("reads a plain Node server that compares the method and the path", () => {
     const routes = expressRoutesIn(`
       if (req.method === "GET" && url.pathname === "/api/notes") {}

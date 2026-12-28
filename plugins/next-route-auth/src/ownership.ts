@@ -41,7 +41,8 @@ interface OwnershipPlan {
   change?: Step;
   remove?: Step;
   body: Record<string, unknown>;
-  recordId: string;
+  /** Where the id is, when the rule says. Otherwise it is looked for. */
+  recordId?: string;
   problem?: string;
 }
 
@@ -88,6 +89,30 @@ export function idAt(body: unknown, path: string): string | undefined {
       : undefined;
 }
 
+const ID_NAMES = ["id", "_id", "uuid"];
+
+/**
+ * The new record's id when the rule doesn't say where it is: at the top of the
+ * answer, or in the one part of it that holds the marker, or in the only part
+ * with an id. Two parts with an id and no marker is a guess, so none is taken.
+ */
+export function findId(body: unknown, marker: string): string | undefined {
+  const own = (value: unknown): string | undefined =>
+    ID_NAMES.map((name) => idAt(value, name)).find((id) => id !== undefined);
+  const top = own(body);
+  if (top !== undefined || body === null || typeof body !== "object") {
+    return top;
+  }
+  const parts = Object.values(body as Record<string, unknown>)
+    .map((value) => (Array.isArray(value) && value.length === 1 ? (value[0] as unknown) : value))
+    .flatMap((value) => {
+      const id = own(value);
+      return id === undefined ? [] : [{ id, marked: JSON.stringify(value).includes(marker) }];
+    });
+  const marked = parts.filter((part) => part.marked);
+  return marked.length === 1 ? marked[0]?.id : parts.length === 1 ? parts[0]?.id : undefined;
+}
+
 function parseJson(text: string): unknown {
   try {
     return JSON.parse(text);
@@ -105,7 +130,7 @@ function inWords(steps: string[]): string {
 
 export const ownershipPlugin: ProbePlugin = {
   id: "vr/ownership",
-  version: "0.1.0",
+  version: "0.2.0",
   handles: ["ownership"],
   permissions: { targets: ["app-http"], needsServiceRole: false },
 
@@ -130,7 +155,7 @@ export const ownershipPlugin: ProbePlugin = {
       ...(typeof change === "object" ? { change } : {}),
       ...(typeof remove === "object" ? { remove } : {}),
       body: rule.body ?? {},
-      recordId: rule.record_id ?? "id",
+      ...(rule.record_id === undefined ? {} : { recordId: rule.record_id }),
       ...(problem === undefined ? {} : { problem }),
     };
     return [
@@ -174,13 +199,14 @@ export const ownershipPlugin: ProbePlugin = {
           (made.status === 401 || made.status === 403 ? " The app didn't take the test user's session as signed in." : ""),
       );
     }
-    const id = idAt(parseJson(made.body), params.recordId);
+    const answer = parseJson(made.body);
+    const id = params.recordId === undefined ? findId(answer, first) : idAt(answer, params.recordId);
     if (id === undefined) {
       return failedObservation(
         probeCase,
         "ownership",
         request,
-        `The answer to ${create.method} ${create.path} has no "${params.recordId}" field, so the new record's id isn't known. ` +
+        `The answer to ${create.method} ${create.path} has no ${params.recordId === undefined ? "id that could be found" : `"${params.recordId}" field`}, so the new record's id isn't known. ` +
           "Say where it is with record_id.",
       );
     }

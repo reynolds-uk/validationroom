@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { draftAuth, draftOwnership, type AuthBlock } from "./ownership.js";
 import {
   discoverApp,
   discoverAppFromSource,
@@ -156,6 +157,12 @@ export interface InitOptions {
   askTogether?: (questions: RuleQuestion[]) => Promise<Record<string, string> | undefined>;
   /** Rules the person's coding agent suggests, read and checked like a model's. No model is asked when they're given. */
   proposed?: readonly unknown[];
+  /** How to sign in, as the coding agent read it from the code. Used when the contract doesn't say. */
+  proposedAuth?: AuthBlock;
+  /** True when the person can be asked about rules that make records in their app. They are never added unasked. */
+  askOwnership?: boolean;
+  /** True when the person supplied two test users through settings, so no sign-up is needed. */
+  hasTestUsers?: boolean;
   contractPath?: string;
   cacheDir?: string;
   appName?: string;
@@ -244,6 +251,22 @@ function writeRulesCache(path: string, cache: RulesCache): void {
  * the app-model hash, and rules already in the contract are kept, so a re-run
  * only asks about new tables and routes.
  */
+/** Puts one drafted ownership rule to the owner, saying what the test does to their local app. */
+function ownershipQuestion(rule: Rule): RuleQuestion {
+  const key = ruleKey(rule);
+  return {
+    id: `q_${rule.id.replace(/[^a-z0-9]+/gi, "_").toLowerCase()}_keep`,
+    ruleKey: key,
+    question:
+      `${rule.plain ?? rule.id} Should this always be true? ` +
+      "Testing it signs in two test users and makes a record in your local app.",
+    kind: "keep",
+    options: ["yes", "no"],
+    default: "yes",
+    base: rule,
+  };
+}
+
 export async function runInit(options: InitOptions): Promise<InitResult> {
   const contractPath = options.contractPath ?? join(options.cwd, "validationroom.yaml");
   const cacheDir = options.cacheDir ?? join(options.cwd, ".validationroom");
@@ -406,6 +429,41 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
     };
   }
 
+  // Two signed-in users can be tested through the app's own sign-in, once the
+  // contract says how to sign in. The owner knows which records are private and
+  // the code doesn't, so each rule is put to them and none is added unasked.
+  const isOwnership = (rule: Rule): boolean => rule.type === "ownership";
+  const auth =
+    options.existingContract?.auth ?? options.proposedAuth ?? (appOnly ? draftAuth(model, sourceDir) : undefined);
+  const canSignIn = auth !== undefined || options.hasTestUsers === true;
+  if (!appOnly) {
+    merge = {
+      ...merge,
+      rules: merge.rules.filter((rule) => !isOwnership(rule)),
+      questions: merge.questions.filter((question) => !isOwnership(question.base)),
+    };
+  } else {
+    const suggested = [...merge.rules.filter(isOwnership), ...merge.questions.map(({ base }) => base).filter(isOwnership)];
+    const drafts =
+      users === "one" || !canSignIn || options.askOwnership !== true
+        ? []
+        : suggested.length > 0
+          ? suggested
+          : draftOwnership(model, options.appDir);
+    if (suggested.length > 0 && users !== "one" && !canSignIn) {
+      warnings.push(
+        "Rules about one user reaching another's records were left out, because nothing says how to sign two test users in. " +
+          "See https://validationroom.com/docs/own-sign-in",
+      );
+    }
+    merge = {
+      ...merge,
+      rules: merge.rules.filter((rule) => !isOwnership(rule)),
+      questions: [...merge.questions.filter((question) => !isOwnership(question.base)), ...drafts.map(ownershipQuestion)],
+    };
+    proposed = Math.max(proposed, merge.rules.length + merge.questions.length);
+  }
+
   if (options.existingContract !== undefined) {
     merge = filterCovered(merge, options.existingContract.rules);
   }
@@ -472,7 +530,7 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
     // silently: the owner knows which records are private, the code doesn't.
     if (users !== "one" && !rules.some((rule) => rule.type === "ownership")) {
       const hint = ownershipHint(found);
-      if (hint !== undefined) {
+      if (hint !== undefined && !(canSignIn && options.askOwnership === true)) {
         warnings.push(hint);
       }
     }
@@ -496,6 +554,7 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
       ...(intent === undefined ? {} : { intent }),
     },
     ...(routes === undefined ? {} : { routes }),
+    ...(auth === undefined || !rules.some((rule) => rule.type === "ownership") ? {} : { auth }),
     ...(options.existingContract?.personas === undefined
       ? {}
       : { personas: options.existingContract.personas }),

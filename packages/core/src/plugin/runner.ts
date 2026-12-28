@@ -35,6 +35,8 @@ export interface RunProbesOptions {
    * sign-in, when they couldn't. An ownership rule is then not tested.
    */
   appUsersProblem?: string;
+  /** True when signing them in was tried, with an auth: block or with sessions the owner supplied. */
+  appUsersTried?: boolean;
 }
 
 export const OWNERSHIP_NEEDS_APP_SIGN_IN =
@@ -42,7 +44,7 @@ export const OWNERSHIP_NEEDS_APP_SIGN_IN =
   "On a Supabase app, isolation and route_isolation rules test the same thing.";
 
 export const OWNERSHIP_NEEDS_AUTH_BLOCK =
-  "This rule needs two signed-in test users. Add an auth: block to the contract that says how to sign in.";
+  "This rule needs two signed-in test users. Add an auth: block to the contract that says how to sign in, or supply two sessions. See https://validationroom.com/docs/own-sign-in";
 
 export const NO_SUPABASE_REASON = "This app has no Supabase project.";
 
@@ -325,7 +327,9 @@ export async function runProbes(options: RunProbesOptions): Promise<ProbeRunResu
         continue;
       }
       const problem =
-        options.contract.auth === undefined ? OWNERSHIP_NEEDS_AUTH_BLOCK : options.appUsersProblem;
+        options.contract.auth === undefined && options.appUsersTried !== true
+          ? OWNERSHIP_NEEDS_AUTH_BLOCK
+          : options.appUsersProblem;
       if (problem !== undefined) {
         results.push(notTested(rule, problem));
         continue;

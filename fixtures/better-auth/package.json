@@ -1,0 +1,7 @@
+{
+  "name": "better-auth-tasks",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "node server.js" },
+  "dependencies": { "better-auth": "^1.7.32" }
+}

@@ -276,6 +276,18 @@ export function createServer(workspace: McpWorkspace, options: ServerOptions = {
             .max(40)
             .optional()
             .describe("The rules you suggest, in the shape the first call returns. Leave out to get that shape."),
+          auth: z
+            .object({
+              sign_up: z.string().optional(),
+              sign_in: z.string().optional(),
+              token: z.string().optional(),
+              fields: z.object({ email: z.string().optional(), password: z.string().optional() }).optional(),
+              extra: z.record(z.string(), z.unknown()).optional(),
+            })
+            .optional()
+            .describe(
+              'Only for an app with its own sign-in and no Supabase, with ownership rules: how to make and sign in a test user. sign_up and sign_in are "POST /path", token is where the session token is in the answer when it isn\'t a cookie, fields names the email and password fields when they differ, extra holds other fields sign-up needs. Never put a real person\'s details in it.',
+            ),
           purpose: z.string().max(500).optional().describe("What the app is for, in the user's own words."),
           users: z.string().max(500).optional().describe("Who uses the app, in the user's words."),
           never: z
@@ -285,7 +297,7 @@ export function createServer(workspace: McpWorkspace, options: ServerOptions = {
             .describe("Things the user says must never happen, one per item."),
         },
       },
-      async ({ app_dir, rules, purpose, users, never }) => {
+      async ({ app_dir, rules, auth, purpose, users, never }) => {
         const options: InitOptions = {
           ...(app_dir === undefined ? {} : { appDir: app_dir }),
           ...(purpose === undefined ? {} : { purpose }),
@@ -297,7 +309,7 @@ export function createServer(workspace: McpWorkspace, options: ServerOptions = {
             return text(await rulesBrief(options));
           }
           const form = personForm();
-          session = new InitSession((ask, log) => propose(options, rules, ask, log, form));
+          session = new InitSession((ask, log) => propose(options, rules, ask, log, form, auth));
           return renderStep(await session.start());
         } catch (error) {
           return text(`vr_propose_rules failed in ${workspace.folder(app_dir)}: ${errorMessage(error)}`, true);

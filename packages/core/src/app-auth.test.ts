@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cookiesFrom, signInAppUsers } from "./app-auth.js";
+import { cookiesFrom, signInAppUsers, tokenFrom } from "./app-auth.js";
 
 const AUTH = { sign_up: "POST /api/auth/sign-up", sign_in: "POST /api/auth/sign-in" };
 
@@ -92,7 +92,7 @@ describe("signInAppUsers", () => {
   it("says so when sign-in sets no cookie, when the app isn't running, and when a request is written wrongly", async () => {
     const none = app(() => withCookie(200, [], '{"token":"abc"}'));
     const first = await signInAppUsers({ auth: AUTH, appUrl: "http://127.0.0.1:3000", runId: "r", fetchImpl: none.fetchImpl });
-    expect(first.problem).toContain("set no cookie");
+    expect(first.problem).toContain("gave no cookie and no token");
 
     const down = (async () => {
       throw new TypeError("fetch failed");
@@ -115,5 +115,98 @@ describe("cookiesFrom", () => {
   it("keeps name=value, drops attributes and cleared cookies", () => {
     const response = withCookie(200, ["a=1; Path=/; HttpOnly", "gone=; Max-Age=0", "b=two; Secure"]);
     expect(cookiesFrom(response)).toBe("a=1; b=two");
+  });
+});
+
+describe("sessions kept in a token", () => {
+  const json = (body: unknown, headers: Record<string, string> = {}): Response =>
+    new Response(JSON.stringify(body), { status: 200, headers });
+
+  it("finds the token in the usual places, in the place named, or in a header", () => {
+    const at = (body: unknown, place?: string) => tokenFrom(json(body), JSON.stringify(body), place);
+    expect(at({ token: "abcdefgh1" })).toBe("abcdefgh1");
+    expect(at({ data: { session: { access_token: "abcdefgh2" } } })).toBe("abcdefgh2");
+    expect(at({ auth: { key: "abcdefgh3" } })).toBeUndefined();
+    expect(at({ auth: { key: "abcdefgh3" }, token: "abcdefgh1" }, "auth.key")).toBe("abcdefgh3");
+    expect(tokenFrom(json({}, { "set-auth-token": "abcdefgh4" }), "{}")).toBe("abcdefgh4");
+    // Text that couldn't go in a header is not a token.
+    expect(at({ token: "two words here" })).toBeUndefined();
+    expect(at({ token: "short" })).toBeUndefined();
+    expect(at({ token: "abcdefgh\nx: y" })).toBeUndefined();
+  });
+
+  it("signs in with a token when no cookie is set", async () => {
+    let n = 0;
+    const { fetchImpl } = app((call) => json(call.url.endsWith("/sign-in") ? { accessToken: `token-for-${(n += 1)}` } : {}));
+    const result = await signInAppUsers({ auth: AUTH, appUrl: "http://127.0.0.1:3000", runId: "vr_T", fetchImpl });
+    expect(result.sessions.map(({ cookie, token }) => ({ cookie, token }))).toEqual([
+      { cookie: "", token: "token-for-1" },
+      { cookie: "", token: "token-for-2" },
+    ]);
+  });
+});
+
+describe("test users the owner supplies", () => {
+  const appUrl = "http://127.0.0.1:3000";
+
+  it("signs in with the two accounts and never signs them up", async () => {
+    const { calls, fetchImpl } = app((call) => withCookie(200, [`sid=${String(call.body["email"])}`]));
+    const result = await signInAppUsers({
+      auth: AUTH,
+      appUrl,
+      runId: "r",
+      fetchImpl,
+      supplied: [
+        { email: "a@x.test", password: "pw-a" },
+        { email: "b@x.test", password: "pw-b" },
+      ],
+    });
+    expect(calls.map((call) => [new URL(call.url).pathname, call.body["password"]])).toEqual([
+      ["/api/auth/sign-in", "pw-a"],
+      ["/api/auth/sign-in", "pw-b"],
+    ]);
+    expect(result.sessions.map((session) => session.cookie)).toEqual(["sid=a@x.test", "sid=b@x.test"]);
+  });
+
+  it("uses two sessions as they are, with no auth block and no request", async () => {
+    const { calls, fetchImpl } = app(() => withCookie(500, []));
+    const result = await signInAppUsers({ appUrl, runId: "r", fetchImpl, supplied: [{ cookie: "sid=1" }, { token: "t2" }] });
+    expect(calls).toEqual([]);
+    expect(result.sessions).toEqual([
+      { name: "user_a", cookie: "sid=1" },
+      { name: "user_b", cookie: "", token: "t2" },
+    ]);
+  });
+
+  it("refuses the same user twice, because one user can always reach their own data", async () => {
+    const { calls, fetchImpl } = app(() => withCookie(200, ["sid=1"]));
+    for (const supplied of [
+      [{ cookie: "sid=1" }, { cookie: "sid=1" }],
+      [{ email: "A@x.test", password: "p" }, { email: "a@x.test", password: "p" }],
+    ] as const) {
+      const result = await signInAppUsers({ auth: AUTH, appUrl, runId: "r", fetchImpl, supplied });
+      expect(result.problem).toContain("are the same one");
+      expect(result.sessions).toEqual([]);
+    }
+    expect(calls).toEqual([]);
+  });
+
+  it("says what is missing without repeating a password", async () => {
+    const none = await signInAppUsers({ appUrl, runId: "r", supplied: [{ cookie: "sid=1" }, { email: "b@x.test", password: "hunter22" }] });
+    expect(none.problem).toContain("doesn't say how to sign in");
+    const { fetchImpl } = app(() => withCookie(401, []));
+    const refused = await signInAppUsers({
+      auth: AUTH, appUrl, runId: "r", fetchImpl,
+      supplied: [{ email: "a@x.test", password: "hunter22" }, { email: "b@x.test", password: "hunter23" }],
+    });
+    expect(refused.problem).toContain("This was the account you supplied for user_a.");
+    expect(refused.problem).not.toContain("hunter");
+  });
+
+  it("explains an app that refuses the address the request came from", async () => {
+    const { fetchImpl } = app(() => withCookie(403, [], '{"message":"Invalid origin"}'));
+    const result = await signInAppUsers({ auth: AUTH, appUrl, runId: "r", fetchImpl });
+    expect(result.problem).toContain("refused a request from http://127.0.0.1:3000");
+    expect(result.problem).toContain("--app-url");
   });
 });
