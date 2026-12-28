@@ -28,7 +28,7 @@ export const DOCS_NAV: DocsGroup[] = [
       { href: "/docs/map", label: "The access map", source: mdx("map") },
       { href: "/docs/how-it-works", label: "How it works", source: mdx("how-it-works") },
       { href: "/docs/outcomes", label: "What a result means", source: mdx("outcomes") },
-      { href: "/docs/models", label: "A second AI checks the first", source: mdx("models") },
+      { href: "/docs/compare", label: "Beside other tools", source: mdx("compare") },
     ],
   },
   {
@@ -44,16 +44,17 @@ export const DOCS_NAV: DocsGroup[] = [
     links: [
       { href: "/docs/contract", label: "The rules file", source: mdx("contract") },
       { href: "/docs/checks", label: "Write your own check", source: repo("checks.md") },
+      { href: "/docs/models", label: "A second AI checks the first", source: mdx("models") },
     ],
   },
   {
     title: "Run it",
     links: [
-      { href: "/docs/verify", label: "In the terminal", source: mdx("verify") },
-      { href: "/docs/github-actions", label: "In GitHub Actions", source: repo("action.md") },
-      { href: "/docs/vercel", label: "Stop a release", source: repo("vercel.md") },
       { href: "/docs/claude-code", label: "Inside Claude Code", source: mdx("claude-code") },
       { href: "/docs/agents", label: "In Cursor and others", source: repo("mcp.md") },
+      { href: "/docs/github-actions", label: "In GitHub Actions", source: repo("action.md") },
+      { href: "/docs/vercel", label: "Stop a release", source: repo("vercel.md") },
+      { href: "/docs/verify", label: "Rules, in the terminal", source: mdx("verify") },
     ],
   },
   {
@@ -61,13 +62,13 @@ export const DOCS_NAV: DocsGroup[] = [
     links: [
       { href: "/docs/receipts", label: "Receipts", source: mdx("receipts") },
       { href: "/docs/passport", label: "The passport", source: mdx("passport") },
-      { href: "/docs/receipt-format", label: "Receipt format", source: repo("receipt-format.md") },
       { href: "/verify", label: "Check a receipt online" },
     ],
   },
   {
     title: "Reference",
     links: [
+      { href: "/docs/receipt-format", label: "Receipt format", source: repo("receipt-format.md") },
       { href: "/docs/encryption-check", label: "Encryption check", source: mdx("encryption-check") },
       { href: "/docs/plugin-sdk", label: "Write a plugin" },
       { href: "/docs/threat-model", label: "Threat model" },

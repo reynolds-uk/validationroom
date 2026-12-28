@@ -1,0 +1,67 @@
+export const metadata = {
+  title: "Beside other tools",
+  description:
+    "What ValidationRoom does that AI code review, Supabase's Security Advisor, local attack scanners and a penetration test don't, and what they do that it doesn't.",
+  alternates: { canonical: "/docs/compare" },
+};
+
+# Beside other tools
+
+ValidationRoom answers one question: who can reach what in this app, and did that just change? Other
+tools answer other questions. Most work well next to it.
+
+What we say about each tool comes from its own pages, read on 28th December 2026. We haven't tested
+them. If something here is wrong or out of date, please
+[tell us](https://github.com/reynolds-uk/validationroom/issues).
+
+| Tool | What it looks at | Use it for |
+| --- | --- | --- |
+| AI code review | The code you changed | Faults you can see by reading: injection, a missing check, a key in the code |
+| Your agent's own tests | Whether the feature works | Knowing the feature does what was asked |
+| Supabase's Security Advisor | Your database's settings | Access rules that are off, missing or plainly too open |
+| Local attack scanners | A running copy of the app | A wider range of faults, found by attacking it |
+| A penetration test | The live app, by a person | Judgement, and faults no tool knows to look for |
+| ValidationRoom | Your running app's answers | Seeing who can reach what, agreeing it, and hearing when it changes |
+
+## AI code review
+
+[Vercel's Security Review](https://vercel.com/docs/agent/security-review) reads the code in each push
+and reports issues such as injection and ways round a sign-in. Its page says it looks at your code and
+not at the running app. It covers many more kinds of fault than ValidationRoom does.
+
+Reading code and asking the app can disagree. A check can be in the code and never run, because of a
+setting or the order things load in. ValidationRoom only reports what the app answered. It can't tell
+you which line is wrong.
+
+## The tests your coding agent writes
+
+Keep them. They mostly check that the feature works for the person it was made for. An agent that
+builds an app and then tests it is also checking its own reading of what you asked. ValidationRoom
+tries what shouldn't work, and you say what that is.
+
+## Supabase's Security Advisor
+
+[The Security Advisor](https://supabase.com/docs/guides/database/database-advisors) lists problems
+such as row level security turned off, or a rule that lets everyone in. It needs no setup and you
+should clear what it finds. A rule can pass it and still be wrong for your app. ValidationRoom makes
+two users and has one ask for the other's rows. Its report includes the Advisor's notes as advice.
+
+## Local attack scanners
+
+- [Percival](https://percivalhq.dev/) runs a copy of your app on your machine, attacks it and hands the
+  fixes to your coding agent. It is free. It looks for more kinds of fault than ValidationRoom,
+  including injection and out-of-date packages. Its page says its attack checks send only `GET`,
+  `HEAD` and `OPTIONS` requests, and that checks in CI are planned for a paid version.
+- [idor-check](https://github.com/vxsec/idor-check) is a free script and a set of instructions for your
+  coding agent. You give it two accounts and a real record, and it compares what each can read. Tests
+  that change data are off until you ask for them.
+
+ValidationRoom differs in two ways. It keeps a record of what you agreed should be open, in your
+repository, and tells you when the app stops matching it. And for a rule you agree to, it also tries
+to change and delete another user's record, using records it made itself.
+
+## A penetration test
+
+A person who tests apps for a living will find things no tool looks for. If your app holds health,
+payment or children's data, or a customer needs one, get one. ValidationRoom covers the days in
+between, when the app changes and nobody is looking.

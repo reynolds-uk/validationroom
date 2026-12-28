@@ -1,54 +1,108 @@
 export const metadata = {
   title: "Apps with their own sign-in",
   description:
-    "Test that one signed-in user cannot read, change or delete a record another made, in an app with its own sign-in.",
+    "Test that one signed-in user cannot read, change or delete a record another made, in an app with its own sign-in: Better Auth, your own routes, or two test sessions you supply.",
   alternates: { canonical: "/docs/own-sign-in" },
 };
 
 # Apps with their own sign-in
 
-An app with no Supabase project and its own accounts can be tested with two signed-in users. Tell
-the contract how to sign in, with an `auth:` block:
+If your app has accounts and no Supabase, two test users can sign in through the app itself. One makes
+a record. The other tries to read it, change it and delete it.
+
+## Let it write the test
+
+With your app's code in front of it, `init` works out most of this:
+
+```bash
+npx validationroom init
+```
+
+It reads how people sign up and sign in, which routes make a record and read it back, and what a new
+record needs. Then it asks about each one:
+
+```text
+Only the user who made a record with POST /api/notes can read, change or delete it. Should this
+always be true? Testing it signs in two test users and makes a record in your local app.
+```
+
+Say yes to the ones that are private. Then start your app and run `npx validationroom verify`.
+
+It recognises [Better Auth](https://www.better-auth.com/) with email and password, and routes named
+for signing up and signing in, such as `/api/register` and `/api/login`. In Claude Code,
+`/validationroom:rules` does the same, and Claude can read code that `init` can't.
+
+A wrong guess can't pass. The first step is one user making a record and reading it back. If that
+fails, the rule is `not_tested` and the report says why.
+
+## What it writes
+
+Two parts go in `validationroom.yaml`. The `auth:` block says how to sign in:
 
 ```yaml
 auth:
-  sign_up: POST /api/auth/sign-up   # leave out if sign_in makes the account
-  sign_in: POST /api/auth/sign-in
-  # fields: { email: email, password: password }   # the JSON field names, if yours differ
-  # extra: { name: ValidationRoom Test }           # other fields the requests need
+  sign_up: POST /api/auth/sign-up/email
+  sign_in: POST /api/auth/sign-in/email
+  extra: { name: ValidationRoom Test }             # other fields sign-up needs
+  # fields: { email: username, password: pass }    # the JSON field names, if yours differ
+  # token: data.token                              # where the session token is, if not a usual place
 ```
 
-On each run ValidationRoom makes two made-up users, `user_a` and `user_b`, by sending those
-requests with an address at `validationroom.test` and a random password, and keeps the session
-cookie each is given. The passwords and cookies stay in memory and are never written anywhere.
-
-Then add an `ownership` rule for each kind of record a user owns:
+An `ownership` rule covers one kind of record:
 
 ```yaml
-- id: notes-are-the-owners
-  plain: A note can only be read, changed or deleted by the user who made it.
+- id: notes-belong-to-their-maker
+  plain: Only the user who made a note can read, change or delete it.
   type: ownership
   create: POST /api/notes
   body: { text: "{marker}" }
   read: GET /api/notes/{id}
   change: PATCH /api/notes/{id}    # optional
   delete: DELETE /api/notes/{id}   # optional
-  # record_id: data.id             # where the new id is in the create answer; default is id
+  # record_id: result.noteId       # where the new id is, if it can't be found
 ```
 
-`user_a` makes a record and reads it back. `user_b` then tries to read it, change it and delete
-it. The rule fails if `user_b` sees the marker, or if `user_a` afterwards finds the record changed
-or gone. A status code alone never decides. If `user_a` can't make a record or read it back, the
-rule is `not_tested` and says why.
+Each run signs up two users with an address at `validationroom.test` and a random password. The session
+can be a cookie, a token in the answer to signing in, or both.
 
-What this can't do yet:
+The rule fails if the second user sees the marker, or if the first user afterwards finds the record
+changed or gone. A status code alone never decides.
 
-- The session has to be a cookie set by the sign-in request. An app that returns a token for the
-  page to keep can't be signed in to yet.
-- If sign-up wants an email confirmed, a captcha solved, or a sign-in with another company, the
-  run stops there, says so, and marks the rule `not_tested`. It never tries to get round it. Turn
-  those off for local runs.
-- There is no database to clean up in, so the two made-up users stay in your local app's data.
-  Run it against a local copy, as with everything else here.
-- We test this on our own small app with a cookie session. The requests on this page are the shape
-  Better Auth and similar libraries use, but we haven't yet run it against each of them.
+## When made-up users can't sign in
+
+Some apps want an email address confirmed, or sign people in with Google, a magic link or a hosted
+service. Make two test accounts of your own and give them to ValidationRoom in `.env.local`, which git
+should ignore.
+
+If they have passwords:
+
+```bash
+VR_USER_A_EMAIL=first@example.com
+VR_USER_A_PASSWORD=...
+VR_USER_B_EMAIL=second@example.com
+VR_USER_B_PASSWORD=...
+```
+
+If they don't, sign in as each one in your browser, on your local app, and copy the session:
+
+```bash
+VR_USER_A_COOKIE=...   # the Cookie header your browser sends
+VR_USER_B_COOKIE=...
+```
+
+`VR_USER_A_TOKEN` and `VR_USER_B_TOKEN` do the same for an app that sends a token in the
+`Authorization` header. With two sessions you don't need an `auth:` block.
+
+Use test accounts, never a real customer's. They have to be two different people: two sessions of one
+account would look like a failure. Sessions run out, so you may need to copy them again. Their values
+go only to your local app and are never written to a report, a receipt or the terminal.
+
+## What to know
+
+- A captcha stops the run, and it says so. It never tries to get round one. Turn it off for local
+  runs, or supply two sessions.
+- There is no database to clean up in, so the test users stay in your local app's data. So does a
+  record whose delete route isn't in the rule.
+- We test all of this on every change against an app that uses Better Auth, and against a small app of
+  our own with cookie and token sessions. We haven't run it against Auth.js or Clerk. Two supplied
+  sessions should work with either, but we haven't tried it.

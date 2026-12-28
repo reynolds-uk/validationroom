@@ -191,9 +191,9 @@ rules:
     delete: DELETE /api/notes/{id}
 ```
 
-Two made-up users are signed in through the app. `user_a` makes a record whose body holds a marker and reads it back; that is the control, and if it fails the rule is `not_tested`. `user_b` reads the record: the marker in the answer is a failure. `user_b` changes it and `user_a` reads again: a changed record is a failure. `user_b` deletes it and `user_a` reads again: a record that is gone is a failure. `change` and `delete` are optional. `{id}` is the new record's id, read from the create answer at `record_id` (default `id`, or a path such as `data.id`).
+Two test users are signed in through the app. `user_a` makes a record whose body holds a marker and reads it back; that is the control, and if it fails the rule is `not_tested`. `user_b` reads the record: the marker in the answer is a failure. `user_b` changes it and `user_a` reads again: a changed record is a failure. `user_b` deletes it and `user_a` reads again: a record that is gone is a failure. `change` and `delete` are optional. `{id}` is the new record's id, read from the create answer at `record_id` (default `id`, or a path such as `data.id`).
 
-The session must be a cookie the sign-in request sets. Email confirmation, a captcha or a sign-in with another company stops the run with the reason, and the rule is `not_tested`. The made-up users stay in the local app's data, because there is no database to clean up in. On a Supabase app this rule is `not_applicable`: `isolation` and `route_isolation` test the same thing there.
+The session can be a cookie, a token in the answer to signing in, or both. Email confirmation, a captcha or a sign-in with another company stops the run with the reason, and the rule is `not_tested`; you can supply two test accounts or two sessions instead. The test users stay in the local app's data, because there is no database to clean up in. [Apps with their own sign-in](https://validationroom.com/docs/own-sign-in) has the details, and `init` drafts these rules from your code.
 
 ## What a check can't do
 

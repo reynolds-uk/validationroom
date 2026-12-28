@@ -9,15 +9,15 @@ export const NPM_URL = "https://www.npmjs.com/package/validationroom";
 export const EXAMPLE_REPO_URL = "https://github.com/reynolds-uk/validationroom-example";
 export const MCP_NAME = "io.github.reynolds-uk/validationroom";
 
-export const VERSION = "0.22.0";
+export const VERSION = "0.23.0";
 /** The version as the site prints it in running text. */
 export const SHORT_VERSION = VERSION.split(".").slice(0, 2).join(".");
 
-export const SITE_TITLE = "ValidationRoom: independent tests for apps built with AI";
+export const SITE_TITLE = "ValidationRoom: see who can reach what in your app";
 
 /** One sentence that says what ValidationRoom is. Used as the site's description. */
 export const SUMMARY =
-  "ValidationRoom is a free, open-source tool that tests whether a web app built with AI, such as one made with Lovable or Claude Code, keeps private things private. You say what the app is for and what must never happen. It drafts rules from that and from the app's code, tries to break each rule with real requests to a copy of the app on your own machine, and reports what got through. On a Supabase app it also creates test users and tries the database and storage. Run in GitHub Actions, each result is signed and tied to the commit, so anyone can check it.";
+  "ValidationRoom is a free, open-source tool that shows who can reach what in a web app built with AI, and says what opened up each time the app changes. It asks the running app for each route and page the way a stranger would, on your own machine, and you say what is meant to be open. A Claude Code plugin does this after each change and tells Claude the request that got through, and a GitHub Action does it on each pull request. It also tests rules you agree to with real requests, such as one signed-in user trying to read, change or delete what another made.";
 
 export const MCP_COMMAND = "claude mcp add validationroom -- npx -y validationroom mcp";
 
@@ -27,7 +27,7 @@ export const FAQS: Faq[] = [
   {
     question: "What is ValidationRoom?",
     answer:
-      "A free, open-source command-line tool that tests whether a web app built with AI keeps private things private. It asks what the app is for and what must never happen, and drafts rules from your answers and the app's code. Then it sends real requests to a copy of the app on your machine and tries what a visitor shouldn't be able to do. On a Supabase app it also creates test users and tries to make them reach each other's data, give themselves more access, or do something twice that should only happen once. It reports which rules held and which didn't, in plain English.",
+      "A free, open-source tool that shows who can reach what in your web app, and what opened up since last time. It asks your running app for each route and page as a stranger would, and shows what answered. You say what is meant to be open, and it saves that in a file beside your code. It can also test rules you agree to, with test users who try to reach each other's data. It runs on your own machine, in Claude Code, and in GitHub Actions.",
   },
   {
     question: "What is the access map?",
@@ -42,12 +42,12 @@ export const FAQS: Faq[] = [
   {
     question: "Does it work without Supabase?",
     answer:
-      "Yes, in a smaller way. On an app with no Supabase project it skips the database tests, marks those rules not applicable with the reason, and tests the app's own routes, pages that shouldn't show private text to a visitor, webhook routes, secret keys in the code and in the scripts the running app serves, and the encryption of a public address, plus any check you write yourself. For an Express, Fastify or plain Node server it finds routes by reading the code for the calls that declare them, so the list can miss some, and you can add routes in the contract. The receipt records that it was an app-only run, so nobody reading it mistakes it for a database test. If the app has its own sign-in that sets a cookie, you can say how to sign in and it will test, with two made-up users, that one can't read, change or delete a record the other made.",
+      "Yes. The access map works on any web app that runs on your machine, and so do the tests of routes, pages, webhooks and secret keys. If the app has its own sign-in, two test users sign in through it and one tries to read, change and delete what the other made. `init` reads the app's code to draft that test and asks you first. The session can be a cookie or a token, and we test this against an app that uses Better Auth on every change. If people sign in with Google, a magic link or a hosted service, you can give it two test sessions instead. For an Express, Fastify, Hono, Koa or plain Node server it finds routes by reading the code, so it can miss some. What it can't do without Supabase is look in the database directly, and the receipt says so.",
   },
   {
     question: "Can it stop a bad release?",
     answer:
-      "Yes. The GitHub Action runs on every push and pull request and gives the commit a check, named after the job, that is red when a rule is broken. GitHub can require that check before a pull request merges. Vercel can hold a production build back from your domain until the check passes. Both are settings you turn on; the guide in docs/vercel.md has the steps and a workflow to copy. The check tests the app inside the GitHub job, with made-up data, and never your live site.",
+      "Yes. The GitHub Action runs on each push and pull request. Its check goes red when something is open that nobody has said should be, or when a rule breaks, and its comment on the pull request says which. GitHub can require that check before a merge, and Vercel can hold a production build back until it passes. You turn both on; docs/vercel.md has the steps. The check tests a copy of the app inside the GitHub job, never your live site.",
   },
   {
     question: "My app has one user. Is it any use?",
@@ -57,7 +57,7 @@ export const FAQS: Faq[] = [
   {
     question: "Who is it for?",
     answer:
-      "People building apps with AI coding tools such as Lovable, Bolt, Claude Code, Cursor or Copilot. It tests most on apps that use Supabase, and it also runs on other web apps. You don't need to be a security specialist: the rules and the results are written as plain sentences, and it tells you what to fix.",
+      "People building web apps with AI coding tools such as Claude Code, Lovable, Bolt, Cursor or Copilot, and teams whose agents change code faster than anyone can check it. You don't need to be a security specialist: results are plain sentences, with the words to give your AI to fix each one. It does the most on apps that use Supabase, and it works on other web apps too.",
   },
   {
     question: "How does it know what my app is meant to do?",
@@ -77,7 +77,7 @@ export const FAQS: Faq[] = [
   {
     question: "Does it touch my live site or real data?",
     answer:
-      "No. It runs against your app, and Supabase if the app uses it, on your own machine or in GitHub Actions, refuses any address that isn't local, and only acts on what it created itself. On a Supabase app it deletes its test users and rows at the end. On an app with its own sign-in, the two made-up users it signs up stay in your local copy, because it has no access to that database to remove them. Your app has to use the local copy too: if its settings point at your hosted database, the tests that go through the app don't run, and it tells you how to switch. The one exception is the encryption check, which makes ordinary TLS handshakes with the public address you give it. The trust page (validationroom.com/trust) sets out everything it touches, and `npx validationroom prompts` shows word for word what would be sent to an AI model.",
+      "No. It runs against your app, and Supabase if the app uses it, on your own machine or in GitHub Actions, refuses any address that isn't local, and only acts on what it created itself. On a Supabase app it deletes its test users and rows at the end. On an app with its own sign-in, the test users it signs up, and any record a test couldn't delete, stay in your local copy, because it has no access to that database to remove them. Your app has to use the local copy too: if its settings point at your hosted database, the tests that go through the app don't run, and it tells you how to switch. The one exception is the encryption check, which makes ordinary TLS handshakes with the public address you give it. The trust page (validationroom.com/trust) sets out everything it touches, and `npx validationroom prompts` shows word for word what would be sent to an AI model.",
   },
   {
     question: "Do I need an AI key?",

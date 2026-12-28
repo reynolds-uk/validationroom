@@ -16,22 +16,27 @@ ValidationRoom tests what a visitor can reach through the app itself:
 - webhook routes that accept unsigned requests
 - checks you write yourself
 
+If the app has its own sign-in, it also tests [one signed-in user against another](/docs/own-sign-in).
+
 Rules that need a database come back `not_applicable`, with the reason "This app has no Supabase
 project." The receipt records `"mode": "app-only"`, so anyone reading it can tell no database was
 tested.
 
 ## Run it
 
-Start your app with its usual command. Then, in the app's folder:
+Start your app with its usual command. Then, in the app's folder, make the [access map](/docs/map):
 
 ```bash
-npx validationroom
+npx validationroom map
 ```
 
-If the app listens on a port other than 3000, say where:
+To test rules as well, run `npx validationroom` and type `/init`, then `/verify`.
+
+It finds the app at the address that worked last time, the port your project's own files name, or
+port 3000. If yours is somewhere else, say where:
 
 ```bash
-APP_URL=http://127.0.0.1:4317 npx validationroom
+APP_URL=http://127.0.0.1:4317 npx validationroom map
 ```
 
 The app must run on this machine: `127.0.0.1`, `::1` or `localhost`. ValidationRoom refuses any
@@ -50,9 +55,9 @@ The second list can miss routes. Add any it misses to the contract.
 
 ## Say which routes are public
 
-`init` lists the routes it found and asks which ones a visitor who isn't signed in may use. Its
-guess treats sign-in, session and health routes as public, and every other route under `/api` or
-that changes something as private. Check the guess: a route listed as public is never tested.
+`init` lists the routes it found and asks which ones a visitor who isn't signed in may use. If you
+have made a map, its guess starts from your answers there. Otherwise it treats sign-in, session and
+health routes as public, and every other route under `/api` or that changes something as private. Check the guess: a route listed as public is never tested.
 
 The answer is written to the contract:
 
@@ -95,6 +100,5 @@ folders inside have some.
 
 ## What this can't show
 
-Without a database there are no test users, so these tests show what a stranger can reach. To
-show that one signed-in user can't reach another's data, the app needs its own sign-in and the
-contract an `auth:` block. See [Apps with their own sign-in](/docs/own-sign-in).
+It can't look in your database, so everything it learns comes through the app's own routes. A table
+that no route reads isn't tested, and the receipt says no database was.

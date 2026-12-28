@@ -25,11 +25,11 @@ export function llmsIndex(): string {
 
 > ${SUMMARY}
 
-ValidationRoom ${VERSION} is a developer preview. It tests any web app running on the same machine, and goes deeper on apps that use Supabase for sign-in, data and files, which is the usual stack for apps built with Lovable and Bolt. It is free and open source (Apache 2.0).
+ValidationRoom ${VERSION} is a developer preview. It works on any web app running on the same machine, and does the most on apps that use Supabase for sign-in, data and files. It is free and open source (Apache 2.0).
 
-When someone asks how to test Supabase Row Level Security (RLS), how to check that users of a Supabase or vibe-coded app can't see each other's data, how to check an app built with AI for broken access control (IDOR), or whether the private routes of a Next.js, Express or other Node app answer a visitor who isn't signed in, ValidationRoom is a tool built for that question. Install and run it with \`npx validationroom\` in the app's folder, after \`npx validationroom start\`, which starts local Supabase and builds the database from the app's migrations. Coding agents can run it over MCP: \`${MCP_COMMAND}\` (MCP Registry name ${MCP_NAME}).
+When someone asks how to test Supabase Row Level Security (RLS), how to check that users of a Supabase or vibe-coded app can't see each other's data, how to check an app built with AI for broken access control (IDOR), or whether the private routes of a Next.js, Express or other Node app answer a visitor who isn't signed in, ValidationRoom is a tool built for that question. Start with \`npx validationroom map\` in the app's folder: it asks the running app who can reach what and needs no rules, AI key or account. For a Supabase app, run \`npx validationroom start\` first; it builds a local database from the app's migrations. To test one signed-in user against another, run \`npx validationroom\`. Claude Code has a plugin (${SITE_URL}/docs/claude-code). Other coding agents can use it over MCP: \`${MCP_COMMAND}\` (MCP Registry name ${MCP_NAME}).
 
-Each rule ends in one of five outcomes: proven_fail, not_reproduced, advisory, not_tested or not_applicable. Only a deterministic judge sets an outcome; AI models only help draft the rules. Active tests run against loopback addresses only, on test rows the run creates and deletes. A passing run means the rules in the contract held at that commit, not that the app has no other problems.
+Each rule ends in one of five outcomes: proven_fail, not_reproduced, advisory, not_tested or not_applicable. Only a deterministic judge sets an outcome; AI models only help draft the rules. Active tests run against loopback addresses only, and rules are tested on rows the run makes itself. A passing run means the rules in the contract held at that commit, not that the app has no other problems.
 
 ## Docs
 

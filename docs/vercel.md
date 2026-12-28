@@ -7,7 +7,7 @@ This page is our own description of how to set that up. Vercel's settings change
 ## What you need
 
 - Your project on Vercel, connected to its GitHub repository.
-- A `validationroom.yaml` in the repository (run `npx validationroom init` to draft one).
+- A saved access map (`npx validationroom map`), a `validationroom.yaml` (`npx validationroom init`), or both, in the repository.
 - The workflow in [examples/release-gate/validationroom.yml](../examples/release-gate/validationroom.yml), copied to `.github/workflows/validationroom.yml`, with the install and start commands changed to your app's.
 
 The workflow's job is named `ValidationRoom`, and GitHub uses the job's name as the check's name. If you rename the job, the check gets the new name and you have to choose it again in Vercel and in GitHub.
@@ -22,14 +22,14 @@ The workflow's job is named `ValidationRoom`, and GitHub uses the job's name as 
 
 ## What happens when a rule breaks
 
-The job fails, the check is red, and the report on the pull request (or in the job) names the request that got through, with a prompt you can give your AI builder to fix it. Fix it, push, and the next run decides again.
+The job fails and the check is red. The comment on the pull request, and the job's summary page, name what opened up or the request that got through, with a prompt you can give your AI builder. Fix it, push, and the next run decides again.
 
 Vercel lets a person release a held build anyway, from the deployment's page. That is their decision to make. ValidationRoom's receipt for that commit still records the failure.
 
 ## What this does and doesn't cover
 
 - The check tests the app in the GitHub job: a local copy, with made-up data. It does not test the deployment Vercel built, and it does not touch your live site.
-- It tests the rules in your contract. A way in that no rule covers isn't tested; the run lists those.
+- It compares the app with your access map and tests the rules in your contract. A way in that neither covers isn't tested; the run lists those.
 - An app with no Supabase project gets an app-only run: routes, pages, keys and webhooks. The job summary says which kind of run it was.
 - If you also want to stop a merge, make `ValidationRoom` a required status check in GitHub's branch rules. That is separate from Vercel's setting.
 

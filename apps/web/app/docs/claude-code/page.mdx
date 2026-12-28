@@ -56,8 +56,12 @@ It says so, and never shows a pass for something it didn't test.
 - If the app isn't running, it says the change wasn't tested, and tests it at the end of a later turn
   once the app is up. It doesn't start your app.
 - If your app's settings point at a hosted database, it sends nothing.
-- If your server doesn't reload by itself after a change, restart it. Otherwise the check asks the old
-  code.
+- If the app was started before the change and doesn't reload by itself, it is still running the old
+  code. The plugin asks Claude to restart it, once, and says the change wasn't tested until it is.
+- If another project's app is answering on that port, it says which folder it runs from and doesn't use
+  its answers.
+- It learns both from `lsof` and `ps`, so on Windows, or when the app runs in a container, it can't tell.
+  Restart the app yourself there.
 - If a migration changed, it reminds you that it asked your local database as it is now.
 
 ## Commands
@@ -70,7 +74,7 @@ It says so, and never shows a pass for something it didn't test.
 ## What it runs on your machine
 
 A small script runs when you send a message and when Claude finishes. It looks at file sizes and times
-to see what changed. It doesn't read your conversation, call an AI model or send anything off your
+to see what changed, and at which program answers on your app's port. It doesn't read your conversation, call an AI model or send anything off your
 machine. After a change that matters, it runs `npx validationroom map --check` at the plugin's own
 version, which sends `GET` requests to your local app and writes nothing to your project. The first run
 downloads ValidationRoom from npm.

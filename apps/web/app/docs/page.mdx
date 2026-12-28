@@ -1,17 +1,16 @@
 export const metadata = {
   title: "Docs: quick start",
   description:
-    "Install ValidationRoom, draft the rules for your app and run the tests. It works on any web app on your machine, with or without Supabase.",
+    "See who can reach what in your app with one command, then keep it that way while your AI changes the code. It works on any web app on your machine, with or without Supabase.",
   alternates: { canonical: "/docs" },
 };
 
 # Quick start
 
-ValidationRoom tests whether your app keeps private things private. It runs on your own machine,
-sends the app the requests a stranger or another user would send, and reports what got through.
-Nothing touches your live site.
+ValidationRoom shows who can reach what in your app, and tells you when that changes. It asks a copy of
+the app on your own machine and never contacts your live site.
 
-## Run it
+## 1. See where you stand
 
 In your app's folder:
 
@@ -19,79 +18,62 @@ In your app's folder:
 npx validationroom map
 ```
 
-It asks your running app who can reach what, and shows you what is open to a stranger. It needs no
-rules, no AI key and no account, and it offers to start the app if it isn't running. See
-[The access map](/docs/map).
+It asks your running app for each route and page as a stranger would, and offers to start the app if
+it isn't running. You tick what is meant to be open. Your answers are saved in
+`validationroom.map.json`. Commit that file. [More about the map](/docs/map).
 
-On a Supabase app, run `npx validationroom start` first. It starts a local copy of your database,
-built from your migrations, so the map can cover your tables too.
+On a Supabase app, run `npx validationroom start` first. It makes a local copy of your database from
+your migrations, so the map covers your tables too.
 
-## Check while your AI works
+## 2. Keep it that way
 
-With Claude Code, the [plugin](/docs/claude-code) asks the app again each time Claude changes something
-that matters, and tells Claude when a route or table opened up.
+- **While your AI works.** The [Claude Code plugin](/docs/claude-code) asks the app again when Claude
+  changes something that matters, and tells Claude if it opened something up.
+- **On each pull request.** The [GitHub Action](/docs/github-actions) comments with what opened up, and
+  its check goes red until somebody agrees to it or closes it.
 
-## Test more than the map can
+## 3. Test one user against another
 
-The map only asks to read, mostly as a stranger. Rules also test what a signed-in user can do to
-someone else's data. `npx validationroom` opens a session where you type:
+The map mostly asks as a stranger. Rules test what a signed-in user can do to someone else's data.
 
-1. `/init` to draft the rules, using what the map found.
-2. `/verify` to test them.
-3. `/passport` to see the record of every run.
+```bash
+npx validationroom
+```
 
-Outside the session the same commands are `npx validationroom init`, `verify` and `passport`.
-Installed with `npm install -g validationroom`, the command is also available as `vr`.
+That opens a session. Type `/init` to draft the rules and agree to them, then `/verify` to test them.
+Outside the session the same commands are `npx validationroom init` and `verify`.
+See [Supabase apps](/docs/supabase) or [Apps with their own sign-in](/docs/own-sign-in).
 
 ## What you need
 
 - Node 22 or later.
 - A web app that runs on this machine. Any app with a `package.json` works.
-- For a Supabase app: Docker and the Supabase CLI.
-
-A Supabase app gets tests of its tables, views, storage and routes. An app with no Supabase gets
-tests of its routes, pages, secret keys and webhooks, and the result says no database was tested.
-See [Supabase apps](/docs/supabase) and [Apps without Supabase](/docs/without-supabase).
+- To test a Supabase app's database: Docker and the Supabase CLI.
 
 ## An AI key is optional
 
-`init` drafts better rules with a key for one AI model vendor. OpenRouter and OpenCode Zen have
-free models, and Anthropic, OpenAI and Google work too. `/connect` saves a key for you. With keys
-from two vendors, the second checks the rules the first one drafted.
-
-Your coding agent can also suggest the rules, with no key: see [Inside Claude Code](/docs/claude-code)
-and [In Cursor and others](/docs/agents).
-
-Without either, or with `init --no-ai`, the rules are drafted from the database schema alone:
-tables with a column that holds the signed-in user's id, columns such as `role` or `plan` on those
-rows, and private storage buckets. A table whose own policies let everyone read it only gets its
-writes checked.
-
-With or without a key, every contract gets the rules every app needs: no secret key written into
-the code or reaching the browser, and, where the app has them, webhook routes that refuse unsigned
-requests and debug or test routes that need sign-in.
-
-`verify` never needs a key, and a model never decides a result.
+The map never uses one, and a model never decides a result. Models only help draft rules. Without a
+key, `init` drafts them from your database schema, or from your app's code when there is no Supabase.
+Your coding agent can suggest them too. With a key from another AI company, a second model looks for
+what the first missed. OpenRouter and OpenCode Zen have free models. `/connect` saves a key.
+[More about models](/docs/models).
 
 ## Other commands
 
 | Command | What it does |
 | --- | --- |
 | `map` | Asks the app who can reach what, and says what changed. |
+| `init`, `verify` | Draft your rules, and test them. |
 | `start` | Starts local Supabase and builds the database from your migrations. |
 | `doctor` | Checks your setup and says what to fix. |
 | `use-local` | Points your app's dev server at the local Supabase. |
 | `prompts` | Prints what would be sent to AI models. Sends nothing. |
 | `pqc <site>` | Checks how a public site negotiates encryption. |
+| `passport` | Shows the record of every run. |
 | `repos` | Clones one of your GitHub repos and starts its Supabase. |
 | `check` | Says whether a receipt is still valid. |
 | `export` | Writes the last receipt as an in-toto test-result statement. |
 | `publish` | Sends a signed receipt to the public log. |
 | `mcp` | Starts the MCP server for coding agents. |
 
-## Where to go next
-
-- [How it works](/docs/how-it-works): what a run does, step by step.
-- [The rules file](/docs/contract): what `init` writes and how to change it.
-- [Apps with their own sign-in](/docs/own-sign-in): test with two signed-in users.
-- [Stop a release](/docs/vercel) when a rule breaks.
+Installed with `npm install -g validationroom`, the command is also available as `vr`.

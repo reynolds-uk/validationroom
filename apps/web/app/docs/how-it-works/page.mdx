@@ -7,21 +7,26 @@ export const metadata = {
 
 # How it works
 
+ValidationRoom does two things. The [access map](/docs/map) asks your app who can reach what. A run
+tests the rules you agreed to. Neither asks an AI model what the answer is.
+
+## A run
+
 A run tests the rules in your contract, `validationroom.yaml`, against a copy of your app on your
 own machine. It has five steps.
 
 1. **Discover.** It reads the app's structure: tables, columns, access policies, storage buckets
    and routes. No data rows are read.
 2. **Seed.** On a Supabase app it makes test users and marked test rows (`VR-<run>-…`) in the
-   local database. An app with no Supabase has no seed step.
+   local database. On an app with its own sign-in, two test users sign in through the app.
 3. **Probe.** For each rule, a plugin sends real requests that try to break it, as a visitor who
    isn't signed in and as each test user. What the app answers stays on your machine and is
    redacted in the evidence.
 4. **Judge.** Each rule gets one outcome from what the requests showed. Only the judge sets an
    outcome. An AI model never does.
 5. **Tear down.** On a Supabase app it removes the users, rows and files the run made. On an app
-   with its own sign-in, the two made-up users stay in your local data, because the run has no way
-   into that database to remove them.
+   with its own sign-in, the test users stay in your local data, because the run has no way into that
+   database to remove them.
 
 The run then writes a report for you (`.validationroom/report.md`) and a receipt
 (`.validationroom/receipt.json`), and adds the run to the app's [passport](/docs/passport).
