@@ -11,11 +11,19 @@ It checks that one user can't read, change or delete another user's rows; that u
 In your app's folder:
 
 ```bash
+npx validationroom map
+```
+
+It asks your running app who can reach what: which routes and pages answer a stranger and, on a Supabase app, whether one user is given another's rows. You tick what is meant to be open and it saves the answer in a file to commit. Run it after a change and it says what opened up. It needs no rules, AI key or account.
+
+To test what a signed-in user can do to someone else's data as well:
+
+```bash
 npx validationroom start
 npx validationroom
 ```
 
-The first command starts local Supabase and builds its database from your migrations, working round the ones that don't replay on a fresh database. The second checks your setup and opens a session where you type `/init` to draft the rules and `/verify` to test them. You type the long name once: everything after that is a short slash command in the session. If you'd like a shorter name in your terminal, install it with `npm install -g validationroom` and type `vr` instead. You need Node 22 or later, Docker and the Supabase CLI. An AI key is optional: without one, the rules are drafted from the database schema; with one (OpenRouter and OpenCode Zen have free models), the draft also covers API routes.
+`start` starts local Supabase and builds its database from your migrations, working round the ones that don't replay on a fresh database. The second checks your setup and opens a session where you type `/init` to draft the rules and `/verify` to test them. You type the long name once: everything after that is a short slash command in the session. If you'd like a shorter name in your terminal, install it with `npm install -g validationroom` and type `vr` instead. You need Node 22 or later, Docker and the Supabase CLI. An AI key is optional: without one, the rules are drafted from the database schema; with one (OpenRouter and OpenCode Zen have free models), the draft also covers API routes.
 
 From Claude Code or another MCP client:
 

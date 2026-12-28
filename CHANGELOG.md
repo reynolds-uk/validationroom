@@ -14,9 +14,7 @@ See who can reach what in your app with one command. It needs no rules, no AI ke
 - `--check` leaves the file alone and `--json` prints the result for a script.
 - `route_auth` (plugin 0.3.0) no longer reports a redirect to the sign-in page, a 404 for a made-up id, or a complaint about the input as a proven failure. A redirect holds. The others are not tested, and the reason names each route. An unexpected 405 is now not tested, where it used to hold.
 
-## 0.20.2
-
-Update to this version if you use ValidationRoom on an app without Supabase.
+**Update to this version if you use ValidationRoom on an app without Supabase:**
 
 - **A run could reach a hosted database.** The app is local, but the data it uses may not be. A guard is meant to send the app nothing when its settings point at a hosted database. It only looked for this when the contract held some types of rule. It missed `ownership`, `webhook_signature`, `private_content`, and a contract with only a `routes:` block, which is what `init` writes for most apps without Supabase. On such an app, with a hosted database in its settings, a run could send POST requests or make test users and records there. The guard now looks at the settings alone and covers every request, including sign-up. A test runs each type of rule against a server that counts its requests.
 - The guard knew only Supabase and Postgres settings, by name. It now recognises MongoDB, MySQL, Redis, Turso, Convex, Firebase, SQL Server and others by their address, and reads a server folder's settings, the repository's own, and the environment.
