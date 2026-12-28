@@ -21,8 +21,10 @@ That drawing is the one bold element. Everything round it is plain text, set lar
 1. The headline, what it does, the one command, and the floor plan.
 2. Why this goes wrong.
 3. How it works: three steps, each playing its own terminal example.
-4. What it found on real apps: one mark for each rule, so the numbers can be seen as well as read.
-5. Ways to start: terminal, Claude Code, pull requests, with the commands to copy.
+4. What it found on real apps: one thin bar with a key, as GitHub shows the languages in a repository. No grids of squares and no big-number cards.
+5. Ways to start: terminal, any coding agent, pull requests, with the commands to copy.
+
+No one coding agent is the default. Say "your coding agent", and name one only where something is true of that one alone.
 6. What it checks, where it is and what it can't do yet, and questions.
 
 Anything made up is labelled as an example.

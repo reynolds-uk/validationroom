@@ -17,7 +17,7 @@ npx validationroom map
 It finds the app at the address that worked last time, the port your project's own files name, or
 port 3000. If the app isn't running, it offers to start it with the app's own `dev` script.
 
-The [Claude Code plugin](/docs/claude-code) runs it by itself while Claude changes your app, and the
+[Any coding agent](/docs/agents) can run it after a change, and the
 [GitHub Action](/docs/github-actions) runs it on each pull request.
 
 ```text
@@ -97,7 +97,7 @@ points it out:
 | Option | What it does |
 | --- | --- |
 | `--start` | Starts the app without asking first. |
-| `--check` | Compares with the saved map and leaves the file alone. For CI. |
+| `--check` | Compares with the saved map, asks nothing and leaves the file alone. For coding agents and CI. |
 | `--json` | Prints the result as JSON, for a script or a coding agent. |
 | `--app-url`, `--app-dir` | Where the app answers, and its folder. |
 

@@ -31,8 +31,8 @@ your local app.
 Say yes to the ones that are private. Then start your app and run `npx validationroom verify`.
 
 It recognises [Better Auth](https://www.better-auth.com/) with email and password, and routes named
-for signing up and signing in, such as `/api/register` and `/api/login`. In Claude Code,
-`/validationroom:rules` does the same, and Claude can read code that `init` can't.
+for signing up and signing in, such as `/api/register` and `/api/login`. Your coding
+agent can do the same [over MCP](/docs/agents), and it can read code that `init` can't.
 
 A wrong guess can't pass. The first step is one user making a record and reading it back. If that
 fails, the rule is `not_tested` and the report says why.

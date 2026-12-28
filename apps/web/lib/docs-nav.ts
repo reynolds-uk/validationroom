@@ -50,8 +50,8 @@ export const DOCS_NAV: DocsGroup[] = [
   {
     title: "Run it",
     links: [
-      { href: "/docs/claude-code", label: "Inside Claude Code", source: mdx("claude-code") },
-      { href: "/docs/agents", label: "In Cursor and others", source: repo("mcp.md") },
+      { href: "/docs/agents", label: "With any coding agent", source: repo("mcp.md") },
+      { href: "/docs/claude-code", label: "Claude Code plugin", source: mdx("claude-code") },
       { href: "/docs/github-actions", label: "In GitHub Actions", source: repo("action.md") },
       { href: "/docs/vercel", label: "Stop a release", source: repo("vercel.md") },
       { href: "/docs/verify", label: "Rules, in the terminal", source: mdx("verify") },

@@ -6,7 +6,8 @@ What we plan to work on over the next year, roughly in order. Plans change as pe
 
 - Trying the access map with people outside the project, on their own apps, and fixing what trips them up.
 - Running the ownership rule against Auth.js and Clerk apps. It is tested against Better Auth on every change, and two supplied sessions should cover the others, but we haven't tried it.
-- The automatic check for coding agents other than Claude Code, where they offer a way to run one.
+- The check running by itself in coding agents other than Claude Code, starting with Cursor and Codex. Any agent can run it today when it is told to.
+- Live sessions in Cursor, Codex, Copilot and Gemini CLI. The commands and the MCP tools are tested on every push, but we have only run a live session in Claude Code.
 - Running on a GitHub repository with no setup, for people who build with Lovable and similar tools and have never used a terminal.
 - Starting a check from Lovable or Bolt, run in your own GitHub repository.
 - More of the apps we tried in the wild running end to end, starting with the ones whose sign-up trigger needs a table that only exists in the live project.

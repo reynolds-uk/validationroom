@@ -184,8 +184,8 @@ Publish options:
   --help                Show this message
   --version             Show the version
 
-The mcp command starts the stdio MCP server for Claude Code, Cursor and
-OpenCode. It uses the same environment settings as init and verify. See
+The mcp command starts the stdio MCP server for coding agents such as
+Claude Code, Cursor, Codex and Copilot. It uses the same environment settings as init and verify. See
 docs/mcp.md.
 
 Exit codes: verify 0 when the run meets the contract's policy (no rule is
@@ -1273,7 +1273,7 @@ const COMMANDS = [
   ["passport", "the app's record: who it is, where it stands and every run"],
   ["pqc <site>", "does a live site offer post-quantum key exchange (no setup needed)"],
   ["check <receipt>", "say whether a receipt still matches this commit"],
-  ["mcp", "run as an MCP server for Claude Code, Cursor or OpenCode"],
+  ["mcp", "run as an MCP server for coding agents"],
 ] as const;
 
 /** `validationroom` with no arguments: what it is, what's ready, what to do next. */

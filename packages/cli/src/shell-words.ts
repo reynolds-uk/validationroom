@@ -7,7 +7,7 @@ const RUN = new RegExp(`Run: (?:npx )?validationroom (${NAMES})\\b`, "g");
 const NAMED = new RegExp(`(?:npx )?validationroom (${NAMES})\\b`, "g");
 
 /** The last line of a prompt meant for a coding agent, which runs it in its own terminal. */
-export const AGENT_LAST_LINE = "Then run: npx validationroom map";
+export const AGENT_LAST_LINE = "Then run: npx validationroom map --check";
 
 export function forShell(line: string): string {
   if (line.trim() === AGENT_LAST_LINE) {

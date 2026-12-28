@@ -73,7 +73,7 @@ export function AccessPlan() {
         {changed ? (
           <>
             <strong>1 way in opened.</strong> {CHANGED} was closed on the saved map and now answers
-            a request with no session. The plugin tells Claude Code before it finishes, and the
+            a request with no session. Your coding agent gets the request that got through, and the
             GitHub Action turns the pull request red.
           </>
         ) : (

@@ -1,14 +1,105 @@
-# MCP server
+# With any coding agent
 
-`validationroom mcp` starts a stdio MCP server, so a coding agent can see who can reach
-what in your app, suggest rules, test them and read what to fix. It needs no AI key.
+ValidationRoom works with any agent that can run a command: Cursor, Codex, GitHub Copilot, Gemini CLI,
+Windsurf, OpenCode, Claude Code and others. There are two ways to set it up, and you can use both.
 
-In Claude Code, install [the plugin](https://validationroom.com/docs/claude-code) instead: it
-includes this server and checks by itself after each change.
+First make a map yourself, with your app running, and commit the file it saves:
 
-It works on any web app that runs on this machine, and tests the database as well when the
-app uses Supabase. On an app with no Supabase, the agent should carry on: the database
-tests are skipped and the app's own routes are tested.
+```sh
+npx validationroom map
+```
+
+## Tell it to check its changes
+
+Add this to `AGENTS.md`, which many agents read, or to the file yours reads, such as `CLAUDE.md`,
+`GEMINI.md` or `.github/copilot-instructions.md`:
+
+```text
+## Who can reach what
+
+After changing routes, sign-in, middleware, migrations or access rules, with the app
+running and reloaded, run:
+
+    npx -y validationroom map --check --json
+
+- Exit code 0: nothing is open that shouldn't be.
+- Exit code 1: something is open that nobody agreed to. "opened", "open_unconfirmed"
+  and "secrets" name it and "fix" says how to close it. Close it and run this again, or tell me which route it
+  is and why it should be open.
+- Exit code 2: the app couldn't be asked. Say so, and don't call the change tested.
+
+Don't edit validationroom.map.json. I decide what is meant to be open.
+```
+
+The check sends `GET` requests to your app on this machine and saves nothing. It needs no AI key.
+An agent can forget an instruction, so add the [GitHub Action](https://validationroom.com/docs/github-actions)
+as well: it checks every pull request, whoever wrote it.
+
+In Claude Code, [the plugin](https://validationroom.com/docs/claude-code) runs this check by itself after a
+change that matters.
+
+## If you build in the browser
+
+Lovable, Bolt, v0 and similar tools build the app in the browser or on their own servers, where this can't run. Connect the
+project to a GitHub repository. The [GitHub Action](https://validationroom.com/docs/github-actions) then checks
+each change, or you can clone it and run `npx validationroom map` on your machine. Either way you get the
+words to paste back to the tool.
+
+## Add the MCP server
+
+`npx -y validationroom mcp` starts an MCP server over stdio. With it an agent can also suggest rules, test one
+user against another and read what to fix. In an agent whose app can show a form, you are asked there what
+is meant to be open.
+
+Most agents take the same settings:
+
+```json
+{
+  "mcpServers": {
+    "validationroom": {
+      "command": "npx",
+      "args": ["-y", "validationroom", "mcp"]
+    }
+  }
+}
+```
+
+| Agent | Where it goes |
+| --- | --- |
+| Cursor | `.cursor/mcp.json` in the project, or `~/.cursor/mcp.json` for every project |
+| GitHub Copilot in VS Code | `.mcp.json` in the project. An older VS Code reads `.vscode/mcp.json`, with `servers` in place of `mcpServers` |
+| Gemini CLI | `.gemini/settings.json` in the project, or `~/.gemini/settings.json` |
+| Windsurf | `~/.codeium/windsurf/mcp_config.json` |
+| Codex | Run `codex mcp add validationroom -- npx -y validationroom mcp` |
+| Claude Code | [The plugin](https://validationroom.com/docs/claude-code) includes it. For the tools alone, run `claude mcp add validationroom -- npx -y validationroom mcp` |
+
+OpenCode uses its own form, in `opencode.json`:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "validationroom": {
+        "type": "local",
+        "command": ["npx", "-y", "validationroom", "mcp"]
+      }
+    }
+  }
+}
+```
+
+These come from each agent's own documentation, which can change. Another agent with MCP support needs the
+same command: `npx -y validationroom mcp`.
+
+Start your app before you ask for a map, and for a Supabase app run `npx validationroom start` first. The
+server finds the app's address and the local Supabase settings itself. On an app with no Supabase, the agent
+should carry on: the database tests are skipped and the app's own routes are tested.
+
+From a checkout, build first and use `node /path/to/validationroom/packages/cli/dist/cli.js mcp` in place of
+`npx`.
+
+## The tools
 
 | Tool                 | What it does                                                                                 |
 | -------------------- | -------------------------------------------------------------------------------------------- |
@@ -49,56 +140,6 @@ Before drafting, the agent asks what the app is for, who uses it and what must n
 happen. Your answers are passed as `purpose`, `users` and `never`, and kept in the rules file
 under `app.intent`.
 
-## Setup
-
-Start your app, and for a Supabase app run `npx validationroom start` first. The server
-finds the app's address and the local Supabase settings itself.
-
-### Claude Code
-
-The plugin is the better way in. For the tools alone:
-
-```sh
-claude mcp add validationroom -- npx -y validationroom mcp
-```
-
-### Cursor
-
-Add a server to `.cursor/mcp.json` in the project, or to
-`~/.cursor/mcp.json` for every project:
-
-```json
-{
-  "mcpServers": {
-    "validationroom": {
-      "command": "npx",
-      "args": ["-y", "validationroom", "mcp"]
-    }
-  }
-}
-```
-
-### OpenCode
-
-Add a local server under `mcp.servers` in `opencode.json`:
-
-```json
-{
-  "$schema": "https://opencode.ai/config.json",
-  "mcp": {
-    "servers": {
-      "validationroom": {
-        "type": "local",
-        "command": ["npx", "-y", "validationroom", "mcp"]
-      }
-    }
-  }
-}
-```
-
-From a checkout, build first and point the client at the built CLI instead of
-`npx`: `node /path/to/validationroom/packages/cli/dist/cli.js mcp`.
-
 ## Settings
 
 Most apps need none of these. The MCP server reads the same settings as the CLI commands:
@@ -131,9 +172,9 @@ server: Opened up since the last map (1)
           Then call vr_map again.
 ```
 
-## Status
+## What we have tried
 
-The tools are tested with the MCP client library, and the plugin's check is tested against
-the built command and a running app on every push. The plugin has also been run in a live
-Claude Code session on one of our own apps. We haven't yet run the server in a live Cursor
-session.
+The tools are tested with the MCP client library, and the check is tested against a running app on every
+push. The Claude Code plugin has also been run in a live session on one of our own apps. We haven't run a
+live session in the other agents yet. If one doesn't work for you, please
+[tell us](https://github.com/reynolds-uk/validationroom/issues).

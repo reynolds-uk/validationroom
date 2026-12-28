@@ -24,16 +24,18 @@ It works on any web app that runs on your machine and needs no rules, AI key or 
 
 Status: developer preview, version 0.23, [on npm](https://www.npmjs.com/package/validationroom).
 
-## In Claude Code
+## With your coding agent
 
-The plugin asks your app again when Claude changes server code, sign-in, migrations or access rules. If something opened up, Claude is told the request that got through before it finishes.
+It works with any agent that can run a command, such as Cursor, Codex, GitHub Copilot, Gemini CLI, Windsurf, OpenCode or Claude Code. Add this to `AGENTS.md`, or the file your agent reads:
 
-```bash
-claude plugin marketplace add reynolds-uk/validationroom
-claude plugin install validationroom@validationroom
+```text
+After changing routes, sign-in or access rules, with the app running, run
+npx -y validationroom map --check
+If it exits with 1, something is open that nobody agreed to. Close it, or tell me
+which route it is and why it's open. Don't edit validationroom.map.json.
 ```
 
-Then, with your app running, type `/validationroom:map` in Claude Code. [More about the plugin](https://validationroom.com/docs/claude-code). Cursor and other agents can use the [MCP server](https://validationroom.com/docs/agents): `npx -y validationroom mcp`.
+Agents that support MCP can use the server too: `npx -y validationroom mcp`. In Claude Code [a plugin](https://validationroom.com/docs/claude-code) runs the check by itself after each change. [Setup for each agent](https://validationroom.com/docs/agents).
 
 ## On each pull request
 

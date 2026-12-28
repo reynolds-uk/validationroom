@@ -2,6 +2,17 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.23.1
+
+Made for any coding agent.
+
+- `map --check` and `map --json` never ask what is meant to be open. Some coding agents run commands in a real terminal, so the question could reach the agent when it is the owner's to answer.
+- The prompt for closing a route ends with `map --check`, which leaves the saved map alone.
+- After the first map, the terminal says where to find the setup for your coding agent.
+- [With any coding agent](https://validationroom.com/docs/agents) replaces the page on Cursor and others: one paragraph for `AGENTS.md`, and MCP settings for Cursor, Codex, Copilot, Gemini CLI, Windsurf, OpenCode and Claude Code. The README and site no longer assume Claude Code.
+- The homepage is redrawn round the access map. It said 39 untested rules were on top of the 395 tested, and they are part of them.
+- The threat model, assurance case, architecture page and release guide now cover the map, the Claude Code plugin and publishing from CI.
+
 ## 0.23.0
 
 Two users on apps with their own sign-in, and a pull request comment that leads with what opened up.
