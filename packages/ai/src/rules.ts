@@ -595,9 +595,38 @@ export async function proposeRulesDetailed(options: {
   return { proposals, outcomes };
 }
 
+/** Why a rule doesn't fit the app: it names a table, column or bucket that isn't there. */
+function notInApp(rule: Rule, model: AppModel): string | undefined {
+  const tables = new Map(
+    [...model.tables, ...(model.views ?? [])].map((item) => [`${item.schema}.${item.name}`, item]),
+  );
+  const named =
+    rule.type === "private"
+      ? rule.tables
+      : rule.type === "isolation" || rule.type === "role_access" || rule.type === "route_isolation" || rule.type === "protected_columns"
+        ? [rule.table]
+        : [];
+  const missing = named.find((name) => !tables.has(name));
+  if (missing !== undefined) {
+    return `the app has no table ${missing} (${rule.id})`;
+  }
+  if (rule.type === "storage_private" && !model.storage_buckets.some((bucket) => bucket.id === rule.bucket)) {
+    return `the app has no storage bucket ${rule.bucket} (${rule.id})`;
+  }
+  if (rule.type === "isolation" || rule.type === "protected_columns") {
+    const table = model.tables.find((item) => `${item.schema}.${item.name}` === rule.table);
+    const columns = [rule.owner, ...(rule.type === "protected_columns" ? rule.columns : [])];
+    const column = columns.find((name) => table !== undefined && !table.columns.some((item) => item.name === name));
+    if (column !== undefined) {
+      return `${rule.table} has no column ${column} (${rule.id})`;
+    }
+  }
+  return undefined;
+}
+
 /**
  * Rules the person's own coding agent suggests. They go through the same
- * reading as a model's: only known rule types, tables, columns and routes that
+ * reading as a model's: only known rule types, and tables, columns and buckets that
  * exist. Every one is put to the owner, because the agent may have built the
  * app it is suggesting tests for.
  */
@@ -605,7 +634,11 @@ export function rulesFromAgent(
   candidates: readonly unknown[],
   model: AppModel,
 ): { merge: MergeResult; rejected: string[] } {
-  const read = candidates.map((candidate) => readCandidate(candidate, model));
+  const read = candidates.map((candidate) => {
+    const item = readCandidate(candidate, model);
+    const reason = "rule" in item ? notInApp(item.rule, model) : undefined;
+    return reason === undefined ? item : { reason };
+  });
   const proposals = read.flatMap((item): RuleProposal[] =>
     "rule" in item ? [{ vendor: "your coding agent", rule: item.rule }] : [],
   );

@@ -207,7 +207,7 @@ describe("MCP server tools", () => {
       expect(tool?.description, name).toContain("An app with no Supabase is not a reason to stop");
       expect(JSON.stringify(tool?.inputSchema), name).toContain("/projects/server-folder");
     }
-    expect(client.getInstructions()).toContain("Call vr_doctor first");
+    expect(client.getInstructions()).toContain("Start with vr_map");
   });
 
   it("runs doctor for the folder it's given", async () => {

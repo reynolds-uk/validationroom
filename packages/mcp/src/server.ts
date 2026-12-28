@@ -268,7 +268,7 @@ export function createServer(workspace: McpWorkspace, options: ServerOptions = {
       {
         title: "Suggest rules for this app",
         description:
-          `Drafts the rules file from rules you suggest, so no AI key is needed. Call it first with no rules: it returns what a rule may say and what was found in the app. Then read the app's code and call it again with the rules you suggest. Rules that name a table, column or route the app doesn't have are left out, with the reason. The user agrees each of the others, in a form if their client shows one, otherwise through questions you must put to them. Rules only say what should be true: requests to the running app decide whether it is. ${SCOPE}`,
+          `Drafts the rules file from rules you suggest, so no AI key is needed. Call it first with no rules: it returns what a rule may say and what was found in the app. Then read the app's code and call it again with the rules you suggest. Rules that name a table, column or storage bucket the app doesn't have are left out, with the reason. The user agrees each of the others, in a form if their client shows one, otherwise through questions you must put to them. Rules only say what should be true: requests to the running app decide whether it is. ${SCOPE}`,
         inputSchema: {
           app_dir: appDirInput,
           rules: z

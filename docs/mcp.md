@@ -36,7 +36,7 @@ to be committed, so read the change in review.
 
 `vr_propose_rules` with no rules returns what a rule may say and what was found in the app. The
 agent then reads the code and calls it again with its suggestions. A rule that names a
-table, column or route the app doesn't have is left out, with the reason. Requests to the
+table, column or storage bucket the app doesn't have is left out, with the reason. Requests to the
 running app decide every result, never the agent.
 
 If the same AI built the app, it may miss the same thing twice. A second AI company can

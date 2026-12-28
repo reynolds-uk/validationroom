@@ -11,7 +11,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -25,7 +25,7 @@ const SKIP = new Set([
   "node_modules", "dist", "build", "out", "coverage", "vendor", "target", "tmp", "public", "static",
 ]);
 const SOURCE = /\.(?:[cm]?[jt]sx?|sql|prisma|vue|svelte|astro)$/i;
-const TEST = /(?:^|\/)(?:__tests__|__mocks__|e2e|tests?|cypress|playwright)\/|\.(?:test|spec|stories|d)\.[cm]?[jt]sx?$/i;
+const TEST = /(?:(?:^|\/)(?:__tests__|__mocks__|e2e|tests?|cypress|playwright)\/|(?:\.(?:test|spec|stories|d)\.[cm]?[jt]sx?$))/i;
 /** Names that have to do with who gets in, whatever the file holds. */
 const DOOR = /auth|session|guard|protect|login|sign-?in|user|permission|polic|role|access|middleware|proxy|admin|supabase/i;
 const SERVER_CODE =
@@ -281,7 +281,7 @@ function projectRoot(cwd) {
 }
 
 function stateFile(session, root) {
-  const folder = join(process.env.CLAUDE_PLUGIN_DATA || join(tmpdir(), "validationroom-plugin"), "sessions");
+  const folder = join(process.env.CLAUDE_PLUGIN_DATA || join(homedir(), ".config", "validationroom", "plugin"), "sessions");
   mkdirSync(folder, { recursive: true });
   // Old sessions are cleared after a week.
   for (const name of readdirSync(folder)) {
