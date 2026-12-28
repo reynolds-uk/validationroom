@@ -37,6 +37,12 @@
     "GET /pqc": "page",
     "GET /spec": "page",
     "GET /trust": "page",
-    "GET /verify": "page"
+    "GET /verify": "page",
+    "table public.log_heads": "open on purpose",
+    "table public.receipts": "open on purpose"
+  },
+  "another user": {
+    "table public.log_heads": "open on purpose",
+    "table public.receipts": "open on purpose"
   }
 }

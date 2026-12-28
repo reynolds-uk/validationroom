@@ -41,10 +41,10 @@ export default function OpenGraphImage() {
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
           <div style={{ fontSize: 68, fontWeight: 700, lineHeight: 1.08, letterSpacing: -1.5 }}>
-            Check that your app&rsquo;s users can&rsquo;t see each other&rsquo;s data.
+            See who can reach what in your app, each time your AI changes it.
           </div>
           <div style={{ fontSize: 30, color: "#a1a1a1" }}>
-            Free, open-source tests for web apps built with AI tools.
+            Free and open source. Runs on your own machine.
           </div>
         </div>
         <div style={{ fontSize: 26, color: "#a1a1a1" }}>validationroom.com</div>
