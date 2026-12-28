@@ -42,6 +42,9 @@ running app decide every result, never the agent.
 If the same AI built the app, it may miss the same thing twice. A second AI company can
 suggest rules: run `npx validationroom` in a terminal, type `/connect` to add a key, then `/init`.
 
+On an app with its own sign-in, the agent can also pass `auth`: how a test user signs up and in. See
+[Apps with their own sign-in](https://validationroom.com/docs/own-sign-in).
+
 Before drafting, the agent asks what the app is for, who uses it and what must never
 happen. Your answers are passed as `purpose`, `users` and `never`, and kept in the rules file
 under `app.intent`.
@@ -131,5 +134,6 @@ server: Opened up since the last map (1)
 ## Status
 
 The tools are tested with the MCP client library, and the plugin's check is tested against
-the built command and a running app on every push. Neither test includes a live Claude Code or
-Cursor session.
+the built command and a running app on every push. The plugin has also been run in a live
+Claude Code session on one of our own apps. We haven't yet run the server in a live Cursor
+session.

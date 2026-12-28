@@ -152,7 +152,7 @@ export function createCliWorkspace(
       return { exitCode, output };
     },
     rulesBrief: async (options) => rulesBrief(initFlags(options), settings(env, options.appDir)),
-    propose: async (options, rules, ask, log, askPerson) => {
+    propose: async (options, rules, ask, log, askPerson, auth) => {
       await commands.init(
         initFlags(options),
         settings(env, options.appDir),
@@ -161,6 +161,7 @@ export function createCliWorkspace(
         undefined,
         {
           rules,
+          ...(auth === undefined ? {} : { auth }),
           ...(askPerson === undefined
             ? {}
             : {

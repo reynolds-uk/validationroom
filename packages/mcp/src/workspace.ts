@@ -72,6 +72,8 @@ export interface McpWorkspace {
     ask: AskQuestion,
     log: LogLine,
     askPerson?: AskPerson,
+    /** The auth: block for an app with its own sign-in, as the agent read it. */
+    auth?: Record<string, unknown>,
   ) => Promise<void>;
   /** Starts a local copy of the app's database from its migrations. */
   start?: (options: DoctorOptions) => Promise<VerifyResult>;

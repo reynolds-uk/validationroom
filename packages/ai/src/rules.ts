@@ -21,6 +21,7 @@ const RULE_TYPES = new Set([
   "route_isolation",
   "protected_columns",
   "journey",
+  "ownership",
 ]);
 const OPERATIONS = new Set(["select", "insert", "update", "delete"]);
 
@@ -36,6 +37,7 @@ Return rules of these types only:
 - route_isolation: table and routes. An app route that takes a row id (written [id], :id or *) must only return the caller's own row, for example "GET /api/expenses/[id]" over public.expenses. Use it for routes with an id in the path that read or change rows of a table with an owner column.
 - protected_columns: table, owner and columns. Users must not change these columns on their own rows, for example role, is_admin, plan, tier, credits, balance, price or subscription_status on public.profiles. Propose it whenever a table users can update holds a column like that: an AI-built app often lets users update their own row and forgets these columns.
 - journey: steps run in order as test users, for something the owner says must never happen that takes more than one request to show, such as "a slot can't be booked twice" or "a refund can't be claimed twice". Only propose one when the owner's intent below names such a thing and the app model has the tables or routes to test it. Each step has as (vr_a, vr_b, vr_admin or anon) and request ("METHOD /path" on the app, or "METHOD supabase:/rest/v1/<table>?<query>"). Optional: body (a JSON object, as a string), save ("name=field" pairs, comma-separated, read from the response's first row), expect (what a set-up step must do) and fail_if (what shows the rule broken). expect and fail_if take status ("2xx", "200", "not 401, 403"), contains_marker_of (vr_a or vr_b), body_has (a JSON object, as a string) and rows_more_than (a number). In bodies and paths, {name} is a saved value, {vr_a.id} is vr_a's seeded row in the journey's table, {vr_a.user} is vr_a's user id and {marker} marks test data. At least one step needs fail_if.
+- ownership: only for an app model with no tables, which has its own sign-in. create ("POST /path"), body (a JSON object, as a string, with "{marker}" where made-up text can go and every field the route needs), read ("GET /path/{id}"), and change ("PATCH /path/{id}") and delete ("DELETE /path/{id}") when the app has them. A record one user makes can't be read, changed or deleted by another. Never send a field that says who the owner is.
 Base every rule on the app model. Do not invent tables, buckets or routes. When the owner says what the app is for, use it to judge which rules matter, but every rule still has to fit the app model. Keep each rule small and give it a short kebab-case id and a "plain" sentence: plain English, under 12 words, saying what must be true, e.g. "Only the server can read follows." or "Users only see their own expenses."`;
 
 // Nested objects are declared in full too, and free-form JSON is sent as a
@@ -75,6 +77,7 @@ export const RULES_SCHEMA = {
               "route_isolation",
               "protected_columns",
               "journey",
+              "ownership",
             ],
           },
           plain: { type: "string", description: "One plain-English sentence." },
@@ -117,6 +120,18 @@ export const RULES_SCHEMA = {
             type: "array",
             items: { type: "string" },
             description: "protected_columns: columns users must not change on their own rows.",
+          },
+          create: { type: "string", description: 'ownership: the request that makes a record, "POST /path".' },
+          body: {
+            type: "string",
+            description: 'ownership: the JSON object create needs, as a string, with "{marker}" in a text field.',
+          },
+          read: { type: "string", description: 'ownership: "GET /path/{id}".' },
+          change: { type: "string", description: 'ownership: "PATCH /path/{id}", when there is one.' },
+          delete: { type: "string", description: 'ownership: "DELETE /path/{id}", when there is one.' },
+          record_id: {
+            type: "string",
+            description: "ownership: where the new id is in the answer to create, e.g. data.id. Leave out for the usual places.",
           },
           steps: {
             type: "array",
@@ -496,6 +511,45 @@ export function readCandidate(
           type: "route_isolation",
           table: qualifyTable(table, model),
           routes: routes as [string, ...string[]],
+        },
+      };
+    }
+    case "ownership": {
+      const text = (key: string): string | undefined => {
+        const given = value[key];
+        return typeof given === "string" && given.trim().length > 0
+          ? given.trim().replace(/\/(?::\w+|\[\w+\]|\*)(?=$|\/)/, "/{id}")
+          : undefined;
+      };
+      const create = typeof value["create"] === "string" ? value["create"].trim() : undefined;
+      const read = text("read");
+      let body: unknown = value["body"];
+      if (typeof body === "string") {
+        try {
+          body = JSON.parse(body);
+        } catch {
+          body = undefined;
+        }
+      }
+      if (create === undefined || !/^(?:POST|PUT) \/\S*$/.test(create) || read === undefined || !/^GET \/\S*\{id\}/.test(read)) {
+        return { reason: `ownership rule needs create as "POST /path" and read as "GET /path/{id}" (fields sent: ${fieldsSent(value)})` };
+      }
+      if (!isRecord(body) || !JSON.stringify(body).includes("{marker}")) {
+        return { reason: `ownership rule for ${create} needs a body with "{marker}" in a text field` };
+      }
+      const change = text("change");
+      const remove = text("delete");
+      const recordId = text("record_id");
+      return {
+        rule: {
+          ...common,
+          type: "ownership",
+          create,
+          body,
+          read,
+          ...(change === undefined ? {} : { change }),
+          ...(remove === undefined ? {} : { delete: remove }),
+          ...(recordId === undefined ? {} : { record_id: recordId }),
         },
       };
     }

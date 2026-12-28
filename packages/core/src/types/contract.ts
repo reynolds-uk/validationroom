@@ -67,7 +67,7 @@ export interface Contract {
     private?: string[];
   };
   /**
-   * How to sign in to an app that has its own sign-in and no Supabase project. ValidationRoom signs up and signs in two made-up test users through these requests and keeps the session cookie each one is given. Used by ownership rules.
+   * How to sign in to an app that has its own sign-in and no Supabase project. ValidationRoom signs in two test users through these requests, making them first when sign_up is given, and keeps the session each one gets: a cookie, a token, or both. Used by ownership rules. The two users, or their sessions, can also be supplied through settings; see the docs.
    */
   auth?: {
     /**
@@ -75,9 +75,13 @@ export interface Contract {
      */
     sign_up?: string;
     /**
-     * The request that signs in and sets the session cookie, written "POST /path".
+     * The request that signs in, written "POST /path". Leave it out only when the two sessions are supplied through settings.
      */
-    sign_in: string;
+    sign_in?: string;
+    /**
+     * Where the session token is in the sign-in response, as a path of field names with dots, such as "data.token". It is then sent as "Authorization: Bearer". Left out, the usual places are looked in.
+     */
+    token?: string;
     /**
      * The names of the JSON body fields for the email address and the password. Both default to their own name.
      */
@@ -384,7 +388,7 @@ export interface OwnershipRule {
     [k: string]: unknown;
   };
   /**
-   * Where the new record's id is in the create response, as a path of field names with dots, such as "id" or "data.id". Defaults to "id".
+   * Where the new record's id is in the create response, as a path of field names with dots, such as "id" or "data.id". Left out, "id" is looked for at the top and then one level down.
    */
   record_id?: string;
   /**

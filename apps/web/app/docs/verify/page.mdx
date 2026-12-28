@@ -1,5 +1,5 @@
 export const metadata = {
-  title: "In the terminal",
+  title: "Rules, in the terminal",
   description:
     "Run a ValidationRoom verify, read the terminal output, the report and the receipt, and set the policy that decides pass or fail.",
   alternates: { canonical: "/docs/verify" },
@@ -14,8 +14,9 @@ npx validationroom verify
 ```
 
 It reads `validationroom.yaml`. On a Supabase app it finds the local Supabase address and keys
-through `supabase status`, so there is nothing to export. If your app runs on a port other than
-3000, set `APP_URL`. Every setting can also be given as a flag or an environment variable;
+through `supabase status`, so there is nothing to export. It finds your app at the address that
+worked last time, the port your project's own files name, or port 3000. If yours is somewhere else,
+set `APP_URL`. Every setting can also be given as a flag or an environment variable;
 `--help` lists them.
 
 ## Point the app at the local database first
@@ -42,7 +43,8 @@ when it starts. If yours does either, point it at a test database before you run
 ## What you get
 
 - The terminal shows each rule as a sentence, with what happened.
-- `.validationroom/report.md` explains each failure and has a prompt you can give your AI builder.
+- `.validationroom/report.md` has a prompt for each failure that you can give your AI builder. It names
+  the request that got through and what to change, and needs no AI key.
 - `.validationroom/receipt.json` is the evidence. It is unsigned on a local run.
 
 ## What the run covers

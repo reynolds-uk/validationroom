@@ -1,0 +1,8 @@
+{
+  "about": "Who can reach what in this app, found by asking it. Written by `npx validationroom map`. \"open on purpose\" means the owner said so. https://validationroom.com/docs/map",
+  "a visitor": {
+    "GET /": "open on purpose",
+    "GET /api/health": "open on purpose",
+    "GET /api/notes": "closed"
+  }
+}

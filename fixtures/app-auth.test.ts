@@ -50,7 +50,7 @@ describe.skipIf(!enabled)("an app with its own sign-in and no Supabase", () => {
     }
   });
 
-  async function run(env: Record<string, string>): Promise<Run> {
+  async function run(env: Record<string, string>, settings: Record<string, string> = {}): Promise<Run> {
     const port = await freePort();
     const url = `http://127.0.0.1:${port}`;
     child = spawn(process.execPath, [join(appDir, "server.js")], {
@@ -73,7 +73,7 @@ describe.skipIf(!enabled)("an app with its own sign-in and no Supabase", () => {
     const lines: string[] = [];
     const code = await runVerify(
       ["verify", "--app-dir", appDir, "--contract", join(appDir, "validationroom.yaml"), "--out", out, "--app-url", url],
-      { HOME: work, NO_COLOR: "1", PATH: process.env["PATH"] ?? "" },
+      { HOME: work, NO_COLOR: "1", PATH: process.env["PATH"] ?? "", ...settings },
       (line) => lines.push(line),
     );
     const receipt = readFileSync(join(out, "receipt.json"), "utf-8");
@@ -112,6 +112,29 @@ describe.skipIf(!enabled)("an app with its own sign-in and no Supabase", () => {
     const made = await run({ FORGET_OWNER_ON: "delete" });
     expect(made.result("notes-are-the-owners")?.detail, made.text).toContain("deleted it with DELETE /api/notes/{id}");
     expect(made.code).toBe(1);
+  }, 60_000);
+
+  it("holds and fails the same way when the session is a token", async () => {
+    expect((await run({ SESSION_IN: "token" })).result("notes-are-the-owners")?.outcome).toBe("not_reproduced");
+    child?.kill("SIGTERM");
+    const made = await run({ SESSION_IN: "token", FORGET_OWNER_ON: "change" });
+    expect(made.result("notes-are-the-owners")?.outcome, made.text).toBe("proven_fail");
+  }, 60_000);
+
+  it("tests with two accounts from the settings when made-up ones can't sign in", async () => {
+    const made = await run(
+      { CONFIRM_EMAIL: "1", SEED_USERS: "ann@example.test:pw-of-ann,ben@example.test:pw-of-ben" },
+      {
+        VR_USER_A_EMAIL: "ann@example.test",
+        VR_USER_A_PASSWORD: "pw-of-ann",
+        VR_USER_B_EMAIL: "ben@example.test",
+        VR_USER_B_PASSWORD: "pw-of-ben",
+      },
+    );
+    expect(made.result("notes-are-the-owners")?.outcome, made.text).toBe("not_reproduced");
+    for (const kept of [made.receipt, made.report, made.text]) {
+      expect(kept).not.toMatch(/pw-of-|ann@example|ben@example/);
+    }
   }, 60_000);
 
   it("is not tested, and says why, when sign-in wants a confirmed email", async () => {

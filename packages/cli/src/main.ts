@@ -3,6 +3,8 @@ import { appBlockedReason, contractCallsApp, remoteDataSettings, saysAppIsLocal 
 import { loadMap, MAP_FILE } from "./access-map.js";
 import { defaultAddress } from "./app-address.js";
 import { fixesFromEvidence } from "./evidence-fixes.js";
+import { testUsersFrom } from "./test-users.js";
+import { runComment } from "./comment.js";
 import { runMap, type MapPrompts } from "./map-command.js";
 import { runChecklist, runMenu, withKeys } from "./menu.js";
 import { askIntent, intentFromArgs } from "./intent.js";
@@ -52,6 +54,7 @@ import {
   withPromptCache,
   type Explanation,
   type RuleQuestion,
+  type AuthBlock as SignInBlock,
 } from "@validationroom/ai";
 import {
   buildTestResultStatement,
@@ -464,6 +467,8 @@ async function terminalAsk(question: RuleQuestion): Promise<string> {
 
 export interface AgentRules {
   rules: readonly unknown[];
+  /** How two test users sign in, as the agent read it from the code. */
+  auth?: SignInBlock;
   askTogether?: (questions: RuleQuestion[]) => Promise<Record<string, string> | undefined>;
 }
 
@@ -559,7 +564,10 @@ export async function runInitCommand(
     ...(intent === undefined ? {} : { intent }),
     ...knownFromMap(appDir),
     ...(agent === undefined ? {} : { proposed: agent.rules }),
+    ...(agent?.auth === undefined ? {} : { proposedAuth: agent.auth }),
     ...(agent?.askTogether === undefined ? {} : { askTogether: agent.askTogether }),
+    askOwnership: ask !== terminalAsk || process.stdin.isTTY === true,
+    hasTestUsers: testUsersFrom(env).users !== undefined,
     // What the scan found, said before anything is drafted. On a terminal the
     // owner can put it right; their words go to the models with the scan.
     onFacts: async (facts) => {
@@ -937,6 +945,11 @@ export async function runVerify(
     );
   }
 
+  const testUsers = testUsersFrom(env);
+  if (testUsers.problem !== undefined && contract.rules.some((rule) => rule.type === "ownership")) {
+    write(`Note: ${testUsers.problem}`);
+  }
+
   const result = await verifyContract({
     appDir,
     ...(model === undefined ? {} : { model }),
@@ -946,6 +959,7 @@ export async function runVerify(
     ...supabase,
     appUrl,
     ...(appBlocked === undefined ? {} : { appBlocked }),
+    ...(testUsers.users === undefined ? {} : { appUsers: testUsers.users }),
     plugins: PLUGINS,
     advisoryPlugins: [splinterPlugin],
     repo: readFlag(argv, "repo") ?? gitRepo(appDir) ?? "local",
@@ -1483,6 +1497,9 @@ export async function main(
         { env: settings, write, style: styleFor(env), ...(prompts === undefined ? {} : { prompts }) },
         contractAt,
       );
+    }
+    if (command === "comment") {
+      return runComment(argv, write);
     }
     if (command === "init") {
       return await runInitCommand(argv, settings, write);

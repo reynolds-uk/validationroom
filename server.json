@@ -2,18 +2,18 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.reynolds-uk/validationroom",
   "title": "ValidationRoom",
-  "description": "Tests that users of a Supabase app can't reach each other's data or raise their access.",
+  "description": "Shows who can reach what in your web app, and what opened up after a change.",
   "websiteUrl": "https://validationroom.com",
   "repository": {
     "url": "https://github.com/reynolds-uk/validationroom",
     "source": "github"
   },
-  "version": "0.22.0",
+  "version": "0.23.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "validationroom",
-      "version": "0.22.0",
+      "version": "0.23.0",
       "transport": {
         "type": "stdio"
       },

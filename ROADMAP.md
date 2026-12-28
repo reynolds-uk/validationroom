@@ -4,7 +4,9 @@ What we plan to work on over the next year, roughly in order. Plans change as pe
 
 ## Next
 
-- Signing in to apps that keep the session in a token, not a cookie, and running the ownership rule against Better Auth, Auth.js and Clerk apps, which we haven't yet done. The rule and the `auth:` block shipped in 0.19 for cookie sessions.
+- Trying the access map with people outside the project, on their own apps, and fixing what trips them up.
+- Running the ownership rule against Auth.js and Clerk apps. It is tested against Better Auth on every change, and two supplied sessions should cover the others, but we haven't tried it.
+- The automatic check for coding agents other than Claude Code, where they offer a way to run one.
 - Running on a GitHub repository with no setup, for people who build with Lovable and similar tools and have never used a terminal.
 - Starting a check from Lovable or Bolt, run in your own GitHub repository.
 - More of the apps we tried in the wild running end to end, starting with the ones whose sign-up trigger needs a table that only exists in the live project.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ProbeContext, Rule } from "@validationroom/core";
-import { idAt, ownershipPlugin, withMarker } from "./ownership.js";
+import { idAt, ownershipPlugin, withMarker, findId } from "./ownership.js";
 
 const RULE: Rule = {
   id: "notes-are-the-owners",
@@ -88,7 +88,7 @@ describe("the ownership rule", () => {
 
     const noId = await outcome(RULE, context(undefined, { noId: true }));
     expect(noId.judgement.outcome).toBe("not_tested");
-    expect(noId.judgement.reason).toContain('has no "id" field');
+    expect(noId.judgement.reason).toContain("has no id that could be found");
   });
 
   it("is not tested when the rule is written wrongly, and says how to write it", async () => {
@@ -122,5 +122,17 @@ describe("helpers", () => {
     expect(idAt({ id: "abc" }, "id")).toBe("abc");
     expect(idAt({ id: {} }, "id")).toBeUndefined();
     expect(idAt("text", "id")).toBeUndefined();
+  });
+});
+
+describe("findId", () => {
+  it("looks at the top, then in the part that holds the marker, and never guesses between two", () => {
+    expect(findId({ id: 7 }, "m")).toBe("7");
+    expect(findId({ _id: "x" }, "m")).toBe("x");
+    expect(findId({ data: { id: "d1" } }, "m")).toBe("d1");
+    expect(findId({ data: [{ id: "d2", text: "m" }] }, "m")).toBe("d2");
+    expect(findId({ user: { id: "u" }, note: { id: "n", text: "m" } }, "m")).toBe("n");
+    expect(findId({ user: { id: "u" }, note: { id: "n" } }, "m")).toBeUndefined();
+    expect(findId("text", "m")).toBeUndefined();
   });
 });

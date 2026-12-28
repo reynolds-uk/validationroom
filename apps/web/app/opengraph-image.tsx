@@ -3,7 +3,7 @@ import { ImageResponse } from "next/og";
 // The picture shown when a link to the site is shared. One image serves every
 // page unless a page has its own.
 
-export const alt = "ValidationRoom: check that your app's users can't see each other's data";
+export const alt = "ValidationRoom: see who can reach what in your app, each time your AI changes it";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -41,10 +41,10 @@ export default function OpenGraphImage() {
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
           <div style={{ fontSize: 68, fontWeight: 700, lineHeight: 1.08, letterSpacing: -1.5 }}>
-            Check that your app&rsquo;s users can&rsquo;t see each other&rsquo;s data.
+            See who can reach what in your app, each time your AI changes it.
           </div>
           <div style={{ fontSize: 30, color: "#a1a1a1" }}>
-            Free, open-source tests for web apps built with AI tools.
+            Free and open source. Runs on your own machine.
           </div>
         </div>
         <div style={{ fontSize: 26, color: "#a1a1a1" }}>validationroom.com</div>

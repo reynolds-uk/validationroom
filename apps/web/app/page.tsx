@@ -8,7 +8,6 @@ import { REAL_APPS } from "@/lib/accuracy";
 import {
   FAQS,
   GITHUB_URL,
-  MCP_COMMAND,
   NPM_URL,
   SHORT_VERSION,
   SITE_TITLE,
@@ -20,48 +19,50 @@ import {
 export const metadata: Metadata = {
   title: { absolute: SITE_TITLE },
   description:
-    "Find out if your app keeps private things private. Free, open-source tests for web apps built with Lovable, Claude Code, Cursor and similar tools. It works on any web app on your machine and goes deeper on Supabase apps, where test users try to read and change each other's data. You get a plain-English list of what got through, with the request that did it.",
+    "See who can reach what in your app, and what opened up each time your AI changes it. One command asks your running app as a stranger and shows what answers. Free and open source, for web apps built with Claude Code, Lovable, Cursor and similar tools. It runs on your machine and needs no account and no AI key.",
   alternates: { canonical: "/" },
 };
 
 const terminalCode = `cd your-app
-npx validationroom start
-npx validationroom`;
+npx validationroom map`;
+
+const claudeCode = `claude plugin marketplace add reynolds-uk/validationroom
+claude plugin install validationroom@validationroom
+
+# then, in Claude Code with your app running:
+/validationroom:map`;
 
 const actionCode = `- uses: reynolds-uk/validationroom/action@v0
   with:
-    contract: validationroom.yaml`;
+    install-command: npm ci
+    app-start-command: npm run dev`;
 
 const checkGroups = [
   {
-    title: "Each user's data stays theirs",
-    scope: "Supabase apps",
+    title: "What a stranger can reach",
+    scope: "Any app · the map, one command",
     items: [
-      "One user can't read, change or delete another user's rows.",
-      "Users can't change their own role, plan, price or credits.",
-      "Visitors who aren't signed in can't read your tables.",
-      "Tables only your server should touch can't be read by anyone else.",
-      "Views don't show rows that the tables' own rules keep private.",
-      "Files in storage buckets can't be listed or downloaded by other users.",
+      "Every route and page it finds, asked without signing in.",
+      "Whether a secret key is in your code or in a script the browser downloads.",
+      "On a Supabase app, whether a table gives a test user's rows to a visitor or to another user.",
     ],
   },
   {
-    title: "Your routes and pages",
-    scope: "Any app",
+    title: "What one user can do to another",
+    scope: "Apps with sign-in · rules you agree to",
     items: [
-      "Routes that need a login refuse requests without one.",
-      "A route that takes an id returns only the caller's own record.",
-      "Webhook routes refuse a request with no signature or a wrong one.",
-      "Debug, test and seed routes don't answer visitors who aren't signed in.",
-      "A page or route doesn't show text you list as private to a visitor who isn't signed in.",
-      "In an app with its own sign-in, a record one signed-in user makes can't be read, changed or deleted by another.",
+      "Reading, changing or deleting a record someone else made.",
+      "On a Supabase app, other people's rows and files, and changing their own role, plan or credits.",
+      "Things that take several steps, such as booking one slot twice.",
     ],
   },
   {
-    title: "Your keys",
-    scope: "Any app",
+    title: "What answers when it shouldn't",
+    scope: "Any app · rules you agree to",
     items: [
-      "No secret key is written into your code or sits in a script the browser downloads.",
+      "Routes that change something and don't ask who is calling.",
+      "Webhooks that accept a request with no signature.",
+      "Debug and test routes left open, and pages that show private text to a visitor.",
     ],
   },
 ];
@@ -79,61 +80,42 @@ const found = [
 
 const steps = [
   {
-    title: "It reads your app",
-    command: "init",
-    text: "It reads your routes, and on a Supabase app your tables and access rules. You say what the app is for and what must never happen. It drafts the rules the app should follow, such as “Staff can only see their own expenses”, and saves them in your repo for you to check.",
+    title: "See it",
+    command: "npx validationroom map",
+    text: "It asks your running app for every route and page it can find, as a stranger would, and shows what answered. You tick what is meant to be open. The rest needs closing, and it gives you the words to paste to your AI.",
   },
   {
-    title: "It tries to break in",
-    command: "verify",
-    text: "It sends real requests that try to break each rule: calling private routes without signing in, and, with test users, reading each other's data or making themselves admin. On a Supabase app it then deletes what it made. An AI model never decides a result.",
+    title: "Keep it",
+    command: "/validationroom:map in Claude Code",
+    text: "Your answers are saved in a small file beside your code. When a change opens something that was closed, Claude is told the exact request before it finishes, and a pull request says so at the top.",
   },
   {
-    title: "It shows you what got through",
-    command: "passport",
-    text: "Each failure names the request that got through and comes with a prompt you can give your AI builder to fix it. The run also says what it couldn't test. In GitHub Actions each result is signed, with a public page and a badge for your README.",
-  },
-];
-
-const differences = [
-  {
-    title: "A different AI chooses what to test",
-    text: "A coding agent that writes your app and then tests it is checking its own reading of what you asked for. ValidationRoom works out which AI built the app and tells you when the only model checking it is the same one. Connect models from other vendors and they draft the rules, each checking the other's. Free models work.",
-  },
-  {
-    title: "Real requests decide the result",
-    text: "The models only choose what to test. Every result comes from a real request to your app, judged by fixed code, so a model can't talk itself into a pass.",
-  },
-  {
-    title: "It tries to break the rules",
-    text: "An agent's tests mostly check that the intended journey works. ValidationRoom tries what shouldn't work: reading another user's rows, calling a route with someone else's id, making themselves admin.",
-  },
-  {
-    title: "It leaves evidence",
-    text: "Each run gives a receipt tied to the commit, signed in CI and kept on a public log. You can show it to a client, an investor or an IT team, and it goes out of date as soon as the code changes.",
+    title: "Test further",
+    command: "npx validationroom",
+    text: "Agree to rules such as “only the person who wrote a note can read it”. Two test users then sign in and try to break each one. Real requests decide every result. An AI model never does.",
   },
 ];
 
 const status = [
   [
     "Works now",
-    "Any web app on your machine gets tests of its routes, the pages a visitor sees, its secret keys and its webhooks. A Supabase app also gets tests of its tables, views and storage, with test users trying to reach each other's data. An app with its own sign-in can be tested with two signed-in users. It runs from the terminal, in GitHub Actions, and from coding agents through MCP.",
+    "Any web app that runs on your machine: its routes, pages, secret keys and webhooks. Supabase apps get their tables, views and files tested too. Apps with their own sign-in can be tested with two signed-in users, by cookie or token, and we test that against Better Auth on every change. It runs in the terminal, in Claude Code, in GitHub Actions and through MCP.",
   ],
   [
     "Not yet",
-    "Sign-in that needs a confirmed email, a captcha or another company's sign-in, or that keeps the session in a token. Testing your live site, apart from the encryption check: everything else runs on a local copy.",
+    "It can't solve a captcha or sign in through another company, so for those apps you give it two test sessions. It doesn't test your live site, Next.js server actions or Supabase edge functions, and it doesn't look for other kinds of fault, such as code injection or out-of-date packages.",
   ],
 ] as const;
 
 // The homepage shows the questions most people ask first. The full list is in /llms.txt.
 const HOME_QUESTIONS = new Set([
-  "What is ValidationRoom?",
   "Who is it for?",
-  "Does it work without Supabase?",
   "Does it touch my live site or real data?",
+  "Can it check my app while Claude Code works on it?",
+  "Does it work without Supabase?",
   "Do I need an AI key?",
   "What does a passing run mean?",
-  "Can it stop a bad release?",
+  "How is it different from the tests my coding agent writes?",
   "Is it free?",
 ]);
 const HOME_FAQS = FAQS.filter((faq) => HOME_QUESTIONS.has(faq.question));
@@ -157,7 +139,7 @@ const structuredData = [
     codeRepository: GITHUB_URL,
     sameAs: [GITHUB_URL, NPM_URL],
     keywords:
-      "Supabase, Row Level Security, RLS testing, Next.js, Express, Node.js, access control, IDOR, broken access control, Lovable, Claude Code, Cursor, MCP, vibe coding",
+      "access map, Claude Code plugin, Supabase, Row Level Security, RLS testing, Next.js, Express, Node.js, access control, IDOR, broken access control, Lovable, Claude Code, Cursor, MCP, vibe coding",
     publisher: { "@type": "Organization", name: "GIE Capital Limited", url: SITE_URL },
   },
   {
@@ -180,25 +162,29 @@ export default function HomePage() {
 
       <section className="vr-hero-texture overflow-hidden border-b border-[var(--border)]">
         <div className="vr-container grid gap-10 py-16 sm:py-24 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
-          <div>
+          <div className="min-w-0">
             <p className="vr-eyebrow">Free and open source · For apps built with AI</p>
-            <h1 className="vr-heading mt-4 text-[clamp(2.4rem,5.5vw,4rem)] font-semibold leading-[1.05]">
-              Find out if your app keeps private things private.
+            <h1 className="vr-heading mt-4 text-[clamp(2.2rem,5vw,3.6rem)] font-semibold leading-[1.07]">
+              See who can reach what in your app, each time your AI changes it.
             </h1>
             <p className="mt-5 max-w-[34rem] text-[17px] leading-7 text-[var(--muted)]">
-              ValidationRoom sends your app the requests a stranger would send and tells you, in
-              plain English, what got through. On a Supabase app it also makes test users who try
-              to read and change each other&rsquo;s data.
+              ValidationRoom asks your running app the way a stranger would and shows you what
+              answers. You say what is meant to be open. After that, when a change opens something
+              else, you and your coding agent find out before it ships.
             </p>
             <p className="mt-4 max-w-[34rem] text-[15px] leading-6 text-[var(--muted)]">
-              It runs on your own machine, so nothing touches your live site. No account is needed.
+              It runs on your own machine and never contacts your live site. No account and no AI
+              key.
             </p>
-            <div className="mt-7 flex flex-wrap gap-3">
+            <div className="mt-6 max-w-[34rem] overflow-x-auto rounded-md border border-[var(--border-strong)] bg-[var(--code-bg)] px-4 py-3 font-mono text-[14px]">
+              <span className="text-[var(--not-reproduced)]">$ </span>npx validationroom map
+            </div>
+            <div className="mt-6 flex flex-wrap gap-3">
               <Link href="#start" className="vr-btn vr-btn-primary">
-                Try it
+                Ways to start
               </Link>
-              <Link href="#how" className="vr-btn vr-btn-outline">
-                What happens
+              <Link href="/docs" className="vr-btn vr-btn-outline">
+                Docs
               </Link>
               <a href={GITHUB_URL} rel="noreferrer noopener" className="vr-btn vr-btn-outline">
                 GitHub
@@ -233,6 +219,23 @@ export default function HomePage() {
         </div>
       </section>
 
+      <section id="how" className="vr-section scroll-mt-20" aria-labelledby="how-heading">
+        <div className="vr-container">
+          <h2 id="how-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
+            How it works
+          </h2>
+          <ol className="mt-8 grid gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] lg:grid-cols-3">
+            {steps.map((step) => (
+              <li key={step.command} className="bg-[var(--bg)] p-6">
+                <h3 className="font-semibold">{step.title}</h3>
+                <p className="mt-3 text-[15px] leading-6 text-[var(--muted)]">{step.text}</p>
+                <p className="mt-4 font-mono text-xs text-[var(--subtle)]">{step.command}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
       <section className="vr-section" aria-labelledby="found-heading">
         <div className="vr-container">
           <h2 id="found-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
@@ -262,93 +265,37 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="how" className="vr-section scroll-mt-20" aria-labelledby="how-heading">
-        <div className="vr-container">
-          <h2 id="how-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
-            What happens
-          </h2>
-          <ol className="mt-8 grid gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] lg:grid-cols-3">
-            {steps.map((step) => (
-              <li key={step.command} className="bg-[var(--bg)] p-6">
-                <h3 className="font-semibold">{step.title}</h3>
-                <p className="mt-3 text-[15px] leading-6 text-[var(--muted)]">{step.text}</p>
-                <p className="mt-4 font-mono text-xs text-[var(--subtle)]">
-                  validationroom {step.command}
-                </p>
-              </li>
-            ))}
-          </ol>
-          <div className="mt-6 flex flex-wrap items-center gap-4 text-sm text-[var(--muted)]">
-            {/* This repo's own badge, exactly as its README shows it. */}
-            <img src="/p/reynolds-uk/validationroom/badge.svg" alt="ValidationRoom passport badge" />
-            <p>
-              We run ValidationRoom on this site on every push and publish the result.{" "}
-              <Link href="/p/reynolds-uk/validationroom" className={linkClass}>
-                See its passport
-              </Link>
-              .
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="vr-section" aria-labelledby="gate-heading">
-        <div className="vr-container grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
-          <h2 id="gate-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
-            Stop a release when a rule breaks
-          </h2>
-          <div className="space-y-4 text-[17px] leading-7 text-[var(--muted)]">
-            <p>
-              Run it on every push and you find out the day a change breaks a rule. The GitHub
-              Action gives each commit a check that is red when a rule is broken. GitHub can
-              refuse to merge while it is red, and Vercel can hold a production build back until
-              it is green.
-            </p>
-            <p className="text-sm">
-              <a href={`${GITHUB_URL}/blob/main/docs/vercel.md`} rel="noreferrer noopener" className={linkClass}>
-                Read the guide
-              </a>
-              {" · "}
-              <a
-                href={`${GITHUB_URL}/tree/main/examples/release-gate`}
-                rel="noreferrer noopener"
-                className={linkClass}
-              >
-                See the example
-              </a>
-            </p>
-          </div>
-        </div>
-      </section>
-
       <section id="start" className="vr-section scroll-mt-20" aria-labelledby="start-heading">
         <div className="vr-container grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
           <div>
             <h2 id="start-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
-              Try it
+              Ways to start
             </h2>
-            <ol className="mt-4 list-decimal space-y-3 pl-5 text-[17px] leading-7 text-[var(--muted)]">
-              <li>
-                In your app&rsquo;s folder, run{" "}
-                <code className="font-mono text-[15px]">npx validationroom start</code>. It starts
-                a local copy of your database, or tells you to start your app if there is none.
-              </li>
-              <li>
-                Run <code className="font-mono text-[15px]">npx validationroom</code>. It checks
-                your setup and tells you what&rsquo;s missing.
-              </li>
-              <li>
-                Type <code className="font-mono text-[15px]">/init</code> to draft the rules, then{" "}
-                <code className="font-mono text-[15px]">/verify</code> to test them.
-              </li>
-            </ol>
+            <p className="mt-4 text-[17px] leading-7 text-[var(--muted)]">
+              Start in the terminal to see where your app stands. Add the Claude Code plugin to be
+              told as things change, and the GitHub Action to be told on each pull request.
+            </p>
             <p className="mt-4 text-[15px] leading-7 text-[var(--muted)]">
-              You need Node 22 or later, and for a Supabase app Docker and the Supabase CLI. An AI
-              key is optional and makes the drafted rules better.
+              You need Node 22 or later and an app that runs on your machine. To cover a Supabase
+              app&rsquo;s tables you also need Docker and the Supabase CLI, and{" "}
+              <code className="font-mono text-[14px]">npx validationroom start</code> makes the
+              local copy.
             </p>
             <p className="mt-4 text-sm">
               <Link href="/docs" className={linkClass}>
-                Read the docs
+                Quick start
+              </Link>
+              {" · "}
+              <Link href="/docs/claude-code" className={linkClass}>
+                Inside Claude Code
+              </Link>
+              {" · "}
+              <Link href="/docs/agents" className={linkClass}>
+                Cursor and others
+              </Link>
+              {" · "}
+              <Link href="/docs/github-actions" className={linkClass}>
+                In GitHub Actions
               </Link>
             </p>
           </div>
@@ -356,7 +303,7 @@ export default function HomePage() {
             <CodeTabs
               tabs={[
                 { id: "cli", label: "Terminal", code: terminalCode },
-                { id: "claude", label: "Claude Code", code: MCP_COMMAND },
+                { id: "claude", label: "Claude Code", code: claudeCode },
                 { id: "action", label: "GitHub Action", code: actionCode },
               ]}
             />
@@ -370,13 +317,14 @@ export default function HomePage() {
             What it checks
           </h2>
           <p className="mt-3 max-w-[42rem] text-[17px] leading-7 text-[var(--muted)]">
-            The main ones. You can also write your own, and check a live site&rsquo;s encryption.{" "}
+            The map covers the first column. You agree to the rules in the other two, and can write
+            your own.{" "}
             <Link href="/docs/contract" className={linkClass}>
               Every rule type
             </Link>
             {" · "}
-            <Link href="/pqc" className={linkClass}>
-              Encryption check
+            <Link href="/docs/compare" className={linkClass}>
+              Beside other tools
             </Link>
           </p>
           <div className="mt-8 grid gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] md:grid-cols-3">
@@ -400,25 +348,39 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="vr-section" aria-labelledby="agent-heading">
-        <div className="vr-container">
-          <h2 id="agent-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
-            If your coding agent already writes tests
-          </h2>
-          <p className="mt-3 max-w-[42rem] text-[17px] leading-7 text-[var(--muted)]">
-            Keep them. ValidationRoom checks something different, and works alongside the agent.{" "}
-            <Link href="/docs/models" className={linkClass}>
-              How a second AI checks the first
-            </Link>
-          </p>
-          <div className="mt-8 grid gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] md:grid-cols-2">
-            {differences.map((item) => (
-              <div key={item.title} className="bg-[var(--bg)] p-6">
-                <h3 className="font-semibold">{item.title}</h3>
-                <p className="mt-2 text-[15px] leading-6 text-[var(--muted)]">{item.text}</p>
+      <section className="vr-section" aria-labelledby="status-heading">
+        <div className="vr-container grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
+          <div>
+            <h2 id="status-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
+              Where it is
+            </h2>
+            <p className="mt-3 text-[17px] leading-7 text-[var(--muted)]">
+              A developer preview, version {SHORT_VERSION}. Sample apps with planted flaws check
+              on every commit that it finds what it should and nothing more. We also run it on
+              this site, and{" "}
+              <Link href="/p/reynolds-uk/validationroom" className={linkClass}>
+                publish every result
+              </Link>
+              .
+            </p>
+            <p className="mt-3 text-sm">
+              <a href={`${GITHUB_URL}/blob/main/CHANGELOG.md`} rel="noreferrer noopener" className={linkClass}>
+                What changed in each version
+              </a>
+              {" · "}
+              <a href={`${GITHUB_URL}/blob/main/ROADMAP.md`} rel="noreferrer noopener" className={linkClass}>
+                What is next
+              </a>
+            </p>
+          </div>
+          <dl className="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)]">
+            {status.map(([label, text]) => (
+              <div key={label} className="grid gap-1 p-4 sm:grid-cols-[11rem_1fr] sm:gap-4">
+                <dt className="text-sm font-medium text-[var(--fg)]">{label}</dt>
+                <dd className="text-sm leading-6 text-[var(--muted)]">{text}</dd>
               </div>
             ))}
-          </div>
+          </dl>
         </div>
       </section>
 
@@ -445,37 +407,6 @@ export default function HomePage() {
               </details>
             ))}
           </div>
-        </div>
-      </section>
-
-      <section className="vr-section" aria-labelledby="status-heading">
-        <div className="vr-container grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
-          <div>
-            <h2 id="status-heading" className="vr-heading text-2xl font-semibold sm:text-3xl">
-              Where it is
-            </h2>
-            <p className="mt-3 text-[17px] leading-7 text-[var(--muted)]">
-              A developer preview, version {SHORT_VERSION}. Sample apps with planted flaws check
-              on every commit that it finds what it should and nothing more.
-            </p>
-            <p className="mt-3 text-sm">
-              <a href={`${GITHUB_URL}/blob/main/CHANGELOG.md`} rel="noreferrer noopener" className={linkClass}>
-                What changed in each version
-              </a>
-              {" · "}
-              <a href={`${GITHUB_URL}/blob/main/ROADMAP.md`} rel="noreferrer noopener" className={linkClass}>
-                What is next
-              </a>
-            </p>
-          </div>
-          <dl className="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)]">
-            {status.map(([label, text]) => (
-              <div key={label} className="grid gap-1 p-4 sm:grid-cols-[11rem_1fr] sm:gap-4">
-                <dt className="text-sm font-medium text-[var(--fg)]">{label}</dt>
-                <dd className="text-sm leading-6 text-[var(--muted)]">{text}</dd>
-              </div>
-            ))}
-          </dl>
         </div>
       </section>
     </>

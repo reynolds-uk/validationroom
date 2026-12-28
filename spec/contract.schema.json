@@ -88,8 +88,7 @@
     "auth": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["sign_in"],
-      "description": "How to sign in to an app that has its own sign-in and no Supabase project. ValidationRoom signs up and signs in two made-up test users through these requests and keeps the session cookie each one is given. Used by ownership rules.",
+      "description": "How to sign in to an app that has its own sign-in and no Supabase project. ValidationRoom signs in two test users through these requests, making them first when sign_up is given, and keeps the session each one gets: a cookie, a token, or both. Used by ownership rules. The two users, or their sessions, can also be supplied through settings; see the docs.",
       "properties": {
         "sign_up": {
           "type": "string",
@@ -97,7 +96,12 @@
         },
         "sign_in": {
           "type": "string",
-          "description": "The request that signs in and sets the session cookie, written \"POST /path\"."
+          "description": "The request that signs in, written \"POST /path\". Leave it out only when the two sessions are supplied through settings."
+        },
+        "token": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Where the session token is in the sign-in response, as a path of field names with dots, such as \"data.token\". It is then sent as \"Authorization: Bearer\". Left out, the usual places are looked in."
         },
         "fields": {
           "type": "object",
@@ -462,7 +466,7 @@
         "record_id": {
           "type": "string",
           "minLength": 1,
-          "description": "Where the new record's id is in the create response, as a path of field names with dots, such as \"id\" or \"data.id\". Defaults to \"id\"."
+          "description": "Where the new record's id is in the create response, as a path of field names with dots, such as \"id\" or \"data.id\". Left out, \"id\" is looked for at the top and then one level down."
         },
         "read": {
           "type": "string",

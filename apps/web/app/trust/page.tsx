@@ -28,11 +28,25 @@ const sections: { id: string; title: string; body: React.ReactNode }[] = [
           it.
         </p>
         <p>
-          It never reads rows that were already there. It creates its own test users and test rows,
-          each marked so they can be told apart, tests only those, and deletes them at the end. On an app with its own sign-in and no
-          Supabase, the two made-up users it signs up stay in your local copy. The
-          service-role key is used to create those rows and for nothing else; it isn&rsquo;t passed
-          to any plugin or AI model.
+          When it tests rules, it creates its own test users and test rows, each marked so they can
+          be told apart, and tests those. On a Supabase app it deletes them at the end. On an app
+          with its own sign-in and no Supabase, the test users it signs up stay in your local copy.
+          The service-role key is used to create those rows and for nothing else; it isn&rsquo;t
+          passed to any plugin or AI model.
+        </p>
+        <p>
+          The access map asks your local app&rsquo;s own routes, so what they answer can include data
+          already in your local copy. It reads the answer in memory, shows the names of the fields and
+          keeps no value. It sends the app nothing but <code>GET</code> requests.
+        </p>
+        <p>
+          The Claude Code plugin runs a small script when you send a message and when Claude finishes.
+          It looks at file sizes and times, and at which program is answering on your app&rsquo;s port.
+          It doesn&rsquo;t read your conversation or send anything off your machine.
+        </p>
+        <p>
+          If you supply two test accounts or sessions for an app with its own sign-in, they are read
+          from your settings, sent only to your local app and never written down.
         </p>
         <p>
           A few steps work on your machine in other ways. <code>validationroom start</code> applies

@@ -15,6 +15,8 @@
 //   FORGET_OWNER_ON=change   any signed-in user can change any note
 //   FORGET_OWNER_ON=delete   any signed-in user can delete any note
 //   CONFIRM_EMAIL=1          sign-in refuses until the email is confirmed
+//   SESSION_IN=token         sign-in answers with a token and sets no cookie
+//   SEED_USERS=a@x:pw,b@x:pw accounts that exist already
 
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
@@ -25,6 +27,10 @@ const confirmEmail = process.env.CONFIRM_EMAIL === "1";
 
 const accounts = new Map(); // email -> password
 const sessions = new Map(); // session id -> email
+for (const pair of (process.env.SEED_USERS ?? "").split(",").filter(Boolean)) {
+  const [email, password] = pair.split(":");
+  accounts.set(email, password);
+}
 const notes = new Map(); // id -> { owner, text }
 let nextId = 1;
 
@@ -48,7 +54,10 @@ function readJson(req) {
 }
 
 function userOf(req) {
-  const match = /(?:^|;\s*)notes_session=([A-Za-z0-9_-]+)/.exec(req.headers.cookie ?? "");
+  const match =
+    process.env.SESSION_IN === "token"
+      ? /^Bearer ([A-Za-z0-9_-]+)$/.exec(req.headers.authorization ?? "")
+      : /(?:^|;\s*)notes_session=([A-Za-z0-9_-]+)/.exec(req.headers.cookie ?? "");
   return match === null ? undefined : sessions.get(match[1]);
 }
 
@@ -75,11 +84,14 @@ const server = createServer(async (req, res) => {
     if (accounts.get(body.email) !== body.password || typeof body.password !== "string") {
       return send(res, 401, { error: "wrong email or password" });
     }
-    if (confirmEmail) {
+    if (confirmEmail && body.email.endsWith("@validationroom.test")) {
       return send(res, 403, { error: "Please verify your email address before signing in." });
     }
     const id = randomBytes(24).toString("base64url");
     sessions.set(id, body.email);
+    if (process.env.SESSION_IN === "token") {
+      return send(res, 200, { data: { session: { access_token: id } } });
+    }
     return send(res, 200, { ok: true }, { "set-cookie": `notes_session=${id}; Path=/; HttpOnly; SameSite=Lax` });
   }
 

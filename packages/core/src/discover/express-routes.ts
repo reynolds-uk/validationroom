@@ -117,52 +117,6 @@ function pathFromPattern(body: string): string | undefined {
   return /^\/[\w\-./*]*$/.test(path) ? path : undefined;
 }
 
-/** Routes matched by a regular expression on the path, with the methods tested beside the match. */
-export function patternRoutesIn(code: string): { path: string; methods: Method[] }[] {
-  const routes: { path: string; methods: Method[] }[] = [];
-  for (const match of code.matchAll(PATH_MATCH)) {
-    const name = match[1];
-    let body = match[2] as string;
-    const endings = ENDINGS.exec(body);
-    const tails = endings === null ? [] : (endings[1] as string).split("|").map((tail) => tail.replace(/\\\//g, "/"));
-    if (endings !== null) {
-      body = body.slice(0, endings.index);
-    }
-    const base = pathFromPattern(body);
-    if (base === undefined) {
-      continue;
-    }
-    const methodsBy = new Map<string, Set<Method>>([[base, new Set()]]);
-    for (const tail of tails) {
-      methodsBy.set(`${base}${tail}`, new Set());
-    }
-    if (name !== undefined) {
-      const id = escapeForRegExp(name);
-      const method = String.raw`(?:req(?:uest)?\.method|method)\s*===?\s*["'](GET|POST|PUT|PATCH|DELETE)["']`;
-      // `job && method === "GET"`, `method === "GET" && job`, and `!one[2] && method === "GET"`.
-      const plain = [
-        new RegExp(String.raw`(?<![\w$.])!?${id}(?:\[\d+\])?\s*&&\s*${method}`, "g"),
-        new RegExp(String.raw`${method}\s*&&\s*!?${id}\b(?!\s*\[\d+\]\s*===)`, "g"),
-      ];
-      for (const test of plain) {
-        for (const hit of code.matchAll(test)) {
-          methodsBy.get(base)?.add(hit[1] as Method);
-        }
-      }
-      // `one[2] === "/undo" && method === "POST"`: the method belongs to that ending.
-      const ending = new RegExp(String.raw`(?<![\w$.])${id}\[\d+\]\s*===?\s*["'](\/[\w-]+)["']\s*&&\s*${method}`, "g");
-      for (const hit of code.matchAll(ending)) {
-        methodsBy.get(`${base}${hit[1] as string}`)?.add(hit[2] as Method);
-      }
-    }
-    for (const [path, methods] of methodsBy) {
-      // No method tested beside it: any method could reach it.
-      routes.push({ path, methods: methods.size > 0 ? [...methods] : ["GET", "POST"] });
-    }
-  }
-  return routes;
-}
-
 const ANY_METHOD_TEST =
   /(?:(?:req(?:uest)?\.)?\bmethod\s*===?|\bcase)\s*["'](GET|POST|PUT|PATCH|DELETE)["']/g;
 const MOST_OF_A_BLOCK = 20_000;
@@ -207,6 +161,60 @@ function governedBy(code: string, from: number): string {
     }
   }
   return code.slice(from, i);
+}
+
+/** Routes matched by a regular expression on the path, with the methods tested beside the match. */
+export function patternRoutesIn(code: string): { path: string; methods: Method[] }[] {
+  const routes: { path: string; methods: Method[] }[] = [];
+  for (const match of code.matchAll(PATH_MATCH)) {
+    const name = match[1];
+    let body = match[2] as string;
+    const endings = ENDINGS.exec(body);
+    const tails = endings === null ? [] : (endings[1] as string).split("|").map((tail) => tail.replace(/\\\//g, "/"));
+    if (endings !== null) {
+      body = body.slice(0, endings.index);
+    }
+    const base = pathFromPattern(body);
+    if (base === undefined) {
+      continue;
+    }
+    const methodsBy = new Map<string, Set<Method>>([[base, new Set()]]);
+    for (const tail of tails) {
+      methodsBy.set(`${base}${tail}`, new Set());
+    }
+    if (name !== undefined) {
+      const id = escapeForRegExp(name);
+      const method = String.raw`(?:req(?:uest)?\.method|method)\s*===?\s*["'](GET|POST|PUT|PATCH|DELETE)["']`;
+      // `job && method === "GET"`, `method === "GET" && job`, and `!one[2] && method === "GET"`.
+      const plain = [
+        new RegExp(String.raw`(?<![\w$.])!?${id}(?:\[\d+\])?\s*&&\s*${method}`, "g"),
+        new RegExp(String.raw`${method}\s*&&\s*!?${id}\b(?!\s*\[\d+\]\s*===)`, "g"),
+      ];
+      for (const test of plain) {
+        for (const hit of code.matchAll(test)) {
+          methodsBy.get(base)?.add(hit[1] as Method);
+        }
+      }
+      // `one[2] === "/undo" && method === "POST"`: the method belongs to that ending.
+      const ending = new RegExp(String.raw`(?<![\w$.])${id}\[\d+\]\s*===?\s*["'](\/[\w-]+)["']\s*&&\s*${method}`, "g");
+      for (const hit of code.matchAll(ending)) {
+        methodsBy.get(`${base}${hit[1] as string}`)?.add(hit[2] as Method);
+      }
+      // `if (job) { if (method === "PATCH") ... }`: the methods tested inside its block.
+      if (tails.length === 0 && methodsBy.get(base)?.size === 0) {
+        for (const block of code.matchAll(new RegExp(String.raw`\bif\s*\(\s*${id}\b`, "g"))) {
+          for (const hit of governedBy(code, block.index + block[0].length).matchAll(ANY_METHOD_TEST)) {
+            methodsBy.get(base)?.add("GET").add(hit[1] as Method);
+          }
+        }
+      }
+    }
+    for (const [path, methods] of methodsBy) {
+      // No method tested beside it: any method could reach it.
+      routes.push({ path, methods: methods.size > 0 ? [...methods] : ["GET", "POST"] });
+    }
+  }
+  return routes;
 }
 
 /** The routes one source file declares, as path and methods. */

@@ -49,7 +49,7 @@ export interface ProbeContextOptions {
    * Sessions the app itself gave to test users, for an app with no Supabase
    * project. The app client can then act as each one by its cookie.
    */
-  appSessions?: { name: string; cookie: string }[];
+  appSessions?: { name: string; cookie: string; token?: string }[];
   fetchImpl?: typeof fetch;
 }
 
@@ -344,9 +344,9 @@ function createHttpClient(
         fetchImpl,
         tokens,
         {
-          // A session the app gave has a cookie and no token.
+          // A session the app gave may have a cookie, a token, or both.
           ...(session.token.length === 0 ? {} : { authorization: `Bearer ${session.token}` }),
-          cookie: session.cookie,
+          ...(session.cookie.length === 0 ? {} : { cookie: session.cookie }),
         },
         blocked,
       );
@@ -431,7 +431,10 @@ export function createProbeContext(options: ProbeContextOptions): ProbeContext {
   if (options.supabaseUrl === undefined || options.anonKey === undefined) {
     const fetchImpl = options.fetchImpl ?? fetch;
     const appSessions = new Map<string, HttpSession>(
-      (options.appSessions ?? []).map((session) => [session.name, { token: "", cookie: session.cookie }]),
+      (options.appSessions ?? []).map((session) => [
+        session.name,
+        { token: session.token ?? "", cookie: session.cookie },
+      ]),
     );
     return {
       personas: {},

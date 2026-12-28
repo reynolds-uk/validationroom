@@ -7,7 +7,7 @@ import { runAdvisories } from "../plugin/advisory.js";
 import { createReadOnlyQuery } from "../plugin/query.js";
 import type { Hypothesis, ProbePlugin, ProbeRunResult } from "../plugin/types.js";
 import { applyRouteLists } from "../contract-routes.js";
-import { signInAppUsers } from "../app-auth.js";
+import { signInAppUsers, type SuppliedUser } from "../app-auth.js";
 import { runProbes, tablesOf } from "../plugin/runner.js";
 import { newRunId, withSeededApp, type SeedResult } from "../seed/index.js";
 import { diagnoseSignUp, explainSignUpFailure } from "../seed/signup.js";
@@ -36,6 +36,8 @@ export interface VerifyOptions {
   serviceKey?: string;
   dbUrl?: string;
   appUrl: string;
+  /** Two test users, or their sessions, the owner supplied for an app with its own sign-in. */
+  appUsers?: readonly [SuppliedUser, SuppliedUser];
   /** See ProbeContextOptions.appBlocked: no request goes to the app, and why. */
   appBlocked?: string;
   plugins: ProbePlugin[];
@@ -141,15 +143,16 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
           context: options.advisoryContext ?? { query: createReadOnlyQuery(dbUrl) },
         });
 
-  // An app with its own sign-in: two made-up users are signed in through it,
-  // once, when a rule needs them. Their cookies stay in memory.
+  // An app with its own sign-in: two test users are signed in through it,
+  // once, when a rule needs them. Their sessions stay in memory.
   const appUsers =
     appOnly &&
-    contract.auth !== undefined &&
+    (contract.auth !== undefined || options.appUsers !== undefined) &&
     contract.rules.some((rule) => rule.type === "ownership")
       ? options.appBlocked === undefined
         ? await signInAppUsers({
-            auth: contract.auth,
+            ...(contract.auth === undefined ? {} : { auth: contract.auth }),
+            ...(options.appUsers === undefined ? {} : { supplied: options.appUsers }),
             appUrl: options.appUrl,
             runId,
             ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
@@ -174,7 +177,7 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
       appDir: options.appDir,
       ...(appUsers === undefined || appUsers.sessions.length === 0
         ? {}
-        : { appSessions: appUsers.sessions.map(({ name, cookie }) => ({ name, cookie })) }),
+        : { appSessions: appUsers.sessions }),
       ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
     });
 
@@ -185,6 +188,7 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
       plugins: options.plugins,
       mode: appOnly ? "app-only" : "supabase",
       ...(appUsers?.problem === undefined ? {} : { appUsersProblem: appUsers.problem }),
+      ...(appUsers === undefined ? {} : { appUsersTried: true }),
       ...(options.hypotheses === undefined ? {} : { hypotheses: options.hypotheses }),
       ...(seed.skipped.length === 0
         ? {}

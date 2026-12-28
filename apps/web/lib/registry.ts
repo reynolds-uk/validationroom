@@ -75,7 +75,7 @@ export const firstPartyRegistry: RegistryEntry[] = [
   {
     kind: "probe",
     id: "vr/ownership",
-    version: "0.1.0",
+    version: "0.2.0",
     firstParty: true,
     handles: ["ownership"],
     permissions: { targets: ["app-http"], needsServiceRole: false },

@@ -2,10 +2,21 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
-## Next release
+## 0.23.0
 
+Two users on apps with their own sign-in, and a pull request comment that leads with what opened up.
+
+- `init` drafts the test of one signed-in user against another on an app with no Supabase. It reads how people sign in, which routes make and read a record, and what a record needs, then asks you before adding each rule. It knows Better Auth and routes named for signing up and in. We test it against an app that uses Better Auth on every change.
+- Sessions kept in a token work, as well as cookies.
+- You can supply two test accounts, or two sessions, for apps where made-up users can't sign in: a confirmed email, Google, a magic link or a hosted service. They are read from your settings and never written down.
+- `ownership` rules (plugin 0.2.0) find a new record's id by themselves in most answers.
+- `vr_propose_rules` takes `ownership` rules and how to sign in, so a coding agent can suggest both.
+- The GitHub Action checks the access map, with or without a contract. It keeps one comment on each pull request, led by what opened up, then anything the pull request itself marks as meant to be open, then rules that broke. **The job now also fails when something is open that nobody has agreed to**, once you commit a map.
+- The Claude Code plugin notices when the app is still running the old code, asks Claude to restart it and doesn't report a pass. It also notices when another project's app is answering on that port.
 - After the form that asks which routes are meant to be open, the coding agent is told what you answered. It was told nothing before, so an agent could say that no form had appeared.
 - Plain Node servers: a method tested inside the block for a path is found, such as `DELETE` inside `if (path === "/api/session")`. It was missing from the list of what the map didn't ask.
+- The trust page said ValidationRoom never reads rows that were already there. Since 0.21 the map asks your local app's own routes, which can answer with data in your local copy. It keeps no value. The page now says so.
+- The homepage, README and docs are rewritten around the map, with a page on how this sits beside other tools.
 
 ## 0.22.0
 
