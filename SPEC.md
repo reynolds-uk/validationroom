@@ -33,7 +33,7 @@ ValidationRoom is an open-source framework that **independently verifies that an
 ### In scope now
 - **Target stack:** any web app that runs on the user's machine. Next.js (App Router) or TanStack Start + Supabase (Auth, Postgres/RLS, PostgREST, Storage) get the most: run **locally** via `validationroom start` (or `supabase start`) plus `next build && next start`, either on a laptop or inside GitHub Actions. An app with no Supabase runs in **app-only mode** (§7a).
 - **Property family:** **data access control**, meaning who can read, write and delete what, through the database and through the app's own API routes. Plus checks every app gets where they apply (no secret key written into the code or reaching the browser, webhook routes that check signatures, debug routes that need sign-in; §7), and one passive check of the live site's encryption (the `tls` rule, §3.5).
-- **Interfaces:** CLI, Claude Code plugin, MCP server, GitHub Action.
+- **Interfaces:** CLI, MCP server, GitHub Action and a Claude Code plugin. No one coding agent is assumed: `map --check` works from any that can run a command.
 - **Outputs:** the access map (`validationroom.map.json`), the contract file (`validationroom.yaml`), a receipt (JSON, signed in CI), a human-readable report (Markdown), fix prompts, and the app's passport (§8a).
 - **Public pieces:** the public receipt log, a verify page and API, a plugin registry (read-only, first-party plugins listed), and the docs site.
 - **Extensibility:** checks written in YAML (`docs/checks.md`), the plugin SDK, and the first-party plugins (§9).

@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import { RepoDoc } from "@/components/repo-doc";
 
 export const metadata: Metadata = {
-  title: "With Claude Code or Cursor",
-  description: "Run ValidationRoom from a coding agent over MCP: draft the rules, run a verify and read the results.",
+  title: "With any coding agent",
+  description: "Have Cursor, Codex, Copilot, Gemini CLI, Claude Code or any other coding agent check who can reach what after each change, with one paragraph in AGENTS.md or over MCP.",
   alternates: { canonical: "/docs/agents" },
 };
 

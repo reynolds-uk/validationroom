@@ -190,10 +190,15 @@ function secretLines(findings: SecretFinding[], style: Style): string[] {
  */
 export async function runMap(
   argv: string[],
-  options: MapOptions,
+  given: MapOptions,
   /** The contract, when there is one. Its routes: public list counts as the owner's word. */
   readContract?: (path: string) => Contract,
 ): Promise<number> {
+  // A check saves nothing, so there is no answer to ask for. Some coding agents run
+  // commands in a real terminal, where a question would reach the agent and not the owner.
+  const { prompts, ...rest } = given;
+  const quiet = argv.includes("--check") || argv.includes("--json");
+  const options: MapOptions = quiet || prompts === undefined ? rest : { ...rest, prompts };
   const { env, write, style } = options;
   const folder = projectDir(resolve(flag(argv, "app-dir") ?? process.cwd()));
   const json = argv.includes("--json");
@@ -310,6 +315,9 @@ export async function runMap(
       } else {
         saveMap(path, next);
         say(`${saved === undefined ? "Saved" : "Updated"} ${MAP_FILE}. Commit it: a change to who can reach what then shows in review.`);
+        if (saved === undefined && options.agentLastLine === undefined) {
+          say("To have your coding agent check after each change: https://validationroom.com/docs/agents");
+        }
       }
     }
 

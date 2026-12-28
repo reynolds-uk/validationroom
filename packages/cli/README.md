@@ -12,16 +12,15 @@ npx validationroom map
 
 It works on any web app that runs on your machine and needs no rules, AI key or account. Your answers are saved in `validationroom.map.json`, which you commit. On a Supabase app, run `npx validationroom start` first and it covers your tables too.
 
-## In Claude Code
+## With your coding agent
 
-The plugin asks again when Claude changes server code, sign-in, migrations or access rules, and tells Claude the request that got through:
+It works with any agent that can run a command, such as Cursor, Codex, GitHub Copilot, Gemini CLI, Windsurf, OpenCode or Claude Code. Tell yours, in `AGENTS.md` or the file it reads, to run this after changing routes, sign-in or access rules:
 
 ```bash
-claude plugin marketplace add reynolds-uk/validationroom
-claude plugin install validationroom@validationroom
+npx -y validationroom map --check
 ```
 
-Other agents can use the MCP server: `npx -y validationroom mcp`.
+It exits with 1 when something is open that nobody agreed to, and says how to close it. There is an MCP server too, `npx -y validationroom mcp`, and in Claude Code a plugin runs the check by itself. [Setup for each agent](https://validationroom.com/docs/agents).
 
 ## On each pull request
 

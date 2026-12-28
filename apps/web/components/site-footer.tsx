@@ -8,7 +8,7 @@ const groups: { title: string; links: { href: string; label: string }[] }[] = [
     links: [
       { href: "/docs", label: "Quick start" },
       { href: "/docs/map", label: "The access map" },
-      { href: "/docs/claude-code", label: "Claude Code" },
+      { href: "/docs/agents", label: "Coding agents" },
       { href: "/docs/github-actions", label: "GitHub Actions" },
       { href: "/docs/contract", label: "Writing rules" },
     ],

@@ -137,6 +137,19 @@ describe("validationroom map", () => {
     expect(() => file(dir)).toThrow();
   });
 
+  it("never asks what is meant to be open with --check or --json, even in a terminal", async () => {
+    // Some coding agents run commands in a real terminal, and the answer isn't theirs to give.
+    let asked = 0;
+    const prompts: MapPrompts = {
+      confirm: async () => (asked++, true),
+      tick: async (_question, choices) => (asked++, choices.map((_, index) => index)),
+    };
+    for (const args of [["--check"], ["--json"], ["--check", "--json"]]) {
+      expect((await map(folder(), args, prompts)).code).toBe(1);
+    }
+    expect(asked).toBe(0);
+  });
+
   it("counts a route the contract lists as public as meant to be open", async () => {
     const dir = folder({ "validationroom.yaml": "x" });
     const code = await runMap(

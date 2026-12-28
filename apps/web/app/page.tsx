@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 
 import { AccessPlan } from "@/components/access-plan";
 import { CodeBlock } from "@/components/code-block";
+import { CodeTabs, type CodeTab } from "@/components/code-tabs";
 import { HowItWorks } from "@/components/how-it-works";
 import { JsonLd } from "@/components/json-ld";
 import { REAL_APPS } from "@/lib/accuracy";
@@ -20,11 +21,51 @@ import {
 export const metadata: Metadata = {
   title: { absolute: SITE_TITLE },
   description:
-    "See who can reach what in your app, and what opened up each time your AI changes it. One command asks your running app as a stranger and shows what answers. Free and open source, for web apps built with Claude Code, Lovable, Cursor and similar tools. It runs on your machine and needs no account and no AI key.",
+    "See who can reach what in your app, and what opened up each time your AI changes it. One command asks your running app as a stranger and shows what answers. Free and open source, for web apps built with any AI coding tool. It runs on your machine and needs no account and no AI key.",
   alternates: { canonical: "/" },
 };
 
-const starts = [
+const mcpJson = `{
+  "mcpServers": {
+    "validationroom": {
+      "command": "npx",
+      "args": ["-y", "validationroom", "mcp"]
+    }
+  }
+}`;
+
+const agentTabs: CodeTab[] = [
+  {
+    id: "any",
+    label: "Any agent",
+    file: "AGENTS.md, or the file your agent reads",
+    code: `After changing routes, sign-in or access rules, with the app
+running, run:
+
+  npx -y validationroom map --check
+
+If it exits with 1, something is open that nobody agreed to.
+Close it, or tell me which route it is and why it's open.
+Don't edit validationroom.map.json.`,
+  },
+  { id: "cursor", label: "Cursor", file: ".cursor/mcp.json", code: mcpJson },
+  { id: "codex", label: "Codex", code: "codex mcp add validationroom -- npx -y validationroom mcp" },
+  { id: "copilot", label: "Copilot", file: ".mcp.json", code: mcpJson },
+  { id: "gemini", label: "Gemini CLI", file: ".gemini/settings.json", code: mcpJson },
+  {
+    id: "claude",
+    label: "Claude Code",
+    code: `claude plugin marketplace add reynolds-uk/validationroom
+claude plugin install validationroom@validationroom`,
+  },
+];
+
+const starts: {
+  title: string;
+  text: string;
+  code: string | CodeTab[];
+  docs: { href: string; label: string }[];
+}[] = [
   {
     title: "In your terminal",
     text: "See where your app stands today. Start your app first, then run this in its folder.",
@@ -32,13 +73,12 @@ const starts = [
     docs: [{ href: "/docs", label: "Quick start" }],
   },
   {
-    title: "In Claude Code",
-    text: "Be told as things change. Install the plugin, then type /validationroom:map in Claude Code with your app running.",
-    code: `claude plugin marketplace add reynolds-uk/validationroom
-claude plugin install validationroom@validationroom`,
+    title: "With your coding agent",
+    text: "Any agent that can run a command can check its own changes. Many can also use ValidationRoom as an MCP server, and Claude Code has a plugin that checks by itself.",
+    code: agentTabs,
     docs: [
-      { href: "/docs/claude-code", label: "How the plugin works" },
-      { href: "/docs/agents", label: "Cursor and other agents" },
+      { href: "/docs/agents", label: "Set up your agent" },
+      { href: "/docs/claude-code", label: "The Claude Code plugin" },
     ],
   },
   {
@@ -82,8 +122,8 @@ const checkGroups = [
   },
 ];
 
-// One mark for each rule in the real-apps run, grouped by how it came out.
-const marks = [
+// How the rules in the real-apps run came out, as one bar.
+const parts = [
   { kind: "held", count: REAL_APPS.held },
   { kind: "failed", count: REAL_APPS.failed },
   { kind: "untested", count: REAL_APPS.notTested },
@@ -92,11 +132,11 @@ const marks = [
 const status = [
   [
     "Works now",
-    "Any web app that runs on your machine: its routes, pages, secret keys and webhooks. Supabase apps get their tables, views and files tested too. Apps with their own sign-in can be tested with two signed-in users, by cookie or token, and we test that against Better Auth on every change. It runs in the terminal, in Claude Code, in GitHub Actions and through MCP.",
+    "Any web app that runs on your machine: its routes, pages, secret keys and webhooks. Supabase apps get their tables, views and files tested too. Apps with their own sign-in can be tested with two signed-in users, by cookie or token, and we test that against Better Auth on every change. It runs in the terminal, in GitHub Actions, and from any coding agent that can run a command or use MCP.",
   ],
   [
     "Not yet",
-    "It can't solve a captcha or sign in through another company, so for those apps you give it two test sessions. It doesn't test your live site, Next.js server actions or Supabase edge functions, and it doesn't look for other kinds of fault, such as code injection or out-of-date packages.",
+    "It checks after each change by itself only in Claude Code. Other agents run the check when they are told to, which one paragraph in AGENTS.md does. It can't solve a captcha or sign in through another company, so for those apps you give it two test sessions. It doesn't test your live site, Next.js server actions or Supabase edge functions, and it doesn't look for other kinds of fault, such as code injection or out-of-date packages.",
   ],
 ] as const;
 
@@ -104,7 +144,7 @@ const status = [
 const HOME_QUESTIONS = new Set([
   "Who is it for?",
   "Does it touch my live site or real data?",
-  "Can it check my app while Claude Code works on it?",
+  "Which coding agents does it work with?",
   "Does it work without Supabase?",
   "Do I need an AI key?",
   "What does a passing run mean?",
@@ -132,7 +172,7 @@ const structuredData = [
     codeRepository: GITHUB_URL,
     sameAs: [GITHUB_URL, NPM_URL],
     keywords:
-      "access map, Claude Code plugin, Supabase, Row Level Security, RLS testing, Next.js, Express, Node.js, access control, IDOR, broken access control, Lovable, Claude Code, Cursor, MCP, vibe coding",
+      "access map, coding agents, AGENTS.md, MCP server, Supabase, Row Level Security, RLS testing, Next.js, Express, Node.js, access control, IDOR, broken access control, Cursor, Codex, GitHub Copilot, Gemini CLI, Claude Code, Lovable, Bolt, vibe coding",
     publisher: { "@type": "Organization", name: "GIE Capital Limited", url: SITE_URL },
   },
   {
@@ -223,22 +263,22 @@ export default function HomePage() {
           <p className="mt-4 max-w-[44rem] text-[17px] leading-7 text-[var(--muted)]">
             We ran it on {REAL_APPS.tried} public apps built with Lovable, all on Supabase.{" "}
             {REAL_APPS.ranEndToEnd} ran from start to finish, with {REAL_APPS.rules} rules between
-            them. Each mark below is one rule.
+            them.
           </p>
-          <div className="vr-marks mt-8" aria-hidden="true">
-            {marks.flatMap(({ kind, count }) =>
-              Array.from({ length: count }, (_, index) => <i key={`${kind}-${index}`} data-kind={kind} />),
-            )}
+          <div className="vr-bar mt-8" aria-hidden="true">
+            {parts.map(({ kind, count }) => (
+              <span key={kind} data-kind={kind} style={{ flexGrow: count }} />
+            ))}
           </div>
-          <dl className="mt-8 grid gap-x-16 gap-y-6 text-[15px] leading-6 text-[var(--muted)] md:grid-cols-3">
+          <dl className="mt-6 grid gap-x-16 gap-y-6 text-[15px] leading-6 text-[var(--muted)] md:grid-cols-3">
             <div>
-              <dt className="vr-mark-label" data-kind="held">
+              <dt className="vr-key" data-kind="held">
                 {REAL_APPS.held} held
               </dt>
               <dd className="mt-1.5">Nothing the test tried broke the rule.</dd>
             </div>
             <div>
-              <dt className="vr-mark-label" data-kind="failed">
+              <dt className="vr-key" data-kind="failed">
                 {REAL_APPS.failed} failed
               </dt>
               <dd className="mt-1.5">
@@ -248,7 +288,7 @@ export default function HomePage() {
               </dd>
             </div>
             <div>
-              <dt className="vr-mark-label" data-kind="untested">
+              <dt className="vr-key" data-kind="untested">
                 {REAL_APPS.notTested} couldn&rsquo;t be tested
               </dt>
               <dd className="mt-1.5">Each one says why. None is counted as a pass.</dd>
@@ -290,7 +330,11 @@ export default function HomePage() {
                   </ul>
                 </div>
                 <div className="min-w-0">
-                  <CodeBlock code={start.code} label={start.title.toLowerCase()} />
+                  {typeof start.code === "string" ? (
+                    <CodeBlock code={start.code} label={start.title.toLowerCase()} />
+                  ) : (
+                    <CodeTabs tabs={start.code} />
+                  )}
                 </div>
               </div>
             ))}

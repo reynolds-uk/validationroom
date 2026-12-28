@@ -9,7 +9,7 @@ export const NPM_URL = "https://www.npmjs.com/package/validationroom";
 export const EXAMPLE_REPO_URL = "https://github.com/reynolds-uk/validationroom-example";
 export const MCP_NAME = "io.github.reynolds-uk/validationroom";
 
-export const VERSION = "0.23.0";
+export const VERSION = "0.23.1";
 /** The version as the site prints it in running text. */
 export const SHORT_VERSION = VERSION.split(".").slice(0, 2).join(".");
 
@@ -17,9 +17,9 @@ export const SITE_TITLE = "ValidationRoom: see who can reach what in your app";
 
 /** One sentence that says what ValidationRoom is. Used as the site's description. */
 export const SUMMARY =
-  "ValidationRoom is a free, open-source tool that shows who can reach what in a web app built with AI, and says what opened up each time the app changes. It asks the running app for each route and page the way a stranger would, on your own machine, and you say what is meant to be open. A Claude Code plugin does this after each change and tells Claude the request that got through, and a GitHub Action does it on each pull request. It also tests rules you agree to with real requests, such as one signed-in user trying to read, change or delete what another made.";
+  "ValidationRoom is a free, open-source tool that shows who can reach what in a web app built with AI, and says what opened up each time the app changes. It asks the running app for each route and page the way a stranger would, on your own machine, and you say what is meant to be open. Any coding agent can run the check after a change and gets the request that got through, and a GitHub Action does it on each pull request. It also tests rules you agree to with real requests, such as one signed-in user trying to read, change or delete what another made.";
 
-export const MCP_COMMAND = "claude mcp add validationroom -- npx -y validationroom mcp";
+export const MCP_COMMAND = "npx -y validationroom mcp";
 
 export type Faq = { question: string; answer: string };
 
@@ -27,7 +27,7 @@ export const FAQS: Faq[] = [
   {
     question: "What is ValidationRoom?",
     answer:
-      "A free, open-source tool that shows who can reach what in your web app, and what opened up since last time. It asks your running app for each route and page as a stranger would, and shows what answered. You say what is meant to be open, and it saves that in a file beside your code. It can also test rules you agree to, with test users who try to reach each other's data. It runs on your own machine, in Claude Code, and in GitHub Actions.",
+      "A free, open-source tool that shows who can reach what in your web app, and what opened up since last time. It asks your running app for each route and page as a stranger would, and shows what answered. You say what is meant to be open, and it saves that in a file beside your code. It can also test rules you agree to, with test users who try to reach each other's data. It runs on your own machine, from any coding agent, and in GitHub Actions.",
   },
   {
     question: "What is the access map?",
@@ -35,9 +35,9 @@ export const FAQS: Faq[] = [
       "A list of who can reach what in your app, made by asking it. One command, npx validationroom map, sends your local app a request for each route and page it finds, as a stranger, and shows which answered. You say which are meant to be open and it saves that in a file you commit. After a change it tells you what opened up. It needs no AI key, no rules and no account.",
   },
   {
-    question: "Can it check my app while Claude Code works on it?",
+    question: "Which coding agents does it work with?",
     answer:
-      "Yes, with the Claude Code plugin. When Claude finishes a turn that changed server code, sign-in, migrations or access rules, the plugin asks your running app who can reach what. If something opened up, Claude is told the request that got through and can fix it before it finishes. If the app isn't running, it says the change wasn't tested. Other coding agents can use the same tools through the MCP server.",
+      "Any that can run a command: Cursor, Codex, GitHub Copilot, Gemini CLI, Windsurf, OpenCode, Claude Code and others. A paragraph in AGENTS.md, or the file your agent reads, tells it to run `npx validationroom map --check` after a change that matters. The command says what opened up and how to close it. Agents that support MCP can use the MCP server as well. In Claude Code a plugin runs the check by itself. If you build in the browser with Lovable, Bolt or similar, connect the project to GitHub and the GitHub Action checks each change. validationroom.com/docs/agents has the steps.",
   },
   {
     question: "Does it work without Supabase?",
@@ -57,7 +57,7 @@ export const FAQS: Faq[] = [
   {
     question: "Who is it for?",
     answer:
-      "People building web apps with AI coding tools such as Claude Code, Lovable, Bolt, Cursor or Copilot, and teams whose agents change code faster than anyone can check it. You don't need to be a security specialist: results are plain sentences, with the words to give your AI to fix each one. It does the most on apps that use Supabase, and it works on other web apps too.",
+      "People building web apps with AI coding tools such as Cursor, Lovable, Codex, Copilot, Bolt or Claude Code, and teams whose agents change code faster than anyone can check it. You don't need to be a security specialist: results are plain sentences, with the words to give your AI to fix each one. It does the most on apps that use Supabase, and it works on other web apps too.",
   },
   {
     question: "How does it know what my app is meant to do?",
@@ -82,7 +82,7 @@ export const FAQS: Faq[] = [
   {
     question: "Do I need an AI key?",
     answer:
-      "No. The access map never uses one, and a coding agent such as Claude Code can suggest the rules without one. Without either, init drafts the rules from your database schema alone: tables with a column holding the signed-in user's id, columns such as role or plan on those rows, and private storage buckets. Every app also gets the check that no secret key is written into the code or reaches the browser, and, where it has them, checks that webhook routes refuse unsigned requests and debug routes need sign-in. An AI key gives a fuller draft that also covers API routes and what the app is for. Google has a free tier, OpenRouter and OpenCode Zen have free models, and Anthropic and OpenAI keys work too; with keys from two vendors, the second checks the first one's rules. Testing the rules never needs a key, because no AI model decides a result.",
+      "No. The access map never uses one, and your coding agent can suggest the rules without one. Without either, init drafts the rules from your database schema alone: tables with a column holding the signed-in user's id, columns such as role or plan on those rows, and private storage buckets. Every app also gets the check that no secret key is written into the code or reaches the browser, and, where it has them, checks that webhook routes refuse unsigned requests and debug routes need sign-in. An AI key gives a fuller draft that also covers API routes and what the app is for. Google has a free tier, OpenRouter and OpenCode Zen have free models, and Anthropic and OpenAI keys work too; with keys from two vendors, the second checks the first one's rules. Testing the rules never needs a key, because no AI model decides a result.",
   },
   {
     question: "How is it different from the tests my coding agent writes?",
@@ -100,8 +100,8 @@ export const FAQS: Faq[] = [
       "That every rule in your contract held when test users tried to break it, at that commit. It doesn't mean the app has no other problems, and it says nothing about your live site. A result goes out of date as soon as the code changes, and expires after 30 days.",
   },
   {
-    question: "Can Claude Code or Cursor run it?",
-    answer: `Yes. Claude Code has a plugin (validationroom.com/docs/claude-code), and other agents can use the MCP server: ${MCP_COMMAND}. It is listed in the MCP Registry as ${MCP_NAME}. The agent can see who can reach what, suggest rules for you to agree, run them and fix what failed.`,
+    question: "Does it have an MCP server?",
+    answer: `Yes: npx -y validationroom mcp. An agent can use it to see who can reach what, suggest rules for you to agree, run them and fix what failed. It is listed in the MCP Registry as ${MCP_NAME}, and validationroom.com/docs/agents says where each agent keeps its settings.`,
   },
   {
     question: "Is it free?",

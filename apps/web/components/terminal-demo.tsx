@@ -65,7 +65,7 @@ const RULES_SCRIPT: Line[] = [
 
 const SCRIPTS = [
   { label: "The map", folder: "~/shop", prompt: "$", lines: MAP_SCRIPT, caption: "The access map: one command, no rules and no AI key. An example on a made-up shop, shortened to fit." },
-  { label: "Claude Code", folder: "~/shop", prompt: ">", lines: CLAUDE_SCRIPT, caption: "The Claude Code plugin, when a change opens a route. An example, shortened to fit." },
+  { label: "Your agent", folder: "~/shop", prompt: ">", lines: CLAUDE_SCRIPT, caption: "A coding agent told that its change opened a route, here by the Claude Code plugin. An example, shortened to fit." },
   { label: "Two users", folder: "~/notes", prompt: "$", lines: RULES_SCRIPT, caption: "A rule tested with two signed-in users. An example on a small notes app with one flaw planted on purpose, shortened to fit." },
 ] as const;
 

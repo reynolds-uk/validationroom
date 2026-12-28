@@ -14,8 +14,8 @@ const STEPS = [
   },
   {
     title: "Keep it",
-    command: "/validationroom:map",
-    text: "Your answers are saved in a small file beside your code. When a change opens something that was closed, Claude is told the exact request before it finishes, and a pull request says so at the top.",
+    command: "npx validationroom map --check",
+    text: "Your answers are saved in a small file beside your code. When a change opens something that was closed, your coding agent gets the exact request, and a pull request says so at the top.",
   },
   {
     title: "Test further",
