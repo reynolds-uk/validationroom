@@ -1,10 +1,13 @@
-import { resolve } from "node:path";
-import { createServer, serveStdio, type McpQuestion, type McpWorkspace } from "@validationroom/mcp";
+import { join, resolve } from "node:path";
+import { createServer, serveStdio, type AskPerson, type InitOptions, type McpQuestion, type McpWorkspace } from "@validationroom/mcp";
 import type { RuleQuestion } from "@validationroom/ai";
 import { withCredentials } from "./credentials.js";
 import { withLocalDefaults } from "./local-env.js";
-import { runDoctor, runInitCommand, runVerify, cliVersion, type CliEnv } from "./main.js";
+import { contractAt, rulesBrief, runDoctor, runInitCommand, runVerify, cliVersion, type CliEnv } from "./main.js";
+import { MAP_FILE } from "./access-map.js";
+import { runMap, type MapPrompts } from "./map-command.js";
 import { projectDir } from "./project.js";
+import { makeStyle } from "./style.js";
 
 function toMcpQuestion(question: RuleQuestion): McpQuestion {
   return {
@@ -21,6 +24,7 @@ interface Commands {
   init: typeof runInitCommand;
   verify: typeof runVerify;
   doctor: typeof runDoctor;
+  map?: typeof runMap;
   /** Starts the app's local copy; true when it's running. */
   start?: (folder: string, write: (line: string) => void) => Promise<boolean>;
 }
@@ -39,6 +43,7 @@ const REAL_COMMANDS: Commands = {
   init: runInitCommand,
   verify: runVerify,
   doctor: runDoctor,
+  map: runMap,
   start: startQuietly,
 };
 
@@ -51,6 +56,61 @@ function settingsFor(env: CliEnv, appDir: string | undefined): CliEnv {
   const dir = projectDir(resolve(appDir ?? process.cwd()));
   return withLocalDefaults(withCredentials(env).env, dir).env;
 }
+
+/** The init flags for what the agent passed. */
+function initFlags(options: InitOptions): string[] {
+  const argv = ["init"];
+  if (options.appDir !== undefined) {
+    argv.push("--app-dir", options.appDir);
+  }
+  const contract = contractFor(options.appDir, options.contract);
+  if (contract !== undefined) {
+    argv.push("--out", contract);
+  }
+  if (options.appName !== undefined) {
+    argv.push("--app-name", options.appName);
+  }
+  if (options.purpose !== undefined) {
+    argv.push("--purpose", options.purpose);
+  }
+  if (options.users !== undefined) {
+    argv.push("--users", options.users);
+  }
+  for (const item of options.never ?? []) {
+    argv.push("--never", item);
+  }
+  return argv;
+}
+
+/** The contract sits in the app's own folder, which isn't always the server's. */
+function contractFor(appDir: string | undefined, contract: string | undefined): string | undefined {
+  return contract ?? (appDir === undefined ? undefined : join(projectDir(resolve(appDir)), "validationroom.yaml"));
+}
+
+/** At most this many in one form; the rest are asked about next time. */
+const FORM_MOST = 20;
+
+/** The map's questions, put to the person in a form. Starting the app is left to the agent. */
+function promptsFor(askPerson: AskPerson): MapPrompts {
+  return {
+    confirm: async () => false,
+    tick: async (question, choices) => {
+      const shown = choices.slice(0, FORM_MOST);
+      const given = await askPerson(
+        question,
+        shown.map((choice, index) => {
+          const [way = choice, ...rest] = choice.split("  ");
+          return { id: String(index), title: way, detail: rest.join(" "), default: false };
+        }),
+      );
+      return given === undefined ? undefined : shown.flatMap((_choice, index) => (given[String(index)] === true ? [index] : []));
+    },
+  };
+}
+
+const ASK_IN_TERMINAL =
+  "Ask the user which of these are meant to be open. They say so by running npx validationroom map in their own terminal. " +
+  `Don't edit ${MAP_FILE} for them.`;
 
 /**
  * Wires the MCP tools to the CLI commands. The init questions come from the
@@ -65,33 +125,16 @@ export function createCliWorkspace(
   return {
     folder: (appDir) => projectDir(resolve(appDir ?? process.cwd())),
     init: async (options, ask, log) => {
-      const argv = ["init"];
-      if (options.appDir !== undefined) {
-        argv.push("--app-dir", options.appDir);
-      }
-      if (options.contract !== undefined) {
-        argv.push("--out", options.contract);
-      }
-      if (options.appName !== undefined) {
-        argv.push("--app-name", options.appName);
-      }
-      if (options.purpose !== undefined) {
-        argv.push("--purpose", options.purpose);
-      }
-      if (options.users !== undefined) {
-        argv.push("--users", options.users);
-      }
-      for (const item of options.never ?? []) {
-        argv.push("--never", item);
-      }
+      const argv = initFlags(options);
       await commands.init(argv, settings(env, options.appDir), log, async (question) =>
         ask(toMcpQuestion(question)),
       );
     },
     verify: async (options) => {
       const argv = ["verify"];
-      if (options.contract !== undefined) {
-        argv.push("--contract", options.contract);
+      const contract = contractFor(options.appDir, options.contract);
+      if (contract !== undefined) {
+        argv.push("--contract", contract);
       }
       if (options.appDir !== undefined) {
         argv.push("--app-dir", options.appDir);
@@ -108,6 +151,68 @@ export function createCliWorkspace(
       );
       return { exitCode, output };
     },
+    rulesBrief: async (options) => rulesBrief(initFlags(options), settings(env, options.appDir)),
+    propose: async (options, rules, ask, log, askPerson) => {
+      await commands.init(
+        initFlags(options),
+        settings(env, options.appDir),
+        log,
+        async (question) => ask(toMcpQuestion(question)),
+        undefined,
+        {
+          rules,
+          ...(askPerson === undefined
+            ? {}
+            : {
+                askTogether: async (questions) => {
+                  // Only yes or no fits a tick box. Anything else is asked on its own.
+                  const keep = questions.filter((question) => question.kind === "keep").slice(0, FORM_MOST);
+                  const given = await askPerson(
+                    "Your coding agent suggests these rules for your app. Untick any that shouldn't always be true.",
+                    keep.map((question) => ({
+                      id: question.id,
+                      title: question.base.plain ?? question.base.id,
+                      detail: question.ruleKey.slice(question.ruleKey.indexOf(":") + 1),
+                      default: true,
+                    })),
+                  );
+                  return given === undefined
+                    ? undefined
+                    : Object.fromEntries(Object.entries(given).map(([id, yes]) => [id, yes ? "yes" : "no"]));
+                },
+              }),
+        },
+      );
+    },
+    ...(commands.map === undefined
+      ? {}
+      : {
+          map: async (options, askPerson) => {
+            const argv = ["map"];
+            if (options.appDir !== undefined) {
+              argv.push("--app-dir", options.appDir);
+            }
+            if (options.appUrl !== undefined) {
+              argv.push("--app-url", options.appUrl);
+            }
+            const output: string[] = [];
+            const exitCode = await (commands.map as NonNullable<Commands["map"]>)(
+              argv,
+              {
+                env: settings(env, options.appDir),
+                write: (line) => output.push(line),
+                style: makeStyle(false),
+                agentLastLine: "Then call vr_map again.",
+                ...(askPerson === undefined ? {} : { prompts: promptsFor(askPerson) }),
+              },
+              contractAt,
+            );
+            if (exitCode === 1 && askPerson === undefined) {
+              output.push("", ASK_IN_TERMINAL);
+            }
+            return { exitCode, output };
+          },
+        }),
     ...(commands.start === undefined
       ? {}
       : {

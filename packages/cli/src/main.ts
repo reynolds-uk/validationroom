@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { appBlockedReason, contractCallsApp, remoteDataSettings, saysAppIsLocal } from "./app-env.js";
 import { loadMap, MAP_FILE } from "./access-map.js";
+import { defaultAddress } from "./app-address.js";
+import { fixesFromEvidence } from "./evidence-fixes.js";
 import { runMap, type MapPrompts } from "./map-command.js";
 import { runChecklist, runMenu, withKeys } from "./menu.js";
 import { askIntent, intentFromArgs } from "./intent.js";
@@ -18,6 +20,7 @@ import {
   type Contract,
   type Hypothesis,
   type ProbePlugin,
+  type AppModel,
 } from "@validationroom/core";
 import {
   buildIndependence,
@@ -32,6 +35,7 @@ import {
   findSecrets,
   HYPOTHESES_SYSTEM,
   hypothesesPrompt,
+  RULES_SCHEMA,
   RULES_SYSTEM,
   rulesPrompt,
   modelRoles,
@@ -152,7 +156,8 @@ Verify options:
   --anon-key <key>      Local anon key (default: $NEXT_PUBLIC_SUPABASE_ANON_KEY)
   --service-key <key>   Local service-role key, used for seeding only (default: $SUPABASE_SERVICE_ROLE_KEY)
   --db-url <url>        Local Postgres URL (default: $DATABASE_URL)
-  --app-url <url>       Local app URL (default: $APP_URL or http://127.0.0.1:3000)
+  --app-url <url>       Local app URL (default: $APP_URL, else where the app last
+                        answered, else the port its own files name)
   --out <dir>           Where to write the report and receipt (default: .validationroom)
   --repo <name>         Repo name for the receipt (default: from git remote)
   --commit <sha>        Commit for the receipt (default: from git)
@@ -457,6 +462,11 @@ async function terminalAsk(question: RuleQuestion): Promise<string> {
   }
 }
 
+export interface AgentRules {
+  rules: readonly unknown[];
+  askTogether?: (questions: RuleQuestion[]) => Promise<Record<string, string> | undefined>;
+}
+
 /** What the saved access map says about routes, for init's first guess at which are public. */
 function knownFromMap(appDir: string): { knownRoutes?: { open: string[]; closed: string[] } } {
   const visitor = loadMap(join(projectDir(appDir), MAP_FILE))?.["a visitor"];
@@ -479,6 +489,8 @@ export async function runInitCommand(
   ask: (question: RuleQuestion) => Promise<string> = terminalAsk,
   /** Asks an open question. Defaults to the terminal when init runs on one; agents pass the answers as flags instead. */
   prompt?: (question: string) => Promise<string>,
+  /** Rules suggested by the person's own coding agent, and a way to put them all to the person at once. */
+  agent?: AgentRules,
 ): Promise<number> {
   const cwd = process.cwd();
   const appDir = resolve(readFlag(argv, "app-dir") ?? cwd);
@@ -518,7 +530,7 @@ export async function runInitCommand(
 
   const costDir = join(cwd, ".validationroom");
   // With no AI key, or with --no-ai, the rules are drafted from the schema alone.
-  const noAi = argv.includes("--no-ai");
+  const noAi = argv.includes("--no-ai") || agent !== undefined;
   const config = readAiConfig(env);
   const clients = noAi
     ? []
@@ -546,6 +558,8 @@ export async function runInitCommand(
     ...(appName === undefined ? {} : { appName }),
     ...(intent === undefined ? {} : { intent }),
     ...knownFromMap(appDir),
+    ...(agent === undefined ? {} : { proposed: agent.rules }),
+    ...(agent?.askTogether === undefined ? {} : { askTogether: agent.askTogether }),
     // What the scan found, said before anything is drafted. On a terminal the
     // owner can put it right; their words go to the models with the scan.
     onFacts: async (facts) => {
@@ -608,19 +622,27 @@ export async function runInitCommand(
     write(`Note: ${warning}`);
   }
   write(
-    result.cached
+    agent !== undefined
+      ? `Your coding agent suggested ${agent.rules.length} ${agent.rules.length === 1 ? "rule" : "rules"}, and ${result.proposed} could be used.`
+      : result.cached
       ? "Reused the cached proposals for this app model."
       : clients.length === 0
         ? `Drafted ${result.proposed} rules from the database schema, without an AI model.`
         : `Proposed ${result.proposed} rules from ${clients.length} configured model vendors.`,
   );
   // Who chose what to test, and what would make that stronger.
+  if (agent !== undefined) {
+    write("AI: these rules came from your coding agent. If it also built the app, it may have missed the same things twice.");
+    write("    A second AI from another company can look for those: run npx validationroom in a terminal and type /connect.");
+  }
   const eyes = describeEyes(
     detectBuilderVendor({ cwd: appDir, contract: result.contract }),
     clients.map((client) => client.spec.vendor),
   );
-  write(`AI: ${eyes.line}`);
-  if (eyes.advice !== undefined) {
+  if (agent === undefined) {
+    write(`AI: ${eyes.line}`);
+  }
+  if (agent === undefined && eyes.advice !== undefined) {
     write(`    ${eyes.advice}`);
   }
   const asked = result.questions.length;
@@ -630,6 +652,57 @@ export async function runInitCommand(
   write("Read the rules in that file and change any that are wrong; it's yours to edit.");
   write(`Next: ${startYourApp(appDir)}, then run: npx validationroom verify`);
   return 0;
+}
+
+/**
+ * The app as discovery reads it. An app with no Supabase project needs none of
+ * the Supabase settings: its routes are read from the source.
+ */
+async function appModelFor(argv: string[], env: CliEnv, appDir: string): Promise<AppModel> {
+  if (!hasSupabaseUrl(argv, env) && describeProject(appDir).mode === "app-only") {
+    return discoverAppFromSource(appDir);
+  }
+  return discoverApp({
+    supabaseUrl: required(
+      readSetting(argv, "supabase-url", env, ["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]),
+      "--supabase-url",
+      "SUPABASE_URL",
+    ),
+    anonKey: required(
+      readSetting(argv, "anon-key", env, ["NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_ANON_KEY"]),
+      "--anon-key",
+      "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+    ),
+    dbUrl: required(
+      readSetting(argv, "db-url", env, ["DATABASE_URL"]),
+      "--db-url",
+      "DATABASE_URL",
+    ),
+    appDir,
+  });
+}
+
+/** What a coding agent needs to suggest rules: the same instructions, shapes and facts a model is sent. */
+export async function rulesBrief(argv: string[], env: CliEnv): Promise<string> {
+  const appDir = resolve(readFlag(argv, "app-dir") ?? process.cwd());
+  const contractPath = resolve(readFlag(argv, "out") ?? join(appDir, "validationroom.yaml"));
+  const model = await appModelFor(argv, env, appDir);
+  const contract = existsSync(contractPath)
+    ? readContract(readFileSync(contractPath, "utf-8"), contractPath)
+    : undefined;
+  const intent = intentFromArgs(argv) ?? contract?.app.intent;
+  const prompt = rulesPrompt(model, intent, describeApp(model, projectDir(appDir)));
+  const most = 40_000;
+  return [
+    RULES_SYSTEM,
+    "",
+    "The shape of each rule, as a JSON Schema:",
+    JSON.stringify(RULES_SCHEMA.properties.rules.items),
+    "",
+    prompt.length <= most
+      ? prompt
+      : `${prompt.slice(0, most)}\n… The app model is longer than this. Read the rest from the migrations and route files.`,
+  ].join("\n");
 }
 
 /**
@@ -645,29 +718,7 @@ export async function runPromptsCommand(
   const appDir = resolve(readFlag(argv, "app-dir") ?? process.cwd());
   const contractPath = resolve(readFlag(argv, "contract") ?? "validationroom.yaml");
   const receiptPath = resolve(readFlag(argv, "receipt") ?? join(".validationroom", "receipt.json"));
-  // An app with no Supabase project needs none of the Supabase settings: its
-  // prompts are made from its routes, which are read from the source.
-  const model =
-    !hasSupabaseUrl(argv, env) && describeProject(appDir).mode === "app-only"
-      ? discoverAppFromSource(appDir)
-      : await discoverApp({
-          supabaseUrl: required(
-            readSetting(argv, "supabase-url", env, ["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]),
-            "--supabase-url",
-            "SUPABASE_URL",
-          ),
-          anonKey: required(
-            readSetting(argv, "anon-key", env, ["NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_ANON_KEY"]),
-            "--anon-key",
-            "NEXT_PUBLIC_SUPABASE_ANON_KEY",
-          ),
-          dbUrl: required(
-            readSetting(argv, "db-url", env, ["DATABASE_URL"]),
-            "--db-url",
-            "DATABASE_URL",
-          ),
-          appDir,
-        });
+  const model = await appModelFor(argv, env, appDir);
   const contract = existsSync(contractPath)
     ? readContract(readFileSync(contractPath, "utf-8"), contractPath)
     : undefined;
@@ -782,8 +833,7 @@ export async function runVerify(
           appDir,
         });
   const appUrl =
-    readSetting(argv, "app-url", env, ["APP_URL", "VR_APP_URL"], "http://127.0.0.1:3000") ??
-    "http://127.0.0.1:3000";
+    readSetting(argv, "app-url", env, ["APP_URL", "VR_APP_URL"]) ?? defaultAddress(projectDir(appDir), env);
 
   const sign = argv.includes("--sign");
   const targetFlag = readFlag(argv, "target");
@@ -883,7 +933,7 @@ export async function runVerify(
     }
   } else {
     write(
-      "No AI key, so the report won't have a plain-English explanation. The checks don't need one.",
+      "No AI key, so no model adds test cases or writes a summary. The checks and the fix prompts don't need one.",
     );
   }
 
@@ -933,6 +983,9 @@ export async function runVerify(
       }
     }
   }
+
+  // With no model, or one that failed, the fix prompts come from the evidence.
+  explanation ??= fixesFromEvidence(contract, result.probe.results, result.probe.evidence);
 
   const bundle = sign ? await signReceiptWithSigstore(result.receipt) : undefined;
 
@@ -1312,7 +1365,7 @@ function terminalPrompts(env: CliEnv): MapPrompts | undefined {
   };
 }
 
-const contractAt = (path: string): Contract => readContract(readFileSync(path, "utf-8"), path);
+export const contractAt = (path: string): Contract => readContract(readFileSync(path, "utf-8"), path);
 
 /** An app folder with no map yet, whose settings don't rule one out. */
 function shouldOfferMap(env: CliEnv): boolean {

@@ -53,7 +53,7 @@ const CONDITION_SCHEMA = {
 // Every field a rule can use is declared, because some providers (Gemini)
 // reject a schema that names fields it does not define, and models fill in
 // undeclared fields with their own guesses at the names.
-const RULES_SCHEMA = {
+export const RULES_SCHEMA = {
   type: "object",
   required: ["rules"],
   properties: {
@@ -140,8 +140,11 @@ const RULES_SCHEMA = {
   },
 };
 
+/** Who suggested a rule: an AI vendor asked by ValidationRoom, or the person's own coding agent. */
+export type Proposer = Vendor | "your coding agent";
+
 export interface RuleProposal {
-  vendor: Vendor;
+  vendor: Proposer;
   rule: Rule;
 }
 
@@ -592,6 +595,78 @@ export async function proposeRulesDetailed(options: {
   return { proposals, outcomes };
 }
 
+/** Why a rule doesn't fit the app: it names a table, column or bucket that isn't there. */
+function notInApp(rule: Rule, model: AppModel): string | undefined {
+  const tables = new Set(
+    [...model.tables, ...(model.views ?? [])].flatMap((item) => [item.name, `${item.schema}.${item.name}`]),
+  );
+  const named =
+    rule.type === "private"
+      ? rule.tables
+      : rule.type === "isolation" || rule.type === "role_access" || rule.type === "route_isolation" || rule.type === "protected_columns"
+        ? [rule.table]
+        : [];
+  const missing = named.find((name) => !tables.has(name));
+  if (missing !== undefined) {
+    return `the app has no table ${missing} (${rule.id})`;
+  }
+  if (rule.type === "storage_private" && !model.storage_buckets.some((bucket) => bucket.id === rule.bucket)) {
+    return `the app has no storage bucket ${rule.bucket} (${rule.id})`;
+  }
+  if (rule.type === "isolation" || rule.type === "protected_columns") {
+    const table = model.tables.find((item) => `${item.schema}.${item.name}` === rule.table);
+    const columns = [rule.owner, ...(rule.type === "protected_columns" ? rule.columns : [])];
+    const column = columns.find((name) => table !== undefined && !table.columns.some((item) => item.name === name));
+    if (column !== undefined) {
+      return `${rule.table} has no column ${column} (${rule.id})`;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Rules the person's own coding agent suggests. They go through the same
+ * reading as a model's: only known rule types, and tables, columns and buckets that
+ * exist. Every one is put to the owner, because the agent may have built the
+ * app it is suggesting tests for.
+ */
+export function rulesFromAgent(
+  candidates: readonly unknown[],
+  model: AppModel,
+): { merge: MergeResult; rejected: string[] } {
+  const read = candidates.map((candidate) => {
+    const item = readCandidate(candidate, model);
+    const reason = "rule" in item ? notInApp(item.rule, model) : undefined;
+    return reason === undefined ? item : { reason };
+  });
+  const proposals = read.flatMap((item): RuleProposal[] =>
+    "rule" in item ? [{ vendor: "your coding agent", rule: item.rule }] : [],
+  );
+  const merged = mergeRules(proposals, ["your coding agent"], model);
+  return {
+    merge: {
+      rules: [],
+      questions: [
+        ...merged.rules.map((rule): RuleQuestion => {
+          const key = ruleKey(rule);
+          return {
+            id: `q_${slug(key)}_keep`,
+            ruleKey: key,
+            question: `${rule.plain ?? rule.id} (${key.slice(key.indexOf(":") + 1)}) Should this always be true?`,
+            kind: "keep",
+            options: ["yes", "no"],
+            default: "yes",
+            base: rule,
+          };
+        }),
+        ...merged.questions,
+      ],
+      dropped: merged.dropped,
+    },
+    rejected: read.flatMap((item) => ("rule" in item ? [] : [item.reason])),
+  };
+}
+
 /** True when the owner said anything about what the app is for. */
 export function hasIntent(intent: AppIntent | undefined): intent is AppIntent {
   return (
@@ -790,16 +865,16 @@ function slug(value: string): string {
  */
 export function mergeRules(
   proposals: RuleProposal[],
-  vendors: Vendor[],
+  vendors: Proposer[],
   model: AppModel,
 ): MergeResult {
   const dropped: MergeResult["dropped"] = [];
-  const groups = new Map<string, Map<Vendor, Rule>>();
+  const groups = new Map<string, Map<Proposer, Rule>>();
 
   for (const proposal of proposals) {
     for (const rule of normalise(proposal.rule, model)) {
       const key = ruleKey(rule);
-      const byVendor = groups.get(key) ?? new Map<Vendor, Rule>();
+      const byVendor = groups.get(key) ?? new Map<Proposer, Rule>();
       if (byVendor.has(proposal.vendor)) {
         dropped.push({ vendor: proposal.vendor, reason: `a second rule for ${key} was ignored` });
       } else {

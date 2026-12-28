@@ -53,7 +53,7 @@ jobs:
       - name: Terminal session
         run: |
           pnpm build
-          VR_TRANSCRIPT=1 pnpm vitest run fixtures/transcript.test.ts
+          VR_TRANSCRIPT=1 pnpm vitest run fixtures/transcript.test.ts fixtures/claude-plugin.test.ts
       - name: Coverage summary (all tests)
         if: always()
         run: |

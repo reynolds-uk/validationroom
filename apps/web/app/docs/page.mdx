@@ -26,6 +26,11 @@ rules, no AI key and no account, and it offers to start the app if it isn't runn
 On a Supabase app, run `npx validationroom start` first. It starts a local copy of your database,
 built from your migrations, so the map can cover your tables too.
 
+## Check while your AI works
+
+With Claude Code, the [plugin](/docs/claude-code) asks the app again each time Claude changes something
+that matters, and tells Claude when a route or table opened up.
+
 ## Test more than the map can
 
 The map only asks to read, mostly as a stranger. Rules also test what a signed-in user can do to
@@ -54,7 +59,10 @@ See [Supabase apps](/docs/supabase) and [Apps without Supabase](/docs/without-su
 free models, and Anthropic, OpenAI and Google work too. `/connect` saves a key for you. With keys
 from two vendors, the second checks the rules the first one drafted.
 
-Without a key, or with `init --no-ai`, the rules are drafted from the database schema alone:
+Your coding agent can also suggest the rules, with no key: see [Inside Claude Code](/docs/claude-code)
+and [In Cursor and others](/docs/agents).
+
+Without either, or with `init --no-ai`, the rules are drafted from the database schema alone:
 tables with a column that holds the signed-in user's id, columns such as `role` or `plan` on those
 rows, and private storage buckets. A table whose own policies let everyone read it only gets its
 writes checked.

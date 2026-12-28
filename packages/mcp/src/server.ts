@@ -5,7 +5,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { InitSession, type InitStep } from "./init-session.js";
 import { parseExplanation } from "./report.js";
-import type { InitOptions, McpWorkspace, VerifyOptions } from "./workspace.js";
+import type { AskPerson, InitOptions, McpWorkspace, VerifyOptions } from "./workspace.js";
 
 export interface ServerOptions {
   /** Base folder for relative report paths. Defaults to the process folder. */
@@ -34,10 +34,14 @@ export const SCOPE =
 
 const INSTRUCTIONS =
   `ValidationRoom checks that an app's users can only see and change their own data. ${SCOPE} ` +
-  "Call vr_doctor first: it says whether the project fits, what is missing and what to do next. " +
+  "Start with vr_map: it asks the running app who can reach what and needs no rules, AI key or account. " +
+  "Call it again after changing routes, sign-in, migrations or access rules: it says what opened up. " +
+  "What is meant to be open is the user's decision, so never edit validationroom.map.json for them. " +
+  "To test what a signed-in user can do to someone else's data, the app needs rules. Call vr_doctor to see what is missing. " +
   "If local Supabase isn't running, vr_start starts it and builds the database from the app's migrations. " +
-  "Then ask the user what the app is for, who uses it and what must never happen, and pass their " +
-  "answers to vr_init, which drafts the rules (ask the user every question it returns). vr_verify runs them. " +
+  "Ask the user what the app is for, who uses it and what must never happen. Then call vr_propose_rules with no rules " +
+  "to see what it needs, and again with the rules you suggest; the user agrees each one. vr_init does the same with the " +
+  "user's own AI key, or from the database schema alone. vr_verify runs the rules, and vr_get_fix_prompts says what to change. " +
   "Pass app_dir when the app isn't in the server's own folder; every result names the folder it used.";
 
 function errorMessage(error: unknown): string {
@@ -89,6 +93,42 @@ export function createServer(workspace: McpWorkspace, options: ServerOptions = {
     { instructions: INSTRUCTIONS },
   );
   let session: InitSession | undefined;
+
+  /** A form shown to the person by their client. The agent never sees it before they answer. */
+  const personForm = (): AskPerson | undefined => {
+    if (server.server.getClientCapabilities()?.elicitation === undefined) {
+      return undefined;
+    }
+    return async (message, questions) => {
+      const answer = await server.server.elicitInput(
+        {
+          message,
+          requestedSchema: {
+            type: "object",
+            properties: Object.fromEntries(
+              questions.map((question, index) => [
+                `q${index + 1}`,
+                {
+                  type: "boolean" as const,
+                  title: question.title,
+                  ...(question.detail === undefined ? {} : { description: question.detail }),
+                  default: question.default,
+                },
+              ]),
+            ),
+          },
+        },
+        // A person is reading, so the usual one minute isn't enough.
+        { timeout: 15 * 60_000 },
+      );
+      if (answer.action !== "accept") {
+        return undefined;
+      }
+      return Object.fromEntries(
+        questions.map((question, index) => [question.id, answer.content?.[`q${index + 1}`] === true]),
+      );
+    };
+  };
   const appDirInput = z
     .string()
     .optional()
@@ -96,12 +136,45 @@ export function createServer(workspace: McpWorkspace, options: ServerOptions = {
       `The app's project folder, or its Next.js app/ folder, as an absolute path. Defaults to the folder the MCP server was started in, which is ${workspace.folder(undefined)}.`,
     );
 
+  const map = workspace.map;
+  if (map !== undefined) {
+    server.registerTool(
+      "vr_map",
+      {
+        title: "See who can reach what in this app",
+        description:
+          "Asks the running app for every GET route and page it finds, as a stranger, and on a Supabase app asks the local database for a test user's rows as a visitor and as another user. Shows what answered, what opened up since last time and how to close it. Sends only GET requests to the app, and only on this machine. Needs no rules, AI key or account. The app must be running. Use it after changing routes, sign-in, migrations or access rules, or when the user asks what a stranger can see. The user says what is meant to be open: in a form if their client shows one, otherwise in their terminal. Never edit validationroom.map.json for them.",
+        inputSchema: {
+          app_dir: appDirInput,
+          app_url: z
+            .string()
+            .optional()
+            .describe("Where the app answers, such as http://localhost:5173. Usually found without it."),
+        },
+      },
+      async ({ app_dir, app_url }) => {
+        try {
+          const result = await map(
+            {
+              ...(app_dir === undefined ? {} : { appDir: app_dir }),
+              ...(app_url === undefined ? {} : { appUrl: app_url }),
+            },
+            personForm(),
+          );
+          return text(result.output.join("\n"), result.exitCode === 2);
+        } catch (error) {
+          return text(`vr_map failed in ${workspace.folder(app_dir)}: ${errorMessage(error)}`, true);
+        }
+      },
+    );
+  }
+
   server.registerTool(
     "vr_doctor",
     {
       title: "Check whether ValidationRoom can run here",
       description:
-        `Checks the project and this machine: whether it's a Next.js app with Supabase, Node, Docker, the Supabase CLI and local Supabase, AI keys, the app server and the contract. Says what to do next. Start here. ${SCOPE}`,
+        `Checks the project and this machine: what kind of app it is, whether it's running, the access map, the rules file and AI keys, and for a Supabase app Docker, the Supabase CLI and local Supabase. Says what to do next. ${SCOPE}`,
       inputSchema: { app_dir: appDirInput },
     },
     async ({ app_dir }) => {
@@ -188,12 +261,57 @@ export function createServer(workspace: McpWorkspace, options: ServerOptions = {
     },
   );
 
+  const { propose, rulesBrief } = workspace;
+  if (propose !== undefined && rulesBrief !== undefined) {
+    server.registerTool(
+      "vr_propose_rules",
+      {
+        title: "Suggest rules for this app",
+        description:
+          `Drafts the rules file from rules you suggest, so no AI key is needed. Call it first with no rules: it returns what a rule may say and what was found in the app. Then read the app's code and call it again with the rules you suggest. Rules that name a table, column or storage bucket the app doesn't have are left out, with the reason. The user agrees each of the others, in a form if their client shows one, otherwise through questions you must put to them. Rules only say what should be true: requests to the running app decide whether it is. ${SCOPE}`,
+        inputSchema: {
+          app_dir: appDirInput,
+          rules: z
+            .array(z.record(z.string(), z.unknown()))
+            .max(40)
+            .optional()
+            .describe("The rules you suggest, in the shape the first call returns. Leave out to get that shape."),
+          purpose: z.string().max(500).optional().describe("What the app is for, in the user's own words."),
+          users: z.string().max(500).optional().describe("Who uses the app, in the user's words."),
+          never: z
+            .array(z.string().min(1).max(300))
+            .max(20)
+            .optional()
+            .describe("Things the user says must never happen, one per item."),
+        },
+      },
+      async ({ app_dir, rules, purpose, users, never }) => {
+        const options: InitOptions = {
+          ...(app_dir === undefined ? {} : { appDir: app_dir }),
+          ...(purpose === undefined ? {} : { purpose }),
+          ...(users === undefined ? {} : { users }),
+          ...(never === undefined ? {} : { never }),
+        };
+        try {
+          if (rules === undefined || rules.length === 0) {
+            return text(await rulesBrief(options));
+          }
+          const form = personForm();
+          session = new InitSession((ask, log) => propose(options, rules, ask, log, form));
+          return renderStep(await session.start());
+        } catch (error) {
+          return text(`vr_propose_rules failed in ${workspace.folder(app_dir)}: ${errorMessage(error)}`, true);
+        }
+      },
+    );
+  }
+
   server.registerTool(
     "vr_answer_question",
     {
       title: "Answer an init question",
       description:
-        "Answers the pending question from vr_init with the user's answer. Never answer on the user's behalf: ask them first.",
+        "Answers the pending question from vr_init or vr_propose_rules with the user's answer. Never answer on the user's behalf: ask them first.",
       inputSchema: {
         question_id: z.string().min(1).describe("The id of the waiting question."),
         answer: z.string().min(1).describe("The user's answer, in their own words."),
@@ -216,7 +334,7 @@ export function createServer(workspace: McpWorkspace, options: ServerOptions = {
     {
       title: "Run a ValidationRoom verify",
       description:
-        `Runs the deterministic probes against the local app and writes the report and receipt. Needs a contract from vr_init, local Supabase running and the app running locally. ${SCOPE}`,
+        `Runs the deterministic probes against the local app and writes the report and receipt. Needs a contract, from vr_propose_rules or vr_init, and the app running locally. A Supabase app also needs local Supabase running. ${SCOPE}`,
       inputSchema: {
         contract: z.string().optional().describe("Contract file. Defaults to validationroom.yaml."),
         app_dir: appDirInput,
@@ -244,7 +362,7 @@ export function createServer(workspace: McpWorkspace, options: ServerOptions = {
           lines.push("No rule is proven_fail.");
         } else if (result.exitCode === 1) {
           lines.push(
-            "At least one rule is proven_fail. Read the report, fix the app, then verify again.",
+            "At least one rule is proven_fail. Call vr_get_fix_prompts, fix the app, then verify again.",
           );
         } else {
           lines.push("Verify did not finish. Check the settings in the output.");
@@ -300,7 +418,7 @@ export function createServer(workspace: McpWorkspace, options: ServerOptions = {
     {
       title: "Read the fix prompts",
       description:
-        "Returns the summary and one fix prompt per proven_fail rule from the last report. Empty when the run had no explanation.",
+        "Returns one fix prompt for each rule that broke in the last run, with the request that got through and what to change. Needs no AI key.",
       inputSchema: {
         out_dir: z
           .string()
@@ -318,7 +436,7 @@ export function createServer(workspace: McpWorkspace, options: ServerOptions = {
       const explanation = parseExplanation(report);
       if (explanation === undefined) {
         return text(
-          "No fix prompts: the report has no Explanation section. Set model keys and run vr_verify again.",
+          "No fix prompts: no rule was proven_fail in the last run.",
         );
       }
       const lines: string[] = [];

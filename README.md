@@ -6,7 +6,7 @@ ValidationRoom checks that an app's data access rules actually work. It reads yo
 
 It's aimed at apps built with AI coding tools, where the same model often writes the code and then reviews it. ValidationRoom asks AI models what to test, ideally from more than one vendor, but a rule only fails if a test reproduces the failure.
 
-Status: developer preview, version 0.21, [on npm](https://www.npmjs.com/package/validationroom). The design is in [SPEC.md](SPEC.md).
+Status: developer preview, version 0.22, [on npm](https://www.npmjs.com/package/validationroom). The design is in [SPEC.md](SPEC.md).
 
 ## What it covers
 
@@ -33,6 +33,15 @@ npx validationroom map
 ```
 
 It asks your running app who can reach what: which routes and pages answer a stranger and, on a Supabase app, whether one user is given another's rows. You tick what is meant to be open and it saves the answer in `validationroom.map.json`. Commit that file, run the command after a change, and it says what opened up. It sends only `GET` requests and needs no rules, AI key or account. [More about the map](https://validationroom.com/docs/map).
+
+In Claude Code, the plugin runs this by itself. When Claude finishes a turn that changed server code, sign-in, migrations or access rules, it asks the app again and tells Claude the request that got through if something opened up.
+
+```bash
+claude plugin marketplace add reynolds-uk/validationroom
+claude plugin install validationroom@validationroom
+```
+
+Then type `/validationroom:map` in Claude Code with your app running. [More about the plugin](https://validationroom.com/docs/claude-code).
 
 To test what a signed-in user can do to someone else's data as well:
 

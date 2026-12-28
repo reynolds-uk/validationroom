@@ -44,12 +44,35 @@ export interface DoctorOptions {
   appDir?: string;
 }
 
+/** Asks the person several yes or no questions in one form. Undefined when they closed it without answering. */
+export type AskPerson = (
+  message: string,
+  questions: { id: string; title: string; detail?: string; default: boolean }[],
+) => Promise<Record<string, boolean> | undefined>;
+
+export interface MapOptions {
+  appDir?: string;
+  appUrl?: string;
+}
+
 export interface McpWorkspace {
   /** The absolute project folder an app_dir value means (the server's folder when omitted). */
   folder: (appDir: string | undefined) => string;
   init: InitDriver;
   verify: (options: VerifyOptions) => Promise<VerifyResult>;
   doctor: (options: DoctorOptions) => Promise<VerifyResult>;
+  /** Asks the running app who can reach what. `askPerson` is there when the client can show the person a form. */
+  map?: (options: MapOptions, askPerson?: AskPerson) => Promise<VerifyResult>;
+  /** What the agent needs to suggest rules: the instructions, the shapes and what was found in the app. */
+  rulesBrief?: (options: InitOptions) => Promise<string>;
+  /** Drafts the contract from rules the agent suggests. Every rule is put to the person. */
+  propose?: (
+    options: InitOptions,
+    rules: unknown[],
+    ask: AskQuestion,
+    log: LogLine,
+    askPerson?: AskPerson,
+  ) => Promise<void>;
   /** Starts a local copy of the app's database from its migrations. */
   start?: (options: DoctorOptions) => Promise<VerifyResult>;
 }

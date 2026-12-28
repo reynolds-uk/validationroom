@@ -31,6 +31,7 @@ import {
   type Comparison,
 } from "./access-map.js";
 import { remoteDataSettings, saysAppIsLocal } from "./app-env.js";
+import { likelyAddresses, rememberAddress } from "./app-address.js";
 import { answers, appCommand, startApp, type RunningApp } from "./app-process.js";
 import type { Env } from "./local-env.js";
 import { describeProject, nestedAppsNote, projectDir } from "./project.js";
@@ -60,7 +61,12 @@ export interface MapOptions {
   prompts?: MapPrompts;
   /** Keeps an app this command started running, for a session that goes on to use it. */
   onStarted?: (app: RunningApp) => void;
+  /** Set when a coding agent asked, so the advice is addressed to it. The last line of its instructions. */
+  agentLastLine?: string;
 }
+
+/** Why the app wasn't asked. Part of the JSON output, so scripts can tell the reasons apart. */
+type NotRun = "not-an-app" | "hosted-data" | "not-running" | "nothing-to-ask";
 
 function flag(argv: readonly string[], name: string): string | undefined {
   const at = argv.indexOf(`--${name}`);
@@ -76,10 +82,13 @@ async function findApp(
 ): Promise<{ url: string; started?: RunningApp } | undefined> {
   const { env, write } = options;
   const named = flag(argv, "app-url") ?? env["APP_URL"] ?? env["VR_APP_URL"];
-  const url = named ?? "http://127.0.0.1:3000";
+  const candidates = named === undefined ? likelyAddresses(folder, env) : [named];
+  const url = candidates[0] ?? "http://127.0.0.1:3000";
   const wantsStart = argv.includes("--start");
-  if (!wantsStart && (await answers(url))) {
-    return { url };
+  for (const candidate of wantsStart ? [] : candidates) {
+    if (await answers(candidate)) {
+      return { url: candidate };
+    }
   }
   const how = appCommand(folder);
   const mayStart =
@@ -189,17 +198,22 @@ export async function runMap(
   const folder = projectDir(resolve(flag(argv, "app-dir") ?? process.cwd()));
   const json = argv.includes("--json");
   const say: Write = json ? () => undefined : write;
+  /** Why nothing was asked, as words for a person or as JSON for a script. */
+  const stop = (why: NotRun, reason: string): number => {
+    write(json ? JSON.stringify({ ran: false, why, reason }) : reason);
+    return 2;
+  };
   const project = describeProject(folder);
   if (!project.hasPackageJson && !project.hasSupabaseFolder) {
-    write(`${folder} isn't an app folder: there's no package.json or supabase folder in it. Go to your app's folder and run this there.`);
-    return 2;
+    return stop("not-an-app", `${folder} isn't an app folder: there's no package.json or supabase folder in it. Go to your app's folder and run this there.`);
   }
 
   // The same guard as verify, before anything is started or asked.
   const remote = saysAppIsLocal(argv, env) ? [] : remoteDataSettings(folder, env);
   const first = remote[0];
   if (first !== undefined) {
-    write(
+    return stop(
+      "hosted-data",
       `Nothing was sent to the app: ${first.variable} in ${first.file} points at ${first.host}, which isn't on this machine, ` +
         "and a map must not touch real data. " +
         (project.mode === "supabase"
@@ -207,18 +221,16 @@ export async function runMap(
           : "Give the app a test database on this machine and restart it.") +
         " If the app you started already uses local data, add --app-uses-local-data.",
     );
-    return 2;
   }
 
   const path = join(folder, MAP_FILE);
   const saved = loadMap(path);
-  const app = await findApp(folder, argv, { ...options, write: say });
+  const heard: string[] = [];
+  const app = await findApp(folder, argv, { ...options, write: json ? (line) => heard.push(line) : write });
   if (app === undefined) {
-    if (json) {
-      write(JSON.stringify({ ran: false, reason: "the app isn't running" }));
-    }
-    return 2;
+    return json ? stop("not-running", heard.at(-1) ?? "The app isn't running.") : 2;
   }
+  rememberAddress(folder, app.url, env);
 
   try {
     const settings = project.mode === "supabase" ? supabaseSettings(env) : undefined;
@@ -232,10 +244,9 @@ export async function runMap(
       say(`Note: ${nested}`);
     }
     if (ask.length === 0 && settings === undefined) {
-      write("No routes or pages were found in this app's code, so there is nothing to ask for. The docs list the frameworks it reads: https://validationroom.com/docs/map");
-      return 2;
+      return stop("nothing-to-ask", "No routes or pages were found in this app's code, so there is nothing to ask for. The docs list the frameworks it reads: https://validationroom.com/docs/map");
     }
-    say(`Asking for ${ask.length} ${ask.length === 1 ? "route or page" : "routes and pages"} as a visitor who isn't signed in…`);
+    say(`Asking for ${ask.length} ${ask.length === 1 ? "route or page" : "routes and pages"} at ${app.url} as a visitor who isn't signed in…`);
     const visitor = createProbeContext({ appUrl: app.url, personas: [] }).http;
     const routes = await askRoutes(visitor, ask);
     const name = project.name ?? basename(folder);
@@ -260,7 +271,7 @@ export async function runMap(
     const comparison = compareMap(entries, saved, publicRoutes);
 
     if (json) {
-      write(JSON.stringify(jsonResult(comparison, secrets, saved === undefined), null, 2));
+      write(JSON.stringify(jsonResult(comparison, secrets, saved === undefined, app.url), null, 2));
     } else {
       write("");
       renderMap(name, comparison, { style, first: saved === undefined, left: leave }).forEach(write);
@@ -302,9 +313,9 @@ export async function runMap(
     if (open.length > 0) {
       say("");
       say(style.bold(`${open.length === 1 ? "1 way in needs" : `${open.length} ways in need`} closing${decided ? "" : ", or your word that it's meant to be open"}.`));
-      say("Paste this to the AI that builds your app:");
+      say(options.agentLastLine === undefined ? "Paste this to the AI that builds your app:" : "To close them:");
       say("");
-      fixPrompt(open).forEach((line) => say(`  ${line}`));
+      fixPrompt(open, options.agentLastLine).forEach((line) => say(`  ${line}`));
     } else if (!json && needsOwner(comparison)) {
       say("Everything that's open is meant to be.");
     }
@@ -321,7 +332,7 @@ export async function runMap(
 }
 
 /** What to tell a coding agent, built from what was asked and what came back. No model writes it. */
-export function fixPrompt(open: readonly AccessEntry[]): string[] {
+export function fixPrompt(open: readonly AccessEntry[], lastLine: string = AGENT_LAST_LINE): string[] {
   const routes = open.filter((entry) => entry.way.startsWith("GET "));
   const tables = open.filter((entry) => entry.way.startsWith("table "));
   const lines: string[] = [];
@@ -340,16 +351,18 @@ export function fixPrompt(open: readonly AccessEntry[]): string[] {
   }
   lines.push(
     "Don't change what a signed-in user can do with their own data.",
-    AGENT_LAST_LINE,
+    lastLine,
   );
   return lines;
 }
 
-function jsonResult(comparison: Comparison, secrets: SecretFinding[], first: boolean): unknown {
+function jsonResult(comparison: Comparison, secrets: SecretFinding[], first: boolean, app: string): unknown {
+  const asking = [...comparison.opened, ...comparison.unconfirmed];
   const brief = (entries: readonly (AccessEntry & { before?: string })[]) =>
     entries.map(({ way, who, detail, before }) => ({ way, who, detail, ...(before === undefined ? {} : { before }) }));
   return {
     ran: true,
+    app,
     first_map: first,
     opened: brief(comparison.opened),
     open_unconfirmed: brief(comparison.unconfirmed),
@@ -358,5 +371,7 @@ function jsonResult(comparison: Comparison, secrets: SecretFinding[], first: boo
     pages: comparison.pages.length,
     unclear: brief(comparison.unclear),
     secrets: secrets.map(({ kind, file, line, place }) => ({ kind, file, line, place })),
+    // What to do about it, for the agent that reads this. No model writes it.
+    fix: asking.length === 0 ? [] : fixPrompt(asking),
   };
 }

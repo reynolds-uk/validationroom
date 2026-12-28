@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { MAP_FILE } from "./access-map.js";
+import { likelyAddresses } from "./app-address.js";
 import { remoteDataSettings, saysAppIsLocal } from "./app-env.js";
 import { migrationProblems } from "./migrations.js";
 import { readSupabaseStatus, runCommand, type CommandRunner, type Env } from "./local-env.js";
@@ -226,8 +227,18 @@ export async function runChecks(options: DoctorOptions): Promise<Check[]> {
 }
 
 async function appServerCheck(env: Env, fetchImpl: typeof fetch, cwd: string): Promise<Check> {
-  const appUrl = env["APP_URL"] ?? env["VR_APP_URL"] ?? "http://127.0.0.1:3000";
-  return (await appResponds(appUrl, fetchImpl))
+  const named = env["APP_URL"] ?? env["VR_APP_URL"];
+  const addresses = named === undefined ? likelyAddresses(cwd, env) : [named];
+  let appUrl = addresses[0] ?? "";
+  let responding = false;
+  for (const address of addresses) {
+    if (await appResponds(address, fetchImpl)) {
+      appUrl = address;
+      responding = true;
+      break;
+    }
+  }
+  return responding
     ? { name: "App server", level: "ok", detail: `responding at ${appUrl}` }
     : {
         name: "App server",

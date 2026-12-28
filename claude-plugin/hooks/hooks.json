@@ -1,0 +1,31 @@
+{
+  "description": "Asks the running app who can reach what when Claude finishes a turn that changed server code, sign-in, migrations or access rules.",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/check.mjs"],
+            "async": true,
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/check.mjs"],
+            "timeout": 180,
+            "statusMessage": "Asking your app who can reach what"
+          }
+        ]
+      }
+    ]
+  }
+}
