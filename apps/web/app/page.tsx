@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 
-import { AccessPlan } from "@/components/access-plan";
+import { BeforeAfter } from "@/components/before-after";
 import { CodeBlock } from "@/components/code-block";
 import { CodeTabs, type CodeTab } from "@/components/code-tabs";
 import { HowItWorks } from "@/components/how-it-works";
@@ -219,8 +219,8 @@ export default function HomePage() {
             </div>
           </div>
         </div>
-        <div className="mt-14 sm:mt-16">
-          <AccessPlan />
+        <div className="mt-12 sm:mt-14">
+          <BeforeAfter />
         </div>
       </section>
 

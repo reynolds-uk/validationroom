@@ -159,248 +159,106 @@
   }
 }
 
-/* The access map on the homepage, drawn as a floor plan. The wall runs down the
-   whole table; an open route is a gap in it that the request goes through. */
-.vr-plan {
-  --plan-gap: 0.75rem;
-  --plan-wall: calc(50% - 0.75rem);
+/* The homepage picture: one request, before a change and after it. */
+.vr-ba {
   margin: 0;
-  border-top: 2px solid var(--fg);
 }
 
-.vr-plan-switch {
+.vr-ba-ask {
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.vr-ba-pair {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 1.25rem;
+}
+
+.vr-ba-pair section {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1.75rem;
-  padding: 0.75rem 0 1.5rem;
+  flex-direction: column;
 }
 
-.vr-plan-switch span {
-  align-self: center;
-  color: var(--subtle);
-  font-size: 0.9375rem;
-}
-
-@media (min-width: 860px) {
-  .vr-plan-switch span {
-    margin-left: auto;
-  }
-}
-
-.vr-plan-switch button {
-  padding: 0.375rem 0;
-  border-bottom: 2px solid transparent;
+.vr-ba-pair h2 {
+  margin-bottom: 0.625rem;
   color: var(--muted);
   font-size: 1rem;
 }
 
-.vr-plan-switch button:hover {
-  color: var(--fg);
+.vr-ba-answer {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 12.5rem;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.5rem;
+  background: var(--card);
+  color: var(--muted);
 }
 
-.vr-plan-switch button[aria-pressed="true"] {
-  border-bottom-color: var(--fg);
+.vr-ba-answer[data-open="true"] {
+  border-color: var(--proven-fail);
+}
+
+.vr-ba-big {
+  color: var(--fg);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.vr-ba-answer li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1.5rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.vr-ba-answer li span:first-child {
   color: var(--fg);
   font-weight: 500;
 }
 
-.vr-plan table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
+.vr-ba-answer ul + p {
+  margin-top: 0.75rem;
 }
 
-.vr-plan thead :is(th, td) {
-  padding-bottom: 0.75rem;
+.vr-ba-check {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+  padding: 1rem 1.25rem;
+  border-radius: 0.5rem;
+  background: var(--hover);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+.vr-ba-check svg {
+  flex: none;
+  margin-top: 0.25rem;
+  color: var(--proven-fail);
+}
+
+.vr-ba-check strong {
+  font-weight: 600;
+}
+
+.vr-ba figcaption {
+  margin-top: 0.875rem;
   color: var(--subtle);
   font-size: 0.9375rem;
-  font-weight: 400;
 }
 
-.vr-plan thead td {
-  padding-right: 1.5rem;
-  text-align: center;
-}
-
-.vr-plan tbody th,
-.vr-plan tbody td {
-  height: 3.5rem;
-  padding: 0;
-  vertical-align: middle;
-}
-
-.vr-plan tbody th {
-  width: 14rem;
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
-  font-size: 0.9375rem;
-  font-weight: 400;
-}
-
-.vr-plan-answer {
-  width: 15rem;
-  font-size: 1rem;
-}
-
-.vr-plan-state {
-  width: 11.5rem;
-  color: var(--muted);
-  font-size: 1rem;
-}
-
-.vr-plan-track {
-  position: relative;
-}
-
-.vr-plan-in,
-.vr-plan-out {
-  position: absolute;
-  top: calc(50% - 1px);
-  height: 2px;
-  background: var(--border-strong);
-}
-
-.vr-plan-in {
-  left: 0;
-  right: calc(100% - var(--plan-wall));
-}
-
-.vr-plan-out {
-  left: var(--plan-wall);
-  right: 1.5rem;
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 450ms ease-out;
-}
-
-/* Two halves of one wall, drawn from the top and the bottom of the row, that
-   part to leave a doorway. */
-.vr-plan-wall::before,
-.vr-plan-wall::after {
-  content: "";
-  position: absolute;
-  left: calc(var(--plan-wall) - 3px);
-  width: 6px;
-  height: 50%;
-  background: var(--fg);
-  transition: height 250ms ease-out;
-}
-
-.vr-plan-wall::before {
-  top: 0;
-}
-
-.vr-plan-wall::after {
-  bottom: 0;
-}
-
-.vr-plan [data-look="open"] .vr-plan-wall::before,
-.vr-plan [data-look="open"] .vr-plan-wall::after,
-.vr-plan [data-look="opened"] .vr-plan-wall::before,
-.vr-plan [data-look="opened"] .vr-plan-wall::after {
-  height: calc(50% - var(--plan-gap));
-}
-
-.vr-plan [data-look="open"] .vr-plan-out,
-.vr-plan [data-look="opened"] .vr-plan-out {
-  transform: scaleX(1);
-}
-
-.vr-plan [data-look="open"] :is(.vr-plan-in, .vr-plan-out) {
-  background: var(--muted);
-}
-
-.vr-plan [data-look="opened"] :is(.vr-plan-in, .vr-plan-out) {
-  top: calc(50% - 2px);
-  height: 4px;
-  background: var(--proven-fail);
-}
-
-.vr-plan [data-look="opened"] .vr-plan-out {
-  transition-delay: 200ms;
-}
-
-.vr-plan [data-look="closed"] .vr-plan-answer {
-  color: var(--muted);
-}
-
-.vr-plan [data-look="opened"] :is(th, .vr-plan-answer) {
-  font-weight: 600;
-}
-
-.vr-plan [data-look="opened"] .vr-plan-state {
-  color: var(--proven-fail);
-  font-weight: 600;
-}
-
-.vr-plan figcaption {
-  min-height: 3.5rem;
-  max-width: 48rem;
-  margin-top: 1.5rem;
-  color: var(--muted);
-  font-size: 1rem;
-  line-height: 1.75;
-}
-
-.vr-plan figcaption strong {
-  color: var(--fg);
-  font-weight: 600;
-}
-
-/* On a narrow screen the wall moves to the left edge and the words stack
-   beside it. */
-@media (max-width: 859px) {
-  .vr-plan thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .vr-plan table,
-  .vr-plan tbody {
-    display: block;
-  }
-
-  .vr-plan tbody tr {
-    display: grid;
-    grid-template-columns: 4.5rem minmax(0, 1fr);
-    column-gap: 1rem;
-  }
-
-  .vr-plan tbody th,
-  .vr-plan tbody td {
-    width: auto;
-    height: auto;
-    grid-column: 2;
-  }
-
-  .vr-plan tbody th {
-    grid-row: 1;
-    padding-top: 0.75rem;
-  }
-
-  .vr-plan tbody .vr-plan-track {
-    grid-column: 1;
-    grid-row: 1 / span 3;
-  }
-
-  .vr-plan {
-    --plan-wall: 50%;
-  }
-
-  .vr-plan-out {
-    right: 0;
-  }
-
-  .vr-plan tbody .vr-plan-answer,
-  .vr-plan tbody .vr-plan-state {
-    font-size: 0.9375rem;
-    line-height: 1.5;
-  }
-
-  .vr-plan tbody .vr-plan-state {
-    padding-bottom: 0.75rem;
+@media (min-width: 768px) {
+  .vr-ba-pair {
+    grid-template-columns: 1fr 1fr;
   }
 }
 

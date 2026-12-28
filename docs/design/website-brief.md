@@ -2,9 +2,11 @@
 
 ## The idea
 
-The site has one thing to show: who can reach what, and what opened up. The homepage opens with that, drawn as a floor plan. Each request is a line that runs up to a wall. A closed route stops at the wall, an open one goes through a gap, and a route that a change opened goes through in red. A person can switch between the saved map and the app after a change, and see the wall open.
+The site has one thing to show: a change can let a stranger in, and you wouldn't see it. The homepage shows that as one request asked twice. Before the change the app says "Please sign in". After it, the same request gets the customer list. Under that is what ValidationRoom says.
 
-That drawing is the one bold element. Everything round it is plain text, set large enough to read, on black or white. It is inspired by Vercel and isn't a copy: no Vercel logo, triangle mark, copied wording or copied layouts.
+A picture has to be understood in one look by somebody who doesn't write code. It shows what a person would see, in plain words. No diagrams that need a key, no routes or status codes, and one idea at a time. Routes and commands belong in the terminal example further down. (An earlier version drew the access map as a floor plan, with lines meeting a wall. It took too long to work out.)
+
+Everything round the picture is plain text, set large enough to read, on black or white. It is inspired by Vercel and isn't a copy: no Vercel logo, triangle mark, copied wording or copied layouts.
 
 ## Visual system
 
@@ -14,11 +16,11 @@ That drawing is the one bold element. Everything round it is plain text, set lar
 - **Layout:** 1160px at most, left aligned, lines under about 80 characters. Sections are set apart by space. A rule or a border is used where it separates things that differ, not round everything. Cards are for things that stand alone, such as a receipt.
 - **Labels:** sentence case. No all-caps labels above headings, no strings joined with dots, no arrows on links.
 - **Mark:** the word "ValidationRoom" in Geist Sans semibold with a tick in square brackets, `[✓]`, drawn in SVG.
-- **Motion:** only where it answers a person or shows a change: the wall opening, the terminal example playing once it is on screen. Both respect the reduced motion setting.
+- **Motion:** only where it answers a person or shows a change: the terminal example playing once it is on screen. It respects the reduced motion setting.
 
 ## Homepage
 
-1. The headline, what it does, the one command, and the floor plan.
+1. The headline, what it does, the one command, and the request asked twice.
 2. Why this goes wrong.
 3. How it works: three steps, each playing its own terminal example.
 4. What it found on real apps: one thin bar with a key, as GitHub shows the languages in a repository. No grids of squares and no big-number cards.
