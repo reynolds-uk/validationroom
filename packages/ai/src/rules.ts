@@ -597,8 +597,8 @@ export async function proposeRulesDetailed(options: {
 
 /** Why a rule doesn't fit the app: it names a table, column or bucket that isn't there. */
 function notInApp(rule: Rule, model: AppModel): string | undefined {
-  const tables = new Map(
-    [...model.tables, ...(model.views ?? [])].map((item) => [`${item.schema}.${item.name}`, item]),
+  const tables = new Set(
+    [...model.tables, ...(model.views ?? [])].flatMap((item) => [item.name, `${item.schema}.${item.name}`]),
   );
   const named =
     rule.type === "private"

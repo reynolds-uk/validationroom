@@ -405,7 +405,7 @@ describe("rulesFromAgent", () => {
     expect(merge.questions[0]).toMatchObject({ kind: "keep", default: "yes", options: ["yes", "no"] });
     expect(merge.questions[0]?.question).toContain("Users only see their own expenses.");
     expect(rejected).toEqual([
-      "the app has no table public.invoices (gone)",
+      "the app has no table invoices (gone)",
       "public.expenses has no column nobody_id (column)",
       "the app has no storage bucket no-such-bucket (bucket)",
       'unknown rule type "made_up"',
