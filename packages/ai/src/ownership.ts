@@ -14,6 +14,8 @@ const SKIP = new Set(["node_modules", "dist", "build", "out", "coverage", "publi
 const CODE = /\.(?:[cm]?[jt]sx?)$/;
 const MOST_FILES = 3000;
 
+const escapeForRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 function read(path: string): string {
   try {
     return readFileSync(path, "utf-8");
@@ -133,7 +135,7 @@ function handlerOf(code: string, method: string, path: string): string {
     return rest.slice(0, next?.index ?? rest.length);
   }
   // A server file with many routes: from this route's own line to the next route.
-  const names = path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const names = escapeForRegExp(path);
   const hits = [...code.matchAll(new RegExp(String.raw`["'\x60]${names}["'\x60]`, "g"))];
   const verb = new RegExp(String.raw`\.${method.toLowerCase()}\s*\(\s*$|["']${method}["']`);
   for (const hit of hits) {
@@ -235,7 +237,7 @@ export function bodyFields(source: string, method: string, path: string): Field[
   };
   const used = /([A-Za-z_$][\w$]*)\s*\.\s*(?:safeParse|parse|safeParseAsync|parseAsync)\s*\(/.exec(handler)?.[1];
   if (used !== undefined && used !== "JSON" && used !== "z") {
-    schemaIn(code, new RegExp(String.raw`\b${used.replace(/\$/g, "\\$")}\s*=\s*\w+\s*\.\s*(?:strictObject|object)\s*\(\s*\{`));
+    schemaIn(code, new RegExp(String.raw`\b${escapeForRegExp(used)}\s*=\s*\w+\s*\.\s*(?:strictObject|object)\s*\(\s*\{`));
   } else {
     schemaIn(handler, /\bz\s*\.\s*(?:strictObject|object)\s*\(\s*\{/);
   }
@@ -264,7 +266,7 @@ export function bodyFields(source: string, method: string, path: string): Field[
       names.add(target);
     }
   }
-  const objects = [...names].map((name) => name.replace(/\$/g, "\\$")).join("|");
+  const objects = [...names].map(escapeForRegExp).join("|");
   for (const hit of handler.matchAll(new RegExp(String.raw`\{([^{}]*)\}\s*=\s*(?:${objects})\b`, "g"))) {
     for (const part of parts(hit[1] as string)) {
       const name = /^([A-Za-z_$][\w$]*)/.exec(part)?.[1];

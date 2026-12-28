@@ -22,6 +22,7 @@ import {
   mergeRules,
   describeOutcome,
   proposeRulesDetailed,
+  ruleKey,
   rulesFromAgent,
   type MergeResult,
   type RuleQuestion,
