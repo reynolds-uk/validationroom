@@ -38,6 +38,20 @@ export function guessRoutes(found: string[]): RouteLists {
   return lists;
 }
 
+/** The guess, put right by what the access map knows: the owner's own answers, and what the app refused. */
+export function guessFromMap(
+  guess: string[],
+  found: string[],
+  known: { open: string[]; closed: string[] } | undefined,
+): string[] {
+  if (known === undefined) {
+    return guess;
+  }
+  const open = new Set([...guess, ...known.open].map(routeKey));
+  known.closed.forEach((route) => open.delete(routeKey(route)));
+  return found.filter((route) => open.has(routeKey(route)));
+}
+
 /**
  * Reads the owner's answer to "which of these may a visitor use?". Numbers
  * point at the list, "all" and "none" take the whole list or nothing, and an

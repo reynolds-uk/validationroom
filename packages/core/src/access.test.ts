@@ -1,0 +1,144 @@
+import { describe, expect, it } from "vitest";
+import { accessRoutes, askRoutes, askTables, readAnswer, type Answer } from "./access.js";
+import type { ProbeContext, ScopedHttpClient } from "./context.js";
+import type { AppModel } from "./types/app-model.js";
+
+const answer = (status: number, body: unknown = "", location?: string): Answer => ({
+  status,
+  body: typeof body === "string" ? body : JSON.stringify(body),
+  location,
+});
+const read = (path: string, given: Answer) => readAnswer(path, given);
+
+describe("readAnswer", () => {
+  it("is closed when the visitor is refused or sent elsewhere", () => {
+    expect(read("/api/notes", answer(401)).state).toBe("closed");
+    expect(read("/api/notes", answer(403)).state).toBe("closed");
+    expect(read("/account", answer(302, "", "/login?next=/account"))).toEqual({ state: "closed", detail: "sent to /login" });
+    expect(read("/account", answer(307, "", "https://auth.example.com/start")).state).toBe("closed");
+  });
+
+  it("is closed when a 200 says no in words", () => {
+    expect(read("/api/notes", answer(200, { error: "Unauthorized" })).state).toBe("closed");
+    expect(read("/api/notes", answer(200, { success: false, message: "Please log in", data: null })).state).toBe("closed");
+  });
+
+  it("doesn't take data that mentions signing in for a refusal", () => {
+    expect(read("/api/posts", answer(200, [{ title: "Unauthorized access is forbidden" }])).state).toBe("open");
+    expect(read("/api/post", answer(200, { error: null, title: "How to log in" })).state).toBe("open");
+    expect(read("/api/me", answer(200, { message: "Unauthorized use is logged", users: [{ email: "a" }] })).state).toBe("open");
+  });
+
+  it("is open when data comes back, and says what by field name only", () => {
+    const given = read("/api/users", answer(200, [{ id: 1, name: "Ada", email: "ada@example.test" }, { id: 2 }]));
+    expect(given).toEqual({ state: "open", detail: "answered with 2 items: email, id, name" });
+    expect(read("/api/users", answer(200, { data: [{ id: 1, phone: "07700 900000" }], page: 1 })).detail).toBe(
+      "answered with 1 in data: phone, id",
+    );
+    expect(JSON.stringify(given)).not.toContain("Ada");
+  });
+
+  it("is open when an empty list comes back: nobody was refused", () => {
+    expect(read("/api/notes", answer(200, "[]"))).toEqual({ state: "open", detail: "answered with an empty list" });
+    expect(read("/api/notes", answer(204)).state).toBe("open");
+  });
+
+  it("keeps a page that opens apart from data, and doesn't believe a page from an API route", () => {
+    const page = "<!doctype html><html><body><div id=root></div></body></html>";
+    expect(read("/dashboard", answer(200, page)).state).toBe("page");
+    expect(read("/api/notes", answer(200, page)).state).toBe("unclear");
+  });
+
+  it("doesn't call anything closed that it couldn't tell", () => {
+    for (const status of [400, 404, 405, 409, 422, 429, 500, 503]) {
+      expect(read("/api/notes", answer(status)).state, String(status)).toBe("unclear");
+    }
+    expect(read("/api/notes/*", answer(404)).detail).toContain("never asked who was calling");
+  });
+});
+
+function client(answers: Record<string, Answer | Error>, asked: string[] = []): ScopedHttpClient {
+  const made: ScopedHttpClient = {
+    baseUrl: "http://127.0.0.1:3000/",
+    as: () => made,
+    request: async (input) => {
+      asked.push(`${input.method ?? "GET"} ${input.path}`);
+      const given = answers[input.path] ?? answer(404);
+      if (given instanceof Error) {
+        throw given;
+      }
+      return {
+        status: given.status,
+        body: given.body,
+        headers: given.location === undefined ? {} : { location: given.location },
+      };
+    },
+  };
+  return made;
+}
+
+describe("askRoutes", () => {
+  it("asks for each path once, with a made-up id for a variable part, and only with GET", async () => {
+    const asked: string[] = [];
+    const entries = await askRoutes(client({ "/api/notes/validationroom": answer(401) }, asked), ["/api/notes/*", "/"]);
+    expect(asked.sort()).toEqual(["GET /", "GET /api/notes/validationroom"]);
+    expect(entries.find((entry) => entry.way === "GET /api/notes/*")?.state).toBe("closed");
+  });
+
+  it("follows a redirect only to another spelling of the same address", async () => {
+    const asked: string[] = [];
+    const [entry] = await askRoutes(
+      client({ "/docs": answer(308, "", "/docs/"), "/docs/": answer(200, [{ id: 1 }]) }, asked),
+      ["/docs"],
+    );
+    expect(entry?.state).toBe("open");
+    expect(asked).toEqual(["GET /docs", "GET /docs/"]);
+  });
+
+  it("says when there was no answer, and never calls that closed", async () => {
+    const [entry] = await askRoutes(client({ "/api/slow": new Error("The operation was aborted due to timeout") }), ["/api/slow"]);
+    expect(entry).toMatchObject({ state: "unclear", detail: "took too long" });
+  });
+});
+
+describe("accessRoutes", () => {
+  it("leaves out what would do something when asked for", () => {
+    const model = {
+      api_routes: [
+        { path: "/api/notes", methods: ["GET", "POST"], file: "a" },
+        { path: "/api/cron/tidy", methods: ["GET"], file: "b" },
+        { path: "/api/notes/*", methods: ["DELETE", "OPTIONS"], file: "c" },
+      ],
+    } as unknown as AppModel;
+    expect(accessRoutes(model, ["/", "/logout"])).toEqual({
+      ask: ["/", "/api/notes"],
+      leave: ["DELETE /api/notes/*", "GET /api/cron/tidy", "GET /logout", "POST /api/notes"],
+    });
+  });
+});
+
+describe("askTables", () => {
+  const seed = {
+    rows: [{ table: "public.notes", column: "text", value: "VR-run-A", persona: "vr_a" }],
+    skipped: [{ table: "public.odd", reason: "a check refused it" }],
+  };
+  const context = (anon: unknown, other: unknown): ProbeContext =>
+    ({
+      anon: { rest: async () => ({ status: 200, body: anon }) },
+      personas: { vr_b: { rest: async () => ({ status: 200, body: other }) } },
+    }) as unknown as ProbeContext;
+
+  it("is open to whoever is given a test user's row", async () => {
+    const entries = await askTables(context([], [{ id: 1, text: "VR-run-A" }]), seed, ["public.notes"]);
+    expect(entries.map(({ who, state }) => [who, state])).toEqual([
+      ["a visitor", "closed"],
+      ["another user", "open"],
+    ]);
+  });
+
+  it("says so when no test row could be made, and never calls that closed", async () => {
+    const entries = await askTables(context([], []), seed, ["public.odd"]);
+    expect(entries.every((entry) => entry.state === "unclear")).toBe(true);
+    expect(entries[0]?.detail).toContain("a check refused it");
+  });
+});

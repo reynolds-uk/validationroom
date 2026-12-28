@@ -9,7 +9,7 @@ export const NPM_URL = "https://www.npmjs.com/package/validationroom";
 export const EXAMPLE_REPO_URL = "https://github.com/reynolds-uk/validationroom-example";
 export const MCP_NAME = "io.github.reynolds-uk/validationroom";
 
-export const VERSION = "0.20.2";
+export const VERSION = "0.21.0";
 /** The version as the site prints it in running text. */
 export const SHORT_VERSION = VERSION.split(".").slice(0, 2).join(".");
 
@@ -28,6 +28,11 @@ export const FAQS: Faq[] = [
     question: "What is ValidationRoom?",
     answer:
       "A free, open-source command-line tool that tests whether a web app built with AI keeps private things private. It asks what the app is for and what must never happen, and drafts rules from your answers and the app's code. Then it sends real requests to a copy of the app on your machine and tries what a visitor shouldn't be able to do. On a Supabase app it also creates test users and tries to make them reach each other's data, give themselves more access, or do something twice that should only happen once. It reports which rules held and which didn't, in plain English.",
+  },
+  {
+    question: "What is the access map?",
+    answer:
+      "A list of who can reach what in your app, made by asking it. One command, npx validationroom map, sends your local app a request for each route and page it finds, as a stranger, and shows which answered. You say which are meant to be open and it saves that in a file you commit. After a change it tells you what opened up. It needs no AI key, no rules and no account.",
   },
   {
     question: "Does it work without Supabase?",

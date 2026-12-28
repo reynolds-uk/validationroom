@@ -34,6 +34,7 @@ function nextApp(withContract: boolean): string {
   mkdirSync(join(dir, "app"));
   if (withContract) {
     writeFileSync(join(dir, "validationroom.yaml"), "version: '0.1'\n");
+    writeFileSync(join(dir, "validationroom.map.json"), "{}\n");
   }
   return dir;
 }
@@ -137,7 +138,7 @@ describe("runChecks", () => {
       fetchImpl: up,
       nodeVersion: "22.0.0",
     });
-    expect(nextStep(checks)).toBe("Draft your rules: npx validationroom init");
+    expect(nextStep(checks)).toBe("See who can reach what in this app: npx validationroom map");
   });
 
   it("doesn't count a key its provider refuses, and says which", async () => {
@@ -160,7 +161,7 @@ describe("runChecks", () => {
     expect(byName(unasked, "AI key")?.detail).toContain("2 AI vendors");
   });
 
-  it("shows only Node, App, AI key, App server and Contract for an app with no Supabase", async () => {
+  it("shows only Node, App, AI key, App server, Access map and Contract for an app with no Supabase", async () => {
     const dir = mkdtempSync(join(tmpdir(), "vr-doctor-"));
     dirs.push(dir);
     writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "dashboard", dependencies: {} }));
@@ -176,6 +177,7 @@ describe("runChecks", () => {
       "App",
       "AI key",
       "App server",
+      "Access map",
       "Contract",
     ]);
     const app = byName(checks, "App");
@@ -183,7 +185,7 @@ describe("runChecks", () => {
     expect(app?.detail).toBe(
       "dashboard: no Supabase, so the database tests are skipped and the app's own routes are tested.",
     );
-    expect(nextStep(checks)).toBe("Draft your rules: npx validationroom init");
+    expect(nextStep(checks)).toBe("See who can reach what in this app: npx validationroom map");
   });
 
   it("warns when the app's .env files point at a hosted database", async () => {

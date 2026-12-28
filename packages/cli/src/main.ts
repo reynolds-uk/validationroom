@@ -1,5 +1,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { appBlockedReason, contractCallsApp, remoteDataSettings, saysAppIsLocal } from "./app-env.js";
+import { loadMap, MAP_FILE } from "./access-map.js";
+import { runMap, type MapPrompts } from "./map-command.js";
+import { runChecklist, runMenu, withKeys } from "./menu.js";
 import { askIntent, intentFromArgs } from "./intent.js";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -79,6 +82,7 @@ import { refusedProviders, withCredentials } from "./credentials.js";
 import { nextStep, renderChecks, runChecks, wrap } from "./doctor.js";
 import {
   describeProject,
+  nestedAppsNote,
   preflight,
   projectDir,
   startYourApp,
@@ -98,6 +102,8 @@ const DEFAULT_LOG_URL = "https://validationroom.com";
 const USAGE = `Usage:
   validationroom              Welcome screen and setup check
   validationroom shell        Interactive session with /commands (the default on a terminal)
+  validationroom map [options] Ask the running app who can reach what, save the answer, and say what
+                              changed since last time. Needs no rules, AI key or account
   validationroom doctor       Check that everything a run needs is in place
   validationroom start        Start a local copy of the app's database from its migrations,
                               working round migrations that don't replay on a fresh database
@@ -113,6 +119,13 @@ const USAGE = `Usage:
                               (.validationroom/receipt.intoto.json), for tools that read that format
   validationroom publish --receipt <receipt.dsse.json> [options]
   validationroom mcp
+
+Map options:
+  --start               Start the app with its own dev script if it isn't running, without asking
+  --check               Compare with the saved map and don't change it (for CI)
+  --json                Print the result as JSON
+  --app-url <url>, --app-dir <dir>, --app-uses-local-data   As for verify
+  Exits 0 when everything open is meant to be, 1 when something needs you, 2 when it couldn't ask.
 
 Init options:
   --app-dir <dir>       Next app/ directory or the folder that contains it (default: current folder)
@@ -444,6 +457,21 @@ async function terminalAsk(question: RuleQuestion): Promise<string> {
   }
 }
 
+/** What the saved access map says about routes, for init's first guess at which are public. */
+function knownFromMap(appDir: string): { knownRoutes?: { open: string[]; closed: string[] } } {
+  const visitor = loadMap(join(projectDir(appDir), MAP_FILE))?.["a visitor"];
+  if (visitor === undefined) {
+    return {};
+  }
+  const routes = Object.entries(visitor).filter(([way]) => way.startsWith("GET "));
+  return {
+    knownRoutes: {
+      open: routes.filter(([, state]) => state === "open on purpose").map(([way]) => way),
+      closed: routes.filter(([, state]) => state === "closed").map(([way]) => way),
+    },
+  };
+}
+
 export async function runInitCommand(
   argv: string[],
   env: CliEnv,
@@ -517,6 +545,7 @@ export async function runInitCommand(
     existingContract,
     ...(appName === undefined ? {} : { appName }),
     ...(intent === undefined ? {} : { intent }),
+    ...knownFromMap(appDir),
     // What the scan found, said before anything is drafted. On a terminal the
     // owner can put it right; their words go to the models with the scan.
     onFacts: async (facts) => {
@@ -1168,6 +1197,7 @@ function isInteractive(env: CliEnv): boolean {
 
 const COMMANDS = [
   ["shell", "the interactive session (what you get with no command)"],
+  ["map", "ask your app who can reach what, and what changed since last time"],
   ["doctor", "check your setup"],
   ["start", "start a local copy of the app's database from its migrations"],
   ["use-local", "point the app's dev server at the local Supabase (.env.development.local)"],
@@ -1270,14 +1300,47 @@ export async function runDoctor(
   return checks.some((check) => check.level === "fail") ? 1 : 0;
 }
 
+/** What a one-off command can ask when a person is at a terminal. */
+function terminalPrompts(env: CliEnv): MapPrompts | undefined {
+  if (!isInteractive(env) || process.stdin.isTTY !== true) {
+    return undefined;
+  }
+  return {
+    confirm: (question) =>
+      withKeys(async (terminal) => (await runMenu(terminal, question, ["yes", "no"])) === 0),
+    tick: (question, choices) => withKeys((terminal) => runChecklist(terminal, question, choices)),
+  };
+}
+
+const contractAt = (path: string): Contract => readContract(readFileSync(path, "utf-8"), path);
+
+/** An app folder with no map yet, whose settings don't rule one out. */
+function shouldOfferMap(env: CliEnv): boolean {
+  const folder = projectDir(process.cwd());
+  const project = describeProject(folder);
+  return (
+    (project.hasPackageJson || project.hasSupabaseFolder) &&
+    !existsSync(join(folder, MAP_FILE)) &&
+    remoteDataSettings(folder, env).length === 0 &&
+    nestedAppsNote(folder) === undefined
+  );
+}
+
 async function startShell(env: CliEnv): Promise<number> {
   const { runShell } = await import("./shell.js");
   const { runReposCommand } = await import("./repos.js");
   return runShell({
     env,
     style: styleFor(env),
+    offerMap: shouldOfferMap(env),
     commands: {
       doctor: runDoctor,
+      map: (argv, settings, write, prompts, onStarted) =>
+        runMap(
+          argv,
+          { env: settings, write, style: styleFor(env), onStarted, ...(prompts === undefined ? {} : { prompts }) },
+          contractAt,
+        ),
       init: (argv, settings, write, ask, prompt) =>
         runInitCommand(argv, settings, write, ask, prompt),
       verify: runVerify,
@@ -1357,9 +1420,17 @@ export async function main(
     }
     const appDir = projectDir(resolve(readFlag(argv, "app-dir") ?? process.cwd()));
     const settings =
-      command === "init" || command === "verify"
+      command === "init" || command === "verify" || command === "map"
         ? withLocalDefaults(withCredentials(env).env, appDir).env
         : env;
+    if (command === "map") {
+      const prompts = terminalPrompts(env);
+      return await runMap(
+        argv,
+        { env: settings, write, style: styleFor(env), ...(prompts === undefined ? {} : { prompts }) },
+        contractAt,
+      );
+    }
     if (command === "init") {
       return await runInitCommand(argv, settings, write);
     }

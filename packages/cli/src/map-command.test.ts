@@ -1,0 +1,186 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { addressIn, appCommand, startApp } from "./app-process.js";
+import { runMap, type MapPrompts } from "./map-command.js";
+import { makeStyle } from "./style.js";
+
+// The command on a small app: a server whose private route can be opened up,
+// and a folder with the code that declares the routes.
+
+const CODE = `
+app.get("/api/invoices", list);
+app.post("/api/invoices", add);
+app.get("/api/health", ok);
+`;
+
+let server: Server;
+let open: boolean;
+let requests: string[];
+let url: string;
+const dirs: string[] = [];
+
+beforeEach(async () => {
+  open = false;
+  requests = [];
+  server = createServer((request, response) => {
+    requests.push(`${request.method} ${request.url}`);
+    response.setHeader("content-type", "application/json");
+    if (request.url === "/api/health") {
+      response.end('{"ok":true}');
+    } else if (request.url === "/api/invoices") {
+      response.statusCode = open ? 200 : 401;
+      response.end(open ? '[{"id":1,"email":"private-value@example.test","total":5}]' : "{}");
+    } else {
+      response.statusCode = 404;
+      response.end();
+    }
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+
+afterEach(async () => {
+  await new Promise((resolve) => server.close(resolve));
+  dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
+});
+
+function folder(files: Record<string, string> = {}): string {
+  const dir = mkdtempSync(join(tmpdir(), "vr-map-cmd-"));
+  dirs.push(dir);
+  const all = { "package.json": JSON.stringify({ name: "shop", scripts: {} }), "server.js": CODE, ...files };
+  for (const [name, text] of Object.entries(all)) {
+    writeFileSync(join(dir, name), text);
+  }
+  return dir;
+}
+
+async function map(dir: string, args: string[] = [], prompts?: MapPrompts, env: Record<string, string> = {}) {
+  const lines: string[] = [];
+  const code = await runMap(["map", "--app-dir", dir, ...args], {
+    env: { APP_URL: url, ...env },
+    write: (line) => lines.push(line),
+    style: makeStyle(false),
+    ...(prompts === undefined ? {} : { prompts }),
+  });
+  return { code, text: lines.join("\n") };
+}
+
+const tickAll = (ways: string[]): MapPrompts => ({
+  confirm: async () => false,
+  tick: async (_question, choices) => choices.flatMap((choice, index) => (ways.some((way) => choice.startsWith(way)) ? [index] : [])),
+});
+const file = (dir: string): Record<string, Record<string, string>> =>
+  JSON.parse(readFileSync(join(dir, "validationroom.map.json"), "utf-8"));
+
+describe("validationroom map", () => {
+  it("needs no contract, saves the answer, and shows one line changed when a route opens", async () => {
+    const dir = folder();
+    const first = await map(dir, [], tickAll(["GET /api/health"]));
+    expect(first.code).toBe(0);
+    expect(file(dir)["a visitor"]).toEqual({ "GET /api/health": "open on purpose", "GET /api/invoices": "closed" });
+
+    open = true;
+    const second = await map(dir);
+    expect(second.code).toBe(1);
+    expect(second.text).toContain("Opened up since the last map (1)");
+    expect(second.text).toContain("GET /api/invoices  answered with 1 item: email, total, id. It was closed before");
+    expect(second.text).toContain("Then run: npx validationroom map");
+    // No value from an answer is shown or kept, and the file still says it should be closed.
+    expect(second.text).not.toContain("private-value");
+    expect(file(dir)["a visitor"]?.["GET /api/invoices"]).toBe("closed");
+
+    open = false;
+    expect((await map(dir)).code).toBe(0);
+  });
+
+  it("only ever sends GET", async () => {
+    await map(folder());
+    expect(requests.length).toBeGreaterThan(0);
+    expect(requests.every((request) => request.startsWith("GET "))).toBe(true);
+  });
+
+  it("asks nobody when nobody is there, and changes nothing with --check", async () => {
+    const dir = folder();
+    const result = await map(dir, ["--check"]);
+    expect(result.code).toBe(1);
+    expect(() => file(dir)).toThrow();
+  });
+
+  it("counts a route the contract lists as public as meant to be open", async () => {
+    const dir = folder({ "validationroom.yaml": "x" });
+    const code = await runMap(
+      ["map", "--app-dir", dir],
+      { env: { APP_URL: url }, write: () => undefined, style: makeStyle(false) },
+      () => ({ routes: { public: ["GET /api/health"] }, rules: [] }) as never,
+    );
+    expect(code).toBe(0);
+  });
+
+  it("sends nothing when the app's settings point at a hosted database", async () => {
+    const dir = folder({ ".env": "MONGODB_URI=mongodb+srv://u:p@c.abcde.mongodb.net/x\n" });
+    const result = await map(dir);
+    expect(result.code).toBe(2);
+    expect(result.text).toContain("Nothing was sent to the app");
+    expect(requests).toEqual([]);
+  });
+
+  it("says a secret key in the code is one, without printing it", async () => {
+    const key = `sk_live_${"a1".repeat(14)}`;
+    const result = await map(folder({ "pay.js": `const k = "${key}";` }), [], tickAll(["GET /api/health"]));
+    expect(result.code).toBe(1);
+    expect(result.text).toContain("Stripe live secret key in pay.js:1");
+    expect(result.text).not.toContain(key);
+  });
+
+  it("prints JSON an agent can read", async () => {
+    const parsed = JSON.parse((await map(folder(), ["--json"])).text) as Record<string, unknown>;
+    expect(parsed).toMatchObject({ ran: true, first_map: true, closed: 1, opened: [] });
+  });
+
+  it("says how to go on when nothing answers and nobody can be asked", async () => {
+    const result = await map(folder(), [], undefined, { APP_URL: "http://127.0.0.1:9" });
+    expect(result.code).toBe(2);
+    expect(result.text).toContain("Nothing answers at http://127.0.0.1:9");
+  });
+});
+
+describe("starting the app", () => {
+  it("finds the address a dev server prints", () => {
+    expect(addressIn("  \u001b[32m➜\u001b[39m  Local:   http://localhost:\u001b[1m5173\u001b[22m/")).toBe("http://localhost:5173");
+    expect(addressIn("Listening on http://0.0.0.0:8080")).toBe("http://127.0.0.1:8080");
+    expect(addressIn("Docs at https://example.com:443")).toBeUndefined();
+  });
+
+  it("uses the project's own script and package manager", () => {
+    const dir = folder({ "package.json": JSON.stringify({ scripts: { dev: "vite" } }), "pnpm-lock.yaml": "" });
+    expect(appCommand(dir)?.text).toBe("pnpm run dev");
+    expect(appCommand(folder())).toBeUndefined();
+  });
+
+  it("starts it, waits for an answer and stops it", async () => {
+    const dir = folder({
+      "package.json": JSON.stringify({ scripts: { dev: "node run.cjs" } }),
+      "package-lock.json": "{}",
+      "run.cjs":
+        'const s = require("http").createServer((q, r) => r.end("ok")); s.listen(0, "127.0.0.1", () => console.log("ready on http://127.0.0.1:" + s.address().port));',
+    });
+    const app = await startApp(dir);
+    expect((await fetch(app.url)).status).toBe(200);
+    app.stop();
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await expect(fetch(app.url)).rejects.toThrow();
+  }, 30_000);
+
+  it("gives the app's last words when it stops first", async () => {
+    const dir = folder({
+      "package.json": JSON.stringify({ scripts: { dev: "node run.cjs" } }),
+      "package-lock.json": "{}",
+      "run.cjs": 'console.error("DATABASE_URL is missing"); process.exit(1);',
+    });
+    await expect(startApp(dir)).rejects.toThrow(/DATABASE_URL is missing/);
+  }, 30_000);
+});

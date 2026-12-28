@@ -54,7 +54,7 @@ export const firstPartyRegistry: RegistryEntry[] = [
   {
     kind: "probe",
     id: "vr/next-route-auth",
-    version: "0.2.0",
+    version: "0.3.0",
     firstParty: true,
     handles: ["route_auth"],
     permissions: { targets: ["app-http", "supabase-rest"], needsServiceRole: false },

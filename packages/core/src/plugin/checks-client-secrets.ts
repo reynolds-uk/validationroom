@@ -51,6 +51,15 @@ export interface SecretScan {
 export const MAX_SERVED_FILES = 40;
 export const MAX_SERVED_BYTES = 5 * 1024 * 1024;
 
+/**
+ * True for a finding a stranger could use: a key written into a tracked file
+ * wherever it runs, or one the browser is given. A variable only named in
+ * server code is neither.
+ */
+export function isExposed(finding: SecretFinding): boolean {
+  return finding.place !== "server code" || finding.written === true;
+}
+
 /** Same-origin script addresses in a page, in order, without duplicates. */
 export function scriptSources(html: string, baseUrl: string): string[] {
   const base = new URL(baseUrl);
@@ -471,9 +480,7 @@ export const clientSecretsPlugin: ProbePlugin = {
 
     // A key written into a tracked file fails wherever it is; a browser
     // variable named as a secret fails only where the browser gets it.
-    const failing = scan.findings.filter(
-      (finding) => finding.place !== "server code" || finding.written === true,
-    );
+    const failing = scan.findings.filter(isExposed);
     const server = scan.findings.filter((finding) => !failing.includes(finding));
     const served = scan.servedFiles ?? 0;
     const servedText =

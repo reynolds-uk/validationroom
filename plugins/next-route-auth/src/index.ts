@@ -157,17 +157,39 @@ export const API_PAGE_REASON =
   "The route answered with a web page, not data, so whether it checks for a session couldn't be told. " +
   "The route may not be served at that address.";
 
-/** An answer that is neither a refusal (401, 403), nor "not served here" (405), nor a failure. */
+/**
+ * An answer to a visitor that shows the route served them. A 2xx does. So does
+ * a 404 for a row the run made: the route looked the row up and hid it, but
+ * never asked who was calling. A 404 for an address or an id that doesn't
+ * exist, and a complaint about the input (400, 422), show nothing either way.
+ */
 function isAnswer(observation: ProbeObservation): boolean {
-  // 401/403 prove a session check; 405 means the contract names a method
-  // the route does not serve, which is a contract problem, not a bypass.
+  const { status } = observation;
   return (
-    observation.status !== null &&
-    observation.status >= 200 &&
-    observation.status < 500 &&
-    observation.status !== 401 &&
-    observation.status !== 403 &&
-    observation.status !== 405
+    status !== null &&
+    ((status >= 200 && status < 300) || (status === 404 && observation.request.includes("<seeded>")))
+  );
+}
+
+/** 401 and 403 refuse. A redirect gives the visitor nothing and sends them elsewhere, usually to sign in. */
+function isRefusal(status: number): boolean {
+  return status === 401 || status === 403 || (status >= 300 && status < 400);
+}
+
+const isUnclear = (observation: ProbeObservation): boolean =>
+  observation.status !== null && !isAnswer(observation) && !isRefusal(observation.status);
+
+/** Why routes that neither answered nor refused couldn't be judged, and how the rest did. */
+function unclearReason(unclear: ProbeObservation[], total: number): string {
+  const shown = unclear
+    .slice(0, 4)
+    .map((observation) => `${observation.request} answered HTTP ${observation.status ?? ""}`)
+    .join("; ");
+  const more = unclear.length > 4 ? ` and ${unclear.length - 4} more` : "";
+  const rest = total - unclear.length;
+  return (
+    `${shown}${more}. That doesn't show whether a visitor is refused` +
+    (rest === 0 ? "." : `. The other ${rest === 1 ? "route" : `${rest} routes`} refused.`)
   );
 }
 
@@ -177,7 +199,7 @@ function pathHasBody(method: string): boolean {
 
 export const nextRouteAuthPlugin: ProbePlugin = {
   id: "vr/next-route-auth",
-  version: "0.2.0",
+  version: "0.3.0",
   handles: ["route_auth"],
   permissions: { targets: ["app-http", "supabase-rest"], needsServiceRole: false },
 
@@ -296,6 +318,11 @@ export const nextRouteAuthPlugin: ProbePlugin = {
         outcome: "not_tested",
         reason: noAnswer(skipped),
       };
+    }
+
+    const unclear = anonymous.filter(isUnclear);
+    if (unclear.length > 0) {
+      return { outcome: "not_tested", reason: unclearReason(unclear, anonymous.length) };
     }
 
     return { outcome: "not_reproduced" };

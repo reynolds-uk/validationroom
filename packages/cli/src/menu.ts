@@ -1,3 +1,5 @@
+import { emitKeypressEvents } from "node:readline";
+
 // A list to pick from with the arrow keys, the way other terminal tools do
 // it. Up and down (or k and j) move, Enter chooses, a number chooses that
 // line straight away, and Esc, q or Ctrl-C leaves without choosing.
@@ -169,4 +171,100 @@ export function runMenu(
       }
     });
   });
+}
+
+export const CHECKLIST_HINT = "↑ ↓ to move · Space to tick · Enter when done · Esc to decide later";
+
+/**
+ * A list with a box beside each line. Resolves with the ticked positions, or
+ * undefined when the person left without deciding. Nothing is ticked to start
+ * with, so saying "meant to be open" always takes a key press.
+ */
+export function runChecklist(
+  terminal: MenuTerminal,
+  prompt: string,
+  choices: readonly string[],
+  paint: MenuPaint = { current: (text) => text, other: (text) => text, dim: (text) => text },
+): Promise<number[] | undefined> {
+  const columns = Math.max(20, (terminal.columns || 80) - 1);
+  const size = Math.max(3, Math.min(choices.length, 14, (terminal.rows || 24) - 5));
+  const ticked = new Set<number>();
+  let index = 0;
+  let top = 0;
+  const draw = (first: boolean): void => {
+    top = menuWindow(index, choices.length, size, top);
+    const lines = choices.slice(top, top + size).map((choice, position) => {
+      const at = top + position;
+      const text = `${at === index ? "  › " : "    "}[${ticked.has(at) ? "x" : " "}] ${choice}`;
+      return at === index ? paint.current(fit(text, columns)) : paint.other(fit(text, columns));
+    });
+    if (choices.length > size) {
+      lines.push(paint.dim(fit(`    ${index + 1} of ${choices.length}`, columns)));
+    }
+    const up = first ? "" : `\u001b[${lines.length}A`;
+    terminal.show(`${up}${lines.map((line) => `\u001b[2K\r${line}\r\n`).join("")}`);
+  };
+  terminal.show(`${prompt.replace(/\r?\n/g, "\r\n")}\r\n${paint.dim(`  ${CHECKLIST_HINT}`)}\r\n`);
+  draw(true);
+  return new Promise((resolve) => {
+    const stop = terminal.onKey((key) => {
+      if (key.name === "space" || key.sequence === " ") {
+        if (ticked.has(index)) {
+          ticked.delete(index);
+        } else {
+          ticked.add(index);
+        }
+        draw(false);
+        return;
+      }
+      if (key.sequence !== undefined && /^[1-9]$/.test(key.sequence)) {
+        // A number jumps nowhere here: Enter ends the list, so it can't also choose a line.
+        return;
+      }
+      const step = menuStep({ index, count: choices.length }, key);
+      if (step.kind === "move") {
+        index = step.index;
+        draw(false);
+      } else if (step.kind === "choose") {
+        stop();
+        resolve([...ticked].sort((left, right) => left - right));
+      } else if (step.kind === "cancel") {
+        stop();
+        resolve(undefined);
+      }
+    });
+  });
+}
+
+/**
+ * The keyboard and screen of a one-off command, outside the session. Keys are
+ * read one at a time only while something is being asked.
+ */
+export async function withKeys<T>(work: (terminal: MenuTerminal) => Promise<T>): Promise<T> {
+  const input = process.stdin;
+  const wasRaw = input.isRaw;
+  emitKeypressEvents(input);
+  input.setRawMode(true);
+  input.resume();
+  try {
+    return await work({
+      onKey(listener) {
+        const heard = (text: string | undefined, key: MenuKey | undefined): void => {
+          listener({ name: key?.name, sequence: text ?? key?.sequence, ctrl: key?.ctrl });
+        };
+        input.on("keypress", heard);
+        return () => {
+          input.off("keypress", heard);
+        };
+      },
+      show: (text) => {
+        process.stdout.write(text);
+      },
+      rows: process.stdout.rows,
+      columns: process.stdout.columns,
+    });
+  } finally {
+    input.setRawMode(wasRaw);
+    input.pause();
+  }
 }
