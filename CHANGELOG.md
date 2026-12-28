@@ -2,6 +2,11 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## Next release
+
+- After the form that asks which routes are meant to be open, the coding agent is told what you answered. It was told nothing before, so an agent could say that no form had appeared.
+- Plain Node servers: a method tested inside the block for a path is found, such as `DELETE` inside `if (path === "/api/session")`. It was missing from the list of what the map didn't ask.
+
 ## 0.22.0
 
 A Claude Code plugin that checks your app while Claude changes it.

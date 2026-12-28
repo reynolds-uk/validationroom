@@ -97,6 +97,33 @@ describe("validationroom map", () => {
     expect((await map(dir)).code).toBe(0);
   });
 
+  it("tells an agent what the person answered in the form it couldn't see", async () => {
+    const ask = async (ticked: number[] | undefined): Promise<{ text: string; dir: string }> => {
+      open = true;
+      const dir = folder();
+      const lines: string[] = [];
+      await runMap(["map", "--app-dir", dir], {
+        env: { APP_URL: url },
+        write: (line) => lines.push(line),
+        style: makeStyle(false),
+        agentLastLine: "Then call vr_map again.",
+        prompts: { confirm: async () => false, tick: async () => ticked },
+      });
+      return { text: lines.join("\n"), dir };
+    };
+    const closed = await ask(undefined);
+    expect(closed.text).toContain("closed it without answering");
+    expect(closed.text).toContain("or the user's word that it's meant to be open");
+    const none = await ask([]);
+    expect(none.text).toContain("ticked none. Their answer is that all of them should be closed.");
+    expect(Object.values(file(none.dir)["a visitor"] ?? {})).not.toContain("open on purpose");
+    const all = await ask([0, 1]);
+    expect(all.text).toContain("That is all of them.");
+    expect(Object.values(file(all.dir)["a visitor"] ?? {})).toEqual(["open on purpose", "open on purpose"]);
+    const one = await ask([0]);
+    expect(one.text).toMatch(/and ticked: GET \/api\/\w+\. Their answer is that the others should be closed\./);
+  });
+
   it("only ever sends GET", async () => {
     await map(folder());
     expect(requests.length).toBeGreaterThan(0);

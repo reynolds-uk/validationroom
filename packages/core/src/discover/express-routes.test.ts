@@ -53,6 +53,28 @@ describe("expressRoutesIn", () => {
     expect(expressRoutesIn(`api.get("/x"); axios.get("/y"); client.post("/z")`)).toEqual([]);
   });
 
+  it("reads the methods tested inside a block for one path", () => {
+    const routes = expressRoutesIn(`
+      if (path === "/api/session") {
+        if (method === "GET") { return show(); }
+        if (method === "POST") { return signIn(); }
+        if (method === "DELETE") { return signOut(); }
+      }
+      if (url.pathname === "/api/photo") {
+        switch (req.method) { case "PUT": return put(); }
+      }
+      if (path === "/api/tag" && (method === "PATCH" || method === "DELETE")) return tag();
+      if (path === "/api/plain") return plain();
+      if (method === "DELETE") return no();
+    `);
+    expect(routes).toEqual([
+      { path: "/api/session", methods: ["GET", "POST", "DELETE"] },
+      { path: "/api/photo", methods: ["GET", "PUT"] },
+      { path: "/api/tag", methods: ["GET", "PATCH", "DELETE"] },
+      { path: "/api/plain", methods: ["GET", "POST"] },
+    ]);
+  });
+
   it("reads a plain Node server that compares the method and the path", () => {
     const routes = expressRoutesIn(`
       if (req.method === "GET" && url.pathname === "/api/notes") {}

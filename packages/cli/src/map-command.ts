@@ -297,6 +297,10 @@ export async function runMap(
           meant.add(`${entry.who} ${entry.way}`);
         }
       }
+      if (options.agentLastLine !== undefined) {
+        // The agent can't see the form, so it's told that there was one and what came of it.
+        say(whatTheySaid(asking, ticked));
+      }
     }
     if (!argv.includes("--check")) {
       const next = nextMap(entries, saved, meant);
@@ -312,7 +316,7 @@ export async function runMap(
     const open = asking.filter((entry) => !meant.has(`${entry.who} ${entry.way}`));
     if (open.length > 0) {
       say("");
-      say(style.bold(`${open.length === 1 ? "1 way in needs" : `${open.length} ways in need`} closing${decided ? "" : ", or your word that it's meant to be open"}.`));
+      say(style.bold(`${open.length === 1 ? "1 way in needs" : `${open.length} ways in need`} closing${decided ? "" : options.agentLastLine === undefined ? ", or your word that it's meant to be open" : ", or the user's word that it's meant to be open"}.`));
       say(options.agentLastLine === undefined ? "Paste this to the AI that builds your app:" : "To close them:");
       say("");
       fixPrompt(open, options.agentLastLine).forEach((line) => say(`  ${line}`));
@@ -329,6 +333,21 @@ export async function runMap(
       }
     }
   }
+}
+
+/** What the person answered in the form, for the agent that asked and couldn't see it. */
+function whatTheySaid(asking: readonly AccessEntry[], ticked: readonly number[] | undefined): string {
+  if (ticked === undefined) {
+    return (
+      "The user was shown a form asking which of these are meant to be open, and closed it without answering. " +
+      "Nothing was recorded as meant to be open. Tell them they can answer by asking for the map again."
+    );
+  }
+  const names = ticked.flatMap((index) => asking[index]?.way ?? []);
+  return names.length === 0
+    ? "The user was shown a form asking which of these are meant to be open, and ticked none. Their answer is that all of them should be closed."
+    : `The user was shown a form asking which of these are meant to be open, and ticked: ${names.join(", ")}. ` +
+        (names.length === asking.length ? "That is all of them." : "Their answer is that the others should be closed.");
 }
 
 /** What to tell a coding agent, built from what was asked and what came back. No model writes it. */
