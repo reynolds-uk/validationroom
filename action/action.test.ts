@@ -51,10 +51,23 @@ describe("action.yml", () => {
     expect(run).toContain("--target ci");
   });
 
-  it("comments the report only on a pull request", () => {
-    const comment = step("Comment the report on the pull request");
-    expect(comment.if).toContain("pull_request");
-    expect(comment.run).toContain("--body-file .validationroom/report.md");
+  it("keeps one comment for each pull request, and copes when it may not comment", () => {
+    const comment = step("Comment on the pull request");
+    expect(comment.if).toContain("github.event_name == 'pull_request'");
+    expect(comment.run).toContain("startswith(env.MARK)");
+    expect(comment.run).toContain("-X PATCH");
+    expect(comment.run).toContain("Couldn't comment.");
+  });
+
+  it("checks the map only when there is one, and compares it with the branch being merged into", () => {
+    const map = step("Check the access map").run ?? "";
+    expect(map).toContain("map --check --json");
+    expect(map).toContain('if [ ! -f "$file" ]; then');
+    expect(map).toContain("ref=$BASE_SHA");
+  });
+
+  it("runs on the map alone when there is no contract", () => {
+    expect(step("Verify").run).toContain('if [ ! -f "$CONTRACT" ] && [ "$MAP_CHECKED" = "true" ]; then');
   });
 
   it("publishes only from pushes to main, and by default only for public repos", () => {
@@ -81,8 +94,9 @@ describe("action.yml", () => {
   });
 
   it("fails the job when verify failed", () => {
-    const fail = step("Fail on a proven failure");
+    const fail = step("Fail on a proven failure, or on something open that nobody agreed to");
     expect(fail.if).toContain("steps.verify.outcome == 'failure'");
+    expect(fail.if).toContain("steps.comment.outputs.opened == 'true'");
     expect(fail.run).toContain("exit 1");
   });
 
@@ -114,9 +128,9 @@ describe("action.yml", () => {
     expect(verify.run).toContain('if [ "$USES_SUPABASE" = "true" ]; then');
   });
 
-  it("writes the counts and the mode to the job summary, whatever happened", () => {
-    const summary = step("Summarise the run");
-    expect(summary.if).toBe("always()");
+  it("writes the result and the mode to the job summary, whatever happened", () => {
+    const summary = step("Write the comment");
+    expect(summary.if).toContain("always()");
     expect(summary.run).toContain("GITHUB_STEP_SUMMARY");
     expect(summary.run).toContain("App-only run");
   });

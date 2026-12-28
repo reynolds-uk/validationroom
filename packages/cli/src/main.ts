@@ -4,6 +4,7 @@ import { loadMap, MAP_FILE } from "./access-map.js";
 import { defaultAddress } from "./app-address.js";
 import { fixesFromEvidence } from "./evidence-fixes.js";
 import { testUsersFrom } from "./test-users.js";
+import { runComment } from "./comment.js";
 import { runMap, type MapPrompts } from "./map-command.js";
 import { runChecklist, runMenu, withKeys } from "./menu.js";
 import { askIntent, intentFromArgs } from "./intent.js";
@@ -1496,6 +1497,9 @@ export async function main(
         { env: settings, write, style: styleFor(env), ...(prompts === undefined ? {} : { prompts }) },
         contractAt,
       );
+    }
+    if (command === "comment") {
+      return runComment(argv, write);
     }
     if (command === "init") {
       return await runInitCommand(argv, settings, write);

@@ -10,7 +10,7 @@
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -238,6 +238,20 @@ export function readResult(app, result, changed, told, mayBlock) {
   };
 }
 
+/** The app was started before the change and doesn't reload, so what it answers is about the old code. */
+function restart(name, url, mayBlock) {
+  return mayBlock
+    ? {
+        block:
+          `ValidationRoom couldn't check your change. The app at ${url} was started before it and doesn't look like it reloads by itself, so it is still running the old code. ` +
+          "If you started the app, restart it now and finish again, and the change will be checked. If the user started it, leave it running and ask them to restart it.",
+      }
+    : {
+        note: `not tested. The app at ${url} was started before this change and doesn't look like it reloads by itself. Restart it, and the change is checked next time.`,
+        once: `${name}:old-code`,
+      };
+}
+
 function pluginVersion() {
   const root = dirname(dirname(fileURLToPath(import.meta.url)));
   return JSON.parse(readFileSync(join(root, ".claude-plugin", "plugin.json"), "utf-8")).version;
@@ -266,6 +280,84 @@ function askApp(dir) {
     const said = `${done.stderr ?? ""}`.trim().split("\n").at(-1) ?? "";
     return { ran: false, why: "failed", reason: said || done.error?.message || "The check didn't start." };
   }
+}
+
+const read = (command, args) => {
+  const done = spawnSync(command, args, { encoding: "utf-8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"] });
+  return done.error === undefined ? done.stdout : "";
+};
+
+const RELOADS = new Set(["next", "next-server", "vite", "nuxt", "astro", "remix", "react-router", "nodemon", "wrangler", "webpack", "rsbuild", "ts-node-dev"]);
+
+/** True when a command line is one that picks up a change to the code by itself. */
+export function reloadsItself(commands) {
+  const words = commands.flatMap((command) => command.split(/\s+/).map((word) => basename(word).replace(/\.[cm]?js$/, "")));
+  // `next start` and `vite preview` serve a build, so a change needs a new one.
+  if (commands.some((command) => /\b(?:next|nuxt)\s+start\b|\b(?:vite|astro)\s+preview\b/.test(command))) {
+    return false;
+  }
+  return words.some((word) => RELOADS.has(word) || /^--(?:watch|hot)/.test(word)) || commands.some((command) => /\btsx\s+watch\b/.test(command));
+}
+
+/** Milliseconds in what `ps` prints for how long a process has run: [[days-]hours:]minutes:seconds. */
+export function elapsed(text) {
+  const match = /^(?:(?:(\d+)-)?(\d+):)?(\d+):(\d+)$/.exec(text.trim());
+  return match === null
+    ? undefined
+    : ((Number(match[1] ?? 0) * 24 + Number(match[2] ?? 0)) * 3600 + Number(match[3]) * 60 + Number(match[4])) * 1000;
+}
+
+/**
+ * The program answering at a local address: the folder it runs in, when it
+ * started and whether it reloads itself. Undefined when this machine can't
+ * say, as on Windows or when the app runs in a container.
+ */
+export function serverAt(url, run = read) {
+  const port = new URL(url).port;
+  const pid = /^p(\d+)$/m.exec(run("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-Fp"]))?.[1];
+  if (port === "" || pid === undefined) {
+    return undefined;
+  }
+  const folder = /^n(\/.*)$/m.exec(run("lsof", ["-a", "-p", pid, "-d", "cwd", "-Fn"]))?.[1];
+  const commands = [];
+  let started;
+  for (let id = pid, step = 0; step < 4 && Number(id) > 1; step += 1) {
+    const line = /^\s*(\d+)\s+(\S+)\s+(.*)$/m.exec(run("ps", ["-o", "ppid=,etime=,command=", "-p", id]));
+    if (line === null) {
+      break;
+    }
+    if (step === 0) {
+      const ran = elapsed(line[2]);
+      started = ran === undefined ? undefined : Date.now() - ran;
+    }
+    commands.push(line[3]);
+    id = line[1];
+  }
+  return { folder, started, reloads: reloadsItself(commands) };
+}
+
+const real = (path) => {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+};
+
+/** Why an answer from this server says nothing about the change, or undefined when it does. */
+export function wrongServer(server, root, newest) {
+  if (server === undefined) {
+    return undefined;
+  }
+  const { folder, started, reloads } = server;
+  if (folder !== undefined && existsSync(join(folder, "package.json"))) {
+    const inside = relative(real(root), real(folder));
+    if (inside.startsWith("..") || inside.startsWith(sep)) {
+      return { why: "elsewhere", folder };
+    }
+  }
+  // `ps` counts in whole seconds, so allow for one.
+  return started !== undefined && !reloads && newest > started + 1500 ? { why: "old-code" } : undefined;
 }
 
 /** The repository the session is in, or the folder it started in. */
@@ -297,7 +389,7 @@ function stateFile(session, root) {
 }
 
 /** Handles one hook event and returns what to print, or undefined to say nothing. */
-export function handle(input, ask = askApp) {
+export function handle(input, ask = askApp, look = serverAt) {
   const root = projectRoot(input.cwd ?? process.cwd());
   const apps = findApps(root);
   if (apps.length === 0) {
@@ -349,12 +441,27 @@ export function handle(input, ask = askApp) {
   const blocks = [];
   const notes = [];
   let tested = true;
+  const newest = Math.max(0, ...changed.map((file) => Number(String(now[file] ?? "0:0").split(":")[1])));
   for (const app of touched) {
     const name = slashes(relative(root, app.dir));
     const label = name === "" ? "ValidationRoom" : `ValidationRoom, ${name}`;
-    const result = ask(app.dir);
+    let result = ask(app.dir);
+    const wrong = result.ran === true ? wrongServer(look(result.app), root, newest) : undefined;
+    if (wrong?.why === "elsewhere") {
+      result = {
+        ran: false,
+        why: "elsewhere",
+        reason: `The app answering at ${result.app} runs from ${wrong.folder}, not from this project. Start this one, or stop that one.`,
+      };
+    }
+    let said = readResult(name, result, changed, state.told, mayBlock);
+    if (wrong?.why === "old-code" && said.block === undefined) {
+      // Nothing opened up, but only in the code from before the change.
+      said = restart(name, short(result.app), mayBlock && !state.said.includes(`${name}:restart`));
+      state.said.push(...(said.block === undefined ? [] : [`${name}:restart`]));
+      result = { ran: false };
+    }
     tested &&= result.ran === true;
-    const said = readResult(name, result, changed, state.told, mayBlock);
     if (said.block !== undefined) {
       blocks.push(name === "" ? said.block : `In ${name}:\n${said.block}`);
     } else {

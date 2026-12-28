@@ -1,5 +1,5 @@
 name: "ValidationRoom"
-description: "Test that a web app keeps private things private, comment the report, upload the receipt and fail the job when a rule is broken."
+description: "Ask your app who can reach what on every pull request, say what opened up, and fail the job when nobody agreed to it or a rule broke."
 author: "ValidationRoom"
 branding:
   icon: "shield"
@@ -152,6 +152,43 @@ runs:
         tail -50 "$RUNNER_TEMP/vr-app.log"
         exit 1
 
+    - name: Check the access map
+      id: map
+      if: always() && steps.detect.outcome == 'success'
+      shell: bash
+      env:
+        APP_URL: ${{ inputs.app-url }}
+        APP_DIR: ${{ inputs.app-dir }}
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        USES_SUPABASE: ${{ steps.detect.outputs.supabase }}
+        VR_APP_USES_LOCAL_DATA: ${{ (steps.detect.outputs.supabase == 'true' || inputs.app-uses-local-data == 'true') && '1' || '' }}
+      # Only when the repository has a saved map to compare with. The map on the
+      # branch this would merge into shows what the pull request itself approves.
+      run: |
+        file="$APP_DIR/validationroom.map.json"
+        if [ ! -f "$file" ]; then
+          echo "No validationroom.map.json in $APP_DIR. Make one with: npx validationroom map"
+          exit 0
+        fi
+        mkdir -p .validationroom
+        if [ "$USES_SUPABASE" = "true" ]; then
+          status="$(supabase status -o env)"
+          export SUPABASE_SERVICE_ROLE_KEY="$(printf '%s\n' "$status" | sed -n 's/^SERVICE_ROLE_KEY="\(.*\)"$/\1/p')"
+          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            export SUPABASE_SERVICE_ROLE_KEY="$(printf '%s\n' "$status" | sed -n 's/^SECRET_KEY="\(.*\)"$/\1/p')"
+          fi
+          export DATABASE_URL="$(printf '%s\n' "$status" | sed -n 's/^DB_URL="\(.*\)"$/\1/p')"
+        fi
+        ${{ inputs.cli-command }} map --check --json --app-dir "$APP_DIR" --app-url "$APP_URL" > .validationroom/map.json || true
+        if [ -n "$BASE_SHA" ]; then
+          path="$(realpath --relative-to="$GITHUB_WORKSPACE" "$file")"
+          gh api -H "Accept: application/vnd.github.raw+json" "repos/$REPO/contents/$path?ref=$BASE_SHA" > .validationroom/map.base.json 2> /dev/null \
+            || rm -f .validationroom/map.base.json
+        fi
+        echo "checked=true" >> "$GITHUB_OUTPUT"
+
     - name: Verify
       id: verify
       shell: bash
@@ -165,7 +202,14 @@ runs:
         # The receipt will go to the public log: keep failure details out of it.
         WILL_PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && (inputs.publish == 'true' || (inputs.publish == 'auto' && github.event.repository.private == false)) }}
         USES_SUPABASE: ${{ steps.detect.outputs.supabase }}
+        CONTRACT: ${{ inputs.contract }}
+        MAP_CHECKED: ${{ steps.map.outputs.checked }}
       run: |
+        if [ ! -f "$CONTRACT" ] && [ "$MAP_CHECKED" = "true" ]; then
+          echo "No $CONTRACT, so only the access map was checked."
+          echo "exit-code=none" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
         if [ "$USES_SUPABASE" = "true" ]; then
           status="$(supabase status -o env)"
           export SUPABASE_SERVICE_ROLE_KEY="$(printf '%s\n' "$status" | sed -n 's/^SERVICE_ROLE_KEY="\(.*\)"$/\1/p')"
@@ -189,34 +233,27 @@ runs:
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
         exit $code
 
-    - name: Summarise the run
-      if: always()
+    - name: Write the comment
+      id: comment
+      if: always() && steps.detect.outcome == 'success'
       shell: bash
-      # The counts, and whether the database was tested, on the job's summary page.
+      env:
+        APP_DIR: ${{ inputs.app-dir }}
+      # What opened up comes first, then rules that broke. It goes on the job's
+      # summary page too, so it is there when a comment can't be made.
       run: |
-        if [ -f .validationroom/receipt.json ]; then
-          node -e '
-            const receipt = JSON.parse(require("fs").readFileSync(".validationroom/receipt.json", "utf-8"));
-            const s = receipt.summary ?? {};
-            const n = (key) => s[key] ?? 0;
-            const lines = [
-              "### ValidationRoom",
-              "",
-              `${n("proven_fail")} failed · ${n("not_reproduced")} held · ${n("not_tested")} not tested · ${n("not_applicable")} not applicable`,
-              "",
-              receipt.mode === "app-only"
-                ? "App-only run: the app has no Supabase project, so no database tests were run."
-                : "The database, storage and the app were tested on a local copy in this job.",
-            ];
-            console.log(lines.join("\n"));
-          ' >> "$GITHUB_STEP_SUMMARY"
-        else
-          {
-            echo "### ValidationRoom"
-            echo
-            echo "The run did not finish, so there is no result. See the Verify step."
-          } >> "$GITHUB_STEP_SUMMARY"
+        mkdir -p .validationroom
+        set +e
+        ${{ inputs.cli-command }} comment --map .validationroom/map.json --base-map .validationroom/map.base.json \
+          --map-file "$APP_DIR/validationroom.map.json" --app "$APP_DIR" --out .validationroom
+        code=$?
+        if [ -f .validationroom/comment.md ]; then
+          cat .validationroom/comment.md >> "$GITHUB_STEP_SUMMARY"
         fi
+        if [ -f .validationroom/receipt.json ] && grep -q '"mode": *"app-only"' .validationroom/receipt.json; then
+          printf '\nApp-only run: the app has no Supabase project, so no database tests were run.\n' >> "$GITHUB_STEP_SUMMARY"
+        fi
+        echo "opened=$([ "$code" = "1" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
     - name: Write the result as an in-toto statement
       if: steps.verify.outputs.exit-code == '0' || steps.verify.outputs.exit-code == '1'
@@ -224,14 +261,27 @@ runs:
       continue-on-error: true
       run: ${{ inputs.cli-command }} export --contract "${{ inputs.contract }}"
 
-    - name: Comment the report on the pull request
-      if: github.event_name == 'pull_request'
+    - name: Comment on the pull request
+      if: always() && github.event_name == 'pull_request' && steps.comment.outcome == 'success'
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        NUMBER: ${{ github.event.pull_request.number }}
+      # One comment for each app in a pull request, kept up to date. A pull request from
+      # a fork gets no permission to comment; the summary page still has it.
       run: |
-        if [ -f .validationroom/report.md ]; then
-          gh pr comment "${{ github.event.pull_request.number }}" --body-file .validationroom/report.md
+        file=.validationroom/comment.md
+        if [ ! -f "$file" ]; then
+          exit 0
+        fi
+        export MARK="$(head -1 "$file")"
+        old="$(gh api --paginate "repos/$REPO/issues/$NUMBER/comments" \
+          --jq '.[] | select(.user.type == "Bot") | select(.body | startswith(env.MARK)) | .id' 2> /dev/null | tail -1)"
+        if [ -n "$old" ]; then
+          gh api -X PATCH "repos/$REPO/issues/comments/$old" -F body=@"$file" > /dev/null || echo "Couldn't update the comment."
+        else
+          gh pr comment "$NUMBER" --repo "$REPO" --body-file "$file" || echo "Couldn't comment. The result is on the job's summary page."
         fi
 
     - name: Upload the receipt
@@ -243,6 +293,8 @@ runs:
           .validationroom/receipt.dsse.json
           .validationroom/receipt.intoto.json
           .validationroom/report.md
+          .validationroom/map.json
+          .validationroom/comment.md
         if-no-files-found: warn
 
     - name: Publish the receipt
@@ -278,7 +330,7 @@ runs:
         } >> "$GITHUB_STEP_SUMMARY"
         echo "Passport: $page"
 
-    - name: Fail on a proven failure
-      if: steps.verify.outcome == 'failure'
+    - name: Fail on a proven failure, or on something open that nobody agreed to
+      if: always() && (steps.verify.outcome == 'failure' || steps.comment.outputs.opened == 'true')
       shell: bash
       run: exit 1

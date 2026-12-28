@@ -17,9 +17,17 @@ interface Output {
   reason?: string;
   systemMessage?: string;
 }
+interface Server {
+  folder?: string;
+  started?: number;
+  reloads: boolean;
+}
 type Ask = (dir: string) => unknown;
 interface Check {
-  handle: (input: unknown, ask?: Ask) => Output | undefined;
+  handle: (input: unknown, ask?: Ask, look?: (url: string) => Server | undefined) => Output | undefined;
+  serverAt: (url: string, run?: (command: string, args: string[]) => string) => Server | undefined;
+  reloadsItself: (commands: string[]) => boolean;
+  elapsed: (text: string) => number | undefined;
   matters: (path: string, text?: string) => boolean;
   findApps: (root: string) => { dir: string; mapped: boolean }[];
   appsTouched: (root: string, apps: { dir: string; mapped: boolean }[], changed: string[]) => { dir: string }[];
@@ -50,11 +58,11 @@ afterEach(() => {
 });
 
 const prompt = () => check.handle({ hook_event_name: "UserPromptSubmit", session_id: "s", cwd: root }, () => { throw new Error("asked"); });
-const stop = (answer: unknown, asked: string[] = []) =>
+const stop = (answer: unknown, asked: string[] = [], server?: Server) =>
   check.handle({ hook_event_name: "Stop", session_id: "s", cwd: root }, (dir) => {
     asked.push(dir);
     return answer;
-  });
+  }, () => server);
 const map = () => put("validationroom.map.json", "{}");
 
 const CLEAR = { ran: true, app: "http://localhost:3000", closed: 3, open_on_purpose: 1, pages: 0, opened: [], open_unconfirmed: [], unclear: [], secrets: [] };
@@ -186,6 +194,64 @@ describe("what it says", () => {
     expect(stop(OPENED)?.decision).toBe("block");
   });
 
+  it("doesn't pass a change the app isn't running yet, asks Claude once to restart it, then checks it", () => {
+    map();
+    prompt();
+    change("a change the running app hasn't seen");
+    const old: Server = { folder: root, started: Date.now() - 60_000, reloads: false };
+    const first = stop(CLEAR, [], old);
+    expect(first?.decision).toBe("block");
+    expect(first?.reason).toContain("still running the old code");
+    const second = stop(CLEAR, [], old);
+    expect(second?.decision).toBeUndefined();
+    expect(second?.systemMessage).toContain("not tested. The app at http://localhost:3000 was started before this change");
+    const restarted: Server = { ...old, started: Date.now() + 5_000 };
+    expect(stop(CLEAR, [], restarted)?.systemMessage).toContain("nothing opened up");
+  });
+
+  it("trusts an app that reloads itself, and still reports what is open in one that doesn't", () => {
+    map();
+    prompt();
+    change("a change");
+    expect(stop(CLEAR, [], { folder: root, started: 1, reloads: true })?.systemMessage).toContain("nothing opened up");
+    change("another change");
+    expect(stop(OPENED, [], { folder: root, started: 1, reloads: false })?.reason).toContain("GET /api/invoices gives data");
+  });
+
+  it("doesn't take the answer of another project's app", () => {
+    map();
+    prompt();
+    change("a change");
+    const other = mkdtempSync(join(tmpdir(), "vr-other-"));
+    writeFileSync(join(other, "package.json"), "{}");
+    const said = stop(OPENED, [], { folder: other, started: 1, reloads: true });
+    expect(said?.decision).toBeUndefined();
+    expect(said?.systemMessage).toContain(`runs from ${other}, not from this project`);
+    rmSync(other, { recursive: true, force: true });
+  });
+
+  it("reads who is answering from lsof and ps", () => {
+    const run = (command: string, args: string[]): string =>
+      command === "lsof"
+        ? args.includes("cwd")
+          ? "p42\nfcwd\nn/home/me/shop\n"
+          : "p42\nf20\n"
+        : args.includes("42")
+          ? "   41 01:05 node /home/me/shop/server.js\n"
+          : "    1 01:06 npm run dev\n";
+    const server = check.serverAt("http://localhost:3000", run);
+    expect(server?.folder).toBe("/home/me/shop");
+    expect(server?.reloads).toBe(false);
+    expect(Math.round((Date.now() - (server?.started ?? 0)) / 1000)).toBe(65);
+    expect(check.serverAt("http://localhost:3000", () => "")).toBeUndefined();
+    expect(check.elapsed("2-03:04:05")).toBe(((2 * 24 + 3) * 3600 + 4 * 60 + 5) * 1000);
+    expect(check.reloadsItself(["node /x/node_modules/.bin/vite --port 1", "npm run dev"])).toBe(true);
+    expect(check.reloadsItself(["next-server (v16.0.0)", "node .bin/next dev"])).toBe(true);
+    expect(check.reloadsItself(["next-server (v16.0.0)", "node .bin/next start"])).toBe(false);
+    expect(check.reloadsItself(["node --watch server.js"])).toBe(true);
+    expect(check.reloadsItself(["node /home/next/server.js"])).toBe(false);
+  });
+
   it("doesn't pass a result where no answer was clear", () => {
     map();
     prompt();
@@ -251,6 +317,13 @@ http.createServer((req, res) => {
     await run(true);
     expect(hook("UserPromptSubmit")).toBeUndefined();
     expect(hook("Stop")).toBeUndefined();
+
+    // The code changes and the app isn't restarted: that can't look like a pass.
+    if (check.serverAt(`http://localhost:${port}`) !== undefined) {
+      await new Promise((done) => setTimeout(done, 3000));
+      put("server.js", app(false));
+      expect(hook("Stop")?.reason).toContain("still running the old code");
+    }
 
     await run(false);
     const stopped = hook("Stop");
