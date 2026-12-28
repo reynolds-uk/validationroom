@@ -23,6 +23,7 @@ import {
   compareMap,
   loadMap,
   MAP_FILE,
+  mapText,
   needsOwner,
   nextMap,
   renderMap,
@@ -288,9 +289,13 @@ export async function runMap(
     }
     if (!argv.includes("--check")) {
       const next = nextMap(entries, saved, meant);
-      saveMap(path, next);
       say("");
-      say(`${saved === undefined ? "Saved" : "Updated"} ${MAP_FILE}. Commit it: a change to who can reach what then shows in review.`);
+      if (saved !== undefined && mapText(saved) === mapText(next)) {
+        say(`${MAP_FILE} is unchanged.`);
+      } else {
+        saveMap(path, next);
+        say(`${saved === undefined ? "Saved" : "Updated"} ${MAP_FILE}. Commit it: a change to who can reach what then shows in review.`);
+      }
     }
 
     const open = asking.filter((entry) => !meant.has(`${entry.who} ${entry.way}`));

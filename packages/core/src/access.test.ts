@@ -49,6 +49,14 @@ describe("readAnswer", () => {
     expect(read("/api/notes", answer(200, page)).state).toBe("unclear");
   });
 
+  it("knows a page behind comments, and isn't slowed by an answer made of them", () => {
+    expect(read("/dashboard", answer(200, "\n<!-- a --><!-- b -->\n<!DOCTYPE html><p>")).state).toBe("page");
+    const started = Date.now();
+    read("/dashboard", answer(200, `<!--${"--><!--".repeat(100_000)}`));
+    read("/dashboard", answer(302, "", `${"/".repeat(100_000)}x`));
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
   it("doesn't call anything closed that it couldn't tell", () => {
     for (const status of [400, 404, 405, 409, 422, 429, 500, 503]) {
       expect(read("/api/notes", answer(status)).state, String(status)).toBe("unclear");

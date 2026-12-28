@@ -189,6 +189,7 @@ server.listen(0, "127.0.0.1", () => console.log("Local: http://127.0.0.1:" + ser
     expect(screen).toContain("Everything that's open is meant to be.");
     // The app it started is still there for the second /map, which has nothing left to ask.
     expect(screen).toContain("Open on purpose (1)");
+    expect(screen).toContain("validationroom.map.json is unchanged.");
     expect(screen).toContain("Bye.");
     const saved = JSON.parse(readFileSync(join(dir, "validationroom.map.json"), "utf-8")) as Record<string, unknown>;
     expect(saved["a visitor"]).toEqual({ "GET /api/health": "open on purpose", "GET /api/notes": "closed" });

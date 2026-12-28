@@ -54,7 +54,23 @@ function parsed(text: string): unknown {
 }
 
 export function isWebPage(text: string): boolean {
-  return /^\s*(?:<!--[\s\S]*?-->\s*)*<(?:!doctype\s+html|html)\b/i.test(text);
+  // The text comes from the app, so it is walked once rather than matched with
+  // a pattern that a long run of comments could make slow.
+  let at = 0;
+  for (;;) {
+    while (at < text.length && text.charAt(at).trim() === "") {
+      at += 1;
+    }
+    if (!text.startsWith("<!--", at)) {
+      break;
+    }
+    const end = text.indexOf("-->", at + 4);
+    if (end === -1) {
+      return false;
+    }
+    at = end + 3;
+  }
+  return /^<(?:!doctype\s{1,20}html|html)\b/i.test(text.slice(at, at + 40));
 }
 
 /** True for a small answer that says no in words, whatever its status: {"error":"Unauthorized"} with a 200. */
@@ -127,7 +143,13 @@ function pathOf(location: string, from: string): string | undefined {
 
 /** Two spellings of one address: a trailing slash or a different case. */
 export function samePage(left: string, right: string): boolean {
-  const plain = (path: string): string => path.replace(/\/+$/, "").toLowerCase();
+  const plain = (path: string): string => {
+    let end = path.length;
+    while (end > 0 && path.charAt(end - 1) === "/") {
+      end -= 1;
+    }
+    return path.slice(0, end).toLowerCase();
+  };
   return plain(left) === plain(right);
 }
 
