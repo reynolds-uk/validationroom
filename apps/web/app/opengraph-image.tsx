@@ -17,7 +17,7 @@ export default function OpenGraphImage() {
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          padding: "72px 80px",
+          padding: "60px 80px",
           background: "#000000",
           color: "#ededed",
           fontFamily: "sans-serif",
@@ -39,20 +39,25 @@ export default function OpenGraphImage() {
           </svg>
           ValidationRoom
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
-          <div style={{ fontSize: 68, fontWeight: 700, lineHeight: 1.08, letterSpacing: -1.5 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+          <div style={{ fontSize: 64, fontWeight: 700, lineHeight: 1.08, letterSpacing: -1.5 }}>
             See who can reach what in your app, each time your AI changes it.
           </div>
           <div style={{ fontSize: 30, color: "#a1a1a1" }}>
             Free and open source. Runs on your own machine. validationroom.com
           </div>
         </div>
-        {/* The access map as a floor plan: two requests stop at the wall, one goes through. */}
-        <svg width="1040" height="120" viewBox="0 0 1040 120" fill="none">
-          <path d="M0 20h700M0 60h700" stroke="#5a5a5a" strokeWidth="3" />
-          <path d="M703 0v84M703 116v4" stroke="#ededed" strokeWidth="8" />
-          <path d="M0 100h1040" stroke="#e5484d" strokeWidth="6" />
-        </svg>
+        {/* One request to a made-up shop, before a change and after it. */}
+        <div style={{ display: "flex", gap: 24 }}>
+          <div style={{ display: "flex", flexDirection: "column", flex: 1, gap: 6, padding: "20px 28px", border: "2px solid #5a5a5a", borderRadius: 12 }}>
+            <div style={{ fontSize: 24, color: "#a1a1a1" }}>A stranger asks, before</div>
+            <div style={{ fontSize: 32 }}>Please sign in</div>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", flex: 1, gap: 6, padding: "20px 28px", border: "2px solid #e5484d", borderRadius: 12 }}>
+            <div style={{ fontSize: 24, color: "#a1a1a1" }}>And after the change</div>
+            <div style={{ fontSize: 32 }}>212 customers’ emails</div>
+          </div>
+        </div>
       </div>
     ),
     size,
