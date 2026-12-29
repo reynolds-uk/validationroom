@@ -42,6 +42,8 @@ Each pull request gets one comment, kept up to date as you push. It leads with w
 2. What the pull request itself marks as meant to be open. A coding agent can edit the saved map, so a person should read this part.
 3. Rules that broke, with a prompt for your coding agent.
 
+[Pull request 48](https://github.com/reynolds-uk/validationroom/pull/48) on this repository is a real example. A sign-in check is taken out of a small app, the check fails and the comment says what opened.
+
 The same text is on the job's summary page. A pull request from a fork can't be commented on, so look there.
 
 To agree to something, run `npx validationroom map` on your machine, tick it and commit the file.

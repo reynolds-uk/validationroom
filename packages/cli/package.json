@@ -1,6 +1,6 @@
 {
   "name": "validationroom",
-  "version": "0.23.1",
+  "version": "0.23.2",
   "description": "See who can reach what in your web app, and what opened up each time your AI changes it. Asks your running app on your own machine. No account or AI key.",
   "keywords": [
     "supabase",

@@ -9,7 +9,7 @@ export const NPM_URL = "https://www.npmjs.com/package/validationroom";
 export const EXAMPLE_REPO_URL = "https://github.com/reynolds-uk/validationroom-example";
 export const MCP_NAME = "io.github.reynolds-uk/validationroom";
 
-export const VERSION = "0.23.1";
+export const VERSION = "0.23.2";
 /** The version as the site prints it in running text. */
 export const SHORT_VERSION = VERSION.split(".").slice(0, 2).join(".");
 
@@ -21,7 +21,12 @@ export const SUMMARY =
 
 export const MCP_COMMAND = "npx -y validationroom mcp";
 
-export type Faq = { question: string; answer: string };
+export type Faq = {
+  question: string;
+  answer: string;
+  /** For the homepage, which has room for a few sentences. */
+  short?: string;
+};
 
 export const FAQS: Faq[] = [
   {
@@ -56,6 +61,8 @@ export const FAQS: Faq[] = [
   },
   {
     question: "Who is it for?",
+    short:
+      "People who build web apps with an AI coding tool, and teams whose agents change code faster than anyone can check it. You don't need to be a security specialist. Results are plain sentences, with the words to give your AI to fix each one.",
     answer:
       "People building web apps with AI coding tools such as Cursor, Lovable, Codex, Copilot, Bolt or Claude Code, and teams whose agents change code faster than anyone can check it. You don't need to be a security specialist: results are plain sentences, with the words to give your AI to fix each one. It does the most on apps that use Supabase, and it works on other web apps too.",
   },
@@ -76,16 +83,22 @@ export const FAQS: Faq[] = [
   },
   {
     question: "Does it touch my live site or real data?",
+    short:
+      "No. It asks a copy of your app on your own machine or in GitHub Actions, and refuses any address that isn't local. If your app's settings point at a hosted database, it sends the app nothing and tells you how to switch. It keeps the names of the fields that come back, never what was in them.",
     answer:
       "No. It runs against your app, and Supabase if the app uses it, on your own machine or in GitHub Actions, refuses any address that isn't local, and its tests act only on what they created. The access map sends your local app GET requests and keeps the names of the fields that come back, never a value. On a Supabase app it deletes its test users and rows at the end. On an app with its own sign-in, the test users it signs up, and any record a test couldn't delete, stay in your local copy, because it has no access to that database to remove them. Your app has to use the local copy too: if its settings point at your hosted database, the tests that go through the app don't run, and it tells you how to switch. The one exception is the encryption check, which makes ordinary TLS handshakes with the public address you give it. The trust page (validationroom.com/trust) sets out everything it touches, and `npx validationroom prompts` shows word for word what would be sent to an AI model.",
   },
   {
     question: "Do I need an AI key?",
+    short:
+      "No. The map never uses one, and testing never needs one, because no AI model decides a result. A key only helps with drafting rules, and your coding agent can do that without one.",
     answer:
       "No. The access map never uses one, and your coding agent can suggest the rules without one. Without either, init drafts the rules from your database schema alone: tables with a column holding the signed-in user's id, columns such as role or plan on those rows, and private storage buckets. Every app also gets the check that no secret key is written into the code or reaches the browser, and, where it has them, checks that webhook routes refuse unsigned requests and debug routes need sign-in. An AI key gives a fuller draft that also covers API routes and what the app is for. Google has a free tier, OpenRouter and OpenCode Zen have free models, and Anthropic and OpenAI keys work too; with keys from two vendors, the second checks the first one's rules. Testing the rules never needs a key, because no AI model decides a result.",
   },
   {
     question: "How is it different from the tests my coding agent writes?",
+    short:
+      "An agent that writes your app and then tests it is checking its own reading of what you asked for. ValidationRoom is a separate tool that tries what people shouldn't be able to do, and every result comes from a real request.",
     answer:
       "An agent that writes your app and then tests it is checking its own reading of what you asked for, and its tests mostly check that the intended journey works. ValidationRoom is a separate tool whose test users try what they shouldn't: reading another user's rows, calling a route with someone else's id, making themselves admin. Every result comes from a real request, and each run leaves a record tied to the commit that someone else can check.",
   },
@@ -96,6 +109,8 @@ export const FAQS: Faq[] = [
   },
   {
     question: "What does a passing run mean?",
+    short:
+      "That nothing was open that you hadn't agreed to, and every rule you wrote held, at that commit. It doesn't mean the app has no other problems, and it says nothing about your live site.",
     answer:
       "That every rule in your contract held when test users tried to break it, at that commit. It doesn't mean the app has no other problems, and it says nothing about your live site. A result goes out of date as soon as the code changes, and expires after 30 days.",
   },
@@ -105,6 +120,8 @@ export const FAQS: Faq[] = [
   },
   {
     question: "Is it free?",
+    short:
+      "Yes, and open source under the Apache 2.0 licence. The only cost is any AI model you choose to use to draft rules.",
     answer:
       "Yes. The code is open source under the Apache 2.0 licence, and publishing results to the public log is free. The only cost is any AI model you choose to use to draft the rules.",
   },
