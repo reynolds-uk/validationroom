@@ -51,6 +51,13 @@ describe("parseExplanation", () => {
     });
   });
 
+  it("stops at the section that follows, so the last prompt holds only its own words", () => {
+    const parsed = parseExplanation(
+      "# Report\n\n## Explanation\n\nOne thing broke.\n\n### Fix prompt: private-routes\n\nCheck the user first.\n\n## Ways into the data\n\n| Way in | Found |\n",
+    );
+    expect(parsed?.fixes).toEqual([{ rule: "private-routes", prompt: "Check the user first." }]);
+  });
+
   it("reads a summary-only explanation as no fixes", () => {
     expect(parseExplanation("## Explanation\n\nNothing failed.\n")).toEqual({
       summary: "Nothing failed.",

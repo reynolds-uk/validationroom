@@ -17,10 +17,15 @@ describe("prComment", () => {
   it("leads with what opened up, says how to agree to it, and fails", () => {
     const { text, failed } = prComment({ map: { ...RAN, opened: [way("GET /api/invoices", "closed")], open_unconfirmed: [way("GET /api/new"), way("GET /api/old", "open")] } });
     expect(failed).toBe(true);
-    expect(text.startsWith(`${commentMark()}\n### ValidationRoom: 2 ways in are open and nobody has said they should be`)).toBe(true);
-    expect(text).toContain("- `GET /api/invoices` gives data to a stranger: answered with 2 items: email, id. It was closed before.");
-    expect(text).toContain("- `GET /api/new` gives data to a stranger");
+    expect(text.startsWith(`${commentMark()}\n### ValidationRoom: 2 ways in opened up`)).toBe(true);
+    expect(text).toContain("- `GET /api/invoices` now answers a stranger with 2 items: email, id. It was closed before.");
+    expect(text).toContain("- `GET /api/new` now answers a stranger");
     expect(text).toContain("commit `validationroom.map.json`");
+    const one = prComment({ map: { ...RAN, opened: [way("GET /api/a", "closed")], fix: ["These answer a request with no session: GET /api/a.", "Then check."] } }).text;
+    expect(one).toContain("### ValidationRoom: 1 way in opened up\n");
+    expect(one).toContain("Close it. If it's meant to be open");
+    // The words for an agent come with the map, whether or not there are any rules.
+    expect(one).toContain("```text\nThese answer a request with no session: GET /api/a.\nThen check.\n```");
     // Known and unconfirmed before this pull request, so not this pull request's news.
     expect(text).not.toContain("/api/old");
   });

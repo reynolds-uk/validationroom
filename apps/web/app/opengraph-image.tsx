@@ -18,8 +18,8 @@ export default function OpenGraphImage() {
           flexDirection: "column",
           justifyContent: "space-between",
           padding: "60px 80px",
-          background: "#000000",
-          color: "#ededed",
+          background: "#ffffff",
+          color: "#171717",
           fontFamily: "sans-serif",
         }}
       >
@@ -29,7 +29,7 @@ export default function OpenGraphImage() {
             height="40"
             viewBox="0 0 20 20"
             fill="none"
-            stroke="#ededed"
+            stroke="#171717"
             strokeWidth="1.6"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -43,19 +43,17 @@ export default function OpenGraphImage() {
           <div style={{ fontSize: 64, fontWeight: 700, lineHeight: 1.08, letterSpacing: -1.5 }}>
             See who can reach what in your app, each time your AI changes it.
           </div>
-          <div style={{ fontSize: 30, color: "#a1a1a1" }}>
+          <div style={{ fontSize: 30, color: "#5f5f5f" }}>
             Free and open source. Runs on your own machine. validationroom.com
           </div>
         </div>
-        {/* One request to a made-up shop, before a change and after it. */}
-        <div style={{ display: "flex", gap: 24 }}>
-          <div style={{ display: "flex", flexDirection: "column", flex: 1, gap: 6, padding: "20px 28px", border: "2px solid #5a5a5a", borderRadius: 12 }}>
-            <div style={{ fontSize: 24, color: "#a1a1a1" }}>A stranger asks, before</div>
-            <div style={{ fontSize: 32 }}>Please sign in</div>
+        {/* From the example pull request on the homepage: the check that went, and what was said. */}
+        <div style={{ display: "flex", flexDirection: "column", border: "2px solid #c7c7c7", borderRadius: 10, fontSize: 28 }}>
+          <div style={{ display: "flex", padding: "14px 26px", background: "#ffebe9" }}>
+            {'-  return send(res, 401, { error: "sign in first" });'}
           </div>
-          <div style={{ display: "flex", flexDirection: "column", flex: 1, gap: 6, padding: "20px 28px", border: "2px solid #e5484d", borderRadius: 12 }}>
-            <div style={{ fontSize: 24, color: "#a1a1a1" }}>And after the change</div>
-            <div style={{ fontSize: 32 }}>212 customers’ emails</div>
+          <div style={{ display: "flex", padding: "14px 26px", fontWeight: 600 }}>
+            GET /api/notes now answers a stranger. It was closed before.
           </div>
         </div>
       </div>

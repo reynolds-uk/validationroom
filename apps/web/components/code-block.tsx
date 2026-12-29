@@ -44,9 +44,9 @@ export function useCopy() {
 export function CodeBlock({ code, label, prompt = false }: { code: string; label: string; prompt?: boolean }) {
   const { copied, copy } = useCopy();
   return (
-    <div className="flex items-start gap-3 rounded-md border border-[var(--border-strong)] bg-[var(--code-bg)] py-2.5 pl-4 pr-2.5">
+    <div className="flex items-start gap-3 rounded-md border border-[var(--border-strong)] py-2.5 pl-4 pr-2.5">
       <pre
-        className={`min-w-0 flex-1 overflow-x-auto py-1 font-mono leading-6 ${prompt ? "text-[15px]" : "text-[13px]"}`}
+        className={`min-w-0 flex-1 overflow-x-auto whitespace-pre-wrap py-1 font-mono leading-6 [overflow-wrap:anywhere] sm:whitespace-pre ${prompt ? "text-[15px]" : "text-[13px]"}`}
         tabIndex={0}
         aria-label={label}
       >
