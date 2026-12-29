@@ -89,7 +89,7 @@ export function CodeTabs({ tabs }: { tabs: CodeTab[] }) {
               In <span className="font-mono">{tab.file}</span>
             </p>
           )}
-          <pre className="overflow-x-auto font-mono text-[13px] leading-6" tabIndex={0}>
+          <pre className="overflow-x-auto whitespace-pre-wrap font-mono text-[13px] leading-6 sm:whitespace-pre" tabIndex={0}>
             <code>{tab.code}</code>
           </pre>
         </div>

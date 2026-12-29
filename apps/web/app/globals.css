@@ -303,6 +303,24 @@
   font-weight: 600;
 }
 
+/* On a phone, long lines wrap so nothing has to be scrolled sideways. */
+@media (max-width: 639px) {
+  .vr-file pre {
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  .vr-out,
+  .vr-diff {
+    width: auto;
+  }
+
+  .vr-diff {
+    grid-template-columns: 2.5rem 1.25rem minmax(0, 1fr);
+  }
+}
+
 .vr-comment {
   padding: 1rem 1.25rem 1.25rem;
 }
@@ -354,21 +372,10 @@
 }
 
 .vr-counts th,
-.vr-counts tr:nth-child(1) th {
-  color: var(--not-reproduced);
-}
-
-.vr-counts tr:nth-child(2) th {
-  color: var(--proven-fail);
-}
-
-.vr-counts tr:nth-child(3) th {
-  color: var(--subtle);
-}
-
 .vr-counts td {
   padding: 0.5rem 0;
-  vertical-align: baseline;
+  line-height: 1.6rem;
+  vertical-align: top;
 }
 
 .vr-counts th {
@@ -378,6 +385,10 @@
   font-weight: 600;
 }
 
+.vr-counts td {
+  color: var(--muted);
+}
+
 .vr-counts tr:nth-child(1) th {
   color: var(--not-reproduced);
 }
@@ -388,10 +399,6 @@
 
 .vr-counts tr:nth-child(3) th {
   color: var(--subtle);
-}
-
-.vr-counts td {
-  color: var(--muted);
 }
 
 .vr-questions {
