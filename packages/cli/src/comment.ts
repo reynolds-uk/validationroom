@@ -37,6 +37,8 @@ export interface MapResult {
   closed?: number;
   open_on_purpose?: number;
   secrets?: { kind: string; file: string; line: number }[];
+  /** The words for a coding agent, a line each. */
+  fix?: string[];
 }
 
 export interface CommentInput {
@@ -96,7 +98,7 @@ export function prComment(input: CommentInput): { text: string; failed: boolean 
   const untested = (receipt?.results ?? []).filter((result) => result.outcome === "not_tested");
 
   const said = [
-    ...(open.length === 0 ? [] : [`${count(open.length, "way in is", "ways in are")} open and nobody has said ${open.length === 1 ? "it" : "they"} should be`]),
+    ...(open.length === 0 ? [] : [`${count(open.length, "way in", "ways in")} opened up`]),
     ...(broken.length === 0 ? [] : [`${count(broken.length, "rule", "rules")} broke`]),
     ...(secrets.length === 0 ? [] : [`${count(secrets.length, "secret key", "secret keys")} where a stranger could read ${secrets.length === 1 ? "it" : "them"}`]),
   ];
@@ -117,11 +119,13 @@ export function prComment(input: CommentInput): { text: string; failed: boolean 
       ...listed(
         open.map((item) => {
           const was = item.before === "closed" ? "It was closed before." : "It is new.";
-          return `- ${code(item.way)} gives data to ${who(item.who)}: ${plain(item.detail)}. ${was}`;
+          return `- ${code(item.way)} now answers ${who(item.who)} ${plain(item.detail).replace(/^answered /, "")}. ${was}`;
         }),
       ),
       "",
-      "Close them, or if they're meant to be open, run `npx validationroom map`, tick them and commit `validationroom.map.json`.",
+      open.length === 1
+        ? "Close it. If it's meant to be open, run `npx validationroom map`, tick it and commit `validationroom.map.json`."
+        : "Close them. If any are meant to be open, run `npx validationroom map`, tick those and commit `validationroom.map.json`.",
       "",
     );
   }
@@ -137,17 +141,20 @@ export function prComment(input: CommentInput): { text: string; failed: boolean 
     );
   }
   if (broken.length > 0) {
-    lines.push("**Rules that broke**", "", ...listed(broken.map((result) => `- ${code(result.rule)} ${plain(result.detail ?? "", 400)}`)), "");
-    const fixes = parseExplanation(input.report ?? "")?.fixes ?? [];
-    if (fixes.length > 0) {
-      lines.push(
-        "<details><summary>What to tell your coding agent</summary>",
-        "",
-        ...fixes.slice(0, MOST_LISTED).flatMap((fix) => ["```text", fix.prompt.replace(/```/g, "'''").slice(0, 3000), "```", ""]),
-        "</details>",
-        "",
-      );
-    }
+    lines.push("**Rules that broke**", "", ...listed(broken.map((result) => `- ${code(result.rule)} ${plain(result.detail ?? "", 400).replace(/\banon\b/g, "a stranger")}`)), "");
+  }
+  const fixes = [
+    ...(open.length > 0 && map?.fix !== undefined && map.fix.length > 0 ? [map.fix.join("\n")] : []),
+    ...(broken.length > 0 ? (parseExplanation(input.report ?? "")?.fixes ?? []).map((fix) => fix.prompt) : []),
+  ];
+  if (fixes.length > 0) {
+    lines.push(
+      "<details><summary>What to tell your coding agent</summary>",
+      "",
+      ...fixes.slice(0, MOST_LISTED).flatMap((fix) => ["```text", fix.replace(/```/g, "'''").slice(0, 3000), "```", ""]),
+      "</details>",
+      "",
+    );
   }
   const facts = [
     ...(map?.ran === true

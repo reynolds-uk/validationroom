@@ -2,6 +2,13 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.23.2
+
+- The comment on a pull request is easier to read. The title says how many ways in opened up, each one says what a stranger gets back, and the words for your coding agent are there even when the app has no rules.
+- The words for a coding agent no longer end with a table from the report. `vr_get_fix_prompts` had the same fault.
+- [An example pull request](https://github.com/reynolds-uk/validationroom/pull/48) shows the check failing on a route that lost its sign-in check.
+- The homepage is rebuilt round that pull request and real output, in place of made-up examples. The site follows your light or dark setting.
+
 ## 0.23.1
 
 Made for any coding agent.

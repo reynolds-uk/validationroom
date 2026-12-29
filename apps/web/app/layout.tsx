@@ -1,12 +1,23 @@
 import { GeistMono } from "geist/font/mono";
-import { GeistSans } from "geist/font/sans";
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { SITE_TITLE, SITE_URL, SUMMARY } from "@/lib/site";
 
 import "./globals.css";
+
+// Fira Sans, kept in the repository so a build needs nothing from anywhere else.
+const firaSans = localFont({
+  src: [
+    { path: "./fonts/FiraSans-Regular.woff", weight: "400" },
+    { path: "./fonts/FiraSans-Medium.woff", weight: "500" },
+    { path: "./fonts/FiraSans-SemiBold.woff", weight: "600" },
+  ],
+  variable: "--font-fira-sans",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -32,13 +43,13 @@ export const metadata: Metadata = {
 };
 
 // Runs before the page paints so a stored theme never flashes the wrong colours.
-const themeScript = `(function(){try{var t=localStorage.getItem("vr-theme");document.documentElement.dataset.theme=t==="light"?"light":"dark";}catch(e){document.documentElement.dataset.theme="dark";}})();`;
+const themeScript = `(function(){var d=document.documentElement,t=null;try{t=localStorage.getItem("vr-theme");}catch(e){}if(t!=="light"&&t!=="dark"){t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}d.dataset.theme=t;})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="en-GB"
-      className={`${GeistSans.variable} ${GeistMono.variable}`}
+      className={`${firaSans.variable} ${GeistMono.variable}`}
       suppressHydrationWarning
     >
       <body className="flex min-h-screen flex-col font-sans">

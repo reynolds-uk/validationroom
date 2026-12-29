@@ -31,8 +31,8 @@ export function CodeTabs({ tabs }: { tabs: CodeTab[] }) {
   }
 
   return (
-    <div className="vr-card overflow-hidden">
-      <div className="flex items-center border-b border-[var(--border)]">
+    <div className="overflow-hidden rounded-md border border-[var(--border-strong)]">
+      <div className="flex items-center border-b border-[var(--border-strong)] bg-[var(--code-bg)]">
         <div
           role="tablist"
           aria-label="Usage examples"
@@ -70,7 +70,7 @@ export function CodeTabs({ tabs }: { tabs: CodeTab[] }) {
         <button
           type="button"
           onClick={() => copy(tabs[selected].code)}
-          className="absolute right-2.5 top-2.5 z-10 h-8 w-[4.5rem] rounded bg-[var(--card)] text-[13px] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+          className="absolute right-2.5 top-2.5 z-10 h-8 w-[4.5rem] rounded bg-[var(--bg)] text-[13px] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
           aria-label="Copy code to clipboard"
         >
           {copied ? "Copied" : "Copy"}

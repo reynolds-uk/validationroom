@@ -10,6 +10,8 @@ export interface ReportExplanation {
 
 const MARKER = "## Explanation";
 const FIX_MARKER = "### Fix prompt: ";
+/** The section the CLI puts after the explanation. It is about the whole app, not part of the last fix. */
+const NEXT_SECTION = "## Ways into the data";
 
 /**
  * Reads the Explanation section that the CLI appends to a report. Returns
@@ -34,6 +36,9 @@ export function parseExplanation(report: string): ReportExplanation | undefined 
   };
 
   for (const line of report.slice(marker + MARKER.length).split("\n")) {
+    if (line.trim() === NEXT_SECTION) {
+      break;
+    }
     if (line.startsWith(FIX_MARKER)) {
       flush();
       current = { rule: line.slice(FIX_MARKER.length).trim(), lines: [] };
