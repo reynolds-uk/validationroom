@@ -4,6 +4,8 @@ A small app and a workflow that show the whole loop: ValidationRoom runs on ever
 
 The app is a notes server with no framework, no database and no dependencies. Its contract, `validationroom.yaml`, has one rule: the notes routes don't answer a visitor who isn't signed in. Its access map, `validationroom.map.json`, says which routes are open on purpose.
 
+`npx validationroom demo` runs a copy of this app, takes the check out and puts it back.
+
 ## Try it on your machine
 
 ```bash

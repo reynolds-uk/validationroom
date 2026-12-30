@@ -2,7 +2,7 @@
  * Advice written for the command line, reworded for someone inside the
  * interactive session, where commands are typed as /name.
  */
-const NAMES = "map|start|use-local|init|verify|doctor|report|passport|pqc|models|connect|repos";
+const NAMES = "demo|map|start|use-local|init|verify|doctor|report|passport|pqc|models|connect|repos";
 const RUN = new RegExp(`Run: (?:npx )?validationroom (${NAMES})\\b`, "g");
 const NAMED = new RegExp(`(?:npx )?validationroom (${NAMES})\\b`, "g");
 

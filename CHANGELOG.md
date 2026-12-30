@@ -2,6 +2,12 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.25.0
+
+- `npx validationroom demo` shows it working before you try it on anything of yours. It runs a small notes app in a temporary folder, takes its sign-in check out, says what a stranger can now reach, and puts the check back. It takes a few seconds and needs no app, account or AI key. In the session it is `/demo`.
+- The words to give your AI are split into shorter lines, so they no longer break in the middle of a word in a narrow terminal.
+- Running `map` outside an app's folder now mentions the demo.
+
 ## 0.24.1
 
 - Routes and pages are now read from SvelteKit, Nuxt, React Router, Remix, Astro and NestJS. On those, `map` used to say that it found nothing to ask for.

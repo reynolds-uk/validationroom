@@ -40,6 +40,17 @@ The check sends `GET` requests to your app on this machine and saves nothing. It
 An agent can forget an instruction, so add the [GitHub Action](https://validationroom.com/docs/github-actions)
 as well: it checks every pull request, whoever wrote it.
 
+## Or just ask it
+
+| Say | What it does |
+| --- | --- |
+| "What can a stranger see in this app? Use ValidationRoom." | Runs `map` and tells you what is open |
+| "Did that last change open anything up?" | Runs `map --check` and compares with the map you agreed |
+| "Can one user read or change what another user made? Test it with ValidationRoom." | Drafts rules for you to agree, then tests them as two made-up users |
+| "Close what ValidationRoom found, then check it again." | Fixes the code and asks the app again |
+
+If your agent hasn't come across ValidationRoom, tell it the command is `npx validationroom`.
+
 ## Have it run by itself
 
 An agent that has to remember will sometimes forget. These run the check when the agent finishes a change
@@ -190,8 +201,8 @@ server: Opened up since the last map (1)
         1 way in needs closing, or your word that it's meant to be open.
         To close them:
           These answer a request with no session: GET /api/invoices.
-          Make each one check for a signed-in user on the server before it reads any data,
-          and answer 401 when there isn't one.
+          Make each one check for a signed-in user on the server before it reads any data.
+          Answer 401 when there isn't one.
           Then call vr_map again.
 ```
 

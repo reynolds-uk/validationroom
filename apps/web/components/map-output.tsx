@@ -29,8 +29,8 @@ const LINES: Line[] = [
   "Paste this to the AI that builds your app:",
   "",
   "  These answer a request with no session: GET /api/notes.",
-  "  Make each one check for a signed-in user on the server before it reads any data, and answer",
-  "  401 when there isn't one.",
+  "  Make each one check for a signed-in user on the server before it reads any data.",
+  "  Answer 401 when there isn't one.",
 ];
 
 export function MapOutput() {

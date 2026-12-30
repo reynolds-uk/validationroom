@@ -17,18 +17,19 @@ Every part of the homepage is a row. On the left, what is going on, in plain wor
 - **The only colour is a result:** red for a rule that failed, a way in that opened or a line taken out; green for a rule that held; amber for advice. Colour never carries the meaning alone.
 - **Width:** 1160px at most, left aligned, lines under about 80 characters.
 - **Labels:** sentence case. No all-caps labels above headings, no strings joined with dots, no arrows on links.
-- **Mark:** the word "ValidationRoom" in semibold with a tick in square brackets, `[✓]`, drawn in SVG. The header on GitHub is in `docs/brand`, for light and dark, with its letters drawn as shapes because GitHub can't load our font.
+- **Mark:** the word "ValidationRoom" in semibold with a tick in square brackets, `[✓]`, drawn in SVG. The header on GitHub is in `docs/brand`, for light and dark, with its letters drawn as shapes because GitHub can't load our font. The recording there and on the homepage is made by `scripts/record-demo.py` from a real run. Make it again when what the demo prints changes.
 - **Motion:** none, apart from a person's own action.
 
 ## Homepage
 
 1. The headline, what it does and the one command.
 2. The real pull request: the check that went, and what ValidationRoom said.
-3. Running it on your own app, with what it prints.
-4. Having a coding agent check, for any agent, and checking each pull request.
-5. What it looks at and what it doesn't, in one list.
-6. What came of trying it on real apps: one thin bar and three numbers.
-7. Six questions, answered in the open.
+3. A recording of `npx validationroom demo`, which plays when somebody presses play.
+4. Running it on your own app, with what it prints.
+5. Having a coding agent check, for any agent, and checking each pull request.
+6. What it looks at and what it doesn't, in one list.
+7. What came of trying it on real apps: one thin bar and three numbers.
+8. Six questions, answered in the open.
 
 No one coding agent is the default. Say "your coding agent", and name one only where something is true of that one alone.
 

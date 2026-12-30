@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { CaughtExample } from "@/components/caught-example";
 import { CodeBlock } from "@/components/code-block";
 import { CodeTabs, type CodeTab } from "@/components/code-tabs";
+import { DemoVideo } from "@/components/demo-video";
 import { JsonLd } from "@/components/json-ld";
 import { MapOutput } from "@/components/map-output";
 import { REAL_APPS } from "@/lib/accuracy";
@@ -171,13 +172,29 @@ export default function HomePage() {
             <Link href="/docs" className="vr-link">
               Read the quick start
             </Link>
-            .
+            , or <a href="#demo" className="vr-link">see it work first</a>.
           </p>
         </div>
       </section>
 
       <section className="vr-container" aria-label="An example">
         <CaughtExample />
+      </section>
+
+      <section id="demo" className="vr-container scroll-mt-8" aria-labelledby="demo-heading">
+        <div className="vr-row">
+          <div className="vr-side">
+            <h2 id="demo-heading">See it on your machine</h2>
+            <p>
+              Run <code>npx validationroom demo</code> in any folder. It starts a copy of that notes
+              app on your machine, takes the check out, shows what a stranger gets, and puts it back.
+            </p>
+            <p>
+              It takes a few seconds. This is a recording of it, with pauses added so you can read.
+            </p>
+          </div>
+          <DemoVideo />
+        </div>
       </section>
 
       <section className="vr-container" aria-labelledby="run-heading">

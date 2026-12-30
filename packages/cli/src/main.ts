@@ -111,6 +111,8 @@ const DEFAULT_LOG_URL = "https://validationroom.com";
 const USAGE = `Usage:
   validationroom              Welcome screen and setup check
   validationroom shell        Interactive session with /commands (the default on a terminal)
+  validationroom demo         See it catch a missing sign-in check in a small app of ours. Takes a
+                              few seconds, and needs no app, account or AI key
   validationroom map [options] Ask the running app who can reach what, save the answer, and say what
                               changed since last time. Needs no rules, AI key or account
   validationroom doctor       Check that everything a run needs is in place
@@ -1268,6 +1270,7 @@ function isInteractive(env: CliEnv): boolean {
 
 const COMMANDS = [
   ["shell", "the interactive session (what you get with no command)"],
+  ["demo", "see it catch a missing sign-in check in a small app of ours"],
   ["map", "ask your app who can reach what, and what changed since last time"],
   ["doctor", "check your setup"],
   ["start", "start a local copy of the app's database from its migrations"],
@@ -1372,6 +1375,20 @@ export async function runDoctor(
   return checks.some((check) => check.level === "fail") ? 1 : 0;
 }
 
+/** Waits for Enter. False for Ctrl+C, Ctrl+D or a closed terminal. */
+async function pressEnter(question: string): Promise<boolean> {
+  const reader = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return await new Promise<boolean>((resolve) => {
+      reader.once("SIGINT", () => resolve(false));
+      reader.once("close", () => resolve(false));
+      void reader.question(`${question} `).then(() => resolve(true));
+    });
+  } finally {
+    reader.close();
+  }
+}
+
 /** What a one-off command can ask when a person is at a terminal. */
 function terminalPrompts(env: CliEnv): MapPrompts | undefined {
   if (!isInteractive(env) || process.stdin.isTTY !== true) {
@@ -1461,6 +1478,11 @@ export async function main(
     }
     if (command === "shell") {
       return await startShell(env);
+    }
+    if (command === "demo") {
+      const { runDemo } = await import("./demo-command.js");
+      const attended = isInteractive(env) && process.stdin.isTTY === true;
+      return await runDemo({ write, style: styleFor(env), ...(attended ? { pause: pressEnter } : {}) });
     }
     if (command === "pqc") {
       const { runPqc } = await import("./pqc.js");

@@ -75,6 +75,7 @@ export interface ShellOptions {
 }
 
 export const SHELL_COMMANDS: [string, string][] = [
+  ["/demo", "see it catch a missing sign-in check in a small app of ours"],
   ["/map", "ask the app who can reach what, and what changed"],
   ["/doctor", "check your setup"],
   ["/start", "start a local copy of the app's database from its migrations"],
@@ -306,6 +307,13 @@ export async function runShell(options: ShellOptions): Promise<number> {
         printHelp(write, style);
       } else if (name === "/doctor") {
         await commands.doctor(["doctor", ...args], settings(env), says);
+      } else if (name === "/demo") {
+        const { runDemo } = await import("./demo-command.js");
+        await runDemo({
+          write: says,
+          style,
+          ...(interactive ? { pause: async (question: string) => (await readLine(`${question} `, true)) !== undefined } : {}),
+        });
       } else if (name === "/map") {
         await map(args);
       } else if (name === "/start") {
