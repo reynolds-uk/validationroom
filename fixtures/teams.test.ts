@@ -18,7 +18,7 @@ import { connectDatabase, readLocalSupabase, resetDatabase, waitForAuth, type Lo
 
 const enabled = process.env["VR_FIXTURES"] === "1";
 const PLUGINS: ProbePlugin[] = [supabaseIsolationPlugin, supabaseTeamsPlugin, supabaseAnonPlugin, protectedColumnsPlugin];
-const TABLES = ["tasks", "projects", "organization_members", "organizations", "invoices", "profiles", "companies", "tickets"];
+const TABLES = ["comments", "tasks", "projects", "organization_members", "organizations", "invoices", "profiles", "companies", "tickets"];
 const sql = (name: string): string => readFileSync(fileURLToPath(new URL(`./teams/${name}.sql`, import.meta.url)), "utf-8");
 
 interface Flaw {
@@ -31,8 +31,8 @@ interface Flaw {
 const APPS: { app: string; tables: string[]; drafted: string[]; flaws: Flaw[] }[] = [
   {
     app: "members",
-    tables: ["organizations", "organization_members", "projects", "tasks"],
-    drafted: ["organization_members-team-only", "organizations-team-only", "projects-team-only", "tasks-team-only"],
+    tables: ["organizations", "organization_members", "projects", "comments", "tasks"],
+    drafted: ["comments-team-only", "organization_members-team-only", "organizations-team-only", "projects-team-only", "tasks-team-only"],
     flaws: [
       {
         name: "anyone signed in can read projects",
@@ -198,6 +198,11 @@ describe.skipIf(!enabled)("sample apps with teams and roles", () => {
     await build("tickets", ["tickets"], "revoke all on public.tickets from anon, authenticated");
     const kept = await verify([{ ...TICKETS[0], operations: ["select", "update", "delete"] } as Rule]);
     expect([failures(kept), untested(kept)]).toEqual([{}, []]);
+
+    // Kept from everybody by having no policy: a delete answers that it touched nothing.
+    await build("tickets", ["tickets"], `drop policy "tickets_select" on public.tickets; drop policy "tickets_admin" on public.tickets`);
+    const silent = await verify([{ ...TICKETS[0], operations: ["select", "update", "delete"] } as Rule]);
+    expect([failures(silent), untested(silent)]).toEqual([{}, []]);
 
     // The same when what they lack is the function the table's policies call.
     await build(

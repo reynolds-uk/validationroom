@@ -254,8 +254,9 @@ describe("what the probe used to miss", () => {
     const denied = { status: 403, body: { code: "42501", message: "permission denied for table expenses" } };
     expect(await answer("update", denied)).toMatchObject({ effect: "none" });
     expect((await answer("delete", denied)).error).toBeUndefined();
-    // Nothing came back: the row may have been changed and not shown, or never matched.
-    expect((await answer("update", { status: 200, body: [] })).error).toContain("couldn't read back");
+    // The answer lists the rows that were touched, and there were none.
+    expect(await answer("update", { status: 200, body: [] })).toMatchObject({ effect: "none" });
+    expect((await answer("update", { status: 200, body: undefined })).error).toContain("HTTP 403");
     expect((await answer("update", { status: 403, body: { code: "42501", message: "new row violates row-level security policy" } })).error).toBeDefined();
     expect(await answer("delete", { status: 200, body: [{ id: "exp-b" }] })).toMatchObject({ effect: "deleted" });
   });

@@ -268,7 +268,8 @@ function hasNoRight(response: RestResult): boolean {
 /**
  * For a row its own user can't read, so a change couldn't be seen afterwards.
  * When signed-in users lack a right the request needs, the database says so,
- * and that is an answer. Anything else leaves the question open.
+ * and that is an answer. So is a list of the rows that were touched. Anything
+ * else leaves the question open.
  */
 async function tryUnreadable(
   probeCase: ProbeCase,
@@ -290,8 +291,10 @@ async function tryUnreadable(
     ...(method === "PATCH" ? { body: { [table.writableColumn ?? table.primaryKey]: table.writableValue ?? seededId } } : {}),
     prefer: "return=representation",
   });
-  const got = response.status < 300 && Array.isArray(response.body) && response.body.length > 0;
-  if (!got && !hasNoRight(response)) {
+  // Every row the request touched is listed in the answer, so an empty list is an answer too.
+  const listed = response.status < 300 && Array.isArray(response.body) ? response.body.length : undefined;
+  const got = listed !== undefined && listed > 0;
+  if (listed === undefined && !hasNoRight(response)) {
     return failedObservation(probeCase, operation, request, why);
   }
   return makeObservation({

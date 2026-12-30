@@ -183,18 +183,27 @@ const PRIMARY_KEYS_SQL = `
   order by c.relname, a.attnum
 `;
 
+// A key over several columns, such as (organization_id, project_id), ties each
+// column to its own partner. Only the one that is the other table's id is used.
+// When a column has more than one key, the last one read is kept, so the plain
+// ones come last.
 const FOREIGN_KEYS_SQL = `
   select n.nspname as schema, c.relname as table_name, a.attname as column_name,
          fn.nspname as foreign_schema, fc.relname as foreign_table, fa.attname as foreign_column
   from pg_constraint p
+  cross join lateral unnest(p.conkey, p.confkey) as pair(from_column, to_column)
   join pg_class c on c.oid = p.conrelid
   join pg_namespace n on n.oid = c.relnamespace
-  join pg_attribute a on a.attrelid = c.oid and a.attnum = p.conkey[1]
+  join pg_attribute a on a.attrelid = c.oid and a.attnum = pair.from_column
   join pg_class fc on fc.oid = p.confrelid
   join pg_namespace fn on fn.oid = fc.relnamespace
-  join pg_attribute fa on fa.attrelid = fc.oid and fa.attnum = p.confkey[1]
+  join pg_attribute fa on fa.attrelid = fc.oid and fa.attnum = pair.to_column
   where p.contype = 'f' and n.nspname = 'public'
-  order by c.relname, a.attnum
+    and (cardinality(p.conkey) = 1 or exists (
+      select 1 from pg_constraint k
+      where k.contype = 'p' and k.conrelid = fc.oid and k.conkey = array[fa.attnum]
+    ))
+  order by c.relname, a.attnum, cardinality(p.conkey) desc, p.conname
 `;
 
 const POLICIES_SQL = `
