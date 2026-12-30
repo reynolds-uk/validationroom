@@ -41,6 +41,13 @@ describe("/accuracy matches what the fixture gate proves", () => {
     }
   });
 
+  it("gives the same totals in the README", () => {
+    const readme = readFileSync(join(variantsDir, "../../../README.md"), "utf-8");
+    const { tried, ranEndToEnd, rules, held, failed, notTested } = REAL_APPS;
+    expect(readme).toContain(`[${tried} public apps]`);
+    expect(readme).toContain(`| ${ranEndToEnd} of ${tried} | ${rules} | ${held} | ${failed} | ${notTested} |`);
+  });
+
   it("adds up", () => {
     expect(REAL_APPS.ranEndToEnd + REAL_APPS.testUsersRefused).toBe(REAL_APPS.tried);
     expect(REAL_APPS.builtWithLovable).toBeLessThanOrEqual(REAL_APPS.tried);
