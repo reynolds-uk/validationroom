@@ -373,7 +373,7 @@ export const SCHEMA_DRAFT_NOTE =
 // Routes that need a check whatever the app is for. init adds a rule for
 // each kind it finds, so the owner gets these without asking.
 
-const WEBHOOK_PATH = /(?:^|\/)(?:webhooks?|hooks?)(?:\/|$)|webhook/i;
+export const WEBHOOK_PATH = /(?:^|\/)(?:webhooks?|hooks?)(?:\/|$)|webhook/i;
 const DEBUG_SEGMENT =
   /^(?:_?_?debug|test|tests|testing|seed|seeding|reset|dev|playground|sandbox|_internal|internal-test)$/i;
 

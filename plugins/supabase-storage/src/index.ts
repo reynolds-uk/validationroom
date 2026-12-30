@@ -16,6 +16,12 @@ import {
 
 type StorageOperation = "download" | "public-download" | "list" | "upload";
 
+/**
+ * Who goes after somebody else's data: the two ordinary users. The admin test
+ * user doesn't, because staff who may see everything aren't a fault.
+ */
+const ACTORS = [SEED_PERSONA_NAMES[0], SEED_PERSONA_NAMES[1]];
+
 interface BucketPlan {
   id: string;
   name: string;
@@ -99,7 +105,7 @@ function describeLeak(observation: ProbeObservation): string {
 
 export const supabaseStoragePlugin: ProbePlugin = {
   id: "vr/supabase-storage",
-  version: "0.1.1",
+  version: "0.2.0",
   handles: ["storage_private"],
   permissions: { targets: ["supabase-storage"], needsServiceRole: false },
 
@@ -129,7 +135,7 @@ export const supabaseStoragePlugin: ProbePlugin = {
 
     const cases: ProbeCase[] = [];
     for (const target of SEED_PERSONA_NAMES) {
-      for (const actor of SEED_PERSONA_NAMES) {
+      for (const actor of ACTORS) {
         if (actor === target) {
           continue;
         }

@@ -120,7 +120,8 @@ describe("plan", () => {
     const cases = supabaseStoragePlugin.plan(RULE, MODEL, []);
     const ids = cases.map((probeCase) => probeCase.id);
 
-    expect(cases).toHaveLength(30);
+    expect(cases).toHaveLength(24);
+    expect(cases.some((probeCase) => probeCase.persona === "vr_admin")).toBe(false);
     expect(ids).toContain("storage:download:vr_a->vr_b");
     expect(ids).toContain("storage:upload:vr_a->vr_b");
     expect(ids).toContain("storage:public-download:anon->vr_b");

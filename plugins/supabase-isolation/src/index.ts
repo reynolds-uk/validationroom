@@ -343,12 +343,18 @@ function orderedOperations(operations: Operation[]): Operation[] {
   return OPERATION_ORDER.filter((operation) => operations.includes(operation));
 }
 
+/**
+ * Who goes after somebody else's data: the two ordinary users. The admin test
+ * user doesn't, because staff who may see everything aren't a fault.
+ */
+const ACTORS = [SEED_PERSONA_NAMES[0], SEED_PERSONA_NAMES[1]];
+
 function planIsolation(rule: Rule & { type: "isolation" }, model: AppModel): ProbeCase[] {
   const table = planTable(rule, model);
   const cases: ProbeCase[] = [];
 
   for (const operation of orderedOperations(rule.operations)) {
-    for (const actor of SEED_PERSONA_NAMES) {
+    for (const actor of ACTORS) {
       for (const target of SEED_PERSONA_NAMES) {
         if (actor === target) {
           continue;

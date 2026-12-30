@@ -152,11 +152,11 @@ describe("plan", () => {
   it("covers every operation, actor and other target", () => {
     const cases = supabaseIsolationPlugin.plan(ISOLATION, MODEL, []);
 
-    expect(cases).toHaveLength(18);
+    expect(cases).toHaveLength(12);
     expect(cases[0]?.id).toBe("isolation:select:vr_a->vr_b");
-    expect(cases.some((probeCase) => probeCase.id === "isolation:delete:vr_admin->vr_a")).toBe(
-      true,
-    );
+    expect(cases.some((probeCase) => probeCase.id === "isolation:delete:vr_a->vr_admin")).toBe(true);
+    // Staff who may see everything aren't a fault, so the admin is never the one trying.
+    expect(cases.some((probeCase) => probeCase.persona === "vr_admin")).toBe(false);
   });
 
   it("plans a missing table as a case that fails to test", () => {

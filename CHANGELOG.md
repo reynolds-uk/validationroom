@@ -8,12 +8,14 @@ One team or company against another.
 
 - `team_isolation` is a new rule for Supabase apps where people belong to an organisation, company or workspace. Two test users are put in a team each, and each tries to read, change, delete and add to the other team's rows. On the table of members it also tries to get in, by adding itself or by moving its own membership.
 - `init` drafts these rules, with no AI key, when it finds a team table and a table that ties users to it. In such an app it no longer drafts "each user can only see their own" for rows that teammates share.
-- A table nobody can read through the API now counts as held when the test row is known to be there. It was meant to since 0.10 and never did. It was the commonest reason a rule couldn't be tested on the 25 real apps.
+- A table nobody can read through the API now counts as held when the test row is known to be there. It was meant to already and never did. It was the commonest reason a rule couldn't be tested on the 25 real apps.
 - Adding a row in someone else's name is now caught when the person adding it can't read it back. It used to be reported as held.
 - A write the database refused for its value, and not for who sent it, is reported as not tested. It used to be reported as held.
+- An admin who may see everybody's rows or files no longer makes the rules about ordinary users fail. The admin test user was being sent in as one of them.
 - When a test gets through and changes something, the run's rows are put back before the next test.
+- `init` no longer lists a webhook route as one that needs sign-in. A service sends it, and it has a rule of its own about signatures.
 - Policies that call the app's own function, such as `is_org_member(...)`, are no longer read as open to everyone when rules are drafted.
-- `vr/supabase-isolation` is 0.4.0 and `vr/supabase-teams` is new, at 0.1.0.
+- `vr/supabase-isolation` is 0.4.0, `vr/supabase-storage` is 0.2.0 and `vr/supabase-teams` is new, at 0.1.0.
 
 ## 0.23.3
 

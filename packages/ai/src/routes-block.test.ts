@@ -148,3 +148,10 @@ describe("guessFromMap", () => {
     expect(guessFromMap(["GET /api/health"], found, undefined)).toEqual(["GET /api/health"]);
   });
 });
+
+describe("webhooks in the routes block", () => {
+  it("aren't listed as needing sign-in, and still get their own rule", () => {
+    const lists = guessRoutes(["GET /api/webhooks/log", "POST /api/orders", "POST /api/webhooks/payments"]);
+    expect(lists).toEqual({ public: ["POST /api/webhooks/payments"], private: ["GET /api/webhooks/log", "POST /api/orders"] });
+  });
+});

@@ -511,7 +511,7 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
       if (said === undefined) {
         warnings.push(
           "The routes: block in the contract is a guess: every route that changes something, and " +
-            "every route under /api, is marked private. Edit it to say which routes a visitor who " +
+            "every route under /api, is marked private, apart from webhooks. Edit it to say which routes a visitor who " +
             "isn't signed in may use.",
         );
       }
