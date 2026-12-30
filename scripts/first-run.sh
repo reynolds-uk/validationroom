@@ -3,9 +3,11 @@
 # starter, one API route that gives a stranger people's email addresses, and the
 # published package run on it with npx. Run by .github/workflows/first-run.yml.
 #   scripts/first-run.sh <framework> [version of validationroom]
+# A version that is a path to a built cli.js runs that in place of the package.
 set -uo pipefail
 framework="$1"
 version="${2:-latest}"
+if [ -f "$version" ]; then run=(node "$(realpath "$version")"); else run=(npx -y "validationroom@$version"); fi
 work="$(mktemp -d)"
 cd "$work" || exit 1
 export CI=1 npm_config_yes=true NEXT_TELEMETRY_DISABLED=1 ASTRO_TELEMETRY_DISABLED=1 NUXT_TELEMETRY_DISABLED=1
@@ -44,6 +46,12 @@ case "$framework" in
     cd app || exit 1
     make src/pages/api/people.ts <<< "export const prerender = false; export const GET = () => Response.json($people);"
     ;;
+  nest)
+    npx @nestjs/cli@latest new app --package-manager npm --skip-git --strict
+    cd app || exit 1
+    npm pkg set scripts.dev="nest start"
+    make src/app.controller.ts <<< "import { Controller, Get } from '@nestjs/common'; @Controller('api') export class AppController { @Get('people') people() { return $people; } }"
+    ;;
   express | hono | fastify)
     mkdir app && cd app || exit 1
     npm init -y > /dev/null
@@ -75,8 +83,8 @@ fi
 
 # As a person would: no address given. It has to find the app by itself.
 echo "=== $framework on $url"
-npx -y "validationroom@$version" map | tee "$work/map.log"
-npx -y "validationroom@$version" map --check --json > "$work/map.json"
+"${run[@]}" map | tee "$work/map.log"
+"${run[@]}" map --check --json > "$work/map.json"
 echo "exit code of --check: $?"
 if grep -q "/api/people" "$work/map.json" && grep -q "email" "$work/map.json"; then
   echo "- $framework: found the open route" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"

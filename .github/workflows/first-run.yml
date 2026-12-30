@@ -1,7 +1,8 @@
 name: First run
-# Run by hand, and when this test itself changes. Makes a new app with each
-# framework's own starter, on a clean machine, and runs the published package on
-# it the way somebody would the first time. The frameworks' newest versions are
+# Run by hand, and when what it tests changes. Makes a new app with each
+# framework's own starter, on a clean machine, and runs the map on it the way
+# somebody would the first time: the published package when run by hand, and the
+# pull request's own code when it changes how routes or addresses are found. The frameworks' newest versions are
 # used on purpose, so a failure may be theirs and it doesn't block a pull request
 # that touches anything else.
 on:
@@ -12,7 +13,11 @@ on:
         default: "latest"
         type: string
   pull_request:
-    paths: ["scripts/first-run.sh", ".github/workflows/first-run.yml"]
+    paths:
+      - "scripts/first-run.sh"
+      - ".github/workflows/first-run.yml"
+      - "packages/core/src/discover/**"
+      - "packages/cli/src/app-address.ts"
 
 permissions:
   contents: read
@@ -28,14 +33,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        framework: [next, next-pages, sveltekit, nuxt, react-router, astro, express, hono, fastify]
+        framework: [next, next-pages, sveltekit, nuxt, react-router, astro, nest, express, hono, fastify]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
+      - if: github.event_name == 'pull_request'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: "22" }
+      - if: github.event_name == 'pull_request'
+        run: pnpm i --frozen-lockfile && pnpm --filter validationroom... build
       - name: Make the app and run the map
         env:
-          VERSION: ${{ inputs.version || 'latest' }}
+          VERSION: ${{ github.event_name == 'pull_request' && 'packages/cli/dist/cli.js' || inputs.version || 'latest' }}
           FRAMEWORK: ${{ matrix.framework }}
         run: scripts/first-run.sh "$FRAMEWORK" "$VERSION"

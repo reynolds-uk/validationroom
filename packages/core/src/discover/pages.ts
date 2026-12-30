@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
+import { discoverFrameworkRoutes } from "./framework-routes.js";
 import { tanStackPath, tanStackRoute } from "./routes.js";
 
 // The pages an app serves, read from where its framework keeps them. A page
@@ -97,6 +98,7 @@ export function discoverPages(appDir: string): string[] {
       tanStackPages(root).forEach((page) => pages.add(page));
     }
   }
+  discoverFrameworkRoutes(appDir).pages.forEach((page) => pages.add(page));
   return [...pages].sort();
 }
 

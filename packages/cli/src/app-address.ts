@@ -8,6 +8,8 @@ import type { Env } from "./local-env.js";
 // the usual one. Only ever a local address.
 
 const USUAL = "http://127.0.0.1:3000";
+// Some servers, Nuxt's for one, only listen on this machine's newer address (::1), which the name finds.
+const USUAL_BY_NAME = "http://localhost:3000";
 
 function read(path: string): string {
   try {
@@ -92,7 +94,8 @@ function portFromFiles(folder: string): string | undefined {
   if (vite !== undefined) {
     return /\bport:\s*(\d{2,5})\b/.exec(read(join(folder, vite)))?.[1] ?? "5173";
   }
-  return "astro" in { ...pkg.dependencies, ...pkg.devDependencies } ? "4321" : undefined;
+  const uses = { ...pkg.dependencies, ...pkg.devDependencies };
+  return "astro" in uses ? "4321" : "nuxt" in uses ? "3000" : undefined;
 }
 
 /** Addresses to try, likeliest first. */
@@ -104,6 +107,7 @@ export function likelyAddresses(folder: string, env: Env): string[] {
       ...(remembered === undefined ? [] : [remembered]),
       ...(port === undefined ? [] : [`http://localhost:${port}`]),
       USUAL,
+      USUAL_BY_NAME,
     ]),
   ];
 }

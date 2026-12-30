@@ -36,9 +36,9 @@ describe("where an app answers", () => {
     const home = { XDG_CONFIG_HOME: folder() };
     const app = folder({ "vite.config.ts": "" });
     rememberAddress(app, "https://example.com", home);
-    expect(likelyAddresses(app, home)).toEqual(["http://localhost:5173", "http://127.0.0.1:3000"]);
+    expect(likelyAddresses(app, home)).toEqual(["http://localhost:5173", "http://127.0.0.1:3000", "http://localhost:3000"]);
     rememberAddress(app, "http://localhost:5174", home);
     expect(likelyAddresses(app, home)[0]).toBe("http://localhost:5174");
-    expect(likelyAddresses(folder(), home)).toEqual(["http://127.0.0.1:3000"]);
+    expect(likelyAddresses(folder(), home)).toEqual(["http://127.0.0.1:3000", "http://localhost:3000"]);
   });
 });

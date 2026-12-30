@@ -30,7 +30,7 @@ const TEST = /(?:(?:^|\/)(?:__tests__|__mocks__|e2e|tests?|cypress|playwright)\/
 const DOOR = /auth|session|guard|protect|login|sign-?in|user|permission|polic|role|access|middleware|proxy|admin|supabase/i;
 const SERVER_CODE =
   /["']use server["']|export\s+(?:default\s+)?async\s+function|createServerFn|createFileRoute|getServerSideProps|getStaticProps|\b(?:cookies|headers|redirect)\s*\(|\b(?:auth|session|supabase|prisma|drizzle|database|middleware|loader)\b/i;
-const WEB = /^(?:next|express|fastify|hono|koa|astro|nuxt|@tanstack\/(?:react-|solid-)?start|@sveltejs\/kit|@supabase\/.+|@remix-run\/.+)$/;
+const WEB = /^(?:next|express|fastify|hono|koa|astro|nuxt|@tanstack\/(?:react-|solid-)?start|@sveltejs\/kit|@supabase\/.+|@remix-run\/.+|@react-router\/.+|@nestjs\/core)$/;
 
 const slashes = (path) => path.split(sep).join("/");
 

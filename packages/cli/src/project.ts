@@ -11,7 +11,7 @@ import { runCommand, type CommandRunner } from "./local-env.js";
 // rarely obvious to the person or agent using it.
 
 export const SUPPORTED_STACK =
-  "Tests whether your app's private pages, routes and data stay private. Works on any web app running on this machine; goes deeper on Supabase apps.";
+  "Tests whether your app's private pages, routes and data stay private. Works on JavaScript and TypeScript web apps running on this machine; goes deeper on Supabase apps.";
 
 /**
  * `supabase` when the project has a Supabase package or folder, so the

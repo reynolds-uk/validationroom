@@ -9,7 +9,7 @@ export const NPM_URL = "https://www.npmjs.com/package/validationroom";
 export const EXAMPLE_REPO_URL = "https://github.com/reynolds-uk/validationroom-example";
 export const MCP_NAME = "io.github.reynolds-uk/validationroom";
 
-export const VERSION = "0.24.0";
+export const VERSION = "0.24.1";
 /** The version as the site prints it in running text. */
 export const SHORT_VERSION = VERSION.split(".").slice(0, 2).join(".");
 
@@ -47,7 +47,7 @@ export const FAQS: Faq[] = [
   {
     question: "Does it work without Supabase?",
     answer:
-      "Yes. The access map works on any web app that runs on your machine, and so do the tests of routes, pages, webhooks and secret keys. If the app has its own sign-in, two test users sign in through it and one tries to read, change and delete what the other made. `init` reads the app's code to draft that test and asks you first. The session can be a cookie or a token, and we test this against an app that uses Better Auth on every change. If people sign in with Google, a magic link or a hosted service, you can give it two test sessions instead. For an Express, Fastify, Hono, Koa or plain Node server it finds routes by reading the code, so it can miss some. What it can't do without Supabase is look in the database directly, and the receipt says so.",
+      "Yes. The access map works on apps built with Next.js, React Router, SvelteKit, Nuxt, Astro, TanStack Start, NestJS, Express, Fastify, Hono and similar, and so do the tests of routes, pages, webhooks and secret keys. If the app has its own sign-in, two test users sign in through it and one tries to read, change and delete what the other made. `init` reads the app's code to draft that test and asks you first. The session can be a cookie or a token, and we test this against an app that uses Better Auth on every change. If people sign in with Google, a magic link or a hosted service, you can give it two test sessions instead. For an Express, Fastify, Hono, Koa or plain Node server it finds routes by reading the code, so it can miss some. What it can't do without Supabase is look in the database directly, and the receipt says so.",
   },
   {
     question: "Can it stop a bad release?",
