@@ -2,6 +2,13 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.23.3
+
+- `map` says when a route you marked open on purpose starts giving new fields, such as an email address added to a public list. It is a warning and doesn't fail the check. The saved map keeps the field names of those routes, never a value; run `npx validationroom map` once to add them to a map you already have.
+- The title of the pull request comment counts what couldn't be told either way and what wasn't tested. With anything unclear it says "no new way in found" in place of "nothing opened up". A way in the map had an answer for, and this run didn't, is named.
+- The passport and public receipts say that the request that got through is left out, and that the access map isn't part of a receipt.
+- `/api/stats` no longer counts our own example plugin as somebody else's, and counts the repositories that aren't ours.
+
 ## 0.23.2
 
 - The comment on a pull request is easier to read. The title says how many ways in opened up, each one says what a stranger gets back, and the words for your coding agent are there even when the app has no rules.

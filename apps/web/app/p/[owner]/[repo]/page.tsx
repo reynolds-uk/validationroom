@@ -147,7 +147,7 @@ export default async function PassportPage({ params }: PageProps) {
           ) : null}
         </section>
 
-        <Limits />
+        <Limits publicLog={!example} />
 
         <section className="mt-8" aria-labelledby="badge-heading">
           <h2 id="badge-heading" className="text-sm font-semibold">

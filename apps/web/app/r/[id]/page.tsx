@@ -149,7 +149,7 @@ export default async function ReceiptPage({ params }: PageProps) {
           <ReceiptView receipt={entry.receipt} />
         </div>
 
-        <Limits />
+        <Limits publicLog />
 
         <section className="vr-card mt-6 p-5 sm:p-6" aria-label="Log entry">
           <h2 className="text-sm font-semibold">In the log</h2>

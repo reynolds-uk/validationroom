@@ -14,6 +14,7 @@ describe("computeLogStats", () => {
       distinct_repos: 0,
       repos_reverified: 0,
       rules_fixed: 0,
+      repos_not_ours: 0,
       third_party_plugins: 0,
       npm_downloads: null,
     });
@@ -107,14 +108,14 @@ describe("computeLogStats", () => {
   it("counts third-party plugins from the registry", () => {
     const thirdParty: RegistryEntry = {
       ...firstPartyRegistry[0]!,
-      id: "example/hello",
+      id: "somebody/check",
       firstParty: false,
     };
     const stats = computeLogStats([], [...firstPartyRegistry, thirdParty]);
     expect(stats.third_party_plugins).toBe(1);
   });
 
-  it("counts the example plugin in the registry as third-party", () => {
-    expect(computeLogStats([], registry).third_party_plugins).toBe(1);
+  it("doesn't count our own example plugin as somebody else's", () => {
+    expect(computeLogStats([], registry).third_party_plugins).toBe(0);
   });
 });

@@ -8,13 +8,18 @@ export interface LogStats {
   receipts_published: number;
   distinct_repos: number;
   /** Repos with receipts across two or more commits. */
+  /** Repositories that belong to somebody other than ValidationRoom's owner. */
+  repos_not_ours: number;
   repos_reverified: number;
   /** Rules whose latest outcome is not_reproduced after an earlier proven_fail. */
   rules_fixed: number;
+  /** Not counting our own example plugin. */
   third_party_plugins: number;
   /** npm downloads come from the npm registry, not this log, so it is null here. */
   npm_downloads: number | null;
 }
+
+const OURS = /^(?:github\.com\/)?reynolds-uk\//;
 
 function groupByRepo(entries: readonly LogEntry[]): Map<string, LogEntry[]> {
   const groups = new Map<string, LogEntry[]>();
@@ -72,9 +77,10 @@ export function computeLogStats(
   return {
     receipts_published: entries.length,
     distinct_repos: groups.size,
+    repos_not_ours: [...groups.keys()].filter((repo) => !OURS.test(repo)).length,
     repos_reverified: reposReverified,
     rules_fixed: rulesFixed,
-    third_party_plugins: registry.filter((entry) => entry.firstParty === false).length,
+    third_party_plugins: registry.filter((entry) => !entry.firstParty && !entry.id.startsWith("example/")).length,
     npm_downloads: null,
   };
 }

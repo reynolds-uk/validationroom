@@ -47,7 +47,7 @@ A few steps touch the local database or your app's files directly, all on your m
 
 ## The access map
 
-The map sends your local app one `GET` request for each route and page it finds, with no session. What your app answers can include data already in your local copy. It is read in memory, the names of the fields are shown, and no value is kept or sent to a model. When your app's settings point at a hosted database, nothing is sent.
+The map sends your local app one `GET` request for each route and page it finds, with no session. What your app answers can include data already in your local copy. It is read in memory, the names of the fields are shown, those of routes you mark open on purpose are saved in the map file, and no value is kept or sent to a model. A key that looks like data, such as an email address used as a key, is written as `*`. When your app's settings point at a hosted database, nothing is sent.
 
 A coding agent can edit the saved map, as it can edit any file. The change shows in review, and the GitHub Action lists what a pull request itself marks as open.
 
