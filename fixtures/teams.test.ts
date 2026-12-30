@@ -193,6 +193,11 @@ describe.skipIf(!enabled)("sample apps with teams and roles", () => {
     await build("tickets", ["tickets"], `drop policy "tickets_admin" on public.tickets`);
     expect(Object.keys(failures(await verify(TICKETS)))).toEqual(["admin-reads-tickets"]);
 
+    // A table the app keeps to itself: nobody can read their own row back, and the refusal is still an answer.
+    await build("tickets", ["tickets"], "revoke all on public.tickets from anon, authenticated");
+    const kept = await verify([{ ...TICKETS[0], operations: ["select", "update", "delete"] } as Rule]);
+    expect([failures(kept), untested(kept)]).toEqual([{}, []]);
+
     // The sender can't read the row they add, which used to hide this one.
     await build("tickets", ["tickets"], `create policy "oops" on public.tickets for insert with check (true)`);
     const open = failures(await verify(TICKETS));

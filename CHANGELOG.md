@@ -8,7 +8,7 @@ One team or company against another.
 
 - `team_isolation` is a new rule for Supabase apps where people belong to an organisation, company or workspace. Two test users are put in a team each, and each tries to read, change, delete and add to the other team's rows. On the table of members it also tries to get in, by adding itself or by moving its own membership.
 - `init` drafts these rules, with no AI key, when it finds a team table and a table that ties users to it. In such an app it no longer drafts "each user can only see their own" for rows that teammates share.
-- A table nobody can read through the API now counts as held when the test row is known to be there. It was meant to already and never did. It was the commonest reason a rule couldn't be tested on the 25 real apps.
+- A table the app gives signed-in users no right to now counts as held. It used to be reported as not tested, and was the commonest reason a rule couldn't be tested on the 25 real apps.
 - Adding a row in someone else's name is now caught when the person adding it can't read it back. It used to be reported as held.
 - A write the database refused for its value, and not for who sent it, is reported as not tested. It used to be reported as held.
 - An admin who may see everybody's rows or files no longer makes the rules about ordinary users fail. The admin test user was being sent in as one of them.

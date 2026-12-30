@@ -244,6 +244,22 @@ describe("what the probe used to miss", () => {
     expect(result.count).toBe(0);
   });
 
+  it("takes no right to the table for an answer about changing and deleting too, and nothing vaguer", async () => {
+    const seeded = [{ table: "public.expenses", column: "id", value: "exp-b", persona: "vr_b" }];
+    const answer = async (operation: "update" | "delete", actor: RestResult) => {
+      const { context, calls } = contextWith([], { message: "denied" });
+      context.personas["vr_a"] = fakeClient("vr_a", "user-a", calls, () => actor);
+      return supabaseIsolationPlugin.run(seedCase(operation), { ...context, seeded });
+    };
+    const denied = { status: 403, body: { code: "42501", message: "permission denied for table expenses" } };
+    expect(await answer("update", denied)).toMatchObject({ effect: "none" });
+    expect((await answer("delete", denied)).error).toBeUndefined();
+    // Nothing came back: the row may have been changed and not shown, or never matched.
+    expect((await answer("update", { status: 200, body: [] })).error).toContain("couldn't read back");
+    expect((await answer("update", { status: 403, body: { code: "42501", message: "new row violates row-level security policy" } })).error).toBeDefined();
+    expect(await answer("delete", { status: 200, body: [{ id: "exp-b" }] })).toMatchObject({ effect: "deleted" });
+  });
+
   it("sees a row that its sender can't read back, and has it removed", async () => {
     const { context, calls } = answering({ status: 201, body: undefined });
     const repair = { remove: vi.fn(async () => 1), restore: vi.fn(async () => undefined) };

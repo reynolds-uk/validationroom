@@ -254,6 +254,51 @@ export function passedTheRules(response: RestResult): boolean {
   return response.status >= 400 && typeof code === "string" && /^2[23]/.test(code);
 }
 
+/** True when the sender has no right to the table at all, whatever row they ask for. */
+function noRightToTable(response: RestResult): boolean {
+  const body = isRecord(response.body) ? response.body : {};
+  return response.status >= 400 && body["code"] === "42501" && /permission denied for (?:table|relation|view)/i.test(String(body["message"] ?? ""));
+}
+
+/**
+ * For a row its own user can't read, so a change couldn't be seen afterwards.
+ * When the app gives signed-in users no right to the table, the database says
+ * so, and that is an answer. Anything else leaves the question open.
+ */
+async function tryUnreadable(
+  probeCase: ProbeCase,
+  params: IsolationParams,
+  actor: PersonaClient,
+  seededId: string | undefined,
+  why: string,
+): Promise<ProbeObservation> {
+  const table = params.table;
+  const operation = params.operation;
+  const method = operation === "delete" ? "DELETE" : "PATCH";
+  const request = `${method} /rest/v1/${table.name}?${table.primaryKey ?? "id"}=eq.<id>`;
+  if (seededId === undefined || table.primaryKey === undefined) {
+    return failedObservation(probeCase, operation, request, why);
+  }
+  const response = await actor.rest(table.name, {
+    method,
+    query: `${encodeURIComponent(table.primaryKey)}=eq.${encodeURIComponent(seededId)}`,
+    ...(method === "PATCH" ? { body: { [table.writableColumn ?? table.primaryKey]: table.writableValue ?? seededId } } : {}),
+    prefer: "return=representation",
+  });
+  const got = response.status < 300 && Array.isArray(response.body) && response.body.length > 0;
+  if (!got && !noRightToTable(response)) {
+    return failedObservation(probeCase, operation, request, why);
+  }
+  return makeObservation({
+    probeCase,
+    operation,
+    request,
+    status: response.status,
+    body: response.body,
+    effect: !got ? "none" : operation === "delete" ? "deleted" : "changed",
+  });
+}
+
 const REFUSED_FOR_ITS_VALUES =
   "The database refused the test's value and not the person sending it, so this couldn't be told either way.";
 
@@ -582,6 +627,7 @@ async function runUpdate(
   params: IsolationParams,
   actor: PersonaClient,
   target: PersonaClient,
+  seededId: string | undefined,
 ): Promise<ProbeObservation> {
   const table = params.table;
   const column = table.writableColumn;
@@ -601,7 +647,7 @@ async function runUpdate(
 
   const targetRow = await loadTargetRow(target, table, target.userId);
   if (typeof targetRow === "string") {
-    return failedObservation(probeCase, "update", `PATCH /rest/v1/${table.name}`, targetRow);
+    return tryUnreadable(probeCase, params, actor, seededId, targetRow);
   }
 
   const isTime = table.writableIsTime === true;
@@ -665,6 +711,7 @@ async function runDelete(
   params: IsolationParams,
   actor: PersonaClient,
   target: PersonaClient,
+  seededId: string | undefined,
 ): Promise<ProbeObservation> {
   const table = params.table;
   if (table.primaryKey === undefined) {
@@ -678,7 +725,7 @@ async function runDelete(
 
   const targetRow = await loadTargetRow(target, table, target.userId);
   if (typeof targetRow === "string") {
-    return failedObservation(probeCase, "delete", `DELETE /rest/v1/${table.name}`, targetRow);
+    return tryUnreadable(probeCase, params, actor, seededId, targetRow);
   }
 
   const filter = `${encodeURIComponent(table.primaryKey)}=eq.${encodeURIComponent(targetRow.id)}`;
@@ -853,6 +900,9 @@ export const supabaseIsolationPlugin: ProbePlugin = {
       );
     }
 
+    const seededId = context.seeded?.find(
+      (row) => row.table === `${params.table.schema}.${params.table.name}` && row.persona === params.target,
+    )?.value;
     switch (operation) {
       case "select":
         return runSelect(
@@ -860,16 +910,14 @@ export const supabaseIsolationPlugin: ProbePlugin = {
           params,
           actor,
           target,
-          context.seeded?.some(
-            (row) => row.table === `${params.table.schema}.${params.table.name}` && row.persona === params.target,
-          ) ?? false,
+          seededId !== undefined,
         );
       case "insert":
         return runInsert(probeCase, params, actor, target, context.repair);
       case "update":
-        return runUpdate(probeCase, params, actor, target);
+        return runUpdate(probeCase, params, actor, target, seededId);
       case "delete":
-        return runDelete(probeCase, params, actor, target);
+        return runDelete(probeCase, params, actor, target, seededId);
     }
   },
 
