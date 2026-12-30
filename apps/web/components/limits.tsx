@@ -14,7 +14,7 @@ export function Limits({ publicLog = false }: { publicLog?: boolean }) {
       : line,
   );
   const doesNotShow = publicLog
-    ? [...METHODOLOGY.doesNotShow, "The access map. It is checked on each pull request and isn't part of a receipt."]
+    ? [...METHODOLOGY.doesNotShow, "Who can reach what. That is the access map, a separate check that isn't part of a receipt."]
     : METHODOLOGY.doesNotShow;
   return (
     <section className="vr-card mt-6 p-5 sm:p-6" aria-labelledby="limits-heading">
