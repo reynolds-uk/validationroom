@@ -65,22 +65,27 @@ export function withHooks(agent: HookAgent, before: Json, version: string, remov
 /** `validationroom hooks cursor`: adds the check to the project, or takes it out with --remove. */
 export function installHooks(agent: HookAgent, folder: string, version: string, remove: boolean, write: (line: string) => void): number {
   const path = join(folder, HOOKS_FILE[agent]);
-  let before: Json = {};
-  if (existsSync(path)) {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(readFileSync(path, "utf-8"));
-    } catch {
-      parsed = undefined;
+  let text: string | undefined;
+  try {
+    text = readFileSync(path, "utf-8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      throw error;
     }
-    if (!isObject(parsed)) {
-      write(`${HOOKS_FILE[agent]} isn't valid JSON, so it has been left alone. Put it right and run this again.`);
-      return 1;
-    }
-    before = parsed;
-  } else if (remove) {
+  }
+  if (text === undefined && remove) {
     write(`There is no ${HOOKS_FILE[agent]} here, so there is nothing to take out.`);
     return 0;
+  }
+  let before: unknown = {};
+  try {
+    before = text === undefined ? {} : JSON.parse(text);
+  } catch {
+    before = undefined;
+  }
+  if (!isObject(before)) {
+    write(`${HOOKS_FILE[agent]} isn't valid JSON, so it has been left alone. Put it right and run this again.`);
+    return 1;
   }
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${JSON.stringify(withHooks(agent, before, version, remove), null, 2)}\n`, "utf-8");
