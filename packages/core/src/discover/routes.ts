@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative, sep } from "node:path";
 import type { ApiRoute } from "../types/app-model.js";
 import { discoverExpressRoutes } from "./express-routes.js";
+import { dependenciesOf, discoverFrameworkRoutes, isReactRouterApp } from "./framework-routes.js";
 
 const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] as const;
 type HttpMethod = (typeof HTTP_METHODS)[number];
@@ -19,7 +20,8 @@ const ROUTE_FILE = /^route\.(?:ts|tsx|js|jsx|mjs)$/;
  */
 export function discoverApiRoutes(appDir: string): ApiRoute[] {
   const routes: ApiRoute[] = [];
-  const routeDir = resolveRouteDir(appDir);
+  // React Router and Remix keep other things in app/, some in files of the same name.
+  const routeDir = isReactRouterApp(dependenciesOf(appDir)) ? undefined : resolveRouteDir(appDir);
   if (routeDir !== undefined) {
     const files: string[] = [];
     walk(routeDir, files);
@@ -33,6 +35,7 @@ export function discoverApiRoutes(appDir: string): ApiRoute[] {
     }
   }
   routes.push(...discoverTanStackRoutes(appDir));
+  routes.push(...discoverFrameworkRoutes(appDir).routes);
   // A plain Node server: found by pattern, after the file-based routes so a
   // route a framework file declares keeps its place and is not marked a guess.
   routes.push(...discoverExpressRoutes(appDir));

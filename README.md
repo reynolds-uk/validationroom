@@ -20,7 +20,7 @@ Who can reach what: shop
   ✓ Open on purpose (2)  GET /api/health, GET /api/plans
 ```
 
-It works on any web app that runs on your machine and needs no rules, AI key or account. Your answers are saved in `validationroom.map.json`, which you commit. On a Supabase app, run `npx validationroom start` first and it covers your tables too. [More about the map](https://validationroom.com/docs/map).
+It works with Next.js, React Router, SvelteKit, Nuxt, Astro, TanStack Start, NestJS, Express, Fastify and Hono, and needs no rules, AI key or account. Your answers are saved in `validationroom.map.json`, which you commit. On a Supabase app, run `npx validationroom start` first and it covers your tables too. [More about the map](https://validationroom.com/docs/map).
 
 Status: developer preview, version 0.24, [on npm](https://www.npmjs.com/package/validationroom).
 

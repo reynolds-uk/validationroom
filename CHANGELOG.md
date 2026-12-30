@@ -2,6 +2,12 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.24.1
+
+- Routes and pages are now read from SvelteKit, Nuxt, React Router, Remix, Astro and NestJS. On those, `map` used to say that it found nothing to ask for.
+- An app that only listens on `::1`, as Nuxt's own server does, is found on port 3000.
+- A new test makes an app with each framework's own starter and runs the map on it.
+
 ## 0.24.0
 
 One team or company against another, and the check running by itself in Cursor and Codex.

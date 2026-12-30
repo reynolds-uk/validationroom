@@ -28,7 +28,7 @@ function text(text: string, isError = false): TextResult {
 
 /** What every tool description and the server's instructions say about scope. */
 export const SCOPE =
-  "For any web app that runs on this machine, tested while it runs locally. An app that uses Supabase also gets " +
+  "For any JavaScript or TypeScript web app that runs on this machine, tested while it runs locally. An app that uses Supabase also gets " +
   "its database tested, against a local Supabase in Docker. An app with no Supabase is not a reason to stop: " +
   "the database tests are skipped and the app's own routes are tested.";
 

@@ -57,9 +57,10 @@ An empty list counts as open because nobody was refused. Your local database may
 
 ## What it asks for
 
-- Every `GET` route and page it finds, as a visitor who isn't signed in. It reads them from Next.js
-  and TanStack Start files, and by pattern from Express, Fastify, Hono, Koa and plain Node servers,
-  so it can miss some.
+- Every `GET` route and page it finds, as a visitor who isn't signed in. It reads them from the
+  files of Next.js, React Router, Remix, SvelteKit, Nuxt, Astro and TanStack Start, and by pattern from
+  NestJS, Express, Fastify, Hono, Koa and plain Node servers, so it can miss some. On anything else it
+  says that it found no routes, and never that nothing is open.
 - On a Supabase app with local Supabase running, a test user's row in each table, first as a visitor
   and then as a different signed-in user. It makes the rows and removes them afterwards.
 - The scripts your front page loads and the files git tracks, for secret keys.
