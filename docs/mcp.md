@@ -27,6 +27,8 @@ access rules, with the app running and reloaded, run:
   "opened", "open_unconfirmed" and "secrets" name it, and
   "fix" says how to close it. Close it and run this again,
   or tell me which route it is and why it should be open.
+- "gives_more" names routes that are open on purpose and now
+  give new fields. If I didn't ask for that, take them out.
 - Exit code 2: the app couldn't be asked. Say so, and don't
   call the change tested.
 

@@ -172,6 +172,15 @@ describe("what it says", () => {
     expect(stop(OPENED)?.decision).toBeUndefined();
   });
 
+  it("says when a route open on purpose gives more, and doesn't stop Claude for it", () => {
+    map();
+    prompt();
+    change("another field");
+    const result = stop({ ...CLEAR, gives_more: [{ way: "GET /api/people", who: "a visitor", added: ["email", "phone"] }] });
+    expect(result?.decision).toBeUndefined();
+    expect(result?.systemMessage).toContain("GET /api/people is open on purpose and now also gives email, phone. If that's right, confirm with /validationroom:map.");
+  });
+
   it("mentions a new open route once, and never one that was already open in the map", () => {
     map();
     prompt();

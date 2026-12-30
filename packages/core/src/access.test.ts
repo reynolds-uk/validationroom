@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessRoutes, askRoutes, askTables, readAnswer, type Answer } from "./access.js";
+import { accessRoutes, askRoutes, askTables, fieldPaths, readAnswer, type Answer } from "./access.js";
 import type { ProbeContext, ScopedHttpClient } from "./context.js";
 import type { AppModel } from "./types/app-model.js";
 
@@ -106,6 +106,47 @@ describe("askRoutes", () => {
   it("says when there was no answer, and never calls that closed", async () => {
     const [entry] = await askRoutes(client({ "/api/slow": new Error("The operation was aborted due to timeout") }), ["/api/slow"]);
     expect(entry).toMatchObject({ state: "unclear", detail: "took too long" });
+  });
+});
+
+describe("fieldPaths", () => {
+  it("names every field, inside lists and other records too, once each and sorted", () => {
+    expect(fieldPaths([{ id: 1, owner: { email: "a@example.test" } }, { id: 2, tags: ["x"], items: [{ sku: "1" }] }])).toEqual([
+      "id",
+      "items",
+      "items.sku",
+      "owner",
+      "owner.email",
+      "tags",
+    ]);
+    expect(fieldPaths({ data: [{ id: 1 }], page: 1 })).toEqual(["data", "data.id", "page"]);
+    expect([fieldPaths([]), fieldPaths("text"), fieldPaths(null), fieldPaths(undefined)]).toEqual([[], [], [], []]);
+  });
+
+  it("never takes a key that is data for a field name", () => {
+    const people = { ada: { email: "a" }, tom: { email: "b" }, eve: { email: "c" } };
+    expect(fieldPaths(people)).toEqual(["*", "*.email"]);
+    expect(fieldPaths({ "ada@example.test": 1, "2026-12-30": 2, order_10045: 3, id: 4 })).toEqual(["*", "id"]);
+  });
+
+  it("gives up on an answer with too many fields, and isn't lost in a deep one", () => {
+    expect(fieldPaths(Object.fromEntries(Array.from({ length: 400 }, (_, index) => [`f${index}`, 1])))).toEqual([]);
+    let deep: unknown = 1;
+    for (let level = 0; level < 5000; level += 1) {
+      deep = { a: deep };
+    }
+    expect(fieldPaths(deep).length).toBeLessThan(20);
+  });
+
+  it("comes with a route that answered, and not with one that refused", async () => {
+    const entries = await askRoutes(
+      client({ "/api/people": answer(200, [{ id: 1, name: "Ada" }]), "/api/notes": answer(401, { error: "no" }) }),
+      ["/api/people", "/api/notes"],
+    );
+    expect(entries.map(({ way, fields }) => [way, fields])).toEqual([
+      ["GET /api/notes", undefined],
+      ["GET /api/people", ["id", "name"]],
+    ]);
   });
 });
 

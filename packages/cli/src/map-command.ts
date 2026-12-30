@@ -21,14 +21,18 @@ import {
 } from "@validationroom/core";
 import {
   compareMap,
+  fieldList,
+  loadFields,
   loadMap,
   MAP_FILE,
   mapText,
   needsOwner,
+  nextFields,
   nextMap,
   renderMap,
   saveMap,
   type Comparison,
+  type GivesMore,
 } from "./access-map.js";
 import { remoteDataSettings, saysAppIsLocal } from "./app-env.js";
 import { likelyAddresses, rememberAddress } from "./app-address.js";
@@ -230,6 +234,7 @@ export async function runMap(
 
   const path = join(folder, MAP_FILE);
   const saved = loadMap(path);
+  const agreed = loadFields(path);
   const heard: string[] = [];
   const app = await findApp(folder, argv, { ...options, write: json ? (line) => heard.push(line) : write });
   if (app === undefined) {
@@ -273,7 +278,7 @@ export async function runMap(
       readContract !== undefined && existsSync(contractPath) ? readContract(contractPath) : undefined;
     const listed = new Set((contract?.routes?.public ?? []).map(routeKey));
     const publicRoutes = new Set(entries.map((entry) => entry.way).filter((way) => listed.has(routeKey(way))));
-    const comparison = compareMap(entries, saved, publicRoutes);
+    const comparison = compareMap(entries, saved, publicRoutes, agreed);
 
     if (json) {
       write(JSON.stringify(jsonResult(comparison, secrets, saved === undefined, app.url), null, 2));
@@ -287,13 +292,15 @@ export async function runMap(
     }
 
     const asking = [...comparison.opened, ...comparison.unconfirmed];
+    const { givesMore } = comparison;
     const meant = new Set<string>();
     let decided = false;
+    const caller = (who: string): string => (who === "a visitor" ? "" : `(${who}) `);
     if (asking.length > 0 && options.prompts !== undefined && !json) {
       write("");
       const ticked = await options.prompts.tick(
         "Which of these are meant to be open to everyone? Tick only those.",
-        asking.map((entry) => `${entry.way}  ${entry.who === "a visitor" ? "" : `(${entry.who}) `}${entry.detail}`),
+        asking.map((entry) => `${entry.way}  ${caller(entry.who)}${entry.detail}`),
       );
       decided = ticked !== undefined;
       for (const index of ticked ?? []) {
@@ -307,13 +314,33 @@ export async function runMap(
         say(whatTheySaid(asking, ticked));
       }
     }
+    if (givesMore.length > 0 && options.prompts !== undefined && !json) {
+      write("");
+      const ticked = await options.prompts.tick(
+        "These are open on purpose and now give more. Which are you happy with? Tick only those.",
+        givesMore.map((item) => `${item.way}  ${caller(item.who)}now also gives ${fieldList(item.added)}`),
+      );
+      const happy = (ticked ?? []).flatMap((index) => givesMore[index] ?? []);
+      happy.forEach((item) => meant.add(`${item.who} ${item.way}`));
+      if (options.agentLastLine !== undefined) {
+        say(
+          "The user was shown a form about what these open routes now give" +
+            (ticked === undefined
+              ? ", and closed it without answering."
+              : happy.length === 0
+                ? ", and agreed to none of it."
+                : `, and agreed to: ${happy.map((item) => item.way).join(", ")}.`),
+        );
+      }
+    }
     if (!argv.includes("--check")) {
       const next = nextMap(entries, saved, meant);
+      const fields = nextFields(entries, next, agreed, meant, publicRoutes);
       say("");
-      if (saved !== undefined && mapText(saved) === mapText(next)) {
+      if (saved !== undefined && mapText(saved, agreed) === mapText(next, fields)) {
         say(`${MAP_FILE} is unchanged.`);
       } else {
-        saveMap(path, next);
+        saveMap(path, next, fields);
         say(`${saved === undefined ? "Saved" : "Updated"} ${MAP_FILE}. Commit it: a change to who can reach what then shows in review.`);
         if (saved === undefined && options.agentLastLine === undefined) {
           say("To have your coding agent check after each change: https://validationroom.com/docs/agents");
@@ -330,6 +357,13 @@ export async function runMap(
       fixPrompt(open, options.agentLastLine).forEach((line) => say(`  ${line}`));
     } else if (!json && needsOwner(comparison)) {
       say("Everything that's open is meant to be.");
+    }
+    const tooMuch = givesMore.filter((item) => !meant.has(`${item.who} ${item.way}`));
+    if (tooMuch.length > 0) {
+      say("");
+      say(options.agentLastLine === undefined ? "If you didn't mean to give those out, paste this to the AI that builds your app:" : "If the user didn't ask for that:");
+      say("");
+      leaveOutPrompt(tooMuch).forEach((line) => say(`  ${line}`));
     }
     return open.length > 0 || secrets.length > 0 ? 1 : 0;
   } finally {
@@ -383,6 +417,15 @@ export function fixPrompt(open: readonly AccessEntry[], lastLine: string = AGENT
   return lines;
 }
 
+/** What to tell a coding agent about an open route that gives more than was agreed. */
+export function leaveOutPrompt(items: readonly GivesMore[]): string[] {
+  return items.map(
+    (item) =>
+      `${item.way} is open to ${item.who === "a visitor" ? "anyone" : "other signed-in users"} and now also gives ${fieldList(item.added)}. ` +
+      "Leave those out of the answer on the server, by naming the fields it returns.",
+  );
+}
+
 function jsonResult(comparison: Comparison, secrets: SecretFinding[], first: boolean, app: string): unknown {
   const asking = [...comparison.opened, ...comparison.unconfirmed];
   const brief = (entries: readonly (AccessEntry & { before?: string })[]) =>
@@ -396,9 +439,12 @@ function jsonResult(comparison: Comparison, secrets: SecretFinding[], first: boo
     closed: comparison.closed.length,
     open_on_purpose: comparison.onPurpose.length,
     pages: comparison.pages.length,
+    // Open on purpose, and giving fields nobody has agreed to. It doesn't change the exit code.
+    gives_more: comparison.givesMore,
     unclear: brief(comparison.unclear),
     secrets: secrets.map(({ kind, file, line, place }) => ({ kind, file, line, place })),
     // What to do about it, for the agent that reads this. No model writes it.
     fix: asking.length === 0 ? [] : fixPrompt(asking),
+    leave_out: leaveOutPrompt(comparison.givesMore),
   };
 }

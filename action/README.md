@@ -39,8 +39,11 @@ It needs one of these in the repository, or both:
 Each pull request gets one comment, kept up to date as you push. It leads with what needs a person:
 
 1. What is open that nobody has agreed to, with the names of the fields that came back.
-2. What the pull request itself marks as meant to be open. A coding agent can edit the saved map, so a person should read this part.
-3. Rules that broke, with a prompt for your coding agent.
+2. What is open on purpose and now gives fields nobody has agreed to. This is a warning and doesn't fail the check.
+3. What the pull request itself marks as meant to be open. A coding agent can edit the saved map, so a person should read this part.
+4. Rules that broke, with a prompt for your coding agent.
+
+The title also counts what couldn't be told either way, and what wasn't tested.
 
 [Pull request 48](https://github.com/reynolds-uk/validationroom/pull/48) on this repository is a real example. A sign-in check is taken out of a small app, the check fails and the comment says what opened.
 

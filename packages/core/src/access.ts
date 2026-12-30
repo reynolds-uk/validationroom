@@ -24,6 +24,8 @@ export interface AccessEntry {
   state: AccessState;
   /** What came back, in a few words. Field names only, never values. */
   detail: string;
+  /** Every field in an answer that got through, as sorted dotted paths. Left out when it had none, or too many to compare. */
+  fields?: string[];
 }
 
 export type AccessCaller = "a visitor" | "another user";
@@ -101,6 +103,53 @@ export function isPersonal(field: string): boolean {
   return /(?:e_?mail|phone|mobile|address|postcode|zip|birth|dob|password|passwd|hash|token|secret|api_?key|session|iban|sort_?code|account|card|salary|price|amount|total|balance|national|passport|first_?name|last_?name|full_?name|surname|user_?id|owner)/i.test(
     field,
   );
+}
+
+const MOST_FIELDS = 300;
+const DEEPEST = 8;
+const FIELD_NAME = /^[A-Za-z_$][\w$-]{0,59}$/;
+
+/** True for an object used as a list, such as {"ada": {...}, "tom": {...}}: its keys are data, not field names. */
+function isKeyedList(entries: readonly [string, unknown][]): boolean {
+  const shapes = new Set(
+    entries.map(([, value]) =>
+      typeof value === "object" && value !== null && !Array.isArray(value) ? Object.keys(value).sort().join("\n") : undefined,
+    ),
+  );
+  return entries.length >= 3 && shapes.size === 1 && !shapes.has(undefined) && !shapes.has("");
+}
+
+/**
+ * Every field in an answer, as dotted paths: "id", "owner.email". These are
+ * saved and shown, so a key that looks like data and not like a name is
+ * written as "*". Empty when there is nothing to name, or too much to compare.
+ */
+export function fieldPaths(body: unknown): string[] {
+  const found = new Set<string>();
+  const visit = (value: unknown, at: string, depth: number): void => {
+    if (typeof value !== "object" || value === null || depth > DEEPEST || found.size > MOST_FIELDS) {
+      return;
+    }
+    if (Array.isArray(value)) {
+      value.forEach((item) => visit(item, at, depth + 1));
+      return;
+    }
+    const entries = Object.entries(value);
+    const keyed = isKeyedList(entries);
+    for (const [name, inner] of entries) {
+      const plain = keyed || !FIELD_NAME.test(name) || /\d{4}/.test(name) ? "*" : name;
+      const path = at === "" ? plain : `${at}.${plain}`;
+      found.add(path);
+      visit(inner, path, depth + 1);
+    }
+  };
+  visit(body, "", 0);
+  return found.size > MOST_FIELDS ? [] : [...found].sort();
+}
+
+function withFields(body: unknown): { fields?: string[] } {
+  const fields = fieldPaths(body);
+  return fields.length === 0 ? {} : { fields };
 }
 
 /** What an answer that got through held, by shape. */
@@ -257,7 +306,8 @@ async function askRoute(client: ScopedHttpClient, path: string): Promise<AccessE
     if (to !== undefined && to !== real && samePage(to, real)) {
       answer = await askOnce(client, to);
     }
-    return { way, who: "a visitor", ...readAnswer(path, answer) };
+    const read = readAnswer(path, answer);
+    return { way, who: "a visitor", ...read, ...(read.state === "open" ? withFields(parsed(answer.body)) : {}) };
   } catch (error) {
     const why = error instanceof Error && /timeout|abort/i.test(error.message) ? "took too long" : "gave no answer";
     return { way, who: "a visitor", state: "unclear", detail: why };
@@ -286,7 +336,7 @@ export async function askRoutes(
 function readRows(
   answer: { status: number; body: unknown },
   value: string,
-): { state: AccessState; detail: string } {
+): Pick<AccessEntry, "state" | "detail" | "fields"> {
   if (answer.status === 401 || answer.status === 403) {
     return { state: "closed", detail: `refused (${answer.status})` };
   }
@@ -301,6 +351,7 @@ function readRows(
   return {
     state: "open",
     detail: `gave a test user's row: ${namedFields(fingerprintOf(first).fields ?? [])}`,
+    ...withFields(first),
   };
 }
 

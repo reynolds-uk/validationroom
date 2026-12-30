@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { emptyMap } from "./access-map.js";
+import { emptyFields, emptyMap } from "./access-map.js";
 import { commentMark, newlyApproved, prComment, runComment } from "./comment.js";
 
 const way = (name: string, before?: string, detail = "answered with 2 items: email, id") => ({
@@ -41,6 +41,47 @@ describe("prComment", () => {
     expect(off.text).toContain("### ValidationRoom: nothing was tested");
     expect(off.text).toContain("The access map wasn't checked: Nothing answers");
     expect(off.failed).toBe(false);
+  });
+
+  it("puts what couldn't be told in the title, and names what the map had an answer for", () => {
+    const { text, failed } = prComment({
+      map: {
+        ...RAN,
+        unclear: [
+          { way: "GET /api/orders", who: "a visitor", detail: "answered 500", before: "closed" },
+          { way: "GET /api/new", who: "a visitor", detail: "answered 404", before: "unclear" },
+        ],
+      },
+    });
+    expect(text).toContain("### ValidationRoom: no new way in found, 2 ways in unclear\n");
+    expect(text).not.toContain("nothing opened up");
+    expect(text).toContain("- `GET /api/orders`, closed on the map: answered 500");
+    expect(text).toMatch(/<summary>Ways in that gave no clear answer<\/summary>\n\n- `GET \/api\/new`: answered 404/);
+    expect(failed).toBe(false);
+  });
+
+  it("warns, without failing, when an open route gives more than was agreed", () => {
+    const map = {
+      ...RAN,
+      gives_more: [{ way: "GET /api/people", who: "a visitor", added: ["email", "phone"] }],
+      leave_out: ["GET /api/people is open to anyone and now also gives email, phone. Leave those out."],
+    };
+    const { text, failed } = prComment({ map });
+    expect(failed).toBe(false);
+    expect(text).toContain("### ValidationRoom: 1 open route gives more than before\n");
+    expect(text).toContain("- `GET /api/people` now also gives a stranger email, phone.");
+    expect(text).toContain("```text\nGET /api/people is open to anyone");
+    const both = prComment({ map: { ...map, opened: [way("GET /api/a", "closed")] } });
+    expect(both.failed).toBe(true);
+    expect(both.text).toContain("### ValidationRoom: 1 way in opened up, 1 open route gives more than before\n");
+  });
+
+  it("shows the reviewer fields the pull request itself agrees to", () => {
+    const fields = (names: string[]) => ({ ...emptyFields(), "a visitor": { "GET /b": names } });
+    const { text } = prComment({ map: RAN, baseFields: fields(["id"]), headFields: fields(["email", "id"]) });
+    expect(text).toContain("Marked as meant to be open in this pull request.");
+    expect(text).toContain("- `GET /b`, which was open already, may now also give a stranger email");
+    expect(prComment({ map: RAN, baseFields: emptyFields(), headFields: fields(["id"]) }).text).not.toContain("Marked as");
   });
 
   it("puts what the pull request itself approves in front of the reviewer", () => {

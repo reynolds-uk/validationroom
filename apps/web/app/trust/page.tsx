@@ -37,7 +37,7 @@ const sections: { id: string; title: string; body: React.ReactNode }[] = [
         <p>
           The access map asks your local app&rsquo;s own routes, so what they answer can include data
           already in your local copy. It reads the answer in memory, shows the names of the fields and
-          keeps no value. It sends the app nothing but <code>GET</code> requests.
+          keeps no value. For a route you mark open on purpose, the map file keeps those names. It sends the app nothing but <code>GET</code> requests.
         </p>
         <p>
           The Claude Code plugin runs a small script when you send a message and when Claude finishes.

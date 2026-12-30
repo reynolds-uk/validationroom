@@ -38,7 +38,7 @@ export default function PluginsPage() {
               <dt className="text-[var(--muted)]">Kind</dt>
               <dd className="font-mono">{plugin.kind}</dd>
               <dt className="text-[var(--muted)]">Source</dt>
-              <dd className="font-mono">{plugin.firstParty ? "first-party" : "third-party"}</dd>
+              <dd className="font-mono">{plugin.firstParty ? "first-party" : plugin.id.startsWith("example/") ? "our example, not published" : "third-party"}</dd>
               {plugin.status === "planned" ? (
                 <>
                   <dt className="text-[var(--muted)]">Status</dt>

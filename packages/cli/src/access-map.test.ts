@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { AccessEntry, AccessState } from "@validationroom/core";
-import { compareMap, emptyMap, loadMap, mapText, needsOwner, nextMap, renderMap, saveMap, type SavedState } from "./access-map.js";
+import { addedFields, compareMap, emptyFields, emptyMap, loadFields, loadMap, mapText, needsOwner, nextFields, nextMap, renderMap, saveMap, type SavedState } from "./access-map.js";
 import { makeStyle } from "./style.js";
 
 const entry = (way: string, state: AccessState, detail = "answered with id"): AccessEntry => ({ way, who: "a visitor", state, detail });
@@ -12,6 +12,58 @@ const saved = (ways: Record<string, SavedState>) => ({ ...emptyMap(), "a visitor
 const dirs: string[] = [];
 afterEach(() => {
   dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
+});
+
+describe("fields of what is open on purpose", () => {
+  const people = (fields?: string[]): AccessEntry => ({ ...entry("GET /api/people", "open"), ...(fields === undefined ? {} : { fields }) });
+  const map = saved({ "GET /api/people": "open on purpose", "GET /api/notes": "closed" });
+  const agreed = { ...emptyFields(), "a visitor": { "GET /api/people": ["id", "name"] } };
+
+  it("says when one gives more than was agreed, people first, and doesn't fail for it", () => {
+    const comparison = compareMap([people(["id", "colour", "email", "owner", "owner.phone"])], map, new Set(), agreed);
+    expect(comparison.givesMore).toEqual([{ way: "GET /api/people", who: "a visitor", added: ["email", "owner.phone", "colour"] }]);
+    expect(needsOwner(comparison)).toBe(false);
+    const text = renderMap("shop", comparison, { style: makeStyle(false), first: false }).join("\n");
+    expect(text).toContain("Open on purpose, and gives more than you agreed to (1)");
+    expect(text).toContain("GET /api/people  now also gives email, owner.phone, colour");
+  });
+
+  it("has nothing to say with no record, no fields, or fewer than before", () => {
+    expect(compareMap([people(["id", "email"])], map).givesMore).toEqual([]);
+    expect(compareMap([people()], map, new Set(), agreed).givesMore).toEqual([]);
+    expect(compareMap([people(["id"])], map, new Set(), agreed).givesMore).toEqual([]);
+    expect(addedFields(["id"], undefined)).toEqual([]);
+  });
+
+  it("records them once, and adds to them only when the owner agrees", () => {
+    const wider = [people(["email", "id"])];
+    expect(nextFields(wider, map, emptyFields())["a visitor"]).toEqual({ "GET /api/people": ["email", "id"] });
+    expect(nextFields(wider, map, agreed)["a visitor"]).toEqual(agreed["a visitor"]);
+    expect(nextFields(wider, map, agreed, new Set(["a visitor GET /api/people"]))["a visitor"]).toEqual({ "GET /api/people": ["email", "id", "name"] });
+    // An answer with nothing in it today isn't a reason to forget.
+    expect(nextFields([people()], map, agreed)["a visitor"]).toEqual(agreed["a visitor"]);
+    // Only for what is open on purpose, in the map or in the contract.
+    expect(nextFields(wider, saved({ "GET /api/people": "open" }), agreed)["a visitor"]).toEqual({});
+    expect(nextFields(wider, saved({ "GET /api/people": "open" }), emptyFields(), new Set(), new Set(["GET /api/people"]))["a visitor"]).toEqual({
+      "GET /api/people": ["email", "id"],
+    });
+  });
+
+  it("are kept in the same file, apart from the states, and an older file reads as having none", () => {
+    const dir = mkdtempSync(join(tmpdir(), "vr-fields-"));
+    dirs.push(dir);
+    const path = join(dir, "validationroom.map.json");
+    expect(loadFields(path)).toEqual(emptyFields());
+    saveMap(path, map);
+    expect(loadFields(path)).toEqual(emptyFields());
+    expect(mapText(map)).not.toContain("gets");
+    saveMap(path, map, agreed);
+    expect(mapText(map, agreed)).toContain('"what a visitor gets": {\n    "GET /api/people": "id, name"\n  }');
+    expect(loadFields(path)).toEqual(agreed);
+    expect(loadMap(path)).toEqual(map);
+    writeFileSync(path, JSON.stringify({ "a visitor": {}, "what a visitor gets": { "GET /a": 3 } }));
+    expect(() => loadFields(path)).toThrow("should be a list of field names");
+  });
 });
 
 describe("compareMap", () => {
