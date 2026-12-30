@@ -69,7 +69,7 @@ You need Node 22 or later. To test a Supabase app's database you also need Docke
 
 ## How we check it
 
-Sample apps with planted flaws run on every push, to see that it finds what it should and nothing more. It also runs [on this repository](https://validationroom.com/p/reynolds-uk/validationroom), and we ran it on [25 public apps](https://validationroom.com/accuracy) built with Lovable. [SECURITY.md](SECURITY.md) says how to report a problem.
+Sample apps with planted flaws run on every push, to see that it finds what it should and nothing more. It also runs [on this repository](https://validationroom.com/p/reynolds-uk/validationroom), and we ran it on [26 public apps](https://validationroom.com/accuracy) that aren't ours. [SECURITY.md](SECURITY.md) says how to report a problem.
 
 ## More
 

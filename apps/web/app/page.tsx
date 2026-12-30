@@ -277,7 +277,7 @@ export default function HomePage() {
           <div className="vr-side">
             <h2 id="found-heading">Tried on {REAL_APPS.tried} real apps</h2>
             <p>
-              All public, built with Lovable and on Supabase. {REAL_APPS.ranEndToEnd} ran from start
+              All public and on Supabase, and {REAL_APPS.builtWithLovable} of them built with Lovable. {REAL_APPS.ranEndToEnd} ran from start
               to finish. The rules came from each app&rsquo;s database, and each failure is for its
               owner to judge. We name no app.
             </p>

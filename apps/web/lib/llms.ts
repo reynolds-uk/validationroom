@@ -43,7 +43,7 @@ ${DOCS_NAV.flatMap((group) => group.links)
 - [What it tests](${SITE_URL}/plugins): every kind of test in plain words, which apps each works on, and what it doesn't test yet
 - [Specification](${SITE_URL}/spec): the design and principles
 - [Trust](${SITE_URL}/trust): what it touches on your machine, what AI models see, where keys are kept and what gets published
-- [Accuracy](${SITE_URL}/accuracy): the sample apps it is tested against on every change, and results on 25 real Lovable apps
+- [Accuracy](${SITE_URL}/accuracy): the sample apps it is tested against on every change, and results on 26 real apps
 
 ## Code and packages
 

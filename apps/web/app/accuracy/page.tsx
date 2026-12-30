@@ -7,7 +7,7 @@ import { GITHUB_URL } from "@/lib/site";
 export const metadata: Metadata = {
   title: "How well ValidationRoom finds problems",
   description:
-    "The sample apps ValidationRoom is tested against on every change, which planted flaws it finds and which fixed copies it passes, and what happened on 25 real Lovable apps.",
+    "The sample apps ValidationRoom is tested against on every change, which planted flaws it finds and which fixed copies it passes, and what happened on 26 real apps.",
   alternates: { canonical: "/accuracy" },
 };
 
@@ -91,17 +91,18 @@ export default function AccuracyPage() {
 
         <h2 className="mt-10 text-lg font-semibold text-[var(--fg)]">Real apps we didn&rsquo;t write</h2>
         <p className="mt-3">
-          We ran it on {REAL_APPS.tried} public apps built with Lovable, with rules drafted from each
-          app&rsquo;s schema and no AI model. <code>validationroom start</code> built a local copy of
+          We ran it on {REAL_APPS.tried} public apps on Supabase, {REAL_APPS.builtWithLovable} of them
+          built with Lovable, with rules drafted from each app&rsquo;s schema and no AI model. <code>validationroom start</code> built a local copy of
           every one. For {REAL_APPS.workedRound} of them that meant working round migrations that
           don&rsquo;t replay on a fresh database, which stopped <code>supabase start</code>.{" "}
           {REAL_APPS.ranEndToEnd} ran from start to finish, including {REAL_APPS.noUserTable} with no
-          table tied to a user, which got only the checks every app gets, such as the one for secret
+          table tied to a user in the local copy, which got only the checks every app gets, such as the one for secret
           keys. In {REAL_APPS.testUsersRefused}, Supabase couldn&rsquo;t create test users, because
           the app&rsquo;s sign-up trigger fails on the local copy: in two it needs a table that was
           made in the dashboard and isn&rsquo;t in any migration, and in one it tries to make the
           same profile row twice. ValidationRoom now names the missing table, or the duplicate row,
-          in its message.
+          in its message. We left out apps with no migrations in their repo, because there is nothing
+          to build a copy from.
         </p>
         <p className="mt-4">
           Across the {REAL_APPS.ranEndToEnd} that ran, {REAL_APPS.rules} rules were tested:{" "}
