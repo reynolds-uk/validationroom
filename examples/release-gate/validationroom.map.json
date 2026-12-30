@@ -4,5 +4,9 @@
     "GET /": "open on purpose",
     "GET /api/health": "open on purpose",
     "GET /api/notes": "closed"
+  },
+  "what a visitor gets": {
+    "GET /": "name",
+    "GET /api/health": "ok"
   }
 }

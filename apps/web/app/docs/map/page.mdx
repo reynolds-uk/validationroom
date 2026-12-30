@@ -68,6 +68,28 @@ Where a path has a variable part, such as `/api/orders/*`, it asks for an id tha
 
 It shows the names of the fields that came back. It doesn't show or save any value from them.
 
+## When an open route gives more
+
+A route you marked open on purpose can start giving out something new, such as an email address added
+to a list of products. So for each of those the file also keeps the names of the fields it gave:
+
+```json
+"what a visitor gets": {
+  "GET /api/products": "id, name, price"
+}
+```
+
+When a new field turns up, the map says so each time until you agree to it:
+
+```text
+  ! Open on purpose, and gives more than you agreed to (1)
+    GET /api/products   now also gives owner.email
+```
+
+This is a warning. It doesn't fail the check, because you did say the route is open. A map saved
+before 0.23.3 has no field names in it: run `npx validationroom map` once to add them. If a route gave
+an empty list, there was nothing to record until it gives something.
+
 ## What it doesn't show
 
 - Whether one signed-in user can reach another's data through your app's routes. Rules do that: see
@@ -101,5 +123,5 @@ points it out:
 | `--json` | Prints the result as JSON, for a script or a coding agent. |
 | `--app-url`, `--app-dir` | Where the app answers, and its folder. |
 
-It exits with 0 when everything open is meant to be, 1 when something needs you, and 2 when it
+It exits with 0 when everything open is meant to be (new fields alone don't change that), 1 when something needs you, and 2 when it
 couldn't ask the app.

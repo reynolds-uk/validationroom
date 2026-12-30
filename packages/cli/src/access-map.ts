@@ -24,10 +24,25 @@ export function emptyMap(): SavedMap {
   return { "a visitor": {}, "another user": {} };
 }
 
+/**
+ * The fields the owner has agreed each open way in may give, by name. Kept
+ * only for what is open on purpose, and never with a value.
+ */
+export type SavedFields = Record<AccessCaller, Record<string, string[]>>;
+
+/** What each part is called in the file. */
+const GIVES: Record<AccessCaller, string> = {
+  "a visitor": "what a visitor gets",
+  "another user": "what another user gets",
+};
+
+export function emptyFields(): SavedFields {
+  return { "a visitor": {}, "another user": {} };
+}
+
 export class MapFileError extends Error {}
 
-/** The saved map, or undefined when there isn't one yet. Throws when the file can't be read as one. */
-export function loadMap(path: string): SavedMap | undefined {
+function readMapFile(path: string): Record<string, unknown> | undefined {
   if (!existsSync(path)) {
     return undefined;
   }
@@ -37,12 +52,40 @@ export function loadMap(path: string): SavedMap | undefined {
   } catch {
     throw new MapFileError(`${path} isn't valid JSON. Put it right, or delete it to make a new one.`);
   }
-  const map = emptyMap();
   if (typeof parsed !== "object" || parsed === null) {
     throw new MapFileError(`${path} isn't an access map. Delete it to make a new one.`);
   }
+  return parsed as Record<string, unknown>;
+}
+
+/** The fields the owner has agreed to. Empty for a map saved before 0.23.3, which didn't keep them. */
+export function loadFields(path: string): SavedFields {
+  const parsed = readMapFile(path) ?? {};
+  const fields = emptyFields();
+  for (const who of Object.keys(fields) as AccessCaller[]) {
+    const part = parsed[GIVES[who]];
+    if (typeof part !== "object" || part === null) {
+      continue;
+    }
+    for (const [way, names] of Object.entries(part)) {
+      if (typeof names !== "string") {
+        throw new MapFileError(`${path}: "${way}" under "${GIVES[who]}" should be a list of field names, such as "id, name".`);
+      }
+      fields[who][way] = names.split(",").map((name) => name.trim()).filter((name) => name !== "");
+    }
+  }
+  return fields;
+}
+
+/** The saved map, or undefined when there isn't one yet. Throws when the file can't be read as one. */
+export function loadMap(path: string): SavedMap | undefined {
+  const parsed = readMapFile(path);
+  if (parsed === undefined) {
+    return undefined;
+  }
+  const map = emptyMap();
   for (const who of Object.keys(map) as AccessCaller[]) {
-    const part = (parsed as Record<string, unknown>)[who];
+    const part = parsed[who];
     if (typeof part !== "object" || part === null) {
       continue;
     }
@@ -56,29 +99,44 @@ export function loadMap(path: string): SavedMap | undefined {
   return map;
 }
 
-function sorted(part: Record<string, SavedState>): Record<string, SavedState> {
+function sorted<T>(part: Record<string, T>): Record<string, T> {
   return Object.fromEntries(Object.entries(part).sort(([left], [right]) => left.localeCompare(right)));
 }
 
-export function mapText(map: SavedMap): string {
+function fieldLines(fields: SavedFields, who: AccessCaller): Record<string, Record<string, string>> {
+  const lines = Object.entries(fields[who]).map(([way, names]): [string, string] => [way, [...names].sort().join(", ")]);
+  return lines.length === 0 ? {} : { [GIVES[who]]: sorted(Object.fromEntries(lines)) };
+}
+
+export function mapText(map: SavedMap, fields: SavedFields = emptyFields()): string {
   return `${JSON.stringify(
     {
       about: ABOUT,
       "a visitor": sorted(map["a visitor"]),
       ...(Object.keys(map["another user"]).length === 0 ? {} : { "another user": sorted(map["another user"]) }),
+      ...fieldLines(fields, "a visitor"),
+      ...fieldLines(fields, "another user"),
     },
     null,
     2,
   )}\n`;
 }
 
-export function saveMap(path: string, map: SavedMap): void {
-  writeFileSync(path, mapText(map), "utf-8");
+export function saveMap(path: string, map: SavedMap, fields: SavedFields = emptyFields()): void {
+  writeFileSync(path, mapText(map, fields), "utf-8");
 }
 
 export interface MapChange extends AccessEntry {
   /** What the saved map says. Undefined when the way in is new. */
   before?: SavedState;
+}
+
+/** Something open on purpose that now gives fields the owner hasn't agreed to. */
+export interface GivesMore {
+  way: string;
+  who: AccessCaller;
+  /** The new fields, those about people first. */
+  added: string[];
 }
 
 export interface Comparison {
@@ -87,6 +145,8 @@ export interface Comparison {
   /** Open, and nobody has said it should be. Includes ways in that are new. */
   unconfirmed: MapChange[];
   onPurpose: AccessEntry[];
+  /** Also in `onPurpose`. A warning and not a failure: the owner did say it's open. */
+  givesMore: GivesMore[];
   closed: AccessEntry[];
   /** Closed now and open when the map was saved. */
   nowClosed: MapChange[];
@@ -104,11 +164,13 @@ export function compareMap(
   entries: readonly AccessEntry[],
   saved: SavedMap | undefined,
   publicRoutes: ReadonlySet<string> = new Set(),
+  agreed: SavedFields = emptyFields(),
 ): Comparison {
   const result: Comparison = {
     opened: [],
     unconfirmed: [],
     onPurpose: [],
+    givesMore: [],
     closed: [],
     nowClosed: [],
     pages: [],
@@ -130,6 +192,10 @@ export function compareMap(
       }
     } else if (meant) {
       result.onPurpose.push(entry);
+      const added = addedFields(entry.fields, agreed[entry.who][entry.way]);
+      if (added.length > 0) {
+        result.givesMore.push({ way: entry.way, who: entry.who, added });
+      }
     } else if (before === "closed") {
       result.opened.push(change);
     } else if (entry.state === "page") {
@@ -150,6 +216,25 @@ export function compareMap(
   result.opened.sort(byRisk);
   result.unconfirmed.sort(byRisk);
   return result;
+}
+
+const lastName = (path: string): string => path.slice(path.lastIndexOf(".") + 1);
+
+/** Fields in an answer that weren't agreed to. A record that is new is named by what is in it: "owner.email", without "owner". */
+export function addedFields(now: readonly string[] | undefined, agreed: readonly string[] | undefined): string[] {
+  if (now === undefined || agreed === undefined) {
+    return [];
+  }
+  const known = new Set(agreed);
+  const added = now.filter((name) => !known.has(name));
+  return added
+    .filter((name) => !added.some((other) => other.startsWith(`${name}.`)))
+    .sort((left, right) => Number(isPersonal(lastName(right))) - Number(isPersonal(lastName(left))) || left.localeCompare(right));
+}
+
+/** Up to eight of them, for a sentence. */
+export function fieldList(names: readonly string[]): string {
+  return names.length <= 8 ? names.join(", ") : `${names.slice(0, 8).join(", ")} and ${names.length - 8} more`;
 }
 
 /** True when the answer had a field that usually holds something about a person. */
@@ -192,6 +277,40 @@ export function nextMap(
   return map;
 }
 
+/**
+ * The fields to save with that map. New fields are only added once the owner
+ * agrees, so they are reported until then. A field missing from one answer is
+ * kept, because an answer can vary with what is in the database.
+ */
+export function nextFields(
+  entries: readonly AccessEntry[],
+  next: SavedMap,
+  agreed: SavedFields,
+  meant: ReadonlySet<string> = new Set(),
+  publicRoutes: ReadonlySet<string> = new Set(),
+): SavedFields {
+  const fields = emptyFields();
+  for (const { way, who, state, fields: now } of entries) {
+    const before = agreed[who][way];
+    const onPurpose = next[who][way] === "open on purpose" || (who === "a visitor" && state === "open" && publicRoutes.has(way));
+    if (!onPurpose) {
+      continue;
+    }
+    const names =
+      now === undefined || state !== "open"
+        ? before
+        : before === undefined
+          ? now
+          : meant.has(`${who} ${way}`)
+            ? [...new Set([...before, ...now])].sort()
+            : before;
+    if (names !== undefined) {
+      fields[who][way] = names;
+    }
+  }
+  return fields;
+}
+
 /** Whether anything needs the owner: something opened up, or is open and unconfirmed. */
 export function needsOwner(comparison: Comparison): boolean {
   return comparison.opened.length + comparison.unconfirmed.length > 0;
@@ -225,8 +344,8 @@ export function renderMap(
   options: { style: Style; first: boolean; left?: readonly string[] },
 ): string[] {
   const { style } = options;
-  const { opened, unconfirmed, onPurpose, closed, nowClosed, pages, unclear, gone } = comparison;
-  const all = [...opened, ...unconfirmed, ...unclear];
+  const { opened, unconfirmed, onPurpose, givesMore, closed, nowClosed, pages, unclear, gone } = comparison;
+  const all = [...opened, ...unconfirmed, ...givesMore, ...unclear];
   const width = Math.min(44, Math.max(0, ...all.map((entry) => entry.way.length)));
   const lines = [style.bold(`Who can reach what: ${name}`), ""];
 
@@ -242,6 +361,13 @@ export function renderMap(
     for (const entry of unconfirmed) {
       const fresh = !options.first && entry.before === undefined ? ". New since the last map" : "";
       lines.push(`    ${row(entry, width)}${fresh}`);
+    }
+    lines.push("");
+  }
+  if (givesMore.length > 0) {
+    lines.push(style.amber(`  ${SYMBOLS.warn} Open on purpose, and gives more than you agreed to (${givesMore.length})`));
+    for (const item of givesMore) {
+      lines.push(`    ${item.way.padEnd(width)}  ${item.who === "a visitor" ? "" : `${item.who}: `}now also gives ${fieldList(item.added)}`);
     }
     lines.push("");
   }

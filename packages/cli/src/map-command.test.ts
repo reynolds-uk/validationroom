@@ -97,6 +97,33 @@ describe("validationroom map", () => {
     expect((await map(dir)).code).toBe(0);
   });
 
+  it("says when a route open on purpose gives a new field, until the person agrees to it", async () => {
+    open = true;
+    const dir = folder();
+    await map(dir, [], tickAll(["GET /api/health", "GET /api/invoices"]));
+    const path = join(dir, "validationroom.map.json");
+    expect(file(dir)["what a visitor gets"]?.["GET /api/invoices"]).toBe("email, id, total");
+
+    const narrower = readFileSync(path, "utf-8").replace("email, id, total", "id, total");
+    writeFileSync(path, narrower);
+    const checked = await map(dir, ["--check"]);
+    expect(checked.code).toBe(0);
+    expect(checked.text).toContain("GET /api/invoices  now also gives email");
+    expect(checked.text).toContain("GET /api/invoices is open to anyone and now also gives email. Leave those out");
+    expect(checked.text).not.toContain("private-value");
+    const json = JSON.parse((await map(dir, ["--check", "--json"])).text) as { gives_more: unknown };
+    expect(json.gives_more).toEqual([{ way: "GET /api/invoices", who: "a visitor", added: ["email"] }]);
+
+    // Running it again, or ticking nothing, doesn't make it normal.
+    await map(dir);
+    await map(dir, [], tickAll([]));
+    expect(readFileSync(path, "utf-8")).toBe(narrower);
+    const agreed = await map(dir, [], tickAll(["GET /api/invoices"]));
+    expect(agreed.text).not.toContain("Leave those out");
+    expect(file(dir)["what a visitor gets"]?.["GET /api/invoices"]).toBe("email, id, total");
+    open = false;
+  });
+
   it("tells an agent what the person answered in the form it couldn't see", async () => {
     const ask = async (ticked: number[] | undefined): Promise<{ text: string; dir: string }> => {
       open = true;

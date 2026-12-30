@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseExplanation } from "@validationroom/mcp";
-import { loadMap, type SavedMap } from "./access-map.js";
+import { addedFields, fieldList, loadFields, loadMap, type SavedFields, type SavedMap } from "./access-map.js";
 
 // The comment the GitHub Action leaves on a pull request. It leads with what
 // opened up in this pull request and with what somebody newly marked as meant
@@ -33,12 +33,14 @@ export interface MapResult {
   reason?: string;
   opened?: Way[];
   open_unconfirmed?: Way[];
+  gives_more?: { way: string; who: string; added: string[] }[];
   unclear?: Way[];
   closed?: number;
   open_on_purpose?: number;
   secrets?: { kind: string; file: string; line: number }[];
   /** The words for a coding agent, a line each. */
   fix?: string[];
+  leave_out?: string[];
 }
 
 export interface CommentInput {
@@ -48,6 +50,9 @@ export interface CommentInput {
   /** The saved map on the branch this would merge into, and on this branch. */
   baseMap?: SavedMap;
   headMap?: SavedMap;
+  /** The fields each has agreed may be given. */
+  baseFields?: SavedFields;
+  headFields?: SavedFields;
   receipt?: { summary?: Record<string, number>; results?: { rule: string; outcome: string; detail?: string; reason?: string }[] };
   report?: string;
 }
@@ -80,6 +85,19 @@ export function newlyApproved(base: SavedMap | undefined, head: SavedMap | undef
   );
 }
 
+/** Fields the pull request itself agrees to give, on something that was already open. */
+export function newlyGiven(base: SavedFields | undefined, head: SavedFields | undefined): { way: string; who: string; added: string[] }[] {
+  if (base === undefined || head === undefined) {
+    return [];
+  }
+  return (Object.keys(head) as (keyof SavedFields)[]).flatMap((caller) =>
+    Object.entries(head[caller]).flatMap(([way, names]) => {
+      const added = addedFields(names, base[caller][way]);
+      return added.length === 0 ? [] : [{ way, who: caller, added }];
+    }),
+  );
+}
+
 /** What nobody has agreed to: closed before and open now, or new and open. */
 function needsSomeone(map: MapResult | undefined): Way[] {
   return map?.ran !== true ? [] : [...(map.opened ?? []), ...(map.open_unconfirmed ?? []).filter((item) => item.before === undefined)];
@@ -94,6 +112,9 @@ export function prComment(input: CommentInput): { text: string; failed: boolean 
   const open = needsSomeone(map);
   const secrets = map?.ran === true ? (map.secrets ?? []) : [];
   const approved = newlyApproved(input.baseMap, input.headMap);
+  const given = newlyGiven(input.baseFields, input.headFields);
+  const more = map?.ran === true ? (map.gives_more ?? []) : [];
+  const unclear = map?.ran === true ? (map.unclear ?? []) : [];
   const broken = (receipt?.results ?? []).filter((result) => result.outcome === "proven_fail");
   const untested = (receipt?.results ?? []).filter((result) => result.outcome === "not_tested");
 
@@ -103,14 +124,17 @@ export function prComment(input: CommentInput): { text: string; failed: boolean 
     ...(secrets.length === 0 ? [] : [`${count(secrets.length, "secret key", "secret keys")} where a stranger could read ${secrets.length === 1 ? "it" : "them"}`]),
   ];
   const nothingRan = map?.ran !== true && receipt === undefined;
-  const title =
-    said.length > 0
-      ? said.join(", ")
-      : nothingRan
-        ? "nothing was tested"
-        : map?.ran === true
-          ? "nothing opened up"
-          : "no rule broke";
+  // What couldn't be checked goes in the title too, so a clean result never reads as more than it is.
+  const unsure = [
+    ...(unclear.length === 0 ? [] : [`${count(unclear.length, "way in", "ways in")} unclear`]),
+    ...(untested.length === 0 ? [] : [`${count(untested.length, "rule", "rules")} not tested`]),
+    ...(map === undefined || map.ran ? [] : ["the access map wasn't checked"]),
+  ];
+  const wider = more.length === 0 ? [] : [`${count(more.length, "open route gives", "open routes give")} more than before`];
+  const clean = map?.ran !== true ? "no rule broke" : unclear.length > 0 ? "no new way in found" : "nothing opened up";
+  const title = nothingRan
+    ? "nothing was tested"
+    : [...(said.length + wider.length > 0 ? [...said, ...wider] : [clean]), ...unsure].join(", ");
 
   const name = input.app === undefined || input.app === "." ? "" : `, ${plain(input.app)}`;
   const lines: string[] = [commentMark(input.app), `### ValidationRoom${name}: ${title}`, ""];
@@ -129,14 +153,27 @@ export function prComment(input: CommentInput): { text: string; failed: boolean 
       "",
     );
   }
+  if (more.length > 0) {
+    lines.push(
+      "**Open on purpose, and giving more than was agreed**",
+      "",
+      ...listed(more.map((item) => `- ${code(item.way)} now also gives ${who(item.who)} ${plain(fieldList(item.added))}.`)),
+      "",
+      "If that's right, run `npx validationroom map`, tick it and commit `validationroom.map.json`. This doesn't fail the check.",
+      "",
+    );
+  }
   if (secrets.length > 0) {
     lines.push(...listed(secrets.map((item) => `- ${plain(item.kind)} at ${code(`${item.file}:${item.line}`)}`)), "");
   }
-  if (approved.length > 0) {
+  if (approved.length + given.length > 0) {
     lines.push(
       `**Marked as meant to be open in this pull request.** Check you agree:`,
       "",
-      ...listed(approved.map((item) => `- ${code(item.way)}, for ${who(item.who)} (${item.before === "new" ? "new" : `${item.before} before`})`)),
+      ...listed([
+        ...approved.map((item) => `- ${code(item.way)}, for ${who(item.who)} (${item.before === "new" ? "new" : `${item.before} before`})`),
+        ...given.map((item) => `- ${code(item.way)}, which was open already, may now also give ${who(item.who)} ${plain(fieldList(item.added))}`),
+      ]),
       "",
     );
   }
@@ -145,6 +182,7 @@ export function prComment(input: CommentInput): { text: string; failed: boolean 
   }
   const fixes = [
     ...(open.length > 0 && map?.fix !== undefined && map.fix.length > 0 ? [map.fix.join("\n")] : []),
+    ...(more.length > 0 && map?.leave_out !== undefined && map.leave_out.length > 0 ? [map.leave_out.join("\n")] : []),
     ...(broken.length > 0 ? (parseExplanation(input.report ?? "")?.fixes ?? []).map((fix) => fix.prompt) : []),
   ];
   if (fixes.length > 0) {
@@ -172,6 +210,27 @@ export function prComment(input: CommentInput): { text: string; failed: boolean 
         ]),
   ];
   lines.push(...facts.flatMap((fact) => [fact, ""]));
+  // Something the map had an answer for and this run didn't: said in the open, because it may be hiding a change.
+  const lost = unclear.filter((item) => item.before === "closed" || item.before === "open" || item.before === "open on purpose");
+  if (lost.length > 0) {
+    lines.push(
+      "**On the map, and couldn't be checked this time**",
+      "",
+      ...listed(lost.map((item) => `- ${code(item.way)}, ${item.before} on the map: ${plain(item.detail)}`)),
+      "",
+    );
+  }
+  const neverClear = unclear.filter((item) => !lost.includes(item));
+  if (neverClear.length > 0) {
+    lines.push(
+      "<details><summary>Ways in that gave no clear answer</summary>",
+      "",
+      ...listed(neverClear.map((item) => `- ${code(item.way)}: ${plain(item.detail)}`)),
+      "",
+      "</details>",
+      "",
+    );
+  }
   if (untested.length > 0) {
     lines.push(
       "<details><summary>What wasn't tested, and why</summary>",
@@ -215,6 +274,14 @@ function mapAt(path: string | undefined): SavedMap | undefined {
   }
 }
 
+function fieldsAt(path: string | undefined): SavedFields | undefined {
+  try {
+    return path === undefined || !existsSync(path) ? undefined : loadFields(path);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * `validationroom comment`: writes the pull request comment from what the job
  * left behind. Exit code 1 means the map shows something nobody has agreed to.
@@ -229,6 +296,8 @@ export function runComment(argv: string[], write: Write): number {
     ...(map === undefined ? {} : { map }),
     ...pick("baseMap", mapAt(flag(argv, "base-map"))),
     ...pick("headMap", mapAt(mapFile)),
+    ...pick("baseFields", fieldsAt(flag(argv, "base-map"))),
+    ...pick("headFields", fieldsAt(mapFile)),
     ...pick("receipt", readJson<NonNullable<CommentInput["receipt"]>>(join(out, "receipt.json"))),
     ...(existsSync(report) ? { report: readFileSync(report, "utf-8") } : {}),
   });

@@ -197,6 +197,10 @@ export function readResult(app, result, changed, told, mayBlock) {
   const untested = (result.unclear ?? []).length;
   const tail = untested === 0 ? "" : ` ${many(untested, "way in", "ways in")} couldn't be told either way.`;
 
+  // Open on purpose, and giving more than the user agreed to. Said, and never a reason to stop Claude by itself.
+  const wider = (result.gives_more ?? []).slice(0, 3).map((item) => `${short(item.way, 80)} is open on purpose and now also gives ${short(item.added.slice(0, 8).join(", "))}`);
+  const more = wider.length === 0 ? "" : ` ${wider.join(". ")}. If that's right, confirm with /validationroom:map.`;
+
   if (mayBlock && tell.length + tellSecrets.length > 0) {
     tell.forEach((item) => { told[key(item)] = (told[key(item)] ?? 0) + 1; });
     tellSecrets.forEach((item) => { told[secretKey(item)] = 1; });
@@ -219,13 +223,14 @@ export function readResult(app, result, changed, told, mayBlock) {
           : [
               "If the user asked for one of these to be open to everyone, leave it, say so in your reply, and tell them to confirm it with /validationroom:map. Otherwise close it before you finish: check for the signed-in user on the server before any data is read, and answer 401 when there isn't one. For a table, fix its row level security in a migration.",
               `Don't edit ${MAP_FILE}. What is meant to be open is the user's decision.`,
+              ...(wider.length === 0 ? [] : [`${wider.join(". ")}. If the user didn't ask for that, leave those fields out of the answer.`]),
             ]),
       ].join("\n"),
     };
   }
   if (stillOpen.size > 0) {
     const names = [...opened, ...fresh].slice(0, 3).map((item) => short(item.way, 80)).join(", ");
-    return { note: `${many(stillOpen.size, "way in is", "ways in are")} open and nobody has said ${stillOpen.size === 1 ? "it" : "they"} should be: ${names}${stillOpen.size > 3 ? " and more" : ""}. If that's right, confirm with /validationroom:map.` };
+    return { note: `${many(stillOpen.size, "way in is", "ways in are")} open and nobody has said ${stillOpen.size === 1 ? "it" : "they"} should be: ${names}${stillOpen.size > 3 ? " and more" : ""}. If that's right, confirm with /validationroom:map.${wider.length === 0 ? "" : ` ${wider.join(". ")}.`}` };
   }
   const known = (result.closed ?? 0) + (result.open_on_purpose ?? 0) + (result.pages ?? 0) + (result.open_unconfirmed ?? []).length;
   if (known === 0) {
@@ -233,8 +238,8 @@ export function readResult(app, result, changed, told, mayBlock) {
   }
   return {
     note: closedAgain.length > 0
-      ? `${closedAgain.map((name) => name.split("|")[1].replace(/^(?:a visitor|another user) /, "")).slice(0, 3).join(", ")} ${closedAgain.length === 1 ? "is" : "are"} no longer open.${tail}`
-      : `nothing opened up (${result.closed ?? 0} closed, ${result.open_on_purpose ?? 0} open on purpose).${tail}`,
+      ? `${closedAgain.map((name) => name.split("|")[1].replace(/^(?:a visitor|another user) /, "")).slice(0, 3).join(", ")} ${closedAgain.length === 1 ? "is" : "are"} no longer open.${more}${tail}`
+      : `nothing opened up (${result.closed ?? 0} closed, ${result.open_on_purpose ?? 0} open on purpose).${more}${tail}`,
   };
 }
 
