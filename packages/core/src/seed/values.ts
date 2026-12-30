@@ -160,6 +160,29 @@ function scalarValue(column: ColumnModel, context: RowContext): unknown {
   );
 }
 
+/**
+ * Other values for a column whose check constraint turned the usual one down:
+ * a slug, a phone number, a web address, a code. The numbers are ones set aside
+ * for made-up use, and example.test belongs to nobody.
+ */
+export function otherShapes(column: ColumnModel, marker: string): unknown[] {
+  const type = column.data_type.toLowerCase();
+  if (isNumericType(type)) {
+    return [100, 0, 5, 10, 1000, new Date().getUTCFullYear()];
+  }
+  if (!isTextType(type)) {
+    return [];
+  }
+  const slug = marker.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const compact = slug.replaceAll("-", "").slice(-16);
+  const digits = String(randomInt(1000)).padStart(3, "0");
+  const phones = [`+447700900${digits}`, `07700900${digits}`];
+  const others = [slug, compact, `https://example.test/${slug}`, `${slug}@example.test`, compact.toUpperCase(), "GBP", "en", "#1f2937", "12:00"];
+  const all = /phone|mobile|whatsapp|\btel/i.test(column.name) ? [...phones, ...others] : [...others, ...phones];
+  const limit = Number(/\((\d+)\)/.exec(type)?.[1] ?? Infinity);
+  return all.filter((value) => value.length <= limit);
+}
+
 /** The Monday of the week containing `day`, as YYYY-MM-DD in UTC. */
 export function startOfWeek(day: Date): string {
   const monday = new Date(

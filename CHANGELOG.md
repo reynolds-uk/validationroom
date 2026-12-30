@@ -6,7 +6,11 @@ Each version is on npm as `validationroom`, with the matching `@validationroom/*
 
 - Routes and pages are now read from SvelteKit, Nuxt, React Router, Remix, Astro and NestJS. On those, `map` used to say that it found nothing to ask for.
 - An app that only listens on `::1`, as Nuxt's own server does, is found on port 3000.
+- Test rows fit more tables. When a check constraint turns a value down, a slug, a phone number, a web address or a code is tried in its place. Tables for organisations nearly always have such a column.
+- A rule about a table its own users can't read is now settled by what the database answers, where it used to be reported as not tested. That includes tables whose policies call a function signed-in users may not use.
+- Foreign keys over several columns are read column by column, so tables tied to their team that way get test rows.
 - A new test makes an app with each framework's own starter and runs the map on it.
+- `vr/supabase-isolation` is 0.4.1.
 
 ## 0.24.0
 

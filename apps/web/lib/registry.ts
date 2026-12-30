@@ -21,7 +21,7 @@ export const registry: RegistryEntry[] = [
   {
     kind: "probe",
     id: "vr/supabase-isolation",
-    version: "0.4.0",
+    version: "0.4.1",
     firstParty: true,
     handles: ["isolation", "role_access"],
     permissions: { targets: ["supabase-rest"], needsServiceRole: false },

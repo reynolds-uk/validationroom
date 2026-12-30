@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { assertLoopbackUrl, stripTrailingSlashes } from "../loopback.js";
 import { teamPath, type TeamPath } from "../teams.js";
-import type { AppModel, TableModel } from "../types/app-model.js";
+import type { AppModel, ColumnModel, TableModel } from "../types/app-model.js";
 import type { Contract } from "../types/contract.js";
 import {
+  otherShapes,
   buildSeedRow,
   markerFor,
   orderTablesForSeeding,
@@ -303,22 +304,58 @@ async function createPersona(
   return { ...spec, email, userId, accessToken, claims };
 }
 
+const MOST_SHAPES = 30;
+
+/** The column behind a failed check constraint, by the constraint's name: organizations_slug_check is about slug. */
+function refusedColumn(table: TableModel, row: Record<string, unknown>, response: JsonResponse): ColumnModel | undefined {
+  const body = typeof response.body === "object" && response.body !== null ? (response.body as Record<string, unknown>) : {};
+  if (response.status < 400 || body["code"] !== "23514") {
+    return undefined;
+  }
+  const constraint = /check constraint "([^"]+)"/.exec(String(body["message"] ?? ""))?.[1] ?? "";
+  return table.columns
+    .filter(
+      (column) =>
+        column.name in row && column.foreign_key === undefined && column.enum_values === undefined && constraint.includes(column.name),
+    )
+    .sort((left, right) => right.name.length - left.name.length)[0];
+}
+
 async function insertRow(
   base: string,
   options: SeedOptions,
   fetchImpl: typeof fetch,
   table: TableModel,
   row: Record<string, unknown>,
+  marker: string,
 ): Promise<Record<string, unknown>> {
-  const response = await callLocal(fetchImpl, `${base}/rest/v1/${tablePath(table)}`, {
-    method: "POST",
-    headers: {
-      ...serviceHeaders(options.serviceKey),
-      "Content-Type": "application/json",
-      Prefer: "return=representation",
-    },
-    body: JSON.stringify(row),
-  });
+  const send = (): Promise<JsonResponse> =>
+    callLocal(fetchImpl, `${base}/rest/v1/${tablePath(table)}`, {
+      method: "POST",
+      headers: {
+        ...serviceHeaders(options.serviceKey),
+        "Content-Type": "application/json",
+        Prefer: "return=representation",
+      },
+      body: JSON.stringify(row),
+    });
+  let response = await send();
+  // A check constraint wants a value of another shape, such as a slug. The
+  // refusal names it, so that column is given the next one to try.
+  const shapes = new Map<string, unknown[]>();
+  for (let tries = 0; tries < MOST_SHAPES; tries += 1) {
+    const column = refusedColumn(table, row, response);
+    if (column === undefined) {
+      break;
+    }
+    const left = shapes.get(column.name) ?? otherShapes(column, marker);
+    shapes.set(column.name, left);
+    if (left.length === 0) {
+      break;
+    }
+    row = { ...row, [column.name]: left.shift() };
+    response = await send();
+  }
 
   if (response.status >= 300) {
     throw new SeedError(
@@ -639,7 +676,7 @@ async function seedRowFor(
   };
   let inserted: Record<string, unknown>;
   try {
-    inserted = await insertRow(base, options, fetchImpl, table, buildSeedRow(table, context));
+    inserted = await insertRow(base, options, fetchImpl, table, buildSeedRow(table, context), markerFor(options.runId, persona));
   } catch (error) {
     if (!(error instanceof SeedError) || !error.message.includes("HTTP 409")) {
       throw error;
@@ -666,7 +703,7 @@ async function seedRowFor(
       // Otherwise it's usually a unique number column that every persona
       // filled with 1: try once more with random numbers.
       const retry = buildSeedRow(table, { ...context, vary: true });
-      inserted = await insertRow(base, options, fetchImpl, table, retry);
+      inserted = await insertRow(base, options, fetchImpl, table, retry, markerFor(options.runId, persona));
     }
   }
 
