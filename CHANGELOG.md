@@ -10,6 +10,7 @@ Each version is on npm as `validationroom`, with the matching `@validationroom/*
 - A rule about a table its own users can't read is now settled by what the database answers, where it used to be reported as not tested. That includes tables whose policies call a function signed-in users may not use.
 - Foreign keys over several columns are read column by column, so tables tied to their team that way get test rows.
 - A new test makes an app with each framework's own starter and runs the map on it.
+- `vr/supabase-isolation` is 0.4.1.
 
 ## 0.24.0
 

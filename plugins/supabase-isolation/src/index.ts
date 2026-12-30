@@ -874,7 +874,7 @@ function judgeRoleAccess(observations: ProbeObservation[]): RuleJudgement {
 
 export const supabaseIsolationPlugin: ProbePlugin = {
   id: "vr/supabase-isolation",
-  version: "0.4.0",
+  version: "0.4.1",
   handles: ["isolation", "role_access"],
   permissions: { targets: ["supabase-rest"], needsServiceRole: false },
 
