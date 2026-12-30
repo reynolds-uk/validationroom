@@ -70,9 +70,9 @@ export const DOCS_NAV: DocsGroup[] = [
     links: [
       { href: "/docs/receipt-format", label: "Receipt format", source: repo("receipt-format.md") },
       { href: "/docs/encryption-check", label: "Encryption check", source: mdx("encryption-check") },
-      { href: "/docs/plugin-sdk", label: "Write a plugin" },
+      { href: "/docs/plugin-sdk", label: "Plugin guide" },
       { href: "/docs/threat-model", label: "Threat model" },
-      { href: "/plugins", label: "Plugins" },
+      { href: "/plugins", label: "What it tests" },
       { href: "/accuracy", label: "Accuracy" },
       { href: "/spec", label: "Spec" },
       { href: `${GITHUB}/blob/main/CHANGELOG.md`, label: "Changelog" },

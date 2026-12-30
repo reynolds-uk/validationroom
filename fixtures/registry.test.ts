@@ -20,7 +20,7 @@ import {
   supabaseIsolationPlugin,
 } from "@validationroom/plugin-supabase-isolation";
 import { supabaseStoragePlugin } from "@validationroom/plugin-supabase-storage";
-import { firstPartyRegistry } from "../apps/web/lib/registry.js";
+import { registry } from "../apps/web/lib/registry.js";
 
 // The plugins page and /api/registry are built from apps/web/lib/registry.ts.
 // This keeps that list the same as the plugins the CLI actually runs, so the
@@ -45,7 +45,7 @@ const PROBES: ProbePlugin[] = [
 describe("the plugin registry on the website", () => {
   it("lists every probe plugin the CLI runs, with the same version, rule types and targets", () => {
     for (const plugin of PROBES) {
-      const entry = firstPartyRegistry.find((candidate) => candidate.id === plugin.id);
+      const entry = registry.find((candidate) => candidate.id === plugin.id);
       expect(entry, plugin.id).toBeDefined();
       expect(entry?.kind).toBe("probe");
       expect(entry?.version, plugin.id).toBe(plugin.version);
@@ -55,14 +55,14 @@ describe("the plugin registry on the website", () => {
   });
 
   it("lists the advisory plugin with its version", () => {
-    const entry = firstPartyRegistry.find((candidate) => candidate.id === splinterPlugin.id);
+    const entry = registry.find((candidate) => candidate.id === splinterPlugin.id);
     expect(entry?.kind).toBe("advisory");
     expect(entry?.version).toBe(splinterPlugin.version);
   });
 
   it("lists nothing the CLI doesn't run", () => {
     const ids = new Set([...PROBES.map((plugin) => plugin.id), splinterPlugin.id]);
-    expect(firstPartyRegistry.filter((entry) => !ids.has(entry.id))).toEqual([]);
+    expect(registry.filter((entry) => !ids.has(entry.id))).toEqual([]);
   });
 });
 

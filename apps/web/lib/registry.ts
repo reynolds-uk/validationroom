@@ -1,9 +1,8 @@
 import type { PluginManifest } from "@validationroom/core/types";
 
-// The first-party registry. GET /api/registry serves this same list, and the
-// plugins page shows it. A test checks it against the plugins the CLI runs, so
-// an id, version, rule type or target can't drift. A hosted index for
-// third-party plugins isn't built yet.
+// The plugins the CLI runs, which are the only ones it can run. GET
+// /api/registry serves this list and /plugins says what each one tests. A test
+// checks it against the CLI, so an id, version, rule type or target can't drift.
 export type RegistryEntry = {
   kind: "probe" | "advisory";
   id: string;
@@ -18,7 +17,7 @@ export type RegistryEntry = {
   permissions?: PluginManifest["permissions"];
 };
 
-export const firstPartyRegistry: RegistryEntry[] = [
+export const registry: RegistryEntry[] = [
   {
     kind: "probe",
     id: "vr/supabase-isolation",
@@ -170,27 +169,6 @@ export const firstPartyRegistry: RegistryEntry[] = [
       "Wraps Supabase's splinter lints and reports their findings as advisory notes. It cannot set an outcome.",
   },
 ];
-
-/**
- * The example plugin from `examples/plugin-hello`, listed as a third-party
- * entry. It shows what a submitted entry looks like; it is not published.
- */
-export const exampleRegistry: RegistryEntry[] = [
-  {
-    kind: "probe",
-    id: "example/hello",
-    version: "0.1.0",
-    firstParty: false,
-    handles: ["private"],
-    permissions: { targets: ["supabase-rest"], needsServiceRole: false },
-    description:
-      "The example plugin from examples/plugin-hello: an anonymous read check for private tables.",
-    npm: "@example/vr-plugin-hello",
-  },
-];
-
-/** Everything the registry serves: first-party plugins and the example. */
-export const registry: RegistryEntry[] = [...firstPartyRegistry, ...exampleRegistry];
 
 /** The JSON shape served by GET /api/registry. */
 export function registryDocument(): { version: string; plugins: RegistryEntry[] } {

@@ -13,7 +13,6 @@ export interface LogStats {
   repos_reverified: number;
   /** Rules whose latest outcome is not_reproduced after an earlier proven_fail. */
   rules_fixed: number;
-  /** Not counting our own example plugin. */
   third_party_plugins: number;
   /** npm downloads come from the npm registry, not this log, so it is null here. */
   npm_downloads: number | null;
@@ -80,7 +79,7 @@ export function computeLogStats(
     repos_not_ours: [...groups.keys()].filter((repo) => !OURS.test(repo)).length,
     repos_reverified: reposReverified,
     rules_fixed: rulesFixed,
-    third_party_plugins: registry.filter((entry) => !entry.firstParty && !entry.id.startsWith("example/")).length,
+    third_party_plugins: registry.filter((entry) => !entry.firstParty).length,
     npm_downloads: null,
   };
 }

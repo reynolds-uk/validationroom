@@ -17,6 +17,7 @@ const groups: { title: string; links: { href: string; label: string }[] }[] = [
     title: "Check it",
     links: [
       { href: "/trust", label: "What it can touch" },
+      { href: "/plugins", label: "What it tests" },
       { href: "/accuracy", label: "How well it finds problems" },
       { href: "/p/reynolds-uk/validationroom", label: "Our own results" },
       { href: "/verify", label: "Check a receipt" },
@@ -29,7 +30,6 @@ const groups: { title: string; links: { href: string; label: string }[] }[] = [
       { href: GITHUB_URL, label: "GitHub" },
       { href: NPM_URL, label: "npm" },
       { href: "/spec", label: "Specification" },
-      { href: "/plugins", label: "Plugins" },
       { href: "/legal", label: "Legal" },
     ],
   },
