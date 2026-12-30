@@ -40,8 +40,26 @@ The check sends `GET` requests to your app on this machine and saves nothing. It
 An agent can forget an instruction, so add the [GitHub Action](https://validationroom.com/docs/github-actions)
 as well: it checks every pull request, whoever wrote it.
 
-In Claude Code, [the plugin](https://validationroom.com/docs/claude-code) runs this check by itself after a
-change that matters.
+## Have it run by itself
+
+An agent that has to remember will sometimes forget. These run the check when the agent finishes a change
+to server code, sign-in, migrations or access rules, and tell it what opened up.
+
+| Agent | How |
+| --- | --- |
+| Claude Code | [The plugin](https://validationroom.com/docs/claude-code) |
+| Cursor | `npx validationroom hooks cursor` in your project |
+| Codex | `npx validationroom hooks codex` in your project, then type `/hooks` in Codex and allow it |
+
+For Cursor and Codex this adds two entries to `.cursor/hooks.json` or `.codex/hooks.json` and leaves the rest
+of the file alone. Make a map first, with `npx validationroom map`. To move to a newer version, run the
+command again. To take it out, add `--remove`.
+
+Cursor has no place for a hook to show you a line, so there you only hear from it when something opened up.
+If the app isn't running, the change is checked after a later turn, once it is.
+
+We built these from each company's documentation and tested them with the messages it describes. We haven't
+yet run a live session in either. If yours doesn't work, [tell us](https://github.com/reynolds-uk/validationroom/issues).
 
 ## If you build in the browser
 

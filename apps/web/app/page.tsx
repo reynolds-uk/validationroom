@@ -207,8 +207,8 @@ export default function HomePage() {
             <h2>Have your coding agent check</h2>
             <p>
               Any agent that can run a command can check its own changes. Many can also use
-              ValidationRoom as an MCP server. In Claude Code a plugin does it by itself. The others
-              have to be told.
+              ValidationRoom as an MCP server. In Claude Code a plugin does it by itself, and there are
+              hooks for Cursor and Codex. The others have to be told.
             </p>
             <p>
               <Link href="/docs/agents">Set up your agent</Link>

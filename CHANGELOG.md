@@ -4,7 +4,7 @@ Each version is on npm as `validationroom`, with the matching `@validationroom/*
 
 ## 0.24.0
 
-One team or company against another.
+One team or company against another, and the check running by itself in Cursor and Codex.
 
 - `team_isolation` is a new rule for Supabase apps where people belong to an organisation, company or workspace. Two test users are put in a team each, and each tries to read, change, delete and add to the other team's rows. On the table of members it also tries to get in, by adding itself or by moving its own membership.
 - `init` drafts these rules, with no AI key, when it finds a team table and a table that ties users to it. In such an app it no longer drafts "each user can only see their own" for rows that teammates share.
@@ -15,6 +15,7 @@ One team or company against another.
 - When a test gets through and changes something, the run's rows are put back before the next test.
 - `init` no longer lists a webhook route as one that needs sign-in. A service sends it, and it has a rule of its own about signatures.
 - Policies that call the app's own function, such as `is_org_member(...)`, are no longer read as open to everyone when rules are drafted.
+- `npx validationroom hooks cursor` and `hooks codex` have those agents run the check by themselves after a change, as the Claude Code plugin does. They are built from each company's documentation, and we haven't yet run a live session in either.
 - `vr/supabase-isolation` is 0.4.0, `vr/supabase-storage` is 0.2.0 and `vr/supabase-teams` is new, at 0.1.0.
 
 ## 0.23.3

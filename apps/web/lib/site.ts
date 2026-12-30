@@ -42,7 +42,7 @@ export const FAQS: Faq[] = [
   {
     question: "Which coding agents does it work with?",
     answer:
-      "Any that can run a command: Cursor, Codex, GitHub Copilot, Gemini CLI, Windsurf, OpenCode, Claude Code and others. A paragraph in AGENTS.md, or the file your agent reads, tells it to run `npx validationroom map --check` after a change that matters. The command says what opened up and how to close it. Agents that support MCP can use the MCP server as well. In Claude Code a plugin runs the check by itself. If you build in the browser with Lovable, Bolt or similar, connect the project to GitHub and the GitHub Action checks each change. validationroom.com/docs/agents has the steps.",
+      "Any that can run a command: Cursor, Codex, GitHub Copilot, Gemini CLI, Windsurf, OpenCode, Claude Code and others. A paragraph in AGENTS.md, or the file your agent reads, tells it to run `npx validationroom map --check` after a change that matters. The command says what opened up and how to close it. Agents that support MCP can use the MCP server as well. In Claude Code a plugin runs the check by itself, and there are hooks for Cursor and Codex. If you build in the browser with Lovable, Bolt or similar, connect the project to GitHub and the GitHub Action checks each change. validationroom.com/docs/agents has the steps.",
   },
   {
     question: "Does it work without Supabase?",

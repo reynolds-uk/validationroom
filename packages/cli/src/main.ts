@@ -10,6 +10,7 @@ import { runChecklist, runMenu, withKeys } from "./menu.js";
 import { askIntent, intentFromArgs } from "./intent.js";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
+import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
 import {
   discoverApp,
@@ -1277,6 +1278,7 @@ const COMMANDS = [
   ["pqc <site>", "does a live site offer post-quantum key exchange (no setup needed)"],
   ["check <receipt>", "say whether a receipt still matches this commit"],
   ["mcp", "run as an MCP server for coding agents"],
+  ["hooks <agent>", "have Cursor or Codex run the check by itself after each change"],
 ] as const;
 
 /** `validationroom` with no arguments: what it is, what's ready, what to do next. */
@@ -1503,6 +1505,21 @@ export async function main(
     }
     if (command === "comment") {
       return runComment(argv, write);
+    }
+    if (command === "hooks") {
+      const { HOOK_AGENTS, installHooks, isHookAgent, runHookFromStdin } = await import("./hooks-command.js");
+      const running = argv[1] === "run";
+      const agent = argv[running ? 2 : 1];
+      if (!isHookAgent(agent)) {
+        writeError(
+          `validationroom: say which agent, ${HOOK_AGENTS.join(" or ")}, as in: npx validationroom hooks cursor. ` +
+            "In Claude Code the plugin does this: https://validationroom.com/docs/claude-code",
+        );
+        return 2;
+      }
+      return running
+        ? await runHookFromStdin(agent, fileURLToPath(new URL("./cli.js", import.meta.url)), write)
+        : installHooks(agent, appDir, cliVersion(), argv.includes("--remove"), write);
     }
     if (command === "init") {
       return await runInitCommand(argv, settings, write);
