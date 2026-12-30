@@ -113,6 +113,7 @@ export function restrictContext(
     anon: guardPersona(context.anon, plugin, restAllowed, storageAllowed),
     http: guardHttp(context.http, plugin, httpAllowed),
     ...(context.seeded === undefined ? {} : { seeded: context.seeded }),
+    ...(context.repair === undefined || !restAllowed ? {} : { repair: context.repair }),
     ...(context.tls === undefined || !permissions.targets.includes("public-tls")
       ? {}
       : { tls: context.tls }),

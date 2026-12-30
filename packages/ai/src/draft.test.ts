@@ -6,6 +6,7 @@ import type { AppModel, ColumnModel, RlsPolicy, TableModel } from "@validationro
 import {
   debugRoutes,
   draftRulesFromSchema,
+  findTeam,
   ownerColumn,
   policyOwner,
   readScope,
@@ -278,5 +279,79 @@ describe("routes every app should check", () => {
       ["/api/latest", ["GET"]],
     ]);
     expect(debugRoutes(model)).toEqual(["GET /api/debug", "GET /api/test", "POST /api/admin/seed"]);
+  });
+});
+
+describe("apps where people belong to a team", () => {
+  const org = { foreign_key: { table: "public.organizations", column: "id" } };
+  const own = (column: string): RlsPolicy => ({ name: "own", command: "ALL", using: `(auth.uid() = ${column})` });
+  const member = (column: string): RlsPolicy => ({ name: "team", command: "ALL", using: `is_org_member(${column})` });
+  const app = (extra: TableModel[] = [], teams: RlsPolicy[] = [member("id")]): AppModel => ({
+    ...MODEL,
+    storage_buckets: [],
+    tables: [
+      table("organizations", [uuid("id", { is_primary_key: true })], teams),
+      table(
+        "organization_members",
+        [uuid("id", { is_primary_key: true }), uuid("organization_id", org), uuid("user_id", toUser), { name: "role", data_type: "text", nullable: false }],
+        [member("organization_id")],
+      ),
+      ...extra,
+    ],
+  });
+  const drafted = (model: AppModel) => Object.fromEntries(draftRulesFromSchema(model).map((rule) => [rule.id, rule]));
+
+  it("tests one team against another, through a parent too, and who can get in", () => {
+    const rules = drafted(
+      app([
+        table("projects", [uuid("id", { is_primary_key: true }), uuid("organization_id", org), uuid("created_by", toUser)], [member("organization_id")]),
+        table("tasks", [uuid("id", { is_primary_key: true }), uuid("project_id", { foreign_key: { table: "public.projects", column: "id" } })], [
+          { name: "in", command: "SELECT", using: "(EXISTS ( SELECT 1 FROM projects p WHERE is_org_member(p.organization_id)))" },
+        ]),
+      ]),
+    );
+    expect(rules["projects-team-only"]).toEqual({
+      id: "projects-team-only",
+      type: "team_isolation",
+      table: "public.projects",
+      team: "organization_id",
+      members: "public.organization_members",
+      operations: ["delete", "insert", "select", "update"],
+      plain: "People in one organization can't see or change another organization's projects.",
+    });
+    expect(rules["tasks-team-only"]).toMatchObject({ team: "project_id" });
+    expect(rules["organizations-team-only"]).toMatchObject({ team: "id", operations: ["select", "update"] });
+    expect(rules["organization_members-team-only"]?.plain).toBe(
+      "Nobody can add themselves to an organization, or see or change who is in one that isn't theirs.",
+    );
+    // Teammates share these, so nothing says each person only sees their own.
+    expect(Object.keys(rules).filter((id) => id.endsWith("-owner-only"))).toEqual([]);
+    expect(rules["organization_members-protected-columns"]).toMatchObject({ columns: ["role"], owner: "user_id" });
+  });
+
+  it("still tests one person against another where the policies are about the person", () => {
+    const rules = drafted(app([table("drafts", [uuid("id", { is_primary_key: true }), uuid("organization_id", org), uuid("user_id", toUser)], [own("user_id")])]));
+    expect(rules["drafts-owner-only"]).toBeDefined();
+    expect(rules["drafts-team-only"]).toBeUndefined();
+  });
+
+  it("takes open to anyone signed in for a mistake, and open to the world for a choice", () => {
+    const notes = (using: string): TableModel =>
+      table("notes", [uuid("id", { is_primary_key: true }), uuid("organization_id", org)], [{ name: "read", command: "SELECT", using }]);
+    expect(drafted(app([notes("(auth.uid() IS NOT NULL)")]))["notes-team-only"]).toMatchObject({ operations: ["delete", "insert", "select", "update"] });
+    expect(drafted(app([notes("true")]))["notes-team-only"]).toMatchObject({ operations: ["delete", "insert", "update"] });
+    // A team anyone can look up may be one anyone can join.
+    const community = drafted(app([], [{ name: "all", command: "SELECT", using: "true" }]));
+    expect(community["organization_members-team-only"]).toMatchObject({ operations: ["delete", "select", "update"] });
+  });
+
+  it("finds a company kept on the profile, and isn't fooled by other links to a user", () => {
+    const company = { foreign_key: { table: "public.companies", column: "id" } };
+    const profiles: AppModel = {
+      ...MODEL,
+      tables: [table("companies", [uuid("id", { is_primary_key: true })]), table("profiles", [uuid("id", { is_primary_key: true, ...toUser }), uuid("company_id", company)])],
+    };
+    expect(findTeam(profiles)).toEqual({ teams: "public.companies", members: "public.profiles" });
+    expect(findTeam(MODEL)).toBeUndefined();
   });
 });

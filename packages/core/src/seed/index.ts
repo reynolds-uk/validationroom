@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { assertLoopbackUrl, stripTrailingSlashes } from "../loopback.js";
+import { teamPath, type TeamPath } from "../teams.js";
 import type { AppModel, TableModel } from "../types/app-model.js";
 import type { Contract } from "../types/contract.js";
 import {
@@ -112,6 +113,9 @@ export function contractTables(contract: Contract): string[] {
       rule.type === "protected_columns"
     ) {
       tables.add(rule.table);
+    } else if (rule.type === "team_isolation") {
+      tables.add(rule.table);
+      tables.add(rule.members);
     } else if ((rule.type === "check" || rule.type === "journey") && rule.table !== undefined) {
       tables.add(rule.table);
     } else if (rule.type === "private") {
@@ -124,9 +128,24 @@ export function contractTables(contract: Contract): string[] {
   return [...tables].sort();
 }
 
+/** The teams the contract's rules are about, once each. A rule that can't be read against the app is left to its probe to explain. */
+function contractTeams(contract: Contract, model: AppModel): TeamPath[] {
+  const found = new Map<string, TeamPath>();
+  for (const rule of contract.rules) {
+    const path = rule.type === "team_isolation" ? teamPath(rule, model) : undefined;
+    if (path !== undefined && !("problem" in path)) {
+      found.set(`${path.members.table}.${path.members.team}`, path);
+    }
+  }
+  return [...found.values()];
+}
+
 /** The owner column each contract table's rules name, keyed by `schema.table`. */
-export function contractOwnerColumns(contract: Contract): Map<string, Set<string>> {
+export function contractOwnerColumns(contract: Contract, model?: AppModel): Map<string, Set<string>> {
   const owners = new Map<string, Set<string>>();
+  for (const { members } of model === undefined ? [] : contractTeams(contract, model)) {
+    owners.set(members.table, new Set([members.user]));
+  }
   for (const rule of contract.rules) {
     if (
       (rule.type === "isolation" || rule.type === "protected_columns") &&
@@ -476,7 +495,7 @@ export async function seedApp(options: SeedOptions): Promise<SeedResult> {
       modelTables,
     );
 
-    const ownerColumns = contractOwnerColumns(options.contract);
+    const ownerColumns = contractOwnerColumns(options.contract, options.model);
     const seededIds = new Map<string, Map<string, string>>();
     for (const persona of result.personas) {
       seededIds.set(persona.name, new Map<string, string>());
@@ -507,6 +526,22 @@ export async function seedApp(options: SeedOptions): Promise<SeedResult> {
         for (const ids of seededIds.values()) {
           ids.delete(qualified(table));
         }
+      }
+    }
+
+    for (const team of contractTeams(options.contract, options.model)) {
+      if (result.skipped.some((skip) => skip.table === team.members.table)) {
+        continue;
+      }
+      try {
+        for (const persona of result.personas) {
+          await joinOwnTeam(base, options, fetchImpl, team, persona, seededIds.get(persona.name), result.rows, modelTables);
+        }
+      } catch (error) {
+        if (!(error instanceof SeedError) || /Could not reach/.test(error.message)) {
+          throw error;
+        }
+        result.skipped.push({ table: team.members.table, reason: error.message });
       }
     }
 
@@ -650,6 +685,84 @@ async function seedRowFor(
     value: String(value),
     persona: persona.name,
   });
+}
+
+const ACTIVE = /^(?:active|accepted|approved|confirmed|joined|enabled|member)$/i;
+
+/**
+ * Makes sure each test user is a full member of their own team. A sign-up
+ * trigger may have put them in another one, the row may have been made before
+ * the team was, and an app may start members off as invited.
+ */
+async function joinOwnTeam(
+  base: string,
+  options: SeedOptions,
+  fetchImpl: typeof fetch,
+  { teams, members }: TeamPath,
+  persona: PersonaAccount,
+  ids: Map<string, string> | undefined,
+  rows: SeededRow[],
+  modelTables: ReadonlyMap<string, TableModel>,
+): Promise<void> {
+  const table = modelTables.get(members.table);
+  const team = ids?.get(teams);
+  const key = table?.columns.find((column) => column.is_primary_key === true);
+  const id = ids?.get(members.table);
+  if (table === undefined || key === undefined || team === undefined || id === undefined) {
+    throw new SeedError(`Couldn't put the test user in a team: there is no test row in ${teams} or ${members.table}.`);
+  }
+  // The key may be the team itself (a table keyed by team and user), so the user is named as well.
+  const where = [
+    [key.name, id],
+    [members.user, persona.userId],
+  ]
+    .map(([column, value]) => `${encodeURIComponent(column ?? "")}=eq.${encodeURIComponent(value ?? "")}`)
+    .join("&");
+  const url = `${base}/rest/v1/${tablePath(table)}?${where}`;
+  const read = await callLocal(fetchImpl, `${url}&select=*`, { method: "GET", headers: serviceHeaders(options.serviceKey) });
+  const row = Array.isArray(read.body) ? (read.body[0] as Record<string, unknown> | undefined) : undefined;
+  if (row === undefined) {
+    throw new SeedError(`Couldn't find the test user's own row in ${members.table}.`);
+  }
+
+  const change: Record<string, unknown> = {};
+  if (String(row[members.team]) !== team) {
+    change[members.team] = team;
+  }
+  for (const column of table.columns) {
+    const value = row[column.name];
+    if (/^(?:status|state|membership_status)$/.test(column.name) && typeof value === "string" && !ACTIVE.test(value)) {
+      const active = column.enum_values?.find((label) => ACTIVE.test(label)) ?? (column.enum_values === undefined ? "active" : undefined);
+      if (active !== undefined) {
+        change[column.name] = active;
+      }
+    } else if (/^(?:is_)?(?:active|accepted|approved|confirmed)$/.test(column.name) && value === false) {
+      change[column.name] = true;
+    } else if (/^(?:accepted|joined|confirmed|approved)_at$/.test(column.name) && value === null) {
+      change[column.name] = new Date().toISOString();
+    }
+  }
+  if (Object.keys(change).length === 0) {
+    return;
+  }
+  const changed = await callLocal(fetchImpl, url, {
+    method: "PATCH",
+    headers: { ...serviceHeaders(options.serviceKey), "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify(change),
+  });
+  if (changed.status >= 300) {
+    throw new SeedError(
+      `Couldn't put the test user in their own team in ${members.table} (HTTP ${changed.status}${errorDetail(changed.body)}).`,
+    );
+  }
+  if (key.name === members.team && change[members.team] !== undefined) {
+    // The team is part of the key, so the row is now found by the new one.
+    ids?.set(members.table, team);
+    const recorded = rows.find((candidate) => candidate.table === members.table && candidate.persona === persona.name);
+    if (recorded !== undefined) {
+      recorded.value = team;
+    }
+  }
 }
 
 function isMissing(status: number, body: unknown): boolean {

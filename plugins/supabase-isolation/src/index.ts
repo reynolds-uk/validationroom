@@ -82,11 +82,11 @@ function isNumericType(type: string): boolean {
   );
 }
 
-function isTimeType(type: string): boolean {
+export function isTimeType(type: string): boolean {
   return /^(timestamp|date|time)\b/.test(type.toLowerCase());
 }
 
-function scalarFor(column: ColumnModel): { value?: unknown; problem?: string } {
+export function scalarFor(column: ColumnModel): { value?: unknown; problem?: string } {
   const type = column.data_type.toLowerCase();
 
   if (column.enum_values !== undefined && column.enum_values.length > 0) {
@@ -206,7 +206,7 @@ function writableValues(column: ColumnModel): {
   return scalar.problem === undefined ? { value: scalar.value } : { problem: scalar.problem };
 }
 
-function chooseWritableColumn(
+export function chooseWritableColumn(
   table: TableModel,
   owner: ColumnModel | undefined,
 ): { column?: ColumnModel; value?: unknown; alternative?: unknown; problem?: string } {
@@ -243,6 +243,19 @@ function chooseWritableColumn(
     ...(values.alternative === undefined ? {} : { alternative: values.alternative }),
   };
 }
+
+/**
+ * True when a write was refused for what was in it and not for who sent it: a
+ * value of the wrong shape, or one that broke a constraint. Postgres checks its
+ * access rules before its constraints, so the write had got past them.
+ */
+export function passedTheRules(response: RestResult): boolean {
+  const code = isRecord(response.body) ? response.body["code"] : undefined;
+  return response.status >= 400 && typeof code === "string" && /^2[23]/.test(code);
+}
+
+const REFUSED_FOR_ITS_VALUES =
+  "The database refused the test's value and not the person sending it, so this couldn't be told either way.";
 
 /** Whether a value read back equals the one written: instants compare as instants. */
 export function sameValue(read: unknown, written: unknown, isTime: boolean): boolean {
@@ -457,26 +470,17 @@ async function loadTargetRow(
 }
 
 async function cleanupInsert(
-  client: PersonaClient,
+  repair: ProbeContext["repair"],
   table: TablePlan,
-  response: RestResult,
+  body: Record<string, unknown>,
 ): Promise<void> {
-  const primaryKey = table.primaryKey;
-  if (primaryKey === undefined) {
-    return;
-  }
-
-  const inserted = Array.isArray(response.body) ? response.body.find(isRecord) : undefined;
-  const id = inserted?.[primaryKey];
-  if (typeof id !== "string" && typeof id !== "number") {
-    return;
-  }
-
+  // The owner's id and the test's own text are enough to find it, and other
+  // values may be stored in another form.
+  const match = Object.entries(body).filter(
+    ([column, value]) => column === table.owner || (typeof value === "string" && value.startsWith("VR-")),
+  );
   try {
-    await client.rest(table.name, {
-      method: "DELETE",
-      query: `${encodeURIComponent(primaryKey)}=eq.${encodeURIComponent(String(id))}`,
-    });
+    await repair?.remove(table.name, Object.fromEntries(match));
   } catch {
     // The probe result is already recorded; cleanup is best effort.
   }
@@ -521,6 +525,7 @@ async function runInsert(
   params: IsolationParams,
   actor: PersonaClient,
   target: PersonaClient,
+  repair: ProbeContext["repair"],
 ): Promise<ProbeObservation> {
   const table = params.table;
   if (table.insertTemplate === undefined || table.insertProblem !== undefined) {
@@ -540,16 +545,20 @@ async function runInsert(
     body[table.owner] = target.userId;
   }
 
+  // The new row isn't asked for. When the sender may not read it, the database
+  // refuses the whole request, and a hole in the insert rule would go unseen.
   const response = await actor.rest(table.name, {
     method: "POST",
-    query: "select=*",
     body,
-    prefer: "return=representation",
+    prefer: "return=minimal",
   });
+  if (passedTheRules(response)) {
+    return failedObservation(probeCase, "insert", `POST /rest/v1/${table.name}`, REFUSED_FOR_ITS_VALUES);
+  }
 
   const created = response.status >= 200 && response.status < 300;
   if (created) {
-    await cleanupInsert(target, table, response);
+    await cleanupInsert(repair, table, body);
   }
 
   return makeObservation({
@@ -613,6 +622,9 @@ async function runUpdate(
     body: { [column]: value },
     prefer: "return=representation",
   });
+  if (passedTheRules(response)) {
+    return failedObservation(probeCase, "update", `PATCH /rest/v1/${table.name}`, REFUSED_FOR_ITS_VALUES);
+  }
 
   const after = await target.rest(table.name, {
     query: `select=*&${filter}`,
@@ -800,7 +812,7 @@ function judgeRoleAccess(observations: ProbeObservation[]): RuleJudgement {
 
 export const supabaseIsolationPlugin: ProbePlugin = {
   id: "vr/supabase-isolation",
-  version: "0.3.0",
+  version: "0.4.0",
   handles: ["isolation", "role_access"],
   permissions: { targets: ["supabase-rest"], needsServiceRole: false },
 
@@ -843,11 +855,11 @@ export const supabaseIsolationPlugin: ProbePlugin = {
           actor,
           target,
           context.seeded?.some(
-            (row) => row.table === params.table.name && row.persona === params.target,
+            (row) => row.table === `${params.table.schema}.${params.table.name}` && row.persona === params.target,
           ) ?? false,
         );
       case "insert":
-        return runInsert(probeCase, params, actor, target);
+        return runInsert(probeCase, params, actor, target, context.repair);
       case "update":
         return runUpdate(probeCase, params, actor, target);
       case "delete":
@@ -864,3 +876,4 @@ export const supabaseIsolationPlugin: ProbePlugin = {
 
 export default supabaseIsolationPlugin;
 export { protectedColumnsPlugin, valueToTry } from "./protected-columns.js";
+export { supabaseTeamsPlugin } from "./teams.js";

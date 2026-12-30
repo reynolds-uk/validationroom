@@ -10,6 +10,7 @@ import { applyRouteLists } from "../contract-routes.js";
 import { signInAppUsers, type SuppliedUser } from "../app-auth.js";
 import { runProbes, tablesOf } from "../plugin/runner.js";
 import { newRunId, withSeededApp, type SeedResult } from "../seed/index.js";
+import { createRowRepair } from "../seed/repair.js";
 import { diagnoseSignUp, explainSignUpFailure } from "../seed/signup.js";
 import type { AppModel } from "../types/app-model.js";
 import type { Contract } from "../types/contract.js";
@@ -168,6 +169,17 @@ export async function verifyContract(options: VerifyOptions): Promise<VerifyResu
       appUrl: options.appUrl,
       personas: seed.personas,
       seeded: seed.rows,
+      ...(supabaseUrl === undefined || serviceKey === undefined
+        ? {}
+        : {
+            repair: createRowRepair({
+              supabaseUrl,
+              serviceKey,
+              model,
+              seed,
+              ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
+            }),
+          }),
       tlsHosts: contract.rules.flatMap((rule) => {
         const host = rule.type === "tls" && rule.url !== undefined ? hostOf(rule.url) : undefined;
         return host === undefined ? [] : [host];

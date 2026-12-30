@@ -7,6 +7,7 @@ import { SYMBOLS, type Style } from "./style.js";
 function ruleTables(rule: Rule): string[] {
   if (
     rule.type === "isolation" ||
+    rule.type === "team_isolation" ||
     rule.type === "role_access" ||
     rule.type === "route_isolation" ||
     rule.type === "protected_columns"

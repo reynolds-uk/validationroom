@@ -2,6 +2,19 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.24.0
+
+One team or company against another.
+
+- `team_isolation` is a new rule for Supabase apps where people belong to an organisation, company or workspace. Two test users are put in a team each, and each tries to read, change, delete and add to the other team's rows. On the table of members it also tries to get in, by adding itself or by moving its own membership.
+- `init` drafts these rules, with no AI key, when it finds a team table and a table that ties users to it. In such an app it no longer drafts "each user can only see their own" for rows that teammates share.
+- A table nobody can read through the API now counts as held when the test row is known to be there. It was meant to since 0.10 and never did. It was the commonest reason a rule couldn't be tested on the 25 real apps.
+- Adding a row in someone else's name is now caught when the person adding it can't read it back. It used to be reported as held.
+- A write the database refused for its value, and not for who sent it, is reported as not tested. It used to be reported as held.
+- When a test gets through and changes something, the run's rows are put back before the next test.
+- Policies that call the app's own function, such as `is_org_member(...)`, are no longer read as open to everyone when rules are drafted.
+- `vr/supabase-isolation` is 0.4.0 and `vr/supabase-teams` is new, at 0.1.0.
+
 ## 0.23.3
 
 - `map` says when a route you marked open on purpose starts giving new fields, such as an email address added to a public list. It is a warning and doesn't fail the check. The saved map keeps the field names of those routes, never a value; run `npx validationroom map` once to add them to a map you already have.

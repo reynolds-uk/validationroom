@@ -1,3 +1,4 @@
+import { teamPath } from "@validationroom/core";
 import type {
   AppIntent,
   AppModel,
@@ -14,6 +15,7 @@ import { isRecord, parseJsonObject, stableJson } from "./util.js";
 
 const RULE_TYPES = new Set([
   "isolation",
+  "team_isolation",
   "role_access",
   "private",
   "storage_private",
@@ -30,6 +32,7 @@ export const RULES_SYSTEM = `You propose data-access rules for a ValidationRoom 
 You only see a discovered app model: tables, columns, RLS policies, storage buckets and API routes. You never see rows or secrets.
 Return rules of these types only:
 - isolation: table, owner (the column holding the owning user's id, e.g. user_id), operations. A user may only touch their own rows.
+- team_isolation: table, team, members, operations. For an app where people belong to a team, company, organisation or workspace: people in one can't reach another's rows. team is the column that leads to the team (organization_id, or project_id when the project has the organization_id; id on the teams table itself). members is the table that says who is in which team, e.g. public.organization_members, or public.profiles when each user has one team. Use it in place of isolation for rows that teammates share, and always for the members table with insert included, because an AI-built app often lets anyone add themselves to any team.
 - role_access: table, role, operations. A role may touch rows beyond its own.
 - private: tables that anonymous visitors must not read. Set signed_in to true when signed-in users must not read them either, because only the server (service role) touches the table: for example RLS is on and the table has no policies, or it holds data no user should see.
 - storage_private: bucket (and owner_path when the path is per user).
@@ -70,6 +73,7 @@ export const RULES_SCHEMA = {
             type: "string",
             enum: [
               "isolation",
+              "team_isolation",
               "role_access",
               "private",
               "storage_private",
@@ -84,18 +88,26 @@ export const RULES_SCHEMA = {
           table: {
             type: "string",
             description:
-              "isolation, role_access, route_isolation and protected_columns: the table, e.g. public.expenses.",
+              "isolation, team_isolation, role_access, route_isolation and protected_columns: the table, e.g. public.expenses.",
           },
           owner: {
             type: "string",
             description:
               "isolation and protected_columns: the column that holds the owning user's id, e.g. user_id.",
           },
+          team: {
+            type: "string",
+            description: "team_isolation: the column that leads to the team, e.g. organization_id.",
+          },
+          members: {
+            type: "string",
+            description: "team_isolation: the table that says who is in which team, e.g. public.organization_members.",
+          },
           role: { type: "string", description: "role_access: the role name, e.g. admin." },
           operations: {
             type: "array",
             items: { type: "string", enum: ["select", "insert", "update", "delete"] },
-            description: "isolation and role_access: the operations covered.",
+            description: "isolation, team_isolation and role_access: the operations covered.",
           },
           tables: {
             type: "array",
@@ -390,6 +402,25 @@ export function readCandidate(
         },
       };
     }
+    case "team_isolation": {
+      const { table, team, members } = value;
+      const operations = Array.isArray(value["operations"])
+        ? value["operations"].map(operation).filter((op): op is Operation => op !== undefined)
+        : [];
+      if (typeof table !== "string" || typeof team !== "string" || typeof members !== "string" || operations.length === 0) {
+        return { reason: `team_isolation rule needs table, team, members and operations (fields sent: ${fieldsSent(value)})` };
+      }
+      return {
+        rule: {
+          ...common,
+          type: "team_isolation",
+          table: qualifyTable(table, model),
+          team,
+          members: qualifyTable(members, model),
+          operations: operations as [Operation, ...Operation[]],
+        },
+      };
+    }
     case "role_access": {
       const table = value["table"];
       const role = value["role"];
@@ -659,13 +690,21 @@ function notInApp(rule: Rule, model: AppModel): string | undefined {
       ? rule.tables
       : rule.type === "isolation" || rule.type === "role_access" || rule.type === "route_isolation" || rule.type === "protected_columns"
         ? [rule.table]
-        : [];
+        : rule.type === "team_isolation"
+          ? [rule.table, rule.members]
+          : [];
   const missing = named.find((name) => !tables.has(name));
   if (missing !== undefined) {
     return `the app has no table ${missing} (${rule.id})`;
   }
   if (rule.type === "storage_private" && !model.storage_buckets.some((bucket) => bucket.id === rule.bucket)) {
     return `the app has no storage bucket ${rule.bucket} (${rule.id})`;
+  }
+  if (rule.type === "team_isolation") {
+    const path = teamPath(rule, model);
+    if ("problem" in path) {
+      return `${path.problem} (${rule.id})`;
+    }
   }
   if (rule.type === "isolation" || rule.type === "protected_columns") {
     const table = model.tables.find((item) => `${item.schema}.${item.name}` === rule.table);
@@ -800,6 +839,15 @@ function normalise(rule: Rule, model: AppModel): Rule[] {
         table: qualifyTable(rule.table, model),
         routes: [route] as [string, ...string[]],
       }));
+    case "team_isolation":
+      return [
+        {
+          ...rule,
+          table: qualifyTable(rule.table, model),
+          members: qualifyTable(rule.members, model),
+          operations: sorted(rule.operations) as [Operation, ...Operation[]],
+        },
+      ];
     case "isolation":
     case "role_access":
       return [
@@ -827,6 +875,7 @@ function normalise(rule: Rule, model: AppModel): Rule[] {
 export function ruleKey(rule: Rule): string {
   switch (rule.type) {
     case "isolation":
+    case "team_isolation":
     case "role_access":
       return `${rule.type}:${rule.table}`;
     case "private":
@@ -870,6 +919,8 @@ function describe(rule: Rule): string {
   switch (rule.type) {
     case "isolation":
       return `only the owner can use ${rule.table}`;
+    case "team_isolation":
+      return `one team can't reach another's ${rule.table}`;
     case "role_access":
       return `${rule.role} can use ${rule.table}`;
     case "private":

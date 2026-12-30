@@ -21,12 +21,23 @@ export const registry: RegistryEntry[] = [
   {
     kind: "probe",
     id: "vr/supabase-isolation",
-    version: "0.3.0",
+    version: "0.4.0",
     firstParty: true,
     handles: ["isolation", "role_access"],
     permissions: { targets: ["supabase-rest"], needsServiceRole: false },
     description:
       "Tries cross-persona reads, writes and deletes through PostgREST, and checks role-based access.",
+    npm: "@validationroom/plugin-supabase-isolation",
+  },
+  {
+    kind: "probe",
+    id: "vr/supabase-teams",
+    version: "0.1.0",
+    firstParty: true,
+    handles: ["team_isolation"],
+    permissions: { targets: ["supabase-rest"], needsServiceRole: false },
+    description:
+      "Puts two test users in a team each, and has each one try to read, change, delete and add to the other team's rows, and to join it.",
     npm: "@validationroom/plugin-supabase-isolation",
   },
   {

@@ -1,5 +1,6 @@
 import { inspectTls, type TlsFacts } from "./tls.js";
 import { assertLoopbackUrl, stripTrailingSlashes } from "./loopback.js";
+import type { RowRepair } from "./seed/repair.js";
 
 /** Raised when a probe tries to call a host outside the app's own origin. */
 export class ScopeError extends Error {
@@ -30,6 +31,8 @@ export interface ProbeContextOptions {
   appUrl: string;
   personas: PersonaSession[];
   seeded?: SeededRowRef[];
+  /** Puts back what a probe changed, so one broken rule can't spoil the next one's test. */
+  repair?: RowRepair;
   /** Public hosts that tls rules name. Passive TLS handshakes may go to these only. */
   tlsHosts?: string[];
   /**
@@ -122,6 +125,8 @@ export interface ProbeContext {
   readonly http: ScopedHttpClient;
   /** The rows the seed step created, so a plugin can target one without reading it first. */
   readonly seeded?: readonly SeededRowRef[];
+  /** Puts back this run's own rows after a probe got through. It reads nothing for the plugin. */
+  readonly repair?: RowRepair;
   readonly tls?: TlsInspector;
   readonly files?: AppFiles;
 }
@@ -483,6 +488,7 @@ export function createProbeContext(options: ProbeContextOptions): ProbeContext {
     anon,
     http: createHttpClient(options.appUrl, fetchImpl, tokens, {}, options.appBlocked),
     ...(options.seeded === undefined ? {} : { seeded: options.seeded }),
+    ...(options.repair === undefined ? {} : { repair: options.repair }),
     ...(options.tlsHosts === undefined || options.tlsHosts.length === 0
       ? {}
       : { tls: createTlsInspector(options.tlsHosts) }),

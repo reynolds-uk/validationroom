@@ -3,6 +3,7 @@
 
 export type Rule =
   | IsolationRule
+  | TeamIsolationRule
   | RoleAccessRule
   | PrivateRule
   | StoragePrivateRule
@@ -130,6 +131,30 @@ export interface IsolationRule {
   type: "isolation";
   table: string;
   owner: string;
+  /**
+   * @minItems 1
+   */
+  operations: [Operation, ...Operation[]];
+}
+/**
+ * People in one team, company or workspace can't reach another's rows. Two test users are put in a team each, and each goes after the other's.
+ */
+export interface TeamIsolationRule {
+  id: string;
+  plain?: string;
+  type: "team_isolation";
+  /**
+   * The table whose rows belong to a team, e.g. public.projects.
+   */
+  table: string;
+  /**
+   * The column that leads to the team: organization_id, say, or project_id when the project has the organization_id. On the teams table itself, its id.
+   */
+  team: string;
+  /**
+   * The table that says who is in which team, e.g. public.organization_members, or public.profiles when each user has one team.
+   */
+  members: string;
   /**
    * @minItems 1
    */

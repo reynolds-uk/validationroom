@@ -31,7 +31,7 @@ const sections: { id: string; title: string; body: React.ReactNode }[] = [
           When it tests rules, it creates its own test users and test rows, each marked so they can
           be told apart, and tests those. On a Supabase app it deletes them at the end. On an app
           with its own sign-in and no Supabase, the test users it signs up stay in your local copy.
-          The service-role key is used to create those rows and for nothing else; it isn&rsquo;t
+          The service-role key is used to create those rows, put them back and delete them, and for nothing else; it isn&rsquo;t
           passed to any plugin or AI model.
         </p>
         <p>

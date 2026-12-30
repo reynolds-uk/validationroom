@@ -66,6 +66,7 @@ import {
 import {
   protectedColumnsPlugin,
   supabaseIsolationPlugin,
+  supabaseTeamsPlugin,
 } from "@validationroom/plugin-supabase-isolation";
 import { supabaseAnonPlugin } from "@validationroom/plugin-supabase-anon";
 import { supabaseStoragePlugin } from "@validationroom/plugin-supabase-storage";
@@ -196,6 +197,7 @@ proven_fail, plus any policy: settings), 1 when it doesn't; check 0 when valid,
 
 const PLUGINS: ProbePlugin[] = [
   supabaseIsolationPlugin,
+  supabaseTeamsPlugin,
   supabaseAnonPlugin,
   supabaseStoragePlugin,
   nextRouteAuthPlugin,
@@ -219,6 +221,7 @@ class UsageError extends Error {
 
 const RULE_TYPES = new Set([
   "isolation",
+  "team_isolation",
   "role_access",
   "private",
   "storage_private",

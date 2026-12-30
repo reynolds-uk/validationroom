@@ -61,7 +61,7 @@ With an `auth:` block, an app-only run signs two test users up and in through th
 
 ## Keys and secrets
 
-The service-role key is used for seeding and teardown only. It is not passed to plugin contexts or model prompts. Plugins get persona sessions and the anon key inside closures. Receipts and reports contain rule ids, outcomes, short details and evidence fingerprints, not bodies or keys. The log stores the signed bundle, which is public by design.
+The service-role key is used to make the test rows, to put them back when a test got through and changed one, and to remove them. A plugin can ask for a row to be put back and can't read anything that way: only rows that name one of the run's own users or rows are touched (`packages/core/src/seed/repair.ts`). The key is not passed to plugin contexts or model prompts. Plugins get persona sessions and the anon key inside closures. Receipts and reports contain rule ids, outcomes, short details and evidence fingerprints, not bodies or keys. The log stores the signed bundle, which is public by design.
 
 ## The CMA section 3A posture
 

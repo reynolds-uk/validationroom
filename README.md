@@ -22,7 +22,7 @@ Who can reach what: shop
 
 It works on any web app that runs on your machine and needs no rules, AI key or account. Your answers are saved in `validationroom.map.json`, which you commit. On a Supabase app, run `npx validationroom start` first and it covers your tables too. [More about the map](https://validationroom.com/docs/map).
 
-Status: developer preview, version 0.23, [on npm](https://www.npmjs.com/package/validationroom).
+Status: developer preview, version 0.24, [on npm](https://www.npmjs.com/package/validationroom).
 
 ## With your coding agent
 
@@ -56,7 +56,7 @@ The map mostly asks as a stranger. Rules test what a signed-in user can do to so
 npx validationroom
 ```
 
-Type `/init` to draft the rules and agree to them, then `/verify` to test them. Two test users sign in and one tries to reach what the other made. This works on [Supabase apps](https://validationroom.com/docs/supabase), where it also tests your tables, files and columns such as `role` or `plan`, and on [apps with their own sign-in](https://validationroom.com/docs/own-sign-in), Better Auth included. An AI key is optional and only helps to draft rules. Real requests decide every result.
+Type `/init` to draft the rules and agree to them, then `/verify` to test them. Two test users sign in and one tries to reach what the other made. This works on [Supabase apps](https://validationroom.com/docs/supabase), where it also tests your tables, files and columns such as `role` or `plan`, and one team or company against another, and on [apps with their own sign-in](https://validationroom.com/docs/own-sign-in), Better Auth included. An AI key is optional and only helps to draft rules. Real requests decide every result.
 
 ## What it doesn't do
 

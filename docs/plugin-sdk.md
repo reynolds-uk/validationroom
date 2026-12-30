@@ -25,7 +25,7 @@ interface ProbePlugin {
 
 `plan` turns a contract rule into cases. A case has an id that is unique within the plugin, the rule it belongs to, the persona that acts, a one-line description, and opaque parameters. Hypotheses are extra parameters from the AI step. A plugin may use them to add a case, but they never reach the judge.
 
-`run` performs one case with the context. The context has an `anon` client, one client per seeded persona (`vr_a`, `vr_b`, `vr_admin`), and an HTTP client pinned to the app's origin. Each client carries its own session in a closure. A plugin cannot read a key or token from it, and the service-role key is never passed in.
+`run` performs one case with the context. The context has an `anon` client, one client per seeded persona (`vr_a`, `vr_b`, `vr_admin`), and an HTTP client pinned to the app's origin. Each client carries its own session in a closure. A plugin cannot read a key or token from it, and the service-role key is never passed in. When a probe changes or adds a row, `repair` puts the run's own rows back, so that one broken rule doesn't spoil the next one's test.
 
 `judge` reads the observations and returns exactly one outcome: `proven_fail`, `not_reproduced`, `not_tested` or `not_applicable`. It is a pure function of the observations. It never sees model output. If an observation errored, the runner will not accept `not_reproduced` from the judge.
 

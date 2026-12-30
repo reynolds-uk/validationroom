@@ -76,7 +76,7 @@ export function usesSupabaseSignIn(model: AppModel, root: string): boolean {
 }
 
 /** Rule types that only mean something when people sign in with Supabase. */
-const NEEDS_SIGN_IN = new Set(["isolation", "role_access", "route_isolation", "protected_columns", "route_auth"]);
+const NEEDS_SIGN_IN = new Set(["isolation", "team_isolation", "role_access", "route_isolation", "protected_columns", "route_auth"]);
 
 export function needsSignIn(rule: Rule): boolean {
   return NEEDS_SIGN_IN.has(rule.type);

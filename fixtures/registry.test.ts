@@ -18,6 +18,7 @@ import { supabaseAnonPlugin } from "@validationroom/plugin-supabase-anon";
 import {
   protectedColumnsPlugin,
   supabaseIsolationPlugin,
+  supabaseTeamsPlugin,
 } from "@validationroom/plugin-supabase-isolation";
 import { supabaseStoragePlugin } from "@validationroom/plugin-supabase-storage";
 import { registry } from "../apps/web/lib/registry.js";
@@ -28,6 +29,7 @@ import { registry } from "../apps/web/lib/registry.js";
 
 const PROBES: ProbePlugin[] = [
   supabaseIsolationPlugin,
+  supabaseTeamsPlugin,
   supabaseAnonPlugin,
   supabaseStoragePlugin,
   nextRouteAuthPlugin,

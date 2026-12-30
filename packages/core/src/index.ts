@@ -15,3 +15,5 @@ export * from "./verify/index.js";
 export * from "./rebuild/index.js";
 export * from "./contract-routes.js";
 export * from "./access.js";
+export * from "./teams.js";
+export { createRowRepair, type RowRepair } from "./seed/repair.js";

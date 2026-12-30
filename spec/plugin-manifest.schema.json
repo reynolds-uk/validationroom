@@ -23,6 +23,7 @@
         "type": "string",
         "enum": [
           "isolation",
+          "team_isolation",
           "role_access",
           "private",
           "storage_private",
