@@ -46,7 +46,7 @@ export function CodeBlock({ code, label, prompt = false }: { code: string; label
   return (
     <div className="flex items-start gap-3 rounded-md border border-[var(--border-strong)] py-2.5 pl-4 pr-2.5">
       <pre
-        className={`min-w-0 flex-1 overflow-x-auto whitespace-pre-wrap py-1 font-mono leading-6 [overflow-wrap:anywhere] sm:whitespace-pre ${prompt ? "text-[15px]" : "text-[13px]"}`}
+        className={`min-w-0 flex-1 overflow-x-auto whitespace-pre-wrap py-1 font-mono leading-6 [overflow-wrap:anywhere] sm:whitespace-pre ${prompt ? "text-[14px] sm:text-[15px]" : "text-[13px]"}`}
         tabIndex={0}
         aria-label={label}
       >
@@ -62,7 +62,7 @@ export function CodeBlock({ code, label, prompt = false }: { code: string; label
       <button
         type="button"
         onClick={() => copy(code)}
-        className="h-8 w-[4.5rem] shrink-0 rounded text-[13px] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+        className="h-8 w-14 sm:w-[4.5rem] shrink-0 rounded text-[13px] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
         aria-label={`Copy: ${label}`}
       >
         {copied ? "Copied" : "Copy"}

@@ -53,24 +53,26 @@ export const SAMPLE_APPS: SampleApp[] = [
 ];
 
 /**
- * Totals from the real-apps run of the 13th December 2026 (validationroom
+ * Totals from the real-apps run of the 30th December 2026, on 0.24.1 (validationroom
  * start, init --no-ai, verify), failures counted across apps only.
  */
 export const REAL_APPS = {
-  tried: 25,
+  /** Apps with their migrations in the repo. 24 were built with Lovable, and two are Next.js apps. */
+  tried: 26,
+  builtWithLovable: 24,
   /** Apps whose migrations didn't all replay as written, which start worked round. */
-  workedRound: 13,
-  ranEndToEnd: 22,
-  /** Of the apps that ran, those with no table tied to a user, which got only the standard rules. */
-  noUserTable: 2,
+  workedRound: 14,
+  ranEndToEnd: 23,
+  /** Of the apps that ran, those with no table tied to a user in the local copy, which got only the standard rules. */
+  noUserTable: 3,
   /** Apps where Supabase Auth couldn't create test users on the local copy. */
   testUsersRefused: 3,
   /** Of the apps that ran, those with a table whose local copy may differ from the live app. */
-  mayDiffer: 9,
-  rules: 395,
-  held: 294,
-  failed: 62,
-  notTested: 39,
+  mayDiffer: 10,
+  rules: 403,
+  held: 319,
+  failed: 64,
+  notTested: 20,
   /** Of the failures, apps with a secret key written into a committed file. */
   secretKeys: 1,
 } as const;
