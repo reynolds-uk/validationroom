@@ -27,7 +27,8 @@ describe.skipIf(!enabled)("the receipt log in local Supabase", () => {
     const repo = `github.com/acme/${mark}`;
     const app = { name: "Expenses" };
     for (let index = 0; index < 30; index += 1) {
-      const receipt = { ...makeReceipt({ id: `vr_${mark}_${index}`, repo, commit: `c${index}` }), ...(index === 29 ? { app } : {}) };
+      const { app: _sample, ...rest } = makeReceipt({ id: `vr_${mark}_${index}`, repo, commit: `c${index}` });
+      const receipt = index === 29 ? { ...rest, app } : rest;
       const { entry } = await appendReceipt(write, receipt, { bundle: makeBundle(receipt), identity: REPO_IDENTITY });
       expect((await write.get(entry.id))?.entryHash).toBe(entry.entryHash);
     }
