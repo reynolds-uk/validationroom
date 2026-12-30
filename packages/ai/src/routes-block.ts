@@ -1,4 +1,5 @@
 import { routeKey, type AppModel, type Contract, type Rule } from "@validationroom/core";
+import { WEBHOOK_PATH } from "./draft.js";
 
 // For an app with no Supabase project, init lists the routes it found and asks
 // which ones a visitor who isn't signed in may use. The answer becomes the
@@ -25,14 +26,16 @@ export function routeList(model: AppModel): string[] {
 /**
  * A plain guess at which routes are private: every route that changes
  * something, and every route under /api, unless its path is about signing in
- * or checking that the app is up. The owner edits it.
+ * or checking that the app is up. A webhook is sent by a service, which never
+ * signs in, so it has a rule of its own about signatures. The owner edits it.
  */
 export function guessRoutes(found: string[]): RouteLists {
   const lists: RouteLists = { public: [], private: [] };
   for (const route of found) {
     const [method = "GET", path = "/"] = route.split(" ");
     const open = path.split("/").some((segment) => OPEN_SEGMENT.test(segment));
-    const guarded = !open && (method !== "GET" || /^\/api(?:\/|$)/i.test(path));
+    const webhook = method === "POST" && WEBHOOK_PATH.test(path);
+    const guarded = !open && !webhook && (method !== "GET" || /^\/api(?:\/|$)/i.test(path));
     (guarded ? lists.private : lists.public).push(route);
   }
   return lists;

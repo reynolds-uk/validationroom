@@ -306,6 +306,7 @@ export function saysAppIsLocal(
  */
 const CALLS_APP: Record<Rule["type"], boolean | "by request"> = {
   isolation: false,
+  team_isolation: false,
   role_access: false,
   private: false,
   storage_private: false,

@@ -77,6 +77,14 @@ export default function AccuracyPage() {
           , and you can run them yourself with <code>pnpm fixtures</code>.
         </p>
         <p className="mt-4">
+          Three smaller apps cover teams and roles: one where people belong to an organisation, one
+          where each user has a company on their profile, and one with staff who can see everybody&rsquo;s
+          support tickets. There the rules about teams are the ones <code>init</code> drafts by itself.
+          Each app has to pass as it is, and then again with one mistake at a time put in, such as anyone
+          being able to add themselves to an organisation. A small shop with no database does the same for
+          webhooks and secret keys.
+        </p>
+        <p className="mt-4">
           These are our own apps, so they show that each kind of check works, not how often real
           apps have these problems.
         </p>

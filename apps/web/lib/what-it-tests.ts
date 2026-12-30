@@ -49,6 +49,18 @@ export const WHAT_IT_TESTS: TestedGroup[] = [
     ],
   },
   {
+    title: "What one team can do to another",
+    intro: "For an app where people belong to a company, team or workspace. Each made-up user is put in one of their own.",
+    items: [
+      {
+        says: "Reading, changing, deleting or adding to another team's rows, and someone adding themselves to a team that isn't theirs.",
+        rule: "team_isolation",
+        plugin: "vr/supabase-teams",
+        worksOn: "Supabase apps",
+      },
+    ],
+  },
+  {
     title: "What a stranger can reach",
     intro: "The access map shows this without any rules. A rule keeps it that way.",
     items: [
@@ -147,7 +159,7 @@ export const WHAT_IT_TESTS: TestedGroup[] = [
 
 /** What a person could reasonably expect it to test, and it doesn't yet. */
 export const NOT_TESTED: string[] = [
-  "One team or company against another. The ready-made rules test one user against another.",
+  "One team or company against another in an app that doesn't use Supabase. There it tests one user against another.",
   "Database functions, unless you write a check that calls one. It finds and lists them.",
   "Next.js server actions and Supabase edge functions. It finds and lists those too.",
   "Your live site, apart from its encryption. Everything else runs on a local copy.",

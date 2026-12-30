@@ -1,3 +1,4 @@
+import { findModelTable, isUserTable, memberColumn, pointsAtUser, stepsTo } from "@validationroom/core";
 import type { AppModel, ColumnModel, Operation, Rule, TableModel } from "@validationroom/core";
 
 // Rules drafted from the database schema alone, with no AI model. Used when
@@ -131,6 +132,106 @@ export function policyOwner(table: TableModel): string | undefined {
   return [...counts.entries()].sort((left, right) => right[1] - left[1])[0]?.[0];
 }
 
+/** The app's own function in a policy, when its name is about who is asking: is_team_member(...), current_org_id(). */
+const ABOUT_THE_CALLER =
+  /\b(?!auth\b)[a-z0-9_]*(?:user|member|team|org|tenant|compan|workspace|role|admin|owner|belong|access|permission|current|my_)[a-z0-9_]*\s*\(/i;
+
+// Names people give to the table with one row for each team.
+const TEAMS =
+  /^(?:.*_)?(?:organi[sz]ations?|orgs?|teams?|compan(?:y|ies)|workspaces?|tenants?|agenc(?:y|ies)|business(?:es)?|households?|famil(?:y|ies)|schools?|clinics?|practices?|clubs?|stores?|shops?|restaurants?)$/i;
+const MEMBERS = /member|(?:^|_)(?:users?|staff|employees?|people|roles?|seats?|collaborators?)$/i;
+
+interface Team {
+  teams: string;
+  members: string;
+}
+
+/**
+ * The app's teams: a table that lists members, or the users' own profile
+ * table, with a foreign key to a table whose name says it is a team. Only names
+ * people use for this count, because plenty of tables tie a user to something
+ * else, such as a comment to a post.
+ */
+export function findTeam(model: AppModel): Team | undefined {
+  const found = model.tables.flatMap((members) => {
+    const user = memberColumn(members, model);
+    if (members.schema !== "public" || user === undefined) {
+      return [];
+    }
+    return members.columns.flatMap((column) => {
+      const teams = column.foreign_key?.table;
+      const name = teams?.split(".")[1] ?? "";
+      const lists = MEMBERS.test(members.name);
+      if (teams === undefined || column.name === user || pointsAtUser(column, model) || !TEAMS.test(name)) {
+        return [];
+      }
+      return lists || isUserTable(members) ? [{ teams, members: qualified(members), lists }] : [];
+    });
+  });
+  // A table made to list members says more than a team on the profile, which may only be the one they have open.
+  const best = found.find((team) => team.lists) ?? found[0];
+  return best === undefined ? undefined : { teams: best.teams, members: best.members };
+}
+
+/** The column that ties a table's rows to a team by the shortest way, if one does. */
+function teamColumn(table: TableModel, model: AppModel, team: Team): string | undefined {
+  if (qualified(table) === team.teams) {
+    return table.columns.find((column) => column.is_primary_key === true)?.name;
+  }
+  return table.columns
+    .filter((column) => !pointsAtUser(column, model))
+    .flatMap((column) => {
+      const steps = stepsTo(model, table, column.name, team.teams);
+      return steps === undefined ? [] : [{ name: column.name, steps }];
+    })
+    .sort((left, right) => left.steps - right.steps)[0]?.name;
+}
+
+/** True when the table's policies only mention the user, so its rows are one person's even inside a team. */
+function isPersonal(table: TableModel, column: string, team: Team): boolean {
+  const text = table.policies.map((policy) => `${policy.using ?? ""} ${policy.with_check ?? ""}`).join(" ");
+  const aboutTeams = ABOUT_THE_CALLER.test(text) || text.includes(column) || text.includes(team.members.split(".")[1] ?? "");
+  return policyOwner(table) !== undefined && !aboutTeams;
+}
+
+/** "public.companies" as "company". */
+function oneTeam(team: Team): string {
+  const name = words(team.teams.split(".")[1] ?? "team");
+  return name.replace(/ies$/, "y").replace(/sses$/, "ss").replace(/([^s])s$/, "$1");
+}
+
+function teamRule(table: TableModel, column: string, team: Team, model: AppModel): Rule {
+  // Rows with a team on them are only taken as shared when anybody at all may
+  // read them. "Anyone signed in" lets in every other customer, which is the
+  // usual mistake. A team anybody can look up may be one anybody can join.
+  const shared = readScope(table) === "everyone";
+  const teams = findModelTable(model, team.teams);
+  const open = teams !== undefined && readScope(teams) === "everyone";
+  const name = qualified(table);
+  const one = oneTeam(team);
+  const label = words(table.name);
+  const isMembers = name === team.members;
+  const isTeams = name === team.teams;
+  // Deleting a team would take every row in it along, and the rest of the run needs them.
+  const operations: Operation[] = isTeams ? ["update"] : isMembers && open ? ["delete", "update"] : ["delete", "insert", "update"];
+  if (!shared) {
+    operations.push("select");
+  }
+  return {
+    id: `${table.name}-team-only`,
+    type: "team_isolation",
+    table: name,
+    team: column,
+    members: team.members,
+    operations: [...operations].sort() as [Operation, ...Operation[]],
+    plain: isTeams
+      ? `People in one ${one} can't ${shared ? "change" : "see or change"} another ${one}'s details.`
+      : isMembers && !isUserTable(table) && !shared && !open
+        ? `Nobody can add themselves to ${/^[aeiou]/.test(one) ? "an" : "a"} ${one}, or see or change who is in one that isn't theirs.`
+        : `People in one ${one} can't ${shared ? "change" : "see or change"} another ${one}'s ${label}.`,
+  };
+}
+
 const SIGNED_IN_ONLY = new Set([
   "auth.role='authenticated'",
   "auth.role='authenticated'::text",
@@ -159,9 +260,9 @@ export function readScope(table: TableModel): "everyone" | "signed_in" | "owner"
     // A condition that doesn't involve who is asking (is_public = true,
     // status = 'published') shares the rows it matches on purpose. The draft
     // leaves those reads alone rather than call intended sharing a failure.
-    const aboutTheCaller = /auth\.|current_user|session_user|has_role|is_admin|is_member|request\.jwt/.test(
-      using,
-    );
+    const aboutTheCaller =
+      /auth\.|current_user|session_user|has_role|is_admin|is_member|request\.jwt/.test(using) ||
+      ABOUT_THE_CALLER.test(policy.using ?? "");
     if (using === "true" || (using.length > 0 && !aboutTheCaller)) {
       if (anonymous) {
         return "everyone";
@@ -177,13 +278,15 @@ export function readScope(table: TableModel): "everyone" | "signed_in" | "owner"
 export function draftRulesFromSchema(model: AppModel): Rule[] {
   const keyed = userKeyedTables(model);
   const rules: Rule[] = [];
+  const team = findTeam(model);
 
   for (const table of model.tables) {
     if (table.schema !== "public") {
       continue;
     }
     const owner = ownerColumn(table, keyed);
-    if (owner === undefined) {
+    const byTeam = team === undefined ? undefined : teamColumn(table, model, team);
+    if (owner === undefined && byTeam === undefined) {
       continue;
     }
     const name = qualified(table);
@@ -191,17 +294,29 @@ export function draftRulesFromSchema(model: AppModel): Rule[] {
     const scope = readScope(table);
     const shared = scope !== "owner";
 
+    // Rows that teammates share are tested one team against another. The table
+    // that lists members always is: it decides who gets in.
+    const closed = table.rls_enabled && table.policies.length === 0;
+    const forTeam =
+      team !== undefined &&
+      byTeam !== undefined &&
+      !closed &&
+      (name === team.members || !isPersonal(table, byTeam, team));
     const operations: Operation[] = shared ? ["delete", "update"] : ["delete", "select", "update"];
-    rules.push({
-      id: `${table.name}-owner-only`,
-      type: "isolation",
-      table: name,
-      owner,
-      operations: operations as [Operation, ...Operation[]],
-      plain: shared
-        ? `Users can't change or delete other users' ${label} rows.`
-        : `Each user can only see and change their own ${label} rows.`,
-    });
+    if (forTeam) {
+      rules.push(teamRule(table, byTeam, team, model));
+    } else if (owner !== undefined) {
+      rules.push({
+        id: `${table.name}-owner-only`,
+        type: "isolation",
+        table: name,
+        owner,
+        operations: operations as [Operation, ...Operation[]],
+        plain: shared
+          ? `Users can't change or delete other users' ${label} rows.`
+          : `Each user can only see and change their own ${label} rows.`,
+      });
+    }
 
     if (scope !== "everyone") {
       rules.push({
@@ -221,7 +336,7 @@ export function draftRulesFromSchema(model: AppModel): Rule[] {
           !/^json|\[\]$|^array$/i.test(column.data_type),
       )
       .map((column) => column.name);
-    if (locked.length > 0) {
+    if (locked.length > 0 && owner !== undefined) {
       rules.push({
         id: `${table.name}-protected-columns`,
         type: "protected_columns",
@@ -251,14 +366,14 @@ export function draftRulesFromSchema(model: AppModel): Rule[] {
 
 export const SCHEMA_DRAFT_NOTE =
   "No AI model was used, so these rules come from the database schema alone: tables with a " +
-  "column that holds the signed-in user's id, columns such as role or plan on those rows, and " +
+  "column that holds the signed-in user's id or their team, columns such as role or plan on those rows, and " +
   "private storage buckets. Read each rule and change any that don't match what the app is for. " +
   "With an AI key, init also drafts rules for API routes and shared tables.";
 
 // Routes that need a check whatever the app is for. init adds a rule for
 // each kind it finds, so the owner gets these without asking.
 
-const WEBHOOK_PATH = /(?:^|\/)(?:webhooks?|hooks?)(?:\/|$)|webhook/i;
+export const WEBHOOK_PATH = /(?:^|\/)(?:webhooks?|hooks?)(?:\/|$)|webhook/i;
 const DEBUG_SEGMENT =
   /^(?:_?_?debug|test|tests|testing|seed|seeding|reset|dev|playground|sandbox|_internal|internal-test)$/i;
 

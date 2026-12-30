@@ -16,6 +16,10 @@ function toDo(rule: Rule): string {
   switch (rule.type) {
     case "isolation":
       return `Turn on row level security for ${rule.table} and add a migration whose policies let a signed-in user reach only rows where ${rule.owner} is their own id, for every operation the rule names.`;
+    case "team_isolation":
+      return rule.table === rule.members
+        ? `Only let someone into a team when that team lets them in. Add a migration so that nobody can add a row to ${rule.members} for a team they aren't in, or change the team on their own row, except through an invitation the server checks. Someone making a new team still has to be able to join it.`
+        : `Turn on row level security for ${rule.table} and add a migration whose policies look up the signed-in user in ${rule.members} and only allow rows whose ${rule.team} leads to a team they are in, for every operation the rule names.`;
     case "role_access":
       return `Add a migration so that only the role "${rule.role}" can reach other people's rows in ${rule.table}. Read the role from somewhere a user can't change.`;
     case "private":

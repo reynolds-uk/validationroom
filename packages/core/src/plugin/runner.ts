@@ -53,7 +53,12 @@ export const ONE_USER_REASON =
 
 /** Rules about one user reaching another's data. They have nothing to test in an app with one user. */
 export function ruleIsAboutOtherUsers(rule: Rule): boolean {
-  return rule.type === "isolation" || rule.type === "route_isolation" || rule.type === "ownership";
+  return (
+    rule.type === "isolation" ||
+    rule.type === "team_isolation" ||
+    rule.type === "route_isolation" ||
+    rule.type === "ownership"
+  );
 }
 
 /**
@@ -64,6 +69,7 @@ export function ruleIsAboutOtherUsers(rule: Rule): boolean {
 export function ruleNeedsSupabase(rule: Rule): boolean {
   switch (rule.type) {
     case "isolation":
+    case "team_isolation":
     case "role_access":
     case "private":
     case "storage_private":
@@ -83,6 +89,7 @@ export function ruleNeedsSupabase(rule: Rule): boolean {
 export function tablesOf(rule: Rule): string[] {
   if (
     rule.type === "isolation" ||
+    rule.type === "team_isolation" ||
     rule.type === "role_access" ||
     rule.type === "route_isolation" ||
     rule.type === "protected_columns"
@@ -99,6 +106,11 @@ export function tablesOf(rule: Rule): string[] {
     return ["storage.objects"];
   }
   return [];
+}
+
+/** The tables that need test rows before a rule can be tested. */
+function tablesNeeded(rule: Rule): string[] {
+  return rule.type === "team_isolation" ? [rule.table, rule.members] : tablesOf(rule);
 }
 
 interface Judged {
@@ -345,7 +357,7 @@ export async function runProbes(options: RunProbesOptions): Promise<ProbeRunResu
       continue;
     }
 
-    const unseeded = tablesOf(rule).find((table) => options.skippedTables?.[table] !== undefined);
+    const unseeded = tablesNeeded(rule).find((table) => options.skippedTables?.[table] !== undefined);
     if (unseeded !== undefined) {
       results.push(
         notTested(

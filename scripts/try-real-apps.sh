@@ -137,9 +137,12 @@ for repo in "$@"; do
         // The kind of rule that failed, from its id, for the totals only.
         _failedKinds: tested.filter((r) => r.outcome === "proven_fail").map((r) =>
           /-not-public$/.test(r.rule) ? "private" : /-protected-columns$/.test(r.rule) ? "protected_columns" :
-          /-bucket-private$/.test(r.rule) ? "storage_private" : /-owner-only$/.test(r.rule) ? "isolation" :
+          /-bucket-private$/.test(r.rule) ? "storage_private" : /-owner-only$/.test(r.rule) ? "isolation" : /-team-only$/.test(r.rule) ? "team_isolation" :
           r.rule === "no-secret-keys-in-browser" ? "client_secrets" : r.rule === "webhooks-check-signatures" ? "webhook_signature" :
           r.rule === "debug-routes-need-sign-in" ? "debug_routes" : "other"),
+        // What the test user managed to do first, for the totals only.
+        _failedHow: tested.filter((r) => r.outcome === "proven_fail").map((r) => (/ (read|added|changed|deleted|moved) /.exec(r.detail || "") || [])[1] || "other"),
+        teams: receipt.results.filter((r) => /-team-only$/.test(r.rule)).length,
       }) + "\n");
     ' "$label" "$repo" "$framework" "$migrations" "$WORK/$label-out/receipt.json" validationroom.yaml "$RESULTS" "$copy" "$copy_errors"
   fi
@@ -166,6 +169,12 @@ node -e '
   if (Object.keys(kinds).length > 0) {
     lines.push("", "Failed rules by kind, across all the apps: " + Object.entries(kinds).map(([k, n]) => `${k} ${n}`).join(", ") + ".");
   }
+  const how = {};
+  for (const did of done.flatMap((r) => r._failedHow || [])) how[did] = (how[did] || 0) + 1;
+  if (Object.keys(how).length > 0) {
+    lines.push("", "What got through first, across all the apps: " + Object.entries(how).map(([k, n]) => `${k} ${n}`).join(", ") + ".");
+  }
+  lines.push("", `Rules about teams: ${sum("teams")}, in ${done.filter((r) => r.teams > 0).length} apps.`);
   const stopped = rows.filter((r) => r.stage !== "done");
   if (stopped.length > 0) {
     lines.push("", "### Where runs stopped", "");

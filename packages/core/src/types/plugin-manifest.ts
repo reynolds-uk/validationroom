@@ -16,6 +16,7 @@ export interface PluginManifest {
   handles: [
     (
       | "isolation"
+      | "team_isolation"
       | "role_access"
       | "private"
       | "storage_private"
@@ -32,6 +33,7 @@ export interface PluginManifest {
     ),
     ...(
       | "isolation"
+      | "team_isolation"
       | "role_access"
       | "private"
       | "storage_private"

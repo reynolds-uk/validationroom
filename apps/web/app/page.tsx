@@ -77,7 +77,7 @@ const covers = [
   {
     title: "With rules you agree to",
     items: [
-      "One signed-in user reading, changing or deleting what another made.",
+      "One signed-in user reading, changing or deleting what another made. On Supabase, one team or company reaching another's.",
       "On Supabase, other people's files, and a user changing their own role, plan or credits.",
       "Webhooks that accept a request with no signature, and debug routes left open.",
       "Things that take several steps, such as booking one slot twice.",

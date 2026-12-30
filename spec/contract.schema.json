@@ -166,6 +166,7 @@
       },
       "oneOf": [
         { "$ref": "#/definitions/IsolationRule" },
+        { "$ref": "#/definitions/TeamIsolationRule" },
         { "$ref": "#/definitions/RoleAccessRule" },
         { "$ref": "#/definitions/PrivateRule" },
         { "$ref": "#/definitions/StoragePrivateRule" },
@@ -192,6 +193,32 @@
         "type": { "type": "string", "const": "isolation" },
         "table": { "type": "string" },
         "owner": { "type": "string" },
+        "operations": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/Operation" }
+        }
+      }
+    },
+    "TeamIsolationRule": {
+      "title": "TeamIsolationRule",
+      "type": "object",
+      "description": "People in one team, company or workspace can't reach another's rows. Two test users are put in a team each, and each goes after the other's.",
+      "required": ["id", "type", "table", "team", "members", "operations"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "plain": { "type": "string" },
+        "type": { "type": "string", "const": "team_isolation" },
+        "table": { "type": "string", "description": "The table whose rows belong to a team, e.g. public.projects." },
+        "team": {
+          "type": "string",
+          "description": "The column that leads to the team: organization_id, say, or project_id when the project has the organization_id. On the teams table itself, its id."
+        },
+        "members": {
+          "type": "string",
+          "description": "The table that says who is in which team, e.g. public.organization_members, or public.profiles when each user has one team."
+        },
         "operations": {
           "type": "array",
           "minItems": 1,

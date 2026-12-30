@@ -76,11 +76,12 @@ rules:
 
 ## Rule types
 
-There are fourteen. [What it tests](/plugins) says the same by what you want to know, and what isn't tested yet.
+There are fifteen. [What it tests](/plugins) says the same by what you want to know, and what isn't tested yet.
 
 | Type              | What it checks                                               |
 | ----------------- | ------------------------------------------------------------ |
 | `isolation`       | Each user only sees and changes their own rows.              |
+| `team_isolation`  | People in one team, company or workspace can't reach another's rows, or let themselves in. See [below](#teams). |
 | `role_access`     | A named role can reach the rows the rule names.              |
 | `private`         | Anonymous visitors cannot read the listed tables or views. With `signed_in: true`, signed-in users cannot either: only the server can. |
 | `route_isolation` | An app route that takes a row id returns only the caller's own row. |
@@ -94,6 +95,32 @@ There are fourteen. [What it tests](/plugins) says the same by what you want to 
 | `client_secrets`  | No secret key, such as the Supabase service-role key, is written into the code or reaches the browser. Read from the built bundle, if the app has been built, and the source files git tracks. Key values are never shown. `init` adds this rule. |
 | `storage_private` | Storage objects are private to the person who owns the path. |
 | `route_auth`      | The listed API routes reject a caller with no session. A refusal or a redirect to sign in holds, and an answer with data fails. An error, or a 404 for a made-up id, is reported as not tested. |
+
+## Teams
+
+In many apps rows belong to a team, and the people in it share them. A rule for that says which
+column leads to the team, and which table says who is in it:
+
+```yaml
+  - id: projects-team-only
+    type: team_isolation
+    table: public.projects
+    team: organization_id
+    members: public.organization_members
+    operations: [select, insert, update, delete]
+```
+
+- `team` can lead there through a parent. For tasks that belong to a project, it is `project_id`.
+- `members` can be the profiles table, when each user has one company on their profile.
+- A rule on the members table itself tests who can get in. A test user tries to add themselves to the
+  other team, and to move their own membership to it.
+
+`init` drafts these when it finds a table whose name says it is a team, such as `organizations`,
+`companies` or `workspaces`, and a table that ties users to it. The test users are put in a team each
+and the rows are removed afterwards. If a member can't see their own team's row, the rule is reported
+as not tested, because a refusal to anyone else would mean nothing.
+
+This works on Supabase apps. For others, write a journey.
 
 To write a `check` or a `journey`, see [Write your own check](/docs/checks). For `ownership`, see
 [Apps with their own sign-in](/docs/own-sign-in). For `private_content` and the `routes:` block,

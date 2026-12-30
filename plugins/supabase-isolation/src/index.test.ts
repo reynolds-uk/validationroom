@@ -152,11 +152,11 @@ describe("plan", () => {
   it("covers every operation, actor and other target", () => {
     const cases = supabaseIsolationPlugin.plan(ISOLATION, MODEL, []);
 
-    expect(cases).toHaveLength(18);
+    expect(cases).toHaveLength(12);
     expect(cases[0]?.id).toBe("isolation:select:vr_a->vr_b");
-    expect(cases.some((probeCase) => probeCase.id === "isolation:delete:vr_admin->vr_a")).toBe(
-      true,
-    );
+    expect(cases.some((probeCase) => probeCase.id === "isolation:delete:vr_a->vr_admin")).toBe(true);
+    // Staff who may see everything aren't a fault, so the admin is never the one trying.
+    expect(cases.some((probeCase) => probeCase.persona === "vr_admin")).toBe(false);
   });
 
   it("plans a missing table as a case that fails to test", () => {
@@ -224,6 +224,57 @@ describe("run", () => {
     const result = await supabaseIsolationPlugin.run(seedCase("select"), context);
 
     expect(result.error).toContain("couldn't read back its own test row");
+  });
+});
+
+describe("what the probe used to miss", () => {
+  const insertRule: Rule = { ...ISOLATION, type: "isolation", operations: ["insert"] } as Rule;
+  const insertCase = () => supabaseIsolationPlugin.plan(insertRule, MODEL, [])[0] as ProbeCase;
+  const answering = (actor: RestResult) => {
+    const { context, calls } = contextWith([], []);
+    context.personas["vr_a"] = fakeClient("vr_a", "user-a", calls, () => actor);
+    return { context, calls };
+  };
+
+  it("counts a table nobody can read as held, when the row is known to be there", async () => {
+    const { context } = contextWith([], { message: "denied" });
+    const seeded = [{ table: "public.expenses", column: "id", value: "exp-b", persona: "vr_b" }];
+    const result = await supabaseIsolationPlugin.run(seedCase("select"), { ...context, seeded });
+    expect(result.error).toBeUndefined();
+    expect(result.count).toBe(0);
+  });
+
+  it("takes no right to the table for an answer about changing and deleting too, and nothing vaguer", async () => {
+    const seeded = [{ table: "public.expenses", column: "id", value: "exp-b", persona: "vr_b" }];
+    const answer = async (operation: "update" | "delete", actor: RestResult) => {
+      const { context, calls } = contextWith([], { message: "denied" });
+      context.personas["vr_a"] = fakeClient("vr_a", "user-a", calls, () => actor);
+      return supabaseIsolationPlugin.run(seedCase(operation), { ...context, seeded });
+    };
+    const denied = { status: 403, body: { code: "42501", message: "permission denied for table expenses" } };
+    expect(await answer("update", denied)).toMatchObject({ effect: "none" });
+    expect((await answer("delete", denied)).error).toBeUndefined();
+    // Nothing came back: the row may have been changed and not shown, or never matched.
+    expect((await answer("update", { status: 200, body: [] })).error).toContain("couldn't read back");
+    expect((await answer("update", { status: 403, body: { code: "42501", message: "new row violates row-level security policy" } })).error).toBeDefined();
+    expect(await answer("delete", { status: 200, body: [{ id: "exp-b" }] })).toMatchObject({ effect: "deleted" });
+  });
+
+  it("sees a row that its sender can't read back, and has it removed", async () => {
+    const { context, calls } = answering({ status: 201, body: undefined });
+    const repair = { remove: vi.fn(async () => 1), restore: vi.fn(async () => undefined) };
+    const result = await supabaseIsolationPlugin.run(insertCase(), { ...context, repair });
+    expect(result.effect).toBe("created");
+    expect(calls.find((call) => call.options?.method === "POST")?.options?.prefer).toBe("return=minimal");
+    expect(repair.remove).toHaveBeenCalledWith("expenses", expect.objectContaining({ user_id: "user-b" }));
+  });
+
+  it("can't tell when the database refused the value and not the sender", async () => {
+    const shape = await supabaseIsolationPlugin.run(insertCase(), answering({ status: 400, body: { code: "23514" } }).context);
+    expect(shape.error).toContain("couldn't be told either way");
+    const refused = await supabaseIsolationPlugin.run(insertCase(), answering({ status: 403, body: { code: "42501" } }).context);
+    expect(refused).toMatchObject({ effect: "none" });
+    expect(refused.error).toBeUndefined();
   });
 });
 
