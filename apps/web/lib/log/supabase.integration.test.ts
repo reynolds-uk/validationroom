@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
 import { verifyChain } from "./chain";
+import { createLogReader, type Cache } from "./reader";
 import { appendReceipt } from "./store";
 import { createReadStore, createWriteStore, readLogEnv } from "./supabase";
 import { makeBundle, makeReceipt, REPO_IDENTITY } from "./test-support";
@@ -14,7 +15,57 @@ const env = readLogEnv();
 const enabled =
   process.env["VR_INTEGRATION"] === "1" && env !== undefined && env.serviceRoleKey !== undefined;
 
+const uncached: Cache = (read) => read;
+
 describe.skipIf(!enabled)("the receipt log in local Supabase", () => {
+  it("gives the pages the same as reading everything would", async () => {
+    if (env === undefined || env.serviceRoleKey === undefined) {
+      throw new Error("unreachable without the environment");
+    }
+    const write = createWriteStore(env);
+    const mark = Date.now().toString(36);
+    const repo = `github.com/acme/${mark}`;
+    const app = { name: "Expenses" };
+    for (let index = 0; index < 30; index += 1) {
+      const receipt = { ...makeReceipt({ id: `vr_${mark}_${index}`, repo, commit: `c${index}` }), ...(index === 29 ? { app } : {}) };
+      const { entry } = await appendReceipt(write, receipt, { bundle: makeBundle(receipt), identity: REPO_IDENTITY });
+      expect((await write.get(entry.id))?.entryHash).toBe(entry.entryHash);
+    }
+
+    const store = createReadStore(env);
+    const log = createLogReader(store, uncached);
+    const entries = await store.list();
+    const { ok, head, count } = verifyChain(entries);
+    expect(ok).toBe(true);
+    expect(await log.chain()).toMatchObject({ ok, head, count });
+
+    const last = entries.at(-1)!;
+    expect(await log.receipt(last.id)).toEqual(last);
+    expect(await log.receipt("vr_missing")).toBeUndefined();
+    expect(await log.newest(repo)).toEqual({ seq: last.seq, commit: "c29" });
+    expect(await log.newest("github.com/acme/nobody")).toBeUndefined();
+
+    const runs = await log.runs(repo);
+    expect(runs.map((run) => run.id)).toEqual(entries.filter((entry) => entry.repo === repo).map((entry) => entry.id));
+    const { expires_at, summary } = last.receipt;
+    expect(runs.at(-1)).toEqual({
+      id: last.id,
+      commit: last.commit,
+      createdAt: last.createdAt,
+      receipt: { app, expires_at, summary },
+    });
+    expect(runs[0]?.receipt.app).toBeUndefined();
+    expect(await log.latestRun(repo)).toEqual(runs.at(-1));
+    expect(await log.ruleHistory()).toEqual(
+      entries.map((entry) => ({
+        seq: entry.seq,
+        repo: entry.repo,
+        commit: entry.commit,
+        results: entry.receipt.results,
+      })),
+    );
+  });
+
   it("appends concurrently, keeps the chain and refuses changes", async () => {
     if (env === undefined || env.serviceRoleKey === undefined) {
       throw new Error("unreachable without the environment");

@@ -1,7 +1,7 @@
 import type { Outcome } from "@validationroom/core/types";
 
 import type { RegistryEntry } from "../registry";
-import type { LogEntry } from "./chain";
+import type { RuleHistoryRow } from "./reader";
 
 /** The public traction metrics from SPEC §14, as far as the log knows them. */
 export interface LogStats {
@@ -20,8 +20,8 @@ export interface LogStats {
 
 const OURS = /^(?:github\.com\/)?reynolds-uk\//;
 
-function groupByRepo(entries: readonly LogEntry[]): Map<string, LogEntry[]> {
-  const groups = new Map<string, LogEntry[]>();
+function groupByRepo(entries: readonly RuleHistoryRow[]): Map<string, RuleHistoryRow[]> {
+  const groups = new Map<string, RuleHistoryRow[]>();
   for (const entry of [...entries].sort((left, right) => left.seq - right.seq)) {
     const key = entry.repo.toLowerCase();
     const group = groups.get(key);
@@ -40,7 +40,7 @@ function groupByRepo(entries: readonly LogEntry[]): Map<string, LogEntry[]> {
  * and downloads are left null rather than guessed.
  */
 export function computeLogStats(
-  entries: readonly LogEntry[],
+  entries: readonly RuleHistoryRow[],
   registry: readonly RegistryEntry[] = [],
 ): LogStats {
   const groups = groupByRepo(entries);
@@ -56,7 +56,7 @@ export function computeLogStats(
     // For each rule, the outcome history in this repo, oldest first.
     const history = new Map<string, Outcome[]>();
     for (const entry of group) {
-      for (const result of entry.receipt.results) {
+      for (const result of entry.results) {
         const outcomes = history.get(result.rule);
         if (outcomes === undefined) {
           history.set(result.rule, [result.outcome]);

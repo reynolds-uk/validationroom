@@ -42,8 +42,10 @@ export default function VerifyPage() {
               describe the code.
             </p>
             <p>
-              For a receipt in the public log, the log&rsquo;s hash chain is recomputed up to it,
-              so an edited or removed entry before it would show. A newer receipt for the same repo
+              For a receipt in the public log, the log&rsquo;s hash chain is recomputed from its
+              first entry, so an edited or removed entry before it would show. Entries that were
+              already checked are read again once a day, and the receipt&rsquo;s page says when that
+              last happened. A newer receipt for the same repo
               at another commit makes it stale.
             </p>
           </div>

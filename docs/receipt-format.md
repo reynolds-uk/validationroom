@@ -93,4 +93,4 @@ No keys, tokens, request bodies, response values or personal data. Evidence is a
 npx validationroom check receipt.dsse.json --commit <sha>
 ```
 
-The page at `/r/<id>` shows the same fields, the chain inclusion and the signing identity, and runs the full check (signature, identity, expiry, staleness) as it loads, in plain words. `/verify` takes a receipt id or link, or a receipt file, and checks a file with `POST /api/verify`: the file is checked on the server and not stored, and the answer says whether the same receipt is in the public log.
+The page at `/r/<id>` shows the same fields, the chain inclusion and the signing identity, and checks the signature, identity, expiry and staleness as it loads, in plain words. The log's hash chain is checked again for each new entry, and the older entries once a day; the page and `/api/verify` say when it was last checked. `/verify` takes a receipt id or link, or a receipt file, and checks a file with `POST /api/verify`: the file is checked on the server and not stored, and the answer says whether the same receipt is in the public log.

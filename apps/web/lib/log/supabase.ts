@@ -3,7 +3,9 @@ import type { SigstoreBundle } from "@validationroom/sign";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import { GENESIS_HASH, type LogEntry } from "./chain";
+import type { LogSource, LogTip, NewestReceipt, RuleHistoryRow } from "./reader";
 import { ChainConflictError, DuplicateIdError, type EntryStore, type LogEntryDraft } from "./store";
+import type { PassportRun } from "../passport";
 
 export interface LogEnv {
   url: string;
@@ -88,10 +90,43 @@ function toHead(row: HeadRow): LogHead {
 }
 
 /**
+ * Rows asked for at a time when every row is needed. Supabase returns at most
+ * 1,000 rows for one request and doesn't say it left any out.
+ */
+const PAGE_ROWS = 100;
+
+/** What a passport or a badge says about a run, without the results or the bundle. */
+const RUN_COLUMNS =
+  "seq, id, commit, created_at, app:receipt->app, expires_at:receipt->>expires_at, summary:receipt->summary";
+
+interface RunRow {
+  seq: number;
+  id: string;
+  commit: string;
+  created_at: string;
+  app: Receipt["app"] | null;
+  expires_at: string;
+  summary: Receipt["summary"];
+}
+
+function toRun(row: RunRow): PassportRun {
+  return {
+    id: row.id,
+    commit: row.commit,
+    createdAt: row.created_at,
+    receipt: {
+      expires_at: row.expires_at,
+      summary: row.summary,
+      ...(row.app === null ? {} : { app: row.app }),
+    },
+  };
+}
+
+/**
  * The log in Supabase. Appends rely on `prev_hash` being unique, so two
  * concurrent inserts cannot both extend the same head.
  */
-export class SupabaseEntryStore implements EntryStore {
+export class SupabaseEntryStore implements EntryStore, LogSource {
   constructor(private readonly client: SupabaseClient) {}
 
   async get(id: string): Promise<LogEntry | undefined> {
@@ -135,7 +170,8 @@ export class SupabaseEntryStore implements EntryStore {
         entry_hash: draft.entryHash,
         created_at: draft.createdAt,
       })
-      .select("*")
+      // The rest is what was just sent, so it isn't sent back.
+      .select("seq")
       .single();
     if (error !== null) {
       if (error.code === "23505") {
@@ -149,18 +185,103 @@ export class SupabaseEntryStore implements EntryStore {
       }
       throw new Error(`Could not append to the receipt log: ${error.message}`);
     }
-    return toEntry(data as ReceiptRow);
+    return { ...draft, seq: (data as { seq: number }).seq };
   }
 
+  /** Every row's chosen columns, oldest first, a page at a time. */
+  private async pages<Row extends { seq: number }>(columns: string, repo?: string): Promise<Row[]> {
+    const rows: Row[] = [];
+    let after = 0;
+    for (;;) {
+      const all = this.client.from("receipts").select(columns).gt("seq", after);
+      const { data, error } = await (repo === undefined ? all : all.eq("repo", repo))
+        .order("seq", { ascending: true })
+        .limit(PAGE_ROWS);
+      if (error !== null) {
+        throw new Error(`Could not read the receipt log: ${error.message}`);
+      }
+      const page = (data ?? []) as unknown as Row[];
+      const last = page.at(-1);
+      // Only an empty page is the end: a short one may be the server's own limit.
+      if (last === undefined) {
+        return rows;
+      }
+      rows.push(...page);
+      after = last.seq;
+    }
+  }
+
+  /**
+   * The whole log, bundles included. It is megabytes, so only the daily check
+   * calls it. Pages use the reader in `reader.ts`.
+   */
   async list(): Promise<LogEntry[]> {
-    const { data, error } = await this.client
+    return (await this.pages<ReceiptRow>("*")).map(toEntry);
+  }
+
+  async tip(): Promise<LogTip | undefined> {
+    const { data, error, count } = await this.client
       .from("receipts")
-      .select("*")
-      .order("seq", { ascending: true });
+      .select("seq, entry_hash", { count: "exact" })
+      .order("seq", { ascending: false })
+      .limit(1);
+    if (error !== null) {
+      throw new Error(`Could not read the receipt log: ${error.message}`);
+    }
+    const row = ((data ?? []) as { seq: number; entry_hash: string }[])[0];
+    if (row === undefined) {
+      return undefined;
+    }
+    if (count === null) {
+      throw new Error("Could not read the receipt log: it didn't say how many entries it has.");
+    }
+    return { seq: row.seq, entryHash: row.entry_hash, count };
+  }
+
+  async block(offset: number, size: number, upToSeq?: number): Promise<LogEntry[]> {
+    const all = this.client.from("receipts").select("*");
+    const { data, error } = await (upToSeq === undefined ? all : all.lte("seq", upToSeq))
+      .order("seq", { ascending: true })
+      .range(offset, offset + size - 1);
     if (error !== null) {
       throw new Error(`Could not read the receipt log: ${error.message}`);
     }
     return ((data ?? []) as ReceiptRow[]).map(toEntry);
+  }
+
+  async newest(repo: string): Promise<NewestReceipt | undefined> {
+    const { data, error } = await this.client
+      .from("receipts")
+      .select("seq, commit")
+      .eq("repo", repo)
+      .order("seq", { ascending: false })
+      .limit(1);
+    if (error !== null) {
+      throw new Error(`Could not read the receipt log: ${error.message}`);
+    }
+    return ((data ?? []) as NewestReceipt[])[0];
+  }
+
+  async runs(repo: string): Promise<PassportRun[]> {
+    return (await this.pages<RunRow>(RUN_COLUMNS, repo)).map(toRun);
+  }
+
+  async latestRun(repo: string): Promise<PassportRun | undefined> {
+    const { data, error } = await this.client
+      .from("receipts")
+      .select(RUN_COLUMNS)
+      .eq("repo", repo)
+      .order("seq", { ascending: false })
+      .limit(1);
+    if (error !== null) {
+      throw new Error(`Could not read the receipt log: ${error.message}`);
+    }
+    const row = ((data ?? []) as unknown as RunRow[])[0];
+    return row === undefined ? undefined : toRun(row);
+  }
+
+  async ruleHistory(): Promise<RuleHistoryRow[]> {
+    return this.pages<RuleHistoryRow>("seq, repo, commit, results:receipt->results");
   }
 
   /** Records a published head. A repeated head returns the row already stored. */
@@ -199,9 +320,13 @@ export class SupabaseEntryStore implements EntryStore {
   }
 }
 
-export function createReadStore(env: LogEnv): SupabaseEntryStore {
+/** `fetcher` is for tests, which count what is read. */
+export function createReadStore(env: LogEnv, fetcher?: typeof fetch): SupabaseEntryStore {
   return new SupabaseEntryStore(
-    createClient(env.url, env.anonKey, { auth: { persistSession: false } }),
+    createClient(env.url, env.anonKey, {
+      auth: { persistSession: false },
+      ...(fetcher === undefined ? {} : { global: { fetch: fetcher } }),
+    }),
   );
 }
 

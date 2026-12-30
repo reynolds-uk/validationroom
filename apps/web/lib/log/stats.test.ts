@@ -2,10 +2,17 @@ import { describe, expect, it } from "vitest";
 
 import { registry, type RegistryEntry } from "../registry";
 import { computeLogStats } from "./stats";
+import type { LogEntry } from "./chain";
+import type { RuleHistoryRow } from "./reader";
 import { MemoryEntryStore } from "./store";
 import { append, makeReceipt } from "./test-support";
 
 const NOW = new Date("2026-12-11T10:00:00Z");
+
+/** What the stats query asks the database for. */
+function history(entries: LogEntry[]): RuleHistoryRow[] {
+  return entries.map(({ seq, repo, commit, receipt }) => ({ seq, repo, commit, results: receipt.results }));
+}
 
 describe("computeLogStats", () => {
   it("is all zero for an empty log", () => {
@@ -37,7 +44,7 @@ describe("computeLogStats", () => {
       makeReceipt({ id: "vr_C", repo: "github.com/acme/two", commit: "3333333" }),
       { now: NOW },
     );
-    const stats = computeLogStats(await store.list(), []);
+    const stats = computeLogStats(history(await store.list()), []);
     expect(stats.receipts_published).toBe(3);
     expect(stats.distinct_repos).toBe(2);
     expect(stats.repos_reverified).toBe(1);
@@ -69,7 +76,7 @@ describe("computeLogStats", () => {
       }),
       { now: NOW },
     );
-    expect(computeLogStats(await store.list(), []).rules_fixed).toBe(2);
+    expect(computeLogStats(history(await store.list()), []).rules_fixed).toBe(2);
 
     const regressed = new MemoryEntryStore();
     await append(
@@ -102,7 +109,7 @@ describe("computeLogStats", () => {
       }),
       { now: NOW },
     );
-    expect(computeLogStats(await regressed.list(), []).rules_fixed).toBe(0);
+    expect(computeLogStats(history(await regressed.list()), []).rules_fixed).toBe(0);
   });
 
   it("counts third-party plugins from the registry", () => {

@@ -45,6 +45,13 @@ jobs:
         # Pinned: "latest" makes the action call the GitHub API, which rate-limits CI.
         with: { version: 2.122.0 }
       - run: supabase start
+      # What the website reads from the receipt log, and that nobody can rewrite it.
+      - name: Receipt log
+        run: |
+          supabase status -o env > "$RUNNER_TEMP/supabase.env"
+          set -a; . "$RUNNER_TEMP/supabase.env"; set +a
+          VR_INTEGRATION=1 NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY" \
+            SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" pnpm vitest run apps/web/lib/log
       # Every test, including the fixture gate, the CLI end to end and the
       # pipeline tests against this local Supabase, with coverage of all of it.
       - run: pnpm coverage:full

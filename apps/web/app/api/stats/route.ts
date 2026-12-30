@@ -1,16 +1,14 @@
 import { NextResponse } from "next/server";
 
-import { computeLogStats } from "@/lib/log/stats";
-import { getReadStore, LogNotConfiguredError } from "@/lib/log/supabase";
-import { registry } from "@/lib/registry";
+import { getLogStats } from "@/lib/log/cached";
+import { LogNotConfiguredError } from "@/lib/log/supabase";
 
 export const dynamic = "force-dynamic";
 
-/** The public traction metrics that the receipt log can answer. */
+/** The public traction metrics that the receipt log can answer, and when they were counted. */
 export async function GET(): Promise<NextResponse> {
   try {
-    const entries = await getReadStore().list();
-    return NextResponse.json(computeLogStats(entries, registry));
+    return NextResponse.json(await getLogStats());
   } catch (error) {
     if (error instanceof LogNotConfiguredError) {
       return NextResponse.json({ error: error.message }, { status: 503 });

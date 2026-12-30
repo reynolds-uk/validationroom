@@ -1,5 +1,6 @@
-import { getReadStore, LogNotConfiguredError } from "@/lib/log/supabase";
-import { badgeSvg, buildPassport, type PassportStatus } from "@/lib/passport";
+import { getLogReader } from "@/lib/log/cached";
+import { LogNotConfiguredError } from "@/lib/log/supabase";
+import { badgeSvg, buildPassport, statusOf, type PassportStatus } from "@/lib/passport";
 import { samplePassportRepo, samplePassportRuns } from "@/lib/sample-passport";
 
 export const dynamic = "force-dynamic";
@@ -9,17 +10,7 @@ async function statusFor(owner: string, repo: string): Promise<PassportStatus> {
     return buildPassport(samplePassportRepo, samplePassportRuns).status;
   }
   try {
-    const name = `github.com/${owner}/${repo}`;
-    const entries = (await getReadStore().list()).filter((entry) => entry.repo === name);
-    return buildPassport(
-      name,
-      entries.map((entry) => ({
-        id: entry.id,
-        commit: entry.commit,
-        createdAt: entry.createdAt,
-        receipt: entry.receipt,
-      })),
-    ).status;
+    return statusOf(await getLogReader().latestRun(`github.com/${owner}/${repo}`));
   } catch (error) {
     if (error instanceof LogNotConfiguredError) {
       return "none";

@@ -341,7 +341,8 @@ github.com/reynolds-uk/validationroom   (pnpm monorepo, TypeScript, Apache-2.0)
 - A Supabase Postgres table `receipts`: id, subject fields, receipt JSON, `prev_hash`, `entry_hash`, created_at. It is **append-only**: inserts go through one API route, and RLS blocks update and delete.
 - `/api/log` (POST) accepts only Sigstore-signed receipts whose OIDC identity matches the subject repo.
 - `/api/verify` (GET) checks a receipt and its inclusion.
-- The log head hash is published daily. *(This is the one scheduled job, at most once a day.)*
+- Pages read only their own rows and columns, through a cache that publishing a receipt clears. The hash chain is checked in blocks of 25: a full block is read again once a day and the last one when the log grows, and results say when the chain was last checked. Expiry is worked out on each visit.
+- The log head hash is published daily, after reading the whole log. *(This is the one scheduled job, at most once a day.)*
 - No model calls run server-side.
 
 ## 12. Security model

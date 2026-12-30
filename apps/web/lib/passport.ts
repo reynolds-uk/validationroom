@@ -8,7 +8,8 @@ export interface PassportRun {
   id: string;
   commit: string;
   createdAt: string;
-  receipt: Receipt;
+  /** Only what the passport shows, so that is all that is read from the log. */
+  receipt: Pick<Receipt, "app" | "expires_at" | "summary">;
 }
 
 export type PassportStatus = "passing" | "failing" | "expired" | "none";

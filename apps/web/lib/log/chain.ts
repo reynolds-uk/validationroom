@@ -72,11 +72,12 @@ export interface ChainCheck {
  * Walks the log from the first entry and checks each link: the previous hash
  * must be the one before it, and each entry hash must match the entry's
  * content. Entries are ordered by `seq`, so a deleted row breaks the link
- * after it.
+ * after it. A part of the log can be checked by itself by passing the hash it
+ * should start from.
  */
-export function verifyChain(entries: readonly LogEntry[]): ChainCheck {
+export function verifyChain(entries: readonly LogEntry[], start = GENESIS_HASH): ChainCheck {
   const ordered = [...entries].sort((left, right) => left.seq - right.seq);
-  let prev = GENESIS_HASH;
+  let prev = start;
   const ids = new Set<string>();
 
   for (const entry of ordered) {
