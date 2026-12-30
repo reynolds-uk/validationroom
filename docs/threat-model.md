@@ -51,6 +51,8 @@ The saved map, `validationroom.map.json`, holds routes and whether each is open 
 
 The plugin's script runs when a message is sent and when Claude finishes. It compares file sizes and times, and uses `lsof` and `ps` to see which program answers on the app's port. It doesn't read the conversation, call a model or send anything off the machine. It runs `validationroom map --check` at the plugin's own version, which writes nothing to the project.
 
+The hooks for Cursor and Codex run the same script, from the `validationroom` package at the version written in the project's hooks file. They read the event the agent sends for its folder and session, and nothing else in it.
+
 ## App-only mode
 
 With no Supabase project there is no seeded data and only one persona, `anon`, unless the app has its own sign-in and the contract says how to use it (see below). That weakens what a clean run shows. A `not_reproduced` result for `anon` means a stranger's request did not reach the thing, not that no signed-in user can reach another's data. Only an `ownership` rule tests that. A route the pattern reader missed is not tested unless the owner lists it. A `private_content` rule finds only the text the owner lists, so a clean result covers those strings and no others. The receipt records `"mode": "app-only"` so a reader can tell. The secret scan of served scripts fetches the front page and up to 40 same-origin scripts from the app on the loopback address; it keeps no body, and a script the app does not serve is not read.

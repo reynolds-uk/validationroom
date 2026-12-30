@@ -35,7 +35,7 @@ If it exits with 1, something is open that nobody agreed to. Close it, or tell m
 which route it is and why it's open. Don't edit validationroom.map.json.
 ```
 
-Agents that support MCP can use the server too: `npx -y validationroom mcp`. In Claude Code [a plugin](https://validationroom.com/docs/claude-code) runs the check by itself after each change. [Setup for each agent](https://validationroom.com/docs/agents).
+Agents that support MCP can use the server too: `npx -y validationroom mcp`. In Claude Code [a plugin](https://validationroom.com/docs/claude-code) runs the check by itself after each change. For Cursor and Codex, `npx validationroom hooks cursor` or `hooks codex` does the same. [Setup for each agent](https://validationroom.com/docs/agents).
 
 ## On each pull request
 
