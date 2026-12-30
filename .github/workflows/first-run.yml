@@ -1,0 +1,41 @@
+name: First run
+# Run by hand, and when this test itself changes. Makes a new app with each
+# framework's own starter, on a clean machine, and runs the published package on
+# it the way somebody would the first time. The frameworks' newest versions are
+# used on purpose, so a failure may be theirs and it doesn't block a pull request
+# that touches anything else.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version of validationroom on npm"
+        default: "latest"
+        type: string
+  pull_request:
+    paths: ["scripts/first-run.sh", ".github/workflows/first-run.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: first-run-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  first-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        framework: [next, next-pages, sveltekit, nuxt, react-router, astro, express, hono, fastify]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "22" }
+      - name: Make the app and run the map
+        env:
+          VERSION: ${{ inputs.version || 'latest' }}
+          FRAMEWORK: ${{ matrix.framework }}
+        run: scripts/first-run.sh "$FRAMEWORK" "$VERSION"
