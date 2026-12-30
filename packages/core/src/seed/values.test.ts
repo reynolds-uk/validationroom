@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { TableModel } from "../types/app-model.js";
 import { contractOwnerColumns, contractTables, withParentTables } from "./index.js";
 import {
+  otherShapes,
   SeedError,
   buildSeedRow,
   markerFor,
@@ -384,5 +385,19 @@ describe("owner columns named by the contract", () => {
     });
     expect([...(owners.get("public.notes") ?? [])]).toEqual(["user_id"]);
     expect([...(owners.get("public.profiles") ?? [])]).toEqual(["id"]);
+  });
+});
+
+describe("otherShapes", () => {
+  const column = (name: string, data_type = "text") => ({ name, data_type, nullable: false });
+
+  it("offers a slug, a phone number and more, and keeps to the length", () => {
+    const slugs = otherShapes(column("slug"), "VR-vr_ab12-A");
+    expect(slugs[0]).toBe("vr-vr-ab12-a");
+    expect(slugs).toContain("https://example.test/vr-vr-ab12-a");
+    expect(String(otherShapes(column("phone"), "VR-x-A")[0])).toMatch(/^\+447700900\d{3}$/);
+    expect(otherShapes(column("currency", "character varying(3)"), "VR-vr_ab12-A")).toEqual(["GBP", "en"]);
+    expect(otherShapes(column("rating", "integer"), "x")).toContain(5);
+    expect(otherShapes(column("made", "timestamp with time zone"), "x")).toEqual([]);
   });
 });

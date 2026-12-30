@@ -254,16 +254,21 @@ export function passedTheRules(response: RestResult): boolean {
   return response.status >= 400 && typeof code === "string" && /^2[23]/.test(code);
 }
 
-/** True when the sender has no right to the table at all, whatever row they ask for. */
-function noRightToTable(response: RestResult): boolean {
+/**
+ * True when the database stopped the request for want of a right the sender
+ * doesn't have, to the table or to a function its policies call. That doesn't
+ * depend on the row or the value, and a request it stops changes nothing. A row
+ * that breaks a policy is worded in another way and isn't counted here.
+ */
+function hasNoRight(response: RestResult): boolean {
   const body = isRecord(response.body) ? response.body : {};
-  return response.status >= 400 && body["code"] === "42501" && /permission denied for (?:table|relation|view)/i.test(String(body["message"] ?? ""));
+  return response.status >= 400 && body["code"] === "42501" && /^permission denied for /i.test(String(body["message"] ?? ""));
 }
 
 /**
  * For a row its own user can't read, so a change couldn't be seen afterwards.
- * When the app gives signed-in users no right to the table, the database says
- * so, and that is an answer. Anything else leaves the question open.
+ * When signed-in users lack a right the request needs, the database says so,
+ * and that is an answer. Anything else leaves the question open.
  */
 async function tryUnreadable(
   probeCase: ProbeCase,
@@ -286,7 +291,7 @@ async function tryUnreadable(
     prefer: "return=representation",
   });
   const got = response.status < 300 && Array.isArray(response.body) && response.body.length > 0;
-  if (!got && !noRightToTable(response)) {
+  if (!got && !hasNoRight(response)) {
     return failedObservation(probeCase, operation, request, why);
   }
   return makeObservation({
@@ -498,7 +503,8 @@ async function loadTargetRow(
 
   const result = await client.rest(table.name, { query });
   if (result.status >= 300) {
-    return `Reading a seeded row returned HTTP ${result.status}.`;
+    const said = isRecord(result.body) && result.body["code"] === "42501" ? `: ${String(result.body["message"])}` : "";
+    return `Reading a seeded row returned HTTP ${result.status}${said}.`;
   }
 
   const rows = Array.isArray(result.body) ? result.body.filter(isRecord) : [];

@@ -96,6 +96,7 @@ describe.skipIf(!enabled)("sample apps with teams and roles", () => {
       ${TABLES.map((table) => `drop table if exists public.${table} cascade;`).join("\n")}
       drop function if exists public.is_org_member(uuid);
       drop function if exists public.my_company();
+      drop function if exists public.can_see_tickets();
     `);
 
   /** Builds the app, breaks it if asked, and waits until the API serves its tables. */
@@ -197,6 +198,17 @@ describe.skipIf(!enabled)("sample apps with teams and roles", () => {
     await build("tickets", ["tickets"], "revoke all on public.tickets from anon, authenticated");
     const kept = await verify([{ ...TICKETS[0], operations: ["select", "update", "delete"] } as Rule]);
     expect([failures(kept), untested(kept)]).toEqual([{}, []]);
+
+    // The same when what they lack is the function the table's policies call.
+    await build(
+      "tickets",
+      ["tickets"],
+      `create function public.can_see_tickets() returns boolean language sql stable as 'select false';
+       revoke execute on function public.can_see_tickets() from public, anon, authenticated;
+       create policy "asks" on public.tickets for all using (public.can_see_tickets())`,
+    );
+    const asks = await verify([{ ...TICKETS[0], operations: ["select", "update", "delete"] } as Rule]);
+    expect([failures(asks), untested(asks)]).toEqual([{}, []]);
 
     // The sender can't read the row they add, which used to hide this one.
     await build("tickets", ["tickets"], `create policy "oops" on public.tickets for insert with check (true)`);

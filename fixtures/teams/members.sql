@@ -2,7 +2,9 @@
 -- The members table is keyed by organisation and user, as many are.
 create table public.organizations (
   id uuid primary key default gen_random_uuid(),
-  name text not null
+  name text not null,
+  slug text not null unique check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+  phone text not null constraint valid_phone check (phone ~ '^\+[0-9]{8,15}$')
 );
 create table public.organization_members (
   organization_id uuid not null references public.organizations(id) on delete cascade,
