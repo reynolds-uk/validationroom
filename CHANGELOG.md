@@ -8,6 +8,7 @@ Each version is on npm as `validationroom`, with the matching `@validationroom/*
 - The title of the pull request comment counts what couldn't be told either way and what wasn't tested. With anything unclear it says "no new way in found" in place of "nothing opened up". A way in the map had an answer for, and this run didn't, is named.
 - The passport and public receipts say that the request that got through is left out, and that the access map isn't part of a receipt.
 - `/api/stats` no longer counts our own example plugin as somebody else's, and counts the repositories that aren't ours.
+- Updates `minimatch`, which had [a published flaw](https://osv.dev/GHSA-p9q2-3w37-w9wr) that a very long pattern could use to stall it.
 
 ## 0.23.2
 

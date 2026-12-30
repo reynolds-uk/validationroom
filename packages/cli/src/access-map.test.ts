@@ -23,7 +23,7 @@ describe("fields of what is open on purpose", () => {
     const comparison = compareMap([people(["id", "colour", "email", "owner", "owner.phone"])], map, new Set(), agreed);
     expect(comparison.givesMore).toEqual([{ way: "GET /api/people", who: "a visitor", added: ["email", "owner.phone", "colour"] }]);
     expect(needsOwner(comparison)).toBe(false);
-    const text = renderMap(comparison, "shop", makeStyle(false)).join("\n");
+    const text = renderMap("shop", comparison, { style: makeStyle(false), first: false }).join("\n");
     expect(text).toContain("Open on purpose, and gives more than you agreed to (1)");
     expect(text).toContain("GET /api/people  now also gives email, owner.phone, colour");
   });
