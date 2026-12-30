@@ -28,10 +28,14 @@ jobs:
             echo "The LOG_HEAD_SECRET secret is not set."
             exit 1
           fi
-          curl --fail --silent --show-error \
+          # The site sends its bare address on to www, and that answer alone looks
+          # like success, so the job only passes when the recorded head comes back.
+          answer="$(curl --fail --silent --show-error --location --proto-redir =https \
             --request POST "$LOG_URL/api/log/head" \
             --header "x-vr-log-head-secret: $LOG_HEAD_SECRET" \
-            --header "content-type: application/json"
+            --header "content-type: application/json")"
+          echo "$answer"
+          echo "$answer" | grep -q '"headHash":"sha256:'
 
       - name: Note that no log is configured
         if: vars.LOG_URL == ''
