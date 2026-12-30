@@ -4,7 +4,7 @@ import localFont from "next/font/local";
 
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { SITE_TITLE, SITE_URL, SUMMARY } from "@/lib/site";
+import { SITE_TITLE, SITE_URL, SHARE_TEXT, SUMMARY } from "@/lib/site";
 
 import "./globals.css";
 
@@ -33,12 +33,12 @@ export const metadata: Metadata = {
     locale: "en_GB",
     url: SITE_URL,
     title: SITE_TITLE,
-    description: SUMMARY,
+    description: SHARE_TEXT,
   },
   twitter: {
     card: "summary_large_image",
     title: SITE_TITLE,
-    description: SUMMARY,
+    description: SHARE_TEXT,
   },
 };
 

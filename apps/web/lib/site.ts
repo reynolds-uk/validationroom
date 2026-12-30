@@ -15,6 +15,10 @@ export const SHORT_VERSION = VERSION.split(".").slice(0, 2).join(".");
 
 export const SITE_TITLE = "ValidationRoom: see who can reach what in your app";
 
+/** What shows under the title when somebody shares a link. Longer text is cut off in the middle. */
+export const SHARE_TEXT =
+  "One command asks your running app the way a stranger would, and shows what answers. Free, open source, and it runs on your own machine.";
+
 /** One sentence that says what ValidationRoom is. Used as the site's description. */
 export const SUMMARY =
   "ValidationRoom is a free, open-source tool that shows who can reach what in a web app built with AI, and says what opened up each time the app changes. It asks the running app for each route and page the way a stranger would, on your own machine, and you say what is meant to be open. Any coding agent can run the check after a change and gets the request that got through, and a GitHub Action does it on each pull request. It also tests rules you agree to with real requests, such as one signed-in user trying to read, change or delete what another made.";
