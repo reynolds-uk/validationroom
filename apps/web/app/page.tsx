@@ -245,7 +245,7 @@ export default function HomePage() {
             </p>
             <ul>
               <li>
-                <Link href="/docs/contract">Every kind of rule</Link>
+                <Link href="/plugins">Everything it tests</Link>
               </li>
               <li>
                 <Link href="/docs/compare">How it sits beside other tools</Link>

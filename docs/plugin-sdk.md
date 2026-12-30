@@ -2,6 +2,8 @@
 
 A plugin is how ValidationRoom checks one kind of thing. The runner hands it scoped clients, it probes the app, and it reads what came back. There are two kinds: probe plugins, which can prove a rule, and advisory plugins, which can only add notes.
 
+The tool only runs the plugins it comes with. It can't load one from outside, so a new plugin is a pull request to this repository. For something particular to one app, a check in a few lines of YAML is simpler: see [checks.md](checks.md).
+
 The interface is in `packages/core/src/plugin/types.ts` and `advisory.ts`. The example plugin in `examples/plugin-hello` is a complete probe plugin you can copy.
 
 ## Probe plugins
@@ -48,13 +50,13 @@ The advisory context has one function, `query(sql)`. It runs SQL against the loc
 
 `vr/splinter` is the first-party advisory plugin. It runs the vendored Supabase splinter lints and maps each row to one note.
 
-## Writing a plugin
+## Adding a plugin
 
 1. Make a package with `@validationroom/core` as a dependency. Export the plugin object from `src/index.ts`.
 2. Point the package `types` at `./src/index.ts` so the CLI can typecheck against the source. Build to `dist` for runtime.
 3. Write unit tests with fake persona clients and fake HTTP responses. Cover a leak and a no-leak case, plus one failure case such as an errored request.
 4. Run `pnpm typecheck && pnpm lint && pnpm test`.
-5. Register the plugin. The first-party list is `apps/web/lib/registry.ts`, and `fixtures/registry.test.ts` checks it against the plugins the CLI runs. A hosted index for third-party plugins isn't built yet, so one is shown by adding it to that typed list after review.
+5. Add it to `PLUGINS` in `packages/cli/src/main.ts`, to `apps/web/lib/registry.ts` and to `apps/web/lib/what-it-tests.ts`. `fixtures/registry.test.ts` and `what-it-tests.test.ts` keep them the same. Then open a pull request.
 6. Give the plugin its own version, starting at `0.1.0`, and raise it whenever what it tests or how it judges changes. Receipts record it, so the same version has to mean the same behaviour.
 
 ## Rules for plugins

@@ -308,7 +308,7 @@ The runner gives plugins pre-authenticated persona clients and a scoped HTTP cli
 
 **Plugin versions:** each plugin has its own version, separate from the npm package version, and a receipt records it. It changes when what the plugin tests or how it judges changes, so two receipts with the same plugin version were judged the same way. A plugin at 0.1.0 hasn't changed since it was first published.
 
-**Registry:** served at `validationroom.com/api/registry` and shown on the plugins page, from `apps/web/lib/registry.ts`. A test keeps it the same as the plugins the CLI runs. Each entry lists the npm package, version and declared permissions. A hosted index for third-party plugins, listed after review, isn't built yet.
+**Registry:** served at `validationroom.com/api/registry` and shown at `/plugins` ("What it tests"), from `apps/web/lib/registry.ts`. A test keeps it the same as the plugins the CLI runs. Each entry lists the npm package, version and declared permissions. The CLI runs only these. It can't load a plugin from outside, so a new one is added by a pull request.
 
 ## 10. Independence rule
 
@@ -361,7 +361,7 @@ github.com/reynolds-uk/validationroom   (pnpm monorepo, TypeScript, Apache-2.0)
 4. **Independence.** A run works with any 2 of Anthropic, OpenAI and Google keys, and the receipt correctly records `cross_vendor`.
 5. **Verification.** `validationroom check` validates a published CI receipt offline (signature) and online (log inclusion), and flags it stale after a new commit.
 6. **Performance and cost.** On the fixtures: a verify finishes in under 5 minutes in GitHub Actions; a cached re-verify makes ≤ 1 model call; model cost per run is logged, with a target of under $0.10.
-7. **Extensibility.** A third-party example plugin, built from the SDK docs alone, can be added to the registry and runs end to end.
+7. **Extensibility.** A new plugin can be built from the SDK docs alone: `examples/plugin-hello` is one. (Changed in December 2026. This used to ask for third-party plugins in the registry, and the CLI has no way to load one.)
 8. **Docs.** The site has a quickstart, the spec, the plugin guide and the threat model.
 
 ## 14. Traction metrics (public, from the log)

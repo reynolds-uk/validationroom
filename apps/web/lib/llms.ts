@@ -40,7 +40,7 @@ ${DOCS_NAV.flatMap((group) => group.links)
 - [Full text for AI systems](${SITE_URL}/llms-full.txt): every docs page and these answers in one file
 - [Check a receipt](${SITE_URL}/verify): verify a receipt's signature, expiry and place in the public log without installing anything
 - [Post-quantum check](${SITE_URL}/pqc): free check of a live site's TLS 1.3 and post-quantum key exchange (X25519MLKEM768)
-- [Plugins](${SITE_URL}/plugins): the plugins that run each rule type, with versions and permissions
+- [What it tests](${SITE_URL}/plugins): every kind of test in plain words, which apps each works on, and what it doesn't test yet
 - [Specification](${SITE_URL}/spec): the design and principles
 - [Trust](${SITE_URL}/trust): what it touches on your machine, what AI models see, where keys are kept and what gets published
 - [Accuracy](${SITE_URL}/accuracy): the sample apps it is tested against on every change, and results on 25 real Lovable apps

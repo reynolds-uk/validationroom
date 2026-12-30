@@ -9,6 +9,9 @@ export const metadata = {
 
 A plugin is how ValidationRoom checks one kind of thing. The runner gives it scoped clients, it probes the app, and it reads what came back. There are two kinds: probe plugins, which can prove a rule, and advisory plugins, which can only add notes.
 
+The tool only runs the plugins it comes with. It can't load one from outside, so a new plugin is a pull request to
+the repository. For something particular to your own app, [write a check](/docs/checks) in a few lines of YAML.
+
 The repository guide is `docs/plugin-sdk.md`. The example plugin is in `examples/plugin-hello`.
 
 ## Probe plugins
@@ -53,13 +56,13 @@ interface Advisory {
 
 The advisory context has one function, `query(sql)`. It runs SQL against the local database in a read-only transaction with a statement timeout. Findings are recorded with the `advisory` outcome and cannot change a rule's outcome. `vr/splinter` is the first-party example.
 
-## Writing one
+## Adding one
 
 1. Make a package that depends on `@validationroom/core` and exports the plugin from `src/index.ts`.
 2. Point `types` at the source so the CLI can typecheck against it, and build to `dist` for runtime.
 3. Test with fake persona clients and fake HTTP responses. Cover a leak, a no-leak and one failure.
 4. Run `pnpm typecheck && pnpm lint && pnpm test`.
-5. Register it in `apps/web/lib/registry.ts`. A test keeps that list the same as the plugins the CLI runs. A hosted index for third-party plugins isn't built yet. For most needs, a check written in YAML is simpler: see `docs/checks.md`.
+5. Add it to `PLUGINS` in `packages/cli/src/main.ts`, to `apps/web/lib/registry.ts` and to `apps/web/lib/what-it-tests.ts`. Tests keep the three the same. Then open a pull request.
 6. Give it its own version and raise it whenever what it tests or how it judges changes. Receipts record it, so the same version has to mean the same behaviour.
 
 Keep keys, tokens, bodies and personal data out of observations and logs. Keep to the targets you declare. Write error messages for the person reading them. Do not overclaim: an outcome is one rule's result, not a verdict on the app.
