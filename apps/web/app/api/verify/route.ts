@@ -9,10 +9,10 @@ import {
 } from "@validationroom/sign";
 import { NextResponse } from "next/server";
 
-import { verifyChain } from "@/lib/log/chain";
+import { getLogReader } from "@/lib/log/cached";
 import { getLimiter } from "@/lib/log/limiter";
 import { verifyLogEntry } from "@/lib/log/verify";
-import { getReadStore, LogNotConfiguredError } from "@/lib/log/supabase";
+import { LogNotConfiguredError } from "@/lib/log/supabase";
 import { explainVerify, type VerifyFacts } from "@/lib/verify-explain";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +25,8 @@ const verifier = createSigstoreVerifier({ tufCachePath: join(tmpdir(), "sigstore
  * Checks one receipt: its hash-chain inclusion, its signature, its expiry and
  * whether a newer receipt for the same repo has made it stale. The receipt and
  * its bundle are in the response so `validationroom check <id>` can re-check
- * them offline.
+ * them offline. The signature, expiry and staleness are checked now;
+ * `inclusion.checked_at` says when the hash chain was last read.
  */
 export async function GET(request: Request): Promise<NextResponse> {
   const id = new URL(request.url).searchParams.get("id");
@@ -34,15 +35,23 @@ export async function GET(request: Request): Promise<NextResponse> {
   }
 
   try {
-    const entries = await getReadStore().list();
-    const result = await verifyLogEntry({ id, entries, verifier });
-    if (result === undefined) {
+    const log = getLogReader();
+    const entry = await log.receipt(id);
+    if (entry === undefined) {
       return NextResponse.json(
         { error: `No receipt with id ${id} is in the log.` },
         { status: 404 },
       );
     }
-    return NextResponse.json(result);
+    const [chain, newest] = await Promise.all([log.chain(entry.seq), log.newest(entry.repo)]);
+    return NextResponse.json(
+      await verifyLogEntry({
+        entry,
+        chain,
+        ...(newest === undefined ? {} : { newest }),
+        verifier,
+      }),
+    );
   } catch (error) {
     if (error instanceof LogNotConfiguredError) {
       return NextResponse.json({ error: error.message }, { status: 503 });
@@ -101,15 +110,15 @@ export async function POST(request: Request): Promise<NextResponse> {
 
     let inLog: VerifyFacts["inLog"];
     try {
-      const entries = await getReadStore().list();
-      const wanted = canonicalJson(parsed.receipt);
-      const ordered = [...entries].sort((left, right) => left.seq - right.seq);
-      const index = ordered.findIndex((entry) => canonicalJson(entry.receipt) === wanted);
-      if (index !== -1) {
-        inLog = {
-          id: ordered[index]!.id,
-          chainOk: verifyChain(ordered.slice(0, index + 1)).ok,
-        };
+      const log = getLogReader();
+      // An entry's id is its receipt's run id.
+      const entry = await log.receipt(parsed.receipt.run.id);
+      if (
+        entry !== undefined &&
+        canonicalJson(entry.receipt) === canonicalJson(parsed.receipt)
+      ) {
+        const { inclusion } = await verifyLogEntry({ entry, chain: await log.chain(entry.seq) });
+        inLog = { id: entry.id, chainOk: inclusion.ok };
       }
     } catch (error) {
       if (!(error instanceof LogNotConfiguredError)) {

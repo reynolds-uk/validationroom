@@ -6,7 +6,8 @@ import {
   type SigstoreBundle,
 } from "@validationroom/sign";
 
-import { verifyChain, type LogEntry } from "./chain";
+import { computeEntryHash, type LogEntry } from "./chain";
+import type { ChainState, NewestReceipt } from "./reader";
 
 export type LogVerifyStatus = "valid" | "stale" | "expired" | "invalid";
 
@@ -16,7 +17,8 @@ export interface LogVerifyResult {
   /** Included so `validationroom check <id>` can read it from the API. */
   receipt: Receipt;
   bundle: SigstoreBundle;
-  inclusion: { ok: boolean; head: string; count: number; reason?: string };
+  /** `checked_at` is when the oldest part of the log this relies on was last read in full. */
+  inclusion: { ok: boolean; head: string; count: number; checked_at: string; reason?: string };
   signature: { ok: boolean; identity?: string; reason?: string };
   expiry: { expires_at: string; expired: boolean };
   /** True when a newer receipt for the same repo is at another commit. */
@@ -26,8 +28,11 @@ export interface LogVerifyResult {
 }
 
 export interface VerifyLogEntryInput {
-  id: string;
-  entries: readonly LogEntry[];
+  entry: LogEntry;
+  /** The last check of the whole chain. */
+  chain: ChainState;
+  /** The newest entry for the same repo, which may be this one. */
+  newest?: NewestReceipt;
   /** Re-checks the Sigstore signature. Without one the signature is not checked. */
   verifier?: BundleVerifier;
   /** For tests. Defaults to now. */
@@ -39,37 +44,37 @@ function message(error: unknown): string {
 }
 
 /**
- * Checks one receipt in the log: that its row is part of an unbroken hash
- * chain, that its stored signature still verifies and belongs to the recorded
+ * Checks one receipt in the log: that its row still matches its own hash and is
+ * part of an unbroken chain, that its stored signature still verifies and belongs to the recorded
  * identity, that it has not expired, and whether a newer receipt for the same
  * repo has superseded it.
  */
 export async function verifyLogEntry(
   input: VerifyLogEntryInput,
-): Promise<LogVerifyResult | undefined> {
-  const ordered = [...input.entries].sort((left, right) => left.seq - right.seq);
-  const index = ordered.findIndex((entry) => entry.id === input.id);
-  if (index === -1) {
-    return undefined;
-  }
-  const entry = ordered[index]!;
+): Promise<LogVerifyResult> {
+  const { entry, chain, newest } = input;
   const now = input.now ?? new Date();
   const problems: string[] = [];
   const notes: string[] = [];
   // An expired or stale receipt is not invalid; only a failed check is.
   let invalid = false;
 
-  // Inclusion: the chain up to and including this entry must add up.
-  const prefix = verifyChain(ordered.slice(0, index + 1));
+  // Inclusion: the chain up to and including this entry must add up. A break
+  // after it says nothing about it.
+  const broken =
+    chain.brokenAt !== undefined && chain.brokenAt.seq <= entry.seq
+      ? chain.brokenAt
+      : computeEntryHash(entry) === entry.entryHash
+        ? undefined
+        : { id: entry.id, reason: "the entry hash does not match the entry's content" };
   const inclusion = {
-    ok: prefix.ok,
-    head: prefix.head,
-    count: ordered.length,
-    ...(prefix.brokenAt === undefined
-      ? {}
-      : { reason: `${prefix.brokenAt.id}: ${prefix.brokenAt.reason}` }),
+    ok: broken === undefined,
+    head: broken === undefined ? entry.entryHash : chain.head,
+    count: chain.count,
+    checked_at: chain.checkedAt,
+    ...(broken === undefined ? {} : { reason: `${broken.id}: ${broken.reason}` }),
   };
-  if (!prefix.ok) {
+  if (!inclusion.ok) {
     invalid = true;
     problems.push(`the log chain does not verify: ${inclusion.reason ?? "unknown break"}`);
   }
@@ -124,12 +129,8 @@ export async function verifyLogEntry(
   }
 
   // Staleness: a later receipt for the same repo at a different commit.
-  const later = ordered.filter(
-    (other) => other.seq > entry.seq && other.repo.toLowerCase() === entry.repo.toLowerCase(),
-  );
-  const newest = later.at(-1);
   let stale = false;
-  if (newest !== undefined && newest.commit !== entry.commit) {
+  if (newest !== undefined && newest.seq > entry.seq && newest.commit !== entry.commit) {
     stale = true;
     notes.push(`a newer receipt for this repo is for commit ${newest.commit}`);
   }

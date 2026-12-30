@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 
 import { verifyChain } from "@/lib/log/chain";
+import { getLogReader } from "@/lib/log/cached";
 import { getReadStore, getWriteStore, LogNotConfiguredError } from "@/lib/log/supabase";
 
 export const dynamic = "force-dynamic";
@@ -18,18 +19,20 @@ function sameSecret(given: string | null, expected: string): boolean {
 
 /**
  * The log's current head, plus the heads published so far. Anyone can read
- * this and compare it with the log to spot a changed past.
+ * this and compare it with the log to spot a changed past. `checked_at` says
+ * when the chain was last read.
  */
 export async function GET(): Promise<NextResponse> {
   try {
-    const store = getReadStore();
-    const entries = await store.list();
-    const chain = verifyChain(entries);
-    const published = await store.listHeads();
+    const [chain, published] = await Promise.all([
+      getLogReader().chain(),
+      getReadStore().listHeads(),
+    ]);
     return NextResponse.json({
       head: chain.head,
       entry_count: chain.count,
       chain_ok: chain.ok,
+      checked_at: chain.checkedAt,
       published,
     });
   } catch (error) {
@@ -44,7 +47,8 @@ export async function GET(): Promise<NextResponse> {
 /**
  * Publishes the current head. The daily workflow calls this, so the head is
  * recorded outside the append path and a rewritten log shows up as a
- * difference. Guarded by LOG_HEAD_SECRET.
+ * difference. It reads the whole log, uncached, and is the only thing that
+ * does. Guarded by LOG_HEAD_SECRET.
  */
 export async function POST(request: Request): Promise<NextResponse> {
   const secret = process.env["LOG_HEAD_SECRET"];

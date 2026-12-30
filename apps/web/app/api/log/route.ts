@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createSigstoreVerifier } from "@validationroom/sign";
 import { NextResponse } from "next/server";
 
+import { refreshLog } from "@/lib/log/cached";
 import { getLimiter } from "@/lib/log/limiter";
 import { handlePublish } from "@/lib/log/publish";
 import { clientIp } from "@/lib/log/request";
@@ -34,6 +35,9 @@ export async function POST(request: Request): Promise<NextResponse> {
       limiter: getLimiter(),
       ip: clientIp(request),
     });
+    if (result.status === 201) {
+      refreshLog();
+    }
     const headers: Record<string, string> = {};
     if (result.status === 429 && result.body.retry_after_s !== undefined) {
       headers["retry-after"] = String(result.body.retry_after_s);

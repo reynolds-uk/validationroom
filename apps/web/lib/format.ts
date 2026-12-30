@@ -36,6 +36,13 @@ export function formatOrdinalDate(iso: string): string {
   return `${day}${ordinalSuffix(day)} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
 }
 
+/** The same with the time, e.g. "10th December 2026 at 09:05 UTC". */
+export function formatOrdinalTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return `${formatOrdinalDate(iso)} at ${date.toISOString().slice(11, 16)} UTC`;
+}
+
 export function shortCommit(commit: string): string {
   return commit.slice(0, 7);
 }

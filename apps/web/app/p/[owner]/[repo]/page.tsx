@@ -3,7 +3,8 @@ import Link from "next/link";
 
 import { Limits } from "@/components/limits";
 import { formatOrdinalDate } from "@/lib/format";
-import { getReadStore, LogNotConfiguredError } from "@/lib/log/supabase";
+import { getLogReader } from "@/lib/log/cached";
+import { LogNotConfiguredError } from "@/lib/log/supabase";
 import { buildPassport, STATUS_LABEL, type PassportRun, type PublicPassport } from "@/lib/passport";
 import { samplePassportRepo, samplePassportRuns } from "@/lib/sample-passport";
 
@@ -21,15 +22,7 @@ function isExample(owner: string, repo: string): boolean {
 
 async function loadRuns(repo: string): Promise<PassportRun[] | undefined> {
   try {
-    const entries = await getReadStore().list();
-    return entries
-      .filter((entry) => entry.repo === repo)
-      .map((entry) => ({
-        id: entry.id,
-        commit: entry.commit,
-        createdAt: entry.createdAt,
-        receipt: entry.receipt,
-      }));
+    return await getLogReader().runs(repo);
   } catch (error) {
     if (error instanceof LogNotConfiguredError) {
       return undefined;

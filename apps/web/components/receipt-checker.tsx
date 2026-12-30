@@ -80,8 +80,8 @@ export function ReceiptChecker() {
           A receipt in the public log
         </label>
         <p className="mt-1 text-sm text-[var(--muted)]">
-          Paste its id or its link. The receipt&rsquo;s page checks its signature and its place in
-          the log as it loads.
+          Paste its id or its link. The receipt&rsquo;s page checks its signature as it loads, and
+          says when its place in the log was last checked.
         </p>
         <div className="mt-3 flex flex-col gap-3 sm:flex-row">
           <input

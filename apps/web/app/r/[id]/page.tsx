@@ -7,13 +7,17 @@ import { notFound } from "next/navigation";
 
 import { Limits } from "@/components/limits";
 import { ReceiptView } from "@/components/receipt-view";
-import { formatOrdinalDate } from "@/lib/format";
+import { formatOrdinalDate, formatOrdinalTime } from "@/lib/format";
 import { sampleReceipt, sampleReceiptId, sampleRuleText } from "@/lib/sample-receipt";
-import { verifyChain, type LogEntry } from "@/lib/log/chain";
-import { getReadStore, LogNotConfiguredError } from "@/lib/log/supabase";
+import { getLogReader } from "@/lib/log/cached";
+import type { LogEntry } from "@/lib/log/chain";
+import type { ChainState, LogReader, NewestReceipt } from "@/lib/log/reader";
+import { LogNotConfiguredError } from "@/lib/log/supabase";
 import { verifyLogEntry } from "@/lib/log/verify";
 import { explainVerify, type Level, type VerifyExplanation } from "@/lib/verify-explain";
 
+// The receipt and the state of the log come from the cache. The page itself is
+// drawn for each visit, so a receipt shows as expired from the moment it is.
 export const dynamic = "force-dynamic";
 
 const verifier = createSigstoreVerifier({ tufCachePath: join(tmpdir(), "sigstore-tuf") });
@@ -26,14 +30,17 @@ const MARK: Record<Level, { symbol: string; className: string }> = {
 
 /** The full check of one log entry, in plain words, or undefined if it couldn't run. */
 async function checkEntry(
-  id: string,
-  entries: LogEntry[],
+  entry: LogEntry,
+  chain: ChainState,
+  newest: NewestReceipt | undefined,
 ): Promise<VerifyExplanation | undefined> {
   try {
-    const result = await verifyLogEntry({ id, entries, verifier });
-    if (result === undefined) {
-      return undefined;
-    }
+    const result = await verifyLogEntry({
+      entry,
+      chain,
+      ...(newest === undefined ? {} : { newest }),
+      verifier,
+    });
     return explainVerify({
       status: result.status,
       signed: result.signature.ok,
@@ -54,9 +61,9 @@ type PageProps = {
   params: Promise<{ id: string }>;
 };
 
-async function loadEntries(): Promise<LogEntry[] | undefined> {
+function openLog(): LogReader | undefined {
   try {
-    return await getReadStore().list();
+    return getLogReader();
   } catch (error) {
     if (error instanceof LogNotConfiguredError) {
       return undefined;
@@ -94,8 +101,8 @@ export default async function ReceiptPage({ params }: PageProps) {
       </div>
     );
   }
-  const entries = await loadEntries();
-  if (entries === undefined) {
+  const log = openLog();
+  if (log === undefined) {
     return (
       <div className="vr-container py-12 sm:py-16">
         <div className="mx-auto max-w-[56rem]">
@@ -109,13 +116,13 @@ export default async function ReceiptPage({ params }: PageProps) {
     );
   }
 
-  const entry = entries.find((candidate) => candidate.id === id);
+  const entry = await log.receipt(id);
   if (entry === undefined) {
     notFound();
   }
 
-  const chain = verifyChain(entries);
-  const checked = await checkEntry(entry.id, entries);
+  const [chain, newest] = await Promise.all([log.chain(entry.seq), log.newest(entry.repo)]);
+  const checked = await checkEntry(entry, chain, newest);
 
   return (
     <div className="vr-container py-12 sm:py-16">
@@ -127,8 +134,11 @@ export default async function ReceiptPage({ params }: PageProps) {
         </p>
 
         {checked === undefined ? null : (
-          <section className="vr-card mt-8 p-5 sm:p-6" aria-label="Checked just now">
-            <p className="text-xs text-[var(--muted)]">Checked as this page loaded</p>
+          <section className="vr-card mt-8 p-5 sm:p-6" aria-label="Checks on this receipt">
+            <p className="text-xs text-[var(--muted)]">
+              Signature and expiry checked as this page loaded. Hash chain last checked on{" "}
+              {formatOrdinalTime(chain.checkedAt)}.
+            </p>
             <p className={`mt-1 text-lg font-semibold ${MARK[checked.level].className}`}>
               {checked.headline}
             </p>
@@ -158,7 +168,7 @@ export default async function ReceiptPage({ params }: PageProps) {
               <dt className="text-xs text-[var(--muted)]">Hash chain</dt>
               <dd className="mt-0.5">
                 {chain.ok
-                  ? `Unbroken. The log head is ${chain.head.slice(0, 23)}…`
+                  ? `Unbroken across ${chain.count} entries when last checked, on ${formatOrdinalTime(chain.checkedAt)}. The log head is ${chain.head.slice(0, 23)}…`
                   : `Broken at ${chain.brokenAt?.id ?? "an unknown entry"}: ${
                       chain.brokenAt?.reason ?? "unknown reason"
                     }`}
