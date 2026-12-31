@@ -15,9 +15,10 @@ npx validationroom map
 ```
 
 It finds the app at the address that worked last time, the port your project's own files name, or
-port 3000. If the app isn't running, it offers to start it with the app's own `dev` script.
+port 3000. If the app isn't running, it offers to start it with the app's own `dev` or `start` script.
 
-[Any coding agent](/docs/agents) can run it after a change, and the
+`npx validationroom setup` makes the map and then has your coding agent run it after each change.
+[Any coding agent](/docs/agents) can, and the
 [GitHub Action](/docs/github-actions) runs it on each pull request.
 
 ```text

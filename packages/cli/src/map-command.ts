@@ -39,6 +39,7 @@ import { likelyAddresses, rememberAddress } from "./app-address.js";
 import { answers, appCommand, startApp, type RunningApp } from "./app-process.js";
 import type { Env } from "./local-env.js";
 import { describeProject, nestedAppsNote, projectDir } from "./project.js";
+import { mayStart } from "./start-consent.js";
 import { AGENT_LAST_LINE } from "./shell-words.js";
 import { SYMBOLS, type Style } from "./style.js";
 
@@ -53,8 +54,8 @@ type Write = (line: string) => void;
 export interface MapPrompts {
   /** Yes or no. */
   confirm: (question: string) => Promise<boolean>;
-  /** Which of these; undefined when the person would rather decide later. */
-  tick: (question: string, choices: string[]) => Promise<number[] | undefined>;
+  /** Which of these; undefined when the person would rather decide later. `ticked` are ticked to start with. */
+  tick: (question: string, choices: string[], ticked?: number[]) => Promise<number[] | undefined>;
 }
 
 export interface MapOptions {
@@ -67,6 +68,8 @@ export interface MapOptions {
   onStarted?: (app: RunningApp) => void;
   /** Set when a coding agent asked, so the advice is addressed to it. The last line of its instructions. */
   agentLastLine?: string;
+  /** Run by `setup`, which goes on to the coding agent by itself. */
+  inSetup?: boolean;
 }
 
 /** Why the app wasn't asked. Part of the JSON output, so scripts can tell the reasons apart. */
@@ -89,26 +92,38 @@ async function findApp(
   const candidates = named === undefined ? likelyAddresses(folder, env) : [named];
   const url = candidates[0] ?? "http://127.0.0.1:3000";
   const wantsStart = argv.includes("--start");
-  for (const candidate of wantsStart ? [] : candidates) {
-    if (await answers(candidate)) {
+  const silent: string[] = [];
+  for (const candidate of candidates) {
+    if (!(await answers(candidate))) {
+      silent.push(candidate);
+    } else if (!wantsStart) {
       return { url: candidate };
     }
   }
   const how = appCommand(folder);
-  const mayStart =
-    named === undefined || wantsStart
-      ? how !== undefined &&
-        (wantsStart || (await options.prompts?.confirm(`Nothing answers at ${url}. Start the app with ${how.text}?`)) === true)
-      : false;
-  if (!mayStart) {
+  // With nobody to ask, the answer they gave to `setup` stands.
+  const agreed = options.prompts === undefined ? mayStart(folder, env) : "no";
+  const starting =
+    how !== undefined &&
+    (wantsStart ||
+      agreed === "yes" ||
+      (named === undefined && (await options.prompts?.confirm(`Nothing answers at ${url}. Start the app with ${how.text}?`)) === true));
+  if (!starting) {
     write(
       `Nothing answers at ${url}. Start the app, then run this again` +
-        (named === undefined ? ". If it uses another port, set APP_URL (APP_URL=http://127.0.0.1:5173)." : "."),
+        (named === undefined ? ". If it uses another port, set APP_URL (APP_URL=http://127.0.0.1:5173)." : ".") +
+        (agreed === "changed"
+          ? " Its start script has changed since you let ValidationRoom start it, so it wasn't started. To agree again: npx validationroom setup."
+          : ""),
     );
     return undefined;
   }
   write(`Starting the app with ${how?.text ?? ""}…`);
-  const started = await startApp(folder);
+  // A coding agent is waiting for an unattended check, and it has a time limit of its own.
+  const started = await startApp(folder, {
+    silent,
+    ...(options.prompts === undefined && !wantsStart ? { waitMs: 60_000 } : {}),
+  });
   write(`It answers at ${started.url}.`);
   return { url: started.url, started };
 }
@@ -342,8 +357,8 @@ export async function runMap(
       } else {
         saveMap(path, next, fields);
         say(`${saved === undefined ? "Saved" : "Updated"} ${MAP_FILE}. Commit it: a change to who can reach what then shows in review.`);
-        if (saved === undefined && options.agentLastLine === undefined) {
-          say("To have your coding agent check after each change: https://validationroom.com/docs/agents");
+        if (saved === undefined && options.agentLastLine === undefined && options.inSetup !== true) {
+          say("To have your coding agent check after each change, so you don't have to remember: npx validationroom setup");
         }
       }
     }

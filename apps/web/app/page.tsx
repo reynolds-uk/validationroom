@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { CaughtExample } from "@/components/caught-example";
 import { CodeBlock } from "@/components/code-block";
 import { JsonLd } from "@/components/json-ld";
-import { MapOutput } from "@/components/map-output";
+import { SetupOutput } from "@/components/setup-output";
 import { FAQS, GITHUB_URL, NPM_URL, SITE_TITLE, SITE_URL, SUMMARY, VERSION } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -78,7 +78,7 @@ export default function HomePage() {
             agent what to close.
           </p>
           <div className="mt-7 max-w-[28rem]">
-            <CodeBlock code="npx validationroom map" label="the command that shows what is open" prompt />
+            <CodeBlock code="npx validationroom setup" label="the command that sets it up" prompt />
           </div>
           <p className="mt-4 text-[var(--muted)]">
             Free and open source. It runs on your own machine, with no account and no AI key.
@@ -95,19 +95,22 @@ export default function HomePage() {
           <div className="vr-side">
             <h2 id="start-heading">Set it up once</h2>
             <p>
-              Run <code>npx validationroom map</code> in your app&rsquo;s folder. It shows what a
+              Run <code>npx validationroom setup</code> in your app&rsquo;s folder. It shows what a
               stranger can get now, and you tick what is meant to be open.
             </p>
             <p>
-              Then <Link href="/docs/agents">have your coding agent check</Link> each change, so you
-              don&rsquo;t have to remember. In Claude Code, Cursor and Codex the check runs by itself.{" "}
+              Then it asks which coding agent you use and turns the check on there, so you don&rsquo;t
+              have to remember. In Claude Code, Cursor and Codex it runs by itself after a change that
+              matters. <Link href="/docs/agents">Other agents</Link> are told to run it.
+            </p>
+            <p>
               <Link href="/docs/github-actions">Pull requests</Link> can be checked too.
             </p>
             <p>
               You need Node 22 or later. <Link href="/docs">Read the quick start</Link>.
             </p>
           </div>
-          <MapOutput />
+          <SetupOutput />
         </div>
       </section>
 

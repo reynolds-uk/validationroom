@@ -58,11 +58,18 @@ export async function answers(url: string, timeoutMs = 2000): Promise<boolean> {
 
 function stopper(child: ChildProcess): () => void {
   let stopped = false;
-  return () => {
+  // The app runs in a group of its own, so stopping this program doesn't stop it.
+  const cutShort = (signal: NodeJS.Signals): void => {
+    stop();
+    process.kill(process.pid, signal);
+  };
+  const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+  const stop = (): void => {
     if (stopped) {
       return;
     }
     stopped = true;
+    SIGNALS.forEach((signal) => process.off(signal, cutShort));
     try {
       // The script starts the server as a child of its own, so the whole group goes.
       if (process.platform !== "win32" && child.pid !== undefined) {
@@ -74,12 +81,25 @@ function stopper(child: ChildProcess): () => void {
       // Already gone.
     }
   };
+  SIGNALS.forEach((signal) => process.once(signal, cutShort));
+  return stop;
+}
+
+/** The port in "Server running on port 3000", for a server that prints no address. */
+export function portIn(output: string): string | undefined {
+  // "Port 3000 is in use" names a port where some other program answers.
+  return /in use|EADDRINUSE/i.test(output) ? undefined : /\bport\s*[:=]?\s*(\d{2,5})\b/i.exec(output.replace(COLOUR_CODES, ""))?.[1];
 }
 
 /** Starts the app and resolves once it answers. Rejects with its last words when it stops or never does. */
 export async function startApp(
   folder: string,
-  options: { env?: NodeJS.ProcessEnv; waitMs?: number } = {},
+  options: {
+    env?: NodeJS.ProcessEnv;
+    waitMs?: number;
+    /** Addresses where nothing answered a moment ago, so what answers there now is this app. */
+    silent?: readonly string[];
+  } = {},
 ): Promise<RunningApp> {
   const how = appCommand(folder);
   if (how === undefined) {
@@ -113,6 +133,14 @@ export async function startApp(
     const url = addressIn(output);
     if (url !== undefined && (await answers(url, 30_000))) {
       return { url, stop };
+    }
+    if (url === undefined && !ended) {
+      const port = portIn(output);
+      for (const guess of [...(port === undefined ? [] : [`http://localhost:${port}`]), ...(options.silent ?? [])]) {
+        if (await answers(guess, 5000)) {
+          return { url: guess, stop };
+        }
+      }
     }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }

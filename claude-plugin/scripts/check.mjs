@@ -173,7 +173,7 @@ const caller = (who) => (who === "another user" ? "a different signed-in user" :
 export function readResult(app, result, changed, told, mayBlock) {
   if (result.ran !== true) {
     if (result.why === "not-running") {
-      return { note: "the app isn't running, so this change wasn't tested. It will be once the app is up.", once: `${app}:not-running` };
+      return { note: "the app isn't running, so this change wasn't tested. It will be once the app is up. To let ValidationRoom start it for you: npx validationroom setup.", once: `${app}:not-running` };
     }
     return { note: `not tested. ${short(result.reason ?? "The check didn't run.", 300)}`, once: `${app}:${result.why ?? "failed"}` };
   }

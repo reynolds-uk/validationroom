@@ -4,8 +4,9 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { addressIn, appCommand, startApp } from "./app-process.js";
+import { addressIn, appCommand, portIn, startApp } from "./app-process.js";
 import { runMap, type MapPrompts } from "./map-command.js";
+import { allowStart } from "./start-consent.js";
 import { makeStyle } from "./style.js";
 
 // The command on a small app: a server whose private route can be opened up,
@@ -208,6 +209,24 @@ describe("validationroom map", () => {
     expect(parsed).toMatchObject({ ran: true, first_map: true, closed: 1, opened: [] });
   });
 
+  it("starts the app itself only when the person has let it, and stops it again", async () => {
+    const home = folder();
+    const dir = folder({
+      "package.json": JSON.stringify({ scripts: { dev: "node run.cjs" } }),
+      "package-lock.json": "{}",
+      "server.js": 'app.get("/api/invoices", list);',
+      "run.cjs":
+        'const s = require("http").createServer((q, r) => { r.statusCode = 401; r.end("{}"); }); s.listen(0, "127.0.0.1", () => console.log("http://127.0.0.1:" + s.address().port));',
+    });
+    const env = { HOME: home, XDG_CONFIG_HOME: home, APP_URL: "http://127.0.0.1:9" };
+    expect((await map(dir, ["--check", "--json"], undefined, env)).text).toContain("not-running");
+    allowStart(dir, true, env);
+    const asked = JSON.parse((await map(dir, ["--check", "--json"], undefined, env)).text) as { ran: boolean; app: string; closed: number };
+    expect(asked).toMatchObject({ ran: true, closed: 1 });
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await expect(fetch(asked.app)).rejects.toThrow();
+  }, 30_000);
+
   it("says how to go on when nothing answers and nobody can be asked", async () => {
     const result = await map(folder(), [], undefined, { APP_URL: "http://127.0.0.1:9" });
     expect(result.code).toBe(2);
@@ -220,6 +239,12 @@ describe("starting the app", () => {
     expect(addressIn("  \u001b[32m➜\u001b[39m  Local:   http://localhost:\u001b[1m5173\u001b[22m/")).toBe("http://localhost:5173");
     expect(addressIn("Listening on http://0.0.0.0:8080")).toBe("http://127.0.0.1:8080");
     expect(addressIn("Docs at https://example.com:443")).toBeUndefined();
+  });
+
+  it("reads a port when that is all it prints, but not one another program has", () => {
+    expect(portIn("Server running on port 4000")).toBe("4000");
+    expect(portIn("listening, PORT=8080")).toBe("8080");
+    expect(portIn("Port 3000 is in use, trying another one")).toBeUndefined();
   });
 
   it("uses the project's own script and package manager", () => {
@@ -240,6 +265,20 @@ describe("starting the app", () => {
     app.stop();
     await new Promise((resolve) => setTimeout(resolve, 800));
     await expect(fetch(app.url)).rejects.toThrow();
+  }, 30_000);
+
+  it("finds an app that prints nothing where nobody was answering before", async () => {
+    const port = (server.address() as AddressInfo).port;
+    await new Promise((resolve) => server.close(resolve));
+    const dir = folder({
+      "package.json": JSON.stringify({ scripts: { dev: "node run.cjs" } }),
+      "package-lock.json": "{}",
+      "run.cjs": `require("http").createServer((q, r) => r.end("ok")).listen(${port}, "127.0.0.1");`,
+    });
+    const app = await startApp(dir, { silent: [url] });
+    expect(app.url).toBe(url);
+    app.stop();
+    server.listen(0, "127.0.0.1");
   }, 30_000);
 
   it("gives the app's last words when it stops first", async () => {

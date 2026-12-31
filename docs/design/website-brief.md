@@ -26,7 +26,7 @@ A first visitor told us they didn't see why they would need this, and that they 
 
 1. The headline and why it matters: a check can go missing without the app looking any different.
 2. The real pull request: the check that went, and what ValidationRoom said.
-3. Setting it up once, with what the terminal prints.
+3. Setting it up once, with one command, and what the terminal prints.
 4. Six questions, starting with who needs it and who doesn't.
 
 Everything else has a page in the docs: the recording at /docs/demo, the agents, pull requests, what it tests, the real-app results and the rest of the questions. Don't add a part to the homepage without taking one away.

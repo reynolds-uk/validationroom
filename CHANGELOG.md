@@ -2,6 +2,14 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.26.0
+
+- `npx validationroom setup` does everything that has to be done once. It makes the first map, asks what is meant to be open, asks which coding agents you use, and turns the check on in each one, so nobody has to remember to run it. `setup --remove` takes it out again. In the session it is `/setup`.
+- A check can start your app when it isn't running, ask it and stop it again, if you say it may. The answer is kept on your machine, not in the project, and only for the start script you agreed to.
+- An app that prints only a port, or nothing at all, is now found when ValidationRoom starts it. It used to need an address in what the app prints.
+- Pressing Ctrl-C while ValidationRoom is running your app now stops the app too.
+- The homepage starts with why this matters and is much shorter. The recording and the full list of questions have their own pages in the docs.
+
 ## 0.25.1
 
 - ValidationRoom no longer calls itself a developer preview. It is live and free to use. Before 1.0 a command or a file it writes may still change, and this page will say so.

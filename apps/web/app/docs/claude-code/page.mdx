@@ -13,7 +13,8 @@ opened up, Claude is told the request that got through before it finishes.
 
 ## Install it
 
-In your terminal:
+In your app's folder, `npx validationroom setup` makes the first [access map](/docs/map) and adds the
+plugin for you. To add it yourself, in your terminal:
 
 ```bash
 claude plugin marketplace add reynolds-uk/validationroom
@@ -56,7 +57,8 @@ When a route that is open on purpose [starts giving new fields](/docs/map), it s
 It says so, and never shows a pass for something it didn't test.
 
 - If the app isn't running, it says the change wasn't tested, and tests it at the end of a later turn
-  once the app is up. It doesn't start your app.
+  once the app is up. It starts the app itself only if you said it may, which `npx validationroom setup`
+  asks. It stops the app again afterwards.
 - If your app's settings point at a hosted database, it sends nothing.
 - If the app was started before the change and doesn't reload by itself, it is still running the old
   code. The plugin asks Claude to restart it, once, and says the change wasn't tested until it is.
