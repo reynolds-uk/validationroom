@@ -34,7 +34,7 @@ const ALL_METHODS: Method[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 const methodTest = (group: number): string =>
   String.raw`(?:req(?:uest)?\.method|method)\s*===?\s*(["'])(GET|POST|PUT|PATCH|DELETE)` + `\\${group}`;
 const pathTest = (group: number): string =>
-  String.raw`(?:[\w$.]*pathname|req(?:uest)?\.url|url|path)\s*===?\s*(["'])(\/[^"'\s]*)` + `\\${group}`;
+  String.raw`(?:(?<![\w$.])[\w$.]*pathname|req(?:uest)?\.url|url|path)\s*===?\s*(["'])(\/[^"'\s]*)` + `\\${group}`;
 // Group numbers: the first test's quote and value are 1 and 2, the second's 3 and 4.
 const METHOD_THEN_PATH = new RegExp(`${methodTest(1)}\\s*&&\\s*${pathTest(3)}`, "g");
 const PATH_THEN_METHOD = new RegExp(`${pathTest(1)}\\s*&&\\s*${methodTest(3)}`, "g");
@@ -42,7 +42,7 @@ const PATH_ONLY = new RegExp(pathTest(1), "g");
 
 const PATTERN = /^\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+\/[a-z]*/;
 /** Whether a slash after this code begins a regular expression, and isn't a division or a closing tag. */
-const startsPattern = (before: string): boolean => /(?:[(,=:[!&|?;{]|=>|\breturn)\s*$/.test(before.slice(-40));
+const startsPattern = (before: string): boolean => /(?:[(,=:[!&|?;{]|=>|\breturn)\s*$/.test(before);
 
 /**
  * The source with comments and run-time template strings blanked, keeping
@@ -82,9 +82,9 @@ export function codeOnly(source: string): string {
       const whole = source.slice(i, j + 1);
       out += whole.includes("${") || whole.includes("\n") ? blank(whole) : whole;
       i = j + 1;
-    } else if (char === "/" && startsPattern(out)) {
+    } else if (char === "/" && startsPattern(source.slice(Math.max(0, i - 40), i))) {
       // A regular expression can hold a quote, which would be taken for the start of a string.
-      const pattern = PATTERN.exec(source.slice(i, i + 2000))?.[0] ?? char;
+      const pattern = PATTERN.exec(source.slice(i, i + 300))?.[0] ?? char;
       out += pattern;
       i += pattern.length;
     } else {
@@ -113,7 +113,7 @@ function contractPath(path: string): string {
 // one segment (an id), and an optional last group of fixed endings such as
 // (\\/undo|\\/history)?. Anything else is left alone, not guessed at.
 const PATH_MATCH = new RegExp(
-  String.raw`(?:(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*)?(?:[\w$.]*pathname|req(?:uest)?\.url|url|path)\s*\.match\(\s*\/\^((?:\\.|\[[^\]]*\]|[^\/\n\\\[])+?)\$?\/[a-z]*\s*\)`,
+  String.raw`(?:(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*)?(?:(?<![\w$.])[\w$.]*pathname|req(?:uest)?\.url|url|path)\s*\.match\(\s*\/\^((?:\\.|\[[^\]]*\]|[^\/\n\\\[])+?)\$?\/[a-z]*\s*\)`,
   "g",
 );
 const ONE_SEGMENT = /\((?:\?:)?(?:\[\^\/\]\+|\[\^\/\]\*|\\d\+|\\w\+|\[[^\]]+\]\+)\)|\[\^\/\]\+|\\d\+|\\w\+/g;

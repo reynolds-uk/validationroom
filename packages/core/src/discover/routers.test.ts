@@ -136,3 +136,17 @@ describe("codeOnly", () => {
     expect(expressRoutesIn(code)).toEqual([{ path: "/after", methods: ["GET"] }]);
   });
 });
+
+describe("a file that isn't what it seems", () => {
+  it.each([
+    ["calls that never close", "app.get('/a',"],
+    ["mounts that never close", "app .use("],
+    ["one long word", "aRouter"],
+    ["a list that never ends", "router.use(r.p,r.q);{p:'/a'}"],
+    ["patterns that never close", "=/a["],
+  ])("reads %s without keeping anybody waiting", (_, part) => {
+    const started = performance.now();
+    expressRoutesIn(part.repeat(Math.floor(390_000 / part.length)));
+    expect(performance.now() - started).toBeLessThan(5000);
+  });
+});

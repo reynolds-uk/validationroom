@@ -61,7 +61,7 @@ const MADE = new RegExp(
 );
 /** `export default Router().use("/api", api)`: a router with no name of its own. */
 const MADE_TO_EXPORT = new RegExp(String.raw`\b(?:export\s+default|module\.exports\s*=)\s*(?:new\s+)?${MAKER}\s*(?:<[^()\n]{0,200}>)?\s*\(`, "g");
-const GIVEN = new RegExp(String.raw`(${NAME})\s*:\s*(?:Hono|OpenAPIHono|Express|express\.\w+|Application|FastifyInstance|Router)\b`, "g");
+const GIVEN = new RegExp(String.raw`(?<![\w$])(${NAME})\s*:\s*(?:Hono|OpenAPIHono|Express|express\.\w+|Application|FastifyInstance|Router)\b`, "g");
 // A receiver that is plainly a server or a router by its name. `api.get(...)` and
 // `client.get(...)` are usually calls out to somewhere else, so they only count
 // when the name was made as a router.
@@ -70,12 +70,16 @@ const MEMBER_CALL = new RegExp(String.raw`(?<![\w$])(${NAME})\s*(?=\.\s*(?:get|p
 const NEXT_IN_CHAIN = new RegExp(String.raw`\s*\.\s*(${NAME})\s*(?:<[^()\n]{0,200}>)?\s*\(`, "y");
 const VERBS = new Set(["get", "post", "put", "patch", "delete", "all"]);
 const LONGEST_CALL = 60_000;
+/** How much more may be read of one file while matching brackets. A file of brackets that never close would otherwise take minutes. */
+const work = { left: 0 };
+const WORK_PER_FILE = 8_000_000;
 
 /** The text between the bracket that opens just before `from` and the one that closes it, and where it ends. */
 function balanced(code: string, from: number): { text: string; end: number } | undefined {
-  const last = Math.min(code.length, from + LONGEST_CALL);
+  const last = Math.min(code.length, from + Math.min(LONGEST_CALL, work.left));
   let depth = 1;
   for (let i = from; i < last; i += 1) {
+    work.left -= 1;
     const char = code[i];
     if (char === '"' || char === "'" || char === "`") {
       const close = endOfString(code, i, last);
@@ -171,6 +175,7 @@ function pathsByName(files: SourceFile[]): Map<string, Set<string>> {
 }
 
 function parse({ path, code }: SourceFile, known: ReadonlySet<string>, root: string, paths: ReadonlyMap<string, ReadonlySet<string>>): Parsed {
+  work.left = WORK_PER_FILE;
   const parsed: Parsed = { path, routers: new Map(), given: new Set(), imports: new Map(), exported: new Map(), calls: [], mounts: [] };
   const fileOf = (spec: string): string | undefined => resolveImport(path, spec, known, root);
 
@@ -289,12 +294,18 @@ function parse({ path, code }: SourceFile, known: ReadonlySet<string>, root: str
   };
 
   /** `list.forEach((item) => router.use(item.path, item.route))`, where each item of the list names both. */
+  const listsRead = new Set<string>();
   const readList = (receiver: string, prefix: string, args: string[]): void => {
     const [where, what] = args.map((argument) => /^([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)$/.exec(argument));
     if (!where || !what || where[1] !== what[1] || parsed.imports.has(where[1] as string)) {
       return;
     }
-    const value = (name: string): string => String.raw`\b${name.replace(/\$/g, "\\$")}\s*:\s*`;
+    const list = [receiver, prefix, where[2], what[2]].join(" ");
+    if (listsRead.has(list) || listsRead.size > 20) {
+      return;
+    }
+    listsRead.add(list);
+    const value = (name: string): string => String.raw`\b${name.replace(/[\\$]/g, "\\$&")}\s*:\s*`;
     for (const item of code.matchAll(/\{([^{}]{1,400})\}/g)) {
       const at = new RegExp(`${value(where[2] as string)}(["'\`])(\\/[^"'\`\\s]*)\\1`).exec(item[1] as string)?.[2];
       const target = targetOf(new RegExp(`${value(what[2] as string)}([\\w$.]+)`).exec(item[1] as string)?.[1] ?? "");
