@@ -1,5 +1,5 @@
 // A recording of `npx validationroom demo`, made by scripts/record-demo.py from
-// a real run. It loads and plays only when somebody presses play. It has no
+// a real run. It plays only when somebody presses play. It has no
 // sound, and the label says what happens in it.
 export function DemoVideo() {
   return (
@@ -9,7 +9,7 @@ export function DemoVideo() {
         controls
         muted
         playsInline
-        preload="none"
+        preload="metadata"
         poster="/demo.png"
         width={1200}
         height={896}
