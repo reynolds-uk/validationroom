@@ -2,14 +2,14 @@
   <a href="https://validationroom.com">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/brand/header-dark.svg">
-      <img src="docs/brand/header-light.svg" alt="ValidationRoom: see who can reach what in your app, each time your AI changes it." width="100%">
+      <img src="docs/brand/header-light.svg" alt="ValidationRoom: find out when your AI leaves your data open to strangers." width="100%">
     </picture>
   </a>
 </h1>
 
 [![npm](https://img.shields.io/npm/v/validationroom?label=npm&color=171717)](https://www.npmjs.com/package/validationroom) [![ValidationRoom](https://validationroom.com/p/reynolds-uk/validationroom/badge.svg)](https://validationroom.com/p/reynolds-uk/validationroom) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/reynolds-uk/validationroom/badge)](https://scorecard.dev/viewer/?uri=github.com/reynolds-uk/validationroom) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18053/badge)](https://www.bestpractices.dev/projects/18053)
 
-ValidationRoom asks your running app the way a stranger would and shows what answers. You say what is meant to be open. After that, when a change opens something else, you and your coding agent find out before it ships.
+AI coding tools can take out a sign-in check while they change something else. The app still looks right to you, because you're signed in. ValidationRoom asks your running app for its data the way a stranger would, and shows what answers. You say what is meant to be open. After that, when a change opens something else, you and your coding agent find out before it ships.
 
 [Quick start](https://validationroom.com/docs) | [What it tests](https://validationroom.com/plugins) | [How it did on real apps](https://validationroom.com/accuracy) | [What it can and can't touch](https://validationroom.com/trust)
 

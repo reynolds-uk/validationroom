@@ -2,7 +2,7 @@
 
 ## The idea
 
-Show the real thing. The homepage opens with a pull request on this repository in which a sign-in check is taken out of a small example app, and with the comment our own GitHub Action left on it. Anybody can open the pull request and look. The terminal output further down was copied from a terminal.
+Show the real thing. The homepage opens with a pull request on this repository in which a sign-in check is taken out of a small example app, and with the comment our own GitHub Action left on it. Anybody can open the pull request and look. The terminal output below it was copied from a terminal.
 
 We tried three illustrations first (an access map as a grid, a floor plan, and a made-up shop's customer list). Each had to be worked out or looked invented. So: no invented people, companies or data, no drawings of what the product does, no terminal that types by itself. If something needs showing, run it and show what came out.
 
@@ -22,14 +22,14 @@ Every part of the homepage is a row. On the left, what is going on, in plain wor
 
 ## Homepage
 
-1. The headline, what it does and the one command.
+A first visitor told us they didn't see why they would need this, and that they would forget to use it. So the page is short, and it starts with what goes wrong.
+
+1. The headline and why it matters: a check can go missing without the app looking any different.
 2. The real pull request: the check that went, and what ValidationRoom said.
-3. A recording of `npx validationroom demo`, which plays when somebody presses play.
-4. Running it on your own app, with what it prints.
-5. Having a coding agent check, for any agent, and checking each pull request.
-6. What it looks at and what it doesn't, in one list.
-7. What came of trying it on real apps: one thin bar and three numbers.
-8. Six questions, answered in the open.
+3. Setting it up once, with what the terminal prints.
+4. Six questions, starting with who needs it and who doesn't.
+
+Everything else has a page in the docs: the recording at /docs/demo, the agents, pull requests, what it tests, the real-app results and the rest of the questions. Don't add a part to the homepage without taking one away.
 
 No one coding agent is the default. Say "your coding agent", and name one only where something is true of that one alone.
 

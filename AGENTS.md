@@ -4,7 +4,7 @@
 
 ## How to work
 - Planned work is in `ROADMAP.md`. Build one thing at a time, with tests, and don't start the next until CI (build-test and the fixture gate) is green.
-- Keep docs in step with the code in the same commit: README, the docs section (`apps/web/app/docs/`, whose sidebar is `apps/web/lib/docs-nav.ts`; the pages for checks, MCP, the Action, Vercel and the receipt format render `docs/*.md` and `action/README.md` directly), SPEC.md, the homepage's "Where it is" list and the questions in `apps/web/lib/site.ts` (they also feed `/llms.txt`). When something on ROADMAP.md ships, take it off the roadmap in the same commit.
+- Keep docs in step with the code in the same commit: README, the docs section (`apps/web/app/docs/`, whose sidebar is `apps/web/lib/docs-nav.ts`; the pages for checks, MCP, the Action, Vercel and the receipt format render `docs/*.md` and `action/README.md` directly), SPEC.md, the homepage and the questions in `apps/web/lib/site.ts` (they also feed `/llms.txt`). When something on ROADMAP.md ships, take it off the roadmap in the same commit.
 - If something is ambiguous, choose the simplest option that matches SPEC.md §3 (principles), and say so in the commit message.
 
 ## Non-negotiables (SPEC §3)

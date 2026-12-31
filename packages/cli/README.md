@@ -1,8 +1,8 @@
 # validationroom
 
-See who can reach what in your app, each time your AI changes it.
+Find out when your AI leaves your data open to strangers.
 
-ValidationRoom asks your running app the way a stranger would and shows what answers. You say what is meant to be open. After that, when a change opens something else, you and your coding agent find out before it ships. It is free, runs on your own machine and never contacts your live site.
+AI coding tools can take out a sign-in check while they change something else. The app still looks right to you, because you're signed in. ValidationRoom asks your running app for its data the way a stranger would, and shows what answers. You say what is meant to be open. After that, when a change opens something else, you and your coding agent find out before it ships. It is free, runs on your own machine and never contacts your live site.
 
 See it work first, on a small app of ours. It takes a few seconds and needs no app, account or AI key:
 

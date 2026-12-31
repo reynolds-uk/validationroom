@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { GITHUB_URL } from "@/lib/site";
 
 // A real pull request on our own repository, kept open so anyone can look at
@@ -21,17 +23,29 @@ const DIFF: Diff[] = [
 
 export function CaughtExample() {
   return (
-    <div className="vr-rows">
-      <div className="vr-row">
-        <div className="vr-side">
-          <h2>A check goes missing</h2>
-          <p>
-            Four lines come out of a small notes app. They were what stopped a stranger reading the
-            notes. Nothing looks different when you use the app, because you&rsquo;re signed in.
-          </p>
-        </div>
+    <div className="vr-row">
+      <div className="vr-side">
+        <h2>What it looks like</h2>
+        <p>
+          Four lines come out of a small notes app. They were what stopped a stranger reading the
+          notes. Nothing looks different when you use it.
+        </p>
+        <p>
+          ValidationRoom asks for the notes without signing in, and gets them. It says which way in
+          opened, and what to do about it.
+        </p>
+        <p>
+          This is a{" "}
+          <a href={PR_URL} rel="noreferrer noopener">
+            real pull request
+          </a>{" "}
+          on our own code. To see the same thing happen on your machine in a few seconds, run{" "}
+          <code>npx validationroom demo</code>, or <Link href="/docs/demo">watch a recording</Link>.
+        </p>
+      </div>
+      <div className="grid min-w-0 gap-5">
         <figure className="vr-file">
-          <figcaption>examples/release-gate/server.js</figcaption>
+          <figcaption>The change, in server.js</figcaption>
           <pre tabIndex={0} aria-label="The change to the code">
             {DIFF.map((row) => (
               <span key={row.line} className="vr-diff" data-gone={row.gone === true}>
@@ -42,26 +56,8 @@ export function CaughtExample() {
             ))}
           </pre>
         </figure>
-      </div>
-
-      <div className="vr-row">
-        <div className="vr-side">
-          <h2>ValidationRoom says so</h2>
-          <p>
-            It asked the app for its notes without signing in, and got them. The pull request&rsquo;s
-            check fails, and the comment names the way in and gives your coding agent the words to
-            close it.
-          </p>
-          <p>
-            This is a real pull request on our own code.{" "}
-            <a href={PR_URL} rel="noreferrer noopener">
-              Look at it on GitHub
-            </a>
-            .
-          </p>
-        </div>
         <figure className="vr-file">
-          <figcaption>Comment on pull request #{EXAMPLE_PR}</figcaption>
+          <figcaption>What ValidationRoom said about it</figcaption>
           <div className="vr-comment">
             <p className="vr-comment-title">
               ValidationRoom, examples/release-gate: 1 way in opened up, 1 rule broke
