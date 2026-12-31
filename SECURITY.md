@@ -10,7 +10,7 @@ We'll reply within five working days and say whether we can reproduce it. We aim
 
 ## Supported versions
 
-Fixes go into the latest release on npm. The project is a developer preview, so older versions don't get backported fixes: update to the latest with `npx validationroom@latest`.
+Fixes go into the latest release on npm. Older versions don't get backported fixes: update to the latest with `npx validationroom@latest`.
 
 ## What's in scope
 

@@ -40,4 +40,4 @@ You need Node 22 or later. To test a Supabase app's database you also need Docke
 
 [Docs](https://validationroom.com/docs) · [How it sits beside other tools](https://validationroom.com/docs/compare) · [Source](https://github.com/reynolds-uk/validationroom)
 
-Developer preview. A clean result means the requests it tried didn't get through, not that the app has no other problems. Apache-2.0.
+A clean result means the requests it tried didn't get through, not that the app has no other problems. Apache-2.0.

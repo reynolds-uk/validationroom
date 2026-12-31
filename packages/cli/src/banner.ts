@@ -155,7 +155,7 @@ export function banner(options: BannerOptions): string[] | undefined {
     const mark = index < tick.length ? (tick[index] ?? "").padEnd(blank.length) : blank;
     lines.push(`${INDENT}${paint(mark, GREEN, options.depth)}${GAP}${shade(line, width, options.depth)}`);
   });
-  const caption = `${options.version} · developer preview`;
+  const caption = `${options.version} · free and open source`;
   lines.push(
     `${INDENT}${blank}${GAP}${paint(caption, TO, options.depth)}`,
     "",

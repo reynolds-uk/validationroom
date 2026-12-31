@@ -257,8 +257,8 @@ export default function HomePage() {
           <div className="vr-side">
             <h2 id="covers-heading">What it looks at, and what it doesn&rsquo;t</h2>
             <p>
-              It&rsquo;s a developer preview, version {SHORT_VERSION}. Sample apps with planted flaws
-              check on every commit that it finds what it should and nothing more.
+              It&rsquo;s live and free to use, at version {SHORT_VERSION}. Sample apps with planted
+              flaws check on every commit that it finds what it should and nothing more.
             </p>
             <ul>
               <li>

@@ -58,7 +58,7 @@ export function logo(style: Style, version = "0.1"): string[] {
   return [
     "",
     `  ${style.bold("┌─┐")}`,
-    `  ${style.bold("│")}${style.green("✓")}${style.bold("│")}  ${style.bold("ValidationRoom")}  ${style.grey(`${version} · developer preview`)}`,
+    `  ${style.bold("│")}${style.green("✓")}${style.bold("│")}  ${style.bold("ValidationRoom")}  ${style.grey(`${version} · free and open source`)}`,
     `  ${style.bold("└─┘")}  ${style.dim("Check that your app's users only see their own data.")}`,
     "",
   ];
