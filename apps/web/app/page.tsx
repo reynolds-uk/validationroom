@@ -81,7 +81,8 @@ export default function HomePage() {
             <CodeBlock code="npx validationroom setup" label="the command that sets it up" prompt />
           </div>
           <p className="mt-4 text-[var(--muted)]">
-            Free and open source. It runs on your own machine, with no account and no AI key.
+            Run it in your app&rsquo;s folder. It&rsquo;s free and open source, runs on your own
+            machine, and needs no account or AI key.
           </p>
         </div>
       </section>

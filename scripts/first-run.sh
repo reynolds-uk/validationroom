@@ -94,3 +94,12 @@ else
   echo "::error::$framework: the map didn't show the open route."
   exit 1
 fi
+
+# Setup, for the agents that are set up by writing files. Claude Code's plugin needs the claude command.
+wrong() { echo "- $framework: **setup went wrong**" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"; echo "::error::$framework: $1"; exit 1; }
+"${run[@]}" setup --agent cursor,codex,other || wrong "setup didn't finish."
+grep -q "hooks run cursor" .cursor/hooks.json && grep -q "hooks run codex" .codex/hooks.json && grep -q "validationroom map --check" AGENTS.md ||
+  wrong "setup didn't write what it said it would."
+"${run[@]}" setup --remove || wrong "setup --remove didn't finish."
+if grep -qs validationroom .cursor/hooks.json .codex/hooks.json AGENTS.md; then wrong "setup --remove left something behind."; fi
+echo "- $framework: set up, and taken out again" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
