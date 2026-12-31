@@ -1,6 +1,6 @@
 # ValidationRoom specification
 
-**Status:** Developer preview, version 0.24 · **Owner:** David Reynolds · **Started:** 10th December 2026
+**Status:** Developer preview, version 0.25 · **Owner:** David Reynolds · **Started:** 10th December 2026
 **Purpose:** The single source of truth for what ValidationRoom does and how it works. Build from this. Every change to scope goes in this file first. Planned work is in `ROADMAP.md`.
 
 ---
@@ -49,6 +49,7 @@ ValidationRoom is an open-source framework that **independently verifies that an
 
 **J1: Developer (CLI)**
 ```bash
+npx validationroom demo      # runs examples/release-gate in a temporary folder, takes its sign-in check out, maps it and puts the check back; reads nothing of the user's
 npx validationroom init      # discovers the app, drafts rules with 2+ vendors (or from the schema alone with no key or --no-ai), asks plain-English questions, writes validationroom.yaml
 npx validationroom verify    # seeds test users, runs probes, writes .validationroom/receipt.json + report.md
 npx validationroom publish   # optional: posts the receipt to the public log (CI-signed receipts only)

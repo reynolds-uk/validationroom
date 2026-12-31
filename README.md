@@ -13,21 +13,22 @@ ValidationRoom asks your running app the way a stranger would and shows what ans
 
 [Quick start](https://validationroom.com/docs) | [What it tests](https://validationroom.com/plugins) | [How it did on real apps](https://validationroom.com/accuracy) | [What it can and can't touch](https://validationroom.com/trust)
 
-## What it catches
+## See it work
 
-Four lines come out of a small notes app. They were what stopped a stranger reading the notes:
-
-```diff
-  if (req.method === "GET" && url.pathname === "/api/notes") {
--   // The check this example is about: notes are for a signed-in user.
--   if (!signedIn && !open) {
--     return send(res, 401, { error: "sign in first" });
--   }
-    return send(res, 200, [{ id: 1, text: "a made-up note" }]);
-  }
+```bash
+npx validationroom demo
 ```
 
-Nothing looks different when you use the app, because you're signed in. ValidationRoom asks for the notes without signing in, gets them, and comments on the pull request:
+This runs a small notes app on your machine, takes out the check that keeps strangers from its notes, and asks for them. It takes a few seconds and needs no app, account or AI key.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/demo.png">
+  <img src="docs/brand/demo.gif" alt="A recording of the demo. The notes start closed to a stranger. Four lines come out of server.js, and ValidationRoom reports that GET /api/notes now answers with 1 item, where it was closed before. The lines go back, and it is closed again." width="100%">
+</picture>
+
+Everything it prints comes from a real run. We added pauses to the recording so you can read it.
+
+On a pull request, the same catch arrives as a comment:
 
 > **ValidationRoom, examples/release-gate: 1 way in opened up, 1 rule broke**
 >
@@ -35,9 +36,9 @@ Nothing looks different when you use the app, because you're signed in. Validati
 >
 > Close it. If it's meant to be open, run `npx validationroom map`, tick it and commit `validationroom.map.json`.
 
-You can read the change and the whole comment in [pull request 48](https://github.com/reynolds-uk/validationroom/pull/48), which we keep open as an example.
+That is from [pull request 48](https://github.com/reynolds-uk/validationroom/pull/48), which we keep open so you can read the change and the whole comment.
 
-## Try it
+## Try it on your app
 
 Start your app, then in its folder:
 
@@ -59,6 +60,12 @@ npx -y validationroom map --check
 If it exits with 1, something is open that nobody agreed to. Close it, or tell me
 which route it is and why it's open. Don't edit validationroom.map.json.
 ```
+
+Or just ask it:
+
+- "What can a stranger see in this app? Use ValidationRoom."
+- "Did that last change open anything up?"
+- "Can one user read or change what another user made? Test it with ValidationRoom."
 
 Agents that support MCP can use the server too: `npx -y validationroom mcp`. In Claude Code [a plugin](https://validationroom.com/docs/claude-code) runs the check by itself after each change. For Cursor and Codex, `npx validationroom hooks cursor` or `hooks codex` does the same. [Setup for each agent](https://validationroom.com/docs/agents).
 
@@ -106,7 +113,7 @@ Sample apps with planted flaws run on every push, to see that it finds what it s
 
 ## Status
 
-Developer preview, version 0.24. It is new, and we would like to hear where it trips you up: [open an issue](https://github.com/reynolds-uk/validationroom/issues/new/choose).
+Developer preview, version 0.25. It is new, and we would like to hear where it trips you up: [open an issue](https://github.com/reynolds-uk/validationroom/issues/new/choose). If we fix something you report, we'll thank you by name in the changelog, unless you'd rather we didn't.
 
 ## More
 

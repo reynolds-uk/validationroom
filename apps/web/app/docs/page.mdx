@@ -10,6 +10,15 @@ export const metadata = {
 ValidationRoom shows who can reach what in your app, and tells you when that changes. It asks a copy of
 the app on your own machine and never contacts your live site.
 
+To see it work before you try it on anything of yours:
+
+```bash
+npx validationroom demo
+```
+
+That runs a small notes app in a temporary folder, takes its sign-in check out, shows what
+ValidationRoom says, and puts the check back. It takes a few seconds.
+
 ## 1. See where you stand
 
 In your app's folder:
@@ -64,6 +73,7 @@ what the first missed. OpenRouter and OpenCode Zen have free models. `/connect` 
 
 | Command | What it does |
 | --- | --- |
+| `demo` | Shows it catching a missing sign-in check, in a small app of ours. |
 | `map` | Asks the app who can reach what, and says what changed. |
 | `init`, `verify` | Draft your rules, and test them. |
 | `start` | Starts local Supabase and builds the database from your migrations. |
@@ -76,6 +86,7 @@ what the first missed. OpenRouter and OpenCode Zen have free models. `/connect` 
 | `check` | Says whether a receipt is still valid. |
 | `export` | Writes the last receipt as an in-toto test-result statement. |
 | `publish` | Sends a signed receipt to the public log. |
+| `hooks <agent>` | Has Cursor or Codex run the check by itself after a change. |
 | `mcp` | Starts the MCP server for coding agents. |
 
 Installed with `npm install -g validationroom`, the command is also available as `vr`.

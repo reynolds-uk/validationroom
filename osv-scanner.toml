@@ -42,3 +42,8 @@ reason = "minimatch 10 comes in through sigstore's HTTP cache (cacache) via glob
 id = "GHSA-g3hv-75wg-m249"
 ignoreUntil = 2027-03-11
 reason = "minimatch 10 comes in through sigstore's HTTP cache (cacache) via glob, with fixed patterns. The flaw needs an attacker-supplied glob pattern."
+
+[[IgnoredVulns]]
+id = "GHSA-ph72-6qx5-m2gq"
+ignoreUntil = 2027-03-11
+reason = "glob 14 comes in through sigstore's HTTP cache (cacache 21.0.2), which globs its own cache folder. The flaw needs includeChildMatches: false, which neither cacache nor this repo uses."

@@ -248,6 +248,12 @@
   font-size: 0.875rem;
 }
 
+.vr-file video {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #111111;
+}
 .vr-file pre {
   overflow-x: auto;
   padding: 0.75rem 0;

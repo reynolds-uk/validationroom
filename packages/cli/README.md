@@ -4,7 +4,13 @@ See who can reach what in your app, each time your AI changes it.
 
 ValidationRoom asks your running app the way a stranger would and shows what answers. You say what is meant to be open. After that, when a change opens something else, you and your coding agent find out before it ships. It is free, runs on your own machine and never contacts your live site.
 
-In your app's folder:
+See it work first, on a small app of ours. It takes a few seconds and needs no app, account or AI key:
+
+```bash
+npx validationroom demo
+```
+
+Then on your own, in your app's folder:
 
 ```bash
 npx validationroom map

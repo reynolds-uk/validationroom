@@ -1,6 +1,6 @@
 {
   "name": "validationroom",
-  "version": "0.24.1",
+  "version": "0.25.0",
   "description": "See who can reach what in your web app, and what opened up each time your AI changes it. Asks your running app on your own machine. No account or AI key.",
   "keywords": [
     "supabase",
@@ -37,7 +37,7 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.json && node -e \"require('fs').copyFileSync('../../claude-plugin/scripts/check.mjs', 'dist/check.mjs')\"",
+    "build": "tsc -p tsconfig.json && node -e \"require('fs').copyFileSync('../../claude-plugin/scripts/check.mjs', 'dist/check.mjs')\" && node -e \"const f=require('fs');f.mkdirSync('dist/demo',{recursive:true});for(const n of ['server.js','validationroom.map.json'])f.copyFileSync('../../examples/release-gate/'+n,'dist/demo/'+n)\"",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

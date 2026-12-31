@@ -4,7 +4,7 @@ name: First run
 # somebody would the first time: the published package when run by hand, and the
 # pull request's own code when it changes how routes or addresses are found. The frameworks' newest versions are
 # used on purpose, so a failure may be theirs and it doesn't block a pull request
-# that touches anything else.
+# that touches anything else. The demo is run too, on each kind of computer.
 on:
   workflow_dispatch:
     inputs:
@@ -18,6 +18,8 @@ on:
       - ".github/workflows/first-run.yml"
       - "packages/core/src/discover/**"
       - "packages/cli/src/app-address.ts"
+      - "packages/cli/src/demo-command.ts"
+      - "examples/release-gate/**"
 
 permissions:
   contents: read
@@ -48,3 +50,29 @@ jobs:
           VERSION: ${{ github.event_name == 'pull_request' && 'packages/cli/dist/cli.js' || inputs.version || 'latest' }}
           FRAMEWORK: ${{ matrix.framework }}
         run: scripts/first-run.sh "$FRAMEWORK" "$VERSION"
+
+  demo:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - if: github.event_name == 'pull_request'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "22" }
+      - if: github.event_name == 'pull_request'
+        run: pnpm i --frozen-lockfile && pnpm --filter validationroom... build
+      # Away from the repository, so nothing in it can help.
+      - if: github.event_name == 'pull_request'
+        run: cli="$PWD/packages/cli/dist/cli.js" && cd "$RUNNER_TEMP" && node "$cli" demo
+      - if: github.event_name != 'pull_request'
+        env:
+          VERSION: ${{ inputs.version || 'latest' }}
+        run: cd "$RUNNER_TEMP" && npx -y "validationroom@$VERSION" demo

@@ -214,7 +214,7 @@ export async function runMap(
   };
   const project = describeProject(folder);
   if (!project.hasPackageJson && !project.hasSupabaseFolder) {
-    return stop("not-an-app", `${folder} isn't an app folder: there's no package.json or supabase folder in it. Go to your app's folder and run this there.`);
+    return stop("not-an-app", `${folder} isn't an app folder: there's no package.json or supabase folder in it. Go to your app's folder and run this there. To see it work without an app: npx validationroom demo`);
   }
 
   // The same guard as verify, before anything is started or asked.
@@ -400,7 +400,8 @@ export function fixPrompt(open: readonly AccessEntry[], lastLine: string = AGENT
   if (routes.length > 0) {
     lines.push(
       `These answer a request with no session: ${routes.map((entry) => entry.way).join(", ")}.`,
-      "Make each one check for a signed-in user on the server before it reads any data, and answer 401 when there isn't one.",
+      "Make each one check for a signed-in user on the server before it reads any data.",
+      "Answer 401 when there isn't one.",
       "Where the data belongs to a user, return only the caller's own.",
     );
   }
