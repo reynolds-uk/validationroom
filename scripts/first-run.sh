@@ -58,9 +58,19 @@ case "$framework" in
     npm pkg set type=module scripts.dev="node server.js"
     npm i "$framework" @hono/node-server
     case "$framework" in
-      express) make server.js <<< "import express from 'express'; const app = express(); app.get('/api/people', (req, res) => res.json($people)); app.listen(process.env.PORT ?? 3000);" ;;
-      hono) make server.js <<< "import { Hono } from 'hono'; import { serve } from '@hono/node-server'; const app = new Hono(); app.get('/api/people', (c) => c.json($people)); serve({ fetch: app.fetch, port: Number(process.env.PORT ?? 3000) });" ;;
-      fastify) make server.js <<< "import Fastify from 'fastify'; const app = Fastify(); app.get('/api/people', async () => ($people)); app.listen({ port: Number(process.env.PORT ?? 3000) });" ;;
+      # The routes are in a file of their own and mounted under /api, as most real servers have them.
+      express)
+        make people.js <<< "import { Router } from 'express'; const router = Router(); router.route('/').get((req, res) => res.json($people)); export default router;"
+        make server.js <<< "import express from 'express'; import people from './people.js'; const app = express(); app.use('/api/people', people); app.listen(process.env.PORT ?? 3000);"
+        ;;
+      hono)
+        make people.js <<< "import { Hono } from 'hono'; export const people = new Hono(); people.get('/people', (c) => c.json($people));"
+        make server.js <<< "import { Hono } from 'hono'; import { serve } from '@hono/node-server'; import { people } from './people.js'; const app = new Hono(); app.route('/api', people); serve({ fetch: app.fetch, port: Number(process.env.PORT ?? 3000) });"
+        ;;
+      fastify)
+        make people.js <<< "export default async function people(fastify) { fastify.get('/people', async () => ($people)); }"
+        make server.js <<< "import Fastify from 'fastify'; import people from './people.js'; const app = Fastify(); app.register(people, { prefix: '/api' }); app.listen({ port: Number(process.env.PORT ?? 3000) });"
+        ;;
     esac
     ;;
   *) echo "No such framework: $framework"; exit 2 ;;

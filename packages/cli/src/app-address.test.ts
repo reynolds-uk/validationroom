@@ -28,6 +28,8 @@ describe("where an app answers", () => {
     expect(first({ "package.json": script("node server.js"), ".env": "SECRET=x\nPORT=5000\n" })).toBe("http://localhost:5000");
     expect(first({ "vite.config.ts": "export default { server: { port: 8080 } }" })).toBe("http://localhost:8080");
     expect(first({ "vite.config.ts": "export default {}" })).toBe("http://localhost:5173");
+    expect(first({ "package.json": script("npm run build && node dev.mjs"), "dev.mjs": "const port = Number(process.env.PORT ?? 4173);" })).toBe("http://localhost:4173");
+    expect(first({ "package.json": script("nodemon server.js"), "server.js": "app.listen(4000, ready);" })).toBe("http://localhost:4000");
     expect(first({ "package.json": JSON.stringify({ dependencies: { astro: "5" } }) })).toBe("http://localhost:4321");
     expect(first({ "package.json": script("next dev") })).toBe("http://127.0.0.1:3000");
   });

@@ -1,6 +1,8 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
+import { readTextFile } from "../read-text.js";
 import type { ApiRoute } from "../types/app-model.js";
+import { declaredRoutes } from "./routers.js";
 
 // Apps that are not Next.js or TanStack Start often serve their routes from a
 // small Node server: Express, Fastify, Hono, Koa's router, or Node's own http
@@ -8,37 +10,39 @@ import type { ApiRoute } from "../types/app-model.js";
 //   app.get("/api/notes", ...)      router.post("/login", ...)
 //   if (req.method === "GET" && url.pathname === "/api/notes") ...
 //   const job = path.match(/^\/api\/jobs\/([^/]+)$/); if (job && method === "GET") ...
-// It is a hint list, not a claim of completeness: a router mounted under a
-// prefix is listed by its own path, and a route built at run time is missed.
+// Routers kept in files of their own are followed to where they are mounted
+// (routers.ts). It is a hint list, not a claim of completeness: a route or a
+// prefix built at run time is missed.
 // Every route found this way is marked `confidence: "pattern"`. No source is
 // executed.
 
 type Method = ApiRoute["methods"][number];
 
-const CODE_FILE = /\.(?:[cm]?[jt]s)$/;
-const SKIP = new Set(["node_modules", "dist", "build", "out", "coverage", "public", "static"]);
+const CODE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/;
+const SKIP = new Set(["node_modules", "dist", "build", "out", "coverage", "public", "static", "test", "tests", "__tests__", "e2e", "fixtures", "mocks", "__mocks__"]);
+/** Where a small server usually lives. Its paths compared by hand are only read here. */
+const SERVER_FOLDERS = ["src", "server", "api", "backend"];
+/** Where its routers may be too. */
+const OTHER_FOLDERS = ["app", "lib", "routes", "routers", "controllers", "modules"];
+/** Other apps and packages, and code that isn't the app, when the whole folder has to be read. */
+const NOT_THIS_APP = new Set(["apps", "packages", "examples", "docs", "scripts", "supabase"]);
 const MAX_FILES = 4000;
 const MAX_BYTES = 400_000;
 const ALL_METHODS: Method[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
-const METHOD_NAMES = "get|post|put|patch|delete|all";
-
-// A receiver that is plainly a server or a router. `api.get(...)` and
-// `client.get(...)` are usually calls out to somewhere else, so they don't count.
-const RECEIVER = String.raw`(?:app|router|server|fastify|routes?|[A-Za-z_$][\w$]*(?:Router|router|App))`;
-const CALL = new RegExp(
-  String.raw`\b${RECEIVER}\s*\.\s*(${METHOD_NAMES})\s*\(\s*(["'\x60])(\/[^"'\x60\s]*)\2`,
-  "g",
-);
 // The quote of each string is captured so the same quote closes it. A pattern
 // built from two of these needs the group numbers of its own parts.
 const methodTest = (group: number): string =>
   String.raw`(?:req(?:uest)?\.method|method)\s*===?\s*(["'])(GET|POST|PUT|PATCH|DELETE)` + `\\${group}`;
 const pathTest = (group: number): string =>
-  String.raw`(?:[\w$.]*pathname|req(?:uest)?\.url|url|path)\s*===?\s*(["'])(\/[^"'\s]*)` + `\\${group}`;
+  String.raw`(?:(?<![\w$.])[\w$.]*pathname|req(?:uest)?\.url|url|path)\s*===?\s*(["'])(\/[^"'\s]*)` + `\\${group}`;
 // Group numbers: the first test's quote and value are 1 and 2, the second's 3 and 4.
 const METHOD_THEN_PATH = new RegExp(`${methodTest(1)}\\s*&&\\s*${pathTest(3)}`, "g");
 const PATH_THEN_METHOD = new RegExp(`${pathTest(1)}\\s*&&\\s*${methodTest(3)}`, "g");
 const PATH_ONLY = new RegExp(pathTest(1), "g");
+
+const PATTERN = /^\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+\/[a-z]*/;
+/** Whether a slash after this code begins a regular expression, and isn't a division or a closing tag. */
+const startsPattern = (before: string): boolean => /(?:[(,=:[!&|?;{]|=>|\breturn)\s*$/.test(before);
 
 /**
  * The source with comments and run-time template strings blanked, keeping
@@ -78,6 +82,11 @@ export function codeOnly(source: string): string {
       const whole = source.slice(i, j + 1);
       out += whole.includes("${") || whole.includes("\n") ? blank(whole) : whole;
       i = j + 1;
+    } else if (char === "/" && startsPattern(source.slice(Math.max(0, i - 40), i))) {
+      // A regular expression can hold a quote, which would be taken for the start of a string.
+      const pattern = PATTERN.exec(source.slice(i, i + 300))?.[0] ?? char;
+      out += pattern;
+      i += pattern.length;
     } else {
       out += char;
       i += 1;
@@ -104,7 +113,7 @@ function contractPath(path: string): string {
 // one segment (an id), and an optional last group of fixed endings such as
 // (\\/undo|\\/history)?. Anything else is left alone, not guessed at.
 const PATH_MATCH = new RegExp(
-  String.raw`(?:(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*)?(?:[\w$.]*pathname|req(?:uest)?\.url|url|path)\s*\.match\(\s*\/\^((?:\\.|\[[^\]]*\]|[^\/\n\\\[])+?)\$?\/[a-z]*\s*\)`,
+  String.raw`(?:(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*)?(?:(?<![\w$.])[\w$.]*pathname|req(?:uest)?\.url|url|path)\s*\.match\(\s*\/\^((?:\\.|\[[^\]]*\]|[^\/\n\\\[])+?)\$?\/[a-z]*\s*\)`,
   "g",
 );
 const ONE_SEGMENT = /\((?:\?:)?(?:\[\^\/\]\+|\[\^\/\]\*|\\d\+|\\w\+|\[[^\]]+\]\+)\)|\[\^\/\]\+|\\d\+|\\w\+/g;
@@ -220,6 +229,15 @@ export function patternRoutesIn(code: string): { path: string; methods: Method[]
 /** The routes one source file declares, as path and methods. */
 export function expressRoutesIn(source: string): Pick<ApiRoute, "path" | "methods">[] {
   const code = codeOnly(source);
+  return routesIn(code, declaredRoutes([{ path: "/server.ts", code }], "/"), true);
+}
+
+/** `compared` also reads paths the code compares by hand, which in a page's code only say where the visitor is. */
+function routesIn(
+  code: string,
+  declaredHere: readonly { path: string; verb: Method | "ALL" }[],
+  compared: boolean,
+): Pick<ApiRoute, "path" | "methods">[] {
   const found = new Map<string, Set<Method>>();
   const add = (path: string, methods: Method[]): void => {
     const key = contractPath(path);
@@ -230,9 +248,13 @@ export function expressRoutesIn(source: string): Pick<ApiRoute, "path" | "method
     found.set(key, seen);
   };
 
-  for (const match of code.matchAll(CALL)) {
-    const verb = (match[1] as string).toUpperCase();
-    add(match[3] as string, verb === "ALL" ? ALL_METHODS : [verb as Method]);
+  for (const { path, verb } of declaredHere) {
+    add(path, verb === "ALL" ? ALL_METHODS : [verb]);
+  }
+  const listed = (): Pick<ApiRoute, "path" | "methods">[] =>
+    [...found.entries()].map(([path, methods]) => ({ path, methods: ALL_METHODS.filter((method) => methods.has(method)) }));
+  if (!compared) {
+    return listed();
   }
   const withMethod = new Set<string>();
   for (const match of code.matchAll(METHOD_THEN_PATH)) {
@@ -264,13 +286,10 @@ export function expressRoutesIn(source: string): Pick<ApiRoute, "path" | "method
     add(route.path, route.methods);
   }
 
-  return [...found.entries()].map(([path, methods]) => ({
-    path,
-    methods: ALL_METHODS.filter((method) => methods.has(method)),
-  }));
+  return listed();
 }
 
-function walk(dir: string, out: string[]): void {
+function walk(dir: string, out: string[], skip: ReadonlySet<string> = SKIP): void {
   if (out.length >= MAX_FILES) {
     return;
   }
@@ -282,8 +301,8 @@ function walk(dir: string, out: string[]): void {
   }
   for (const entry of entries) {
     if (entry.isDirectory()) {
-      if (!SKIP.has(entry.name) && !entry.name.startsWith(".")) {
-        walk(join(dir, entry.name), out);
+      if (!skip.has(entry.name) && !entry.name.startsWith(".")) {
+        walk(join(dir, entry.name), out, skip);
       }
     } else if (CODE_FILE.test(entry.name) && !/\.(?:test|spec)\./.test(entry.name)) {
       out.push(join(dir, entry.name));
@@ -292,47 +311,57 @@ function walk(dir: string, out: string[]): void {
 }
 
 /**
- * Routes declared by a plain Node server, read from src/, server/, api/ and
- * the project folder itself (not its other folders). Each is marked
+ * Routes declared by a plain Node server, read from the folders one is usually
+ * kept in and the project folder itself. When they hold none, the rest of the
+ * project is read, apart from other apps in it. Each is marked
  * `confidence: "pattern"`.
  */
 export function discoverExpressRoutes(appDir: string): ApiRoute[] {
-  const files: string[] = [];
-  for (const folder of ["src", "server", "api", "backend"]) {
-    const root = join(appDir, folder);
-    if (existsSync(root) && statSync(root).isDirectory()) {
-      walk(root, files);
-    }
-  }
+  const inFolders = (names: string[]): string[] => {
+    const files: string[] = [];
+    names.forEach((name) => walk(join(appDir, name), files));
+    return files;
+  };
+  const top: string[] = [];
   try {
     for (const entry of readdirSync(appDir, { withFileTypes: true })) {
       if (entry.isFile() && CODE_FILE.test(entry.name) && !/\.(?:test|spec|config)\./.test(entry.name)) {
-        files.push(join(appDir, entry.name));
+        top.push(join(appDir, entry.name));
       }
     }
   } catch {
     return [];
   }
+  const server = [...inFolders(SERVER_FOLDERS), ...top];
+  const found = readRoutes(appDir, [...server, ...inFolders(OTHER_FOLDERS)], new Set(server));
+  if (found.length > 0) {
+    return found;
+  }
+  const everything: string[] = [];
+  walk(appDir, everything, new Set([...SKIP, ...NOT_THIS_APP]));
+  return readRoutes(appDir, everything, new Set(server));
+}
+
+/** The routes in these files. `server` are those whose compared paths count. */
+function readRoutes(appDir: string, paths: string[], server: ReadonlySet<string>): ApiRoute[] {
+  const files = [...new Set(paths)].sort().flatMap((path) => {
+    const source = readTextFile(path, MAX_BYTES);
+    return source === undefined ? [] : [{ path, code: codeOnly(source) }];
+  });
+  const declared = new Map<string, ReturnType<typeof declaredRoutes>>();
+  for (const route of declaredRoutes(files, appDir)) {
+    declared.set(route.file, [...(declared.get(route.file) ?? []), route]);
+  }
 
   const byPath = new Map<string, ApiRoute>();
-  for (const file of [...new Set(files)].sort()) {
-    let source: string;
-    try {
-      source = readFileSync(file, "utf-8");
-    } catch {
-      continue;
-    }
-    // Checked on what was read, not on a separate look at the file's size.
-    if (source.length > MAX_BYTES) {
-      continue;
-    }
-    for (const route of expressRoutesIn(source)) {
+  for (const { path, code } of files) {
+    for (const route of routesIn(code, declared.get(path) ?? [], server.has(path) && !/x$/.test(path))) {
       const seen = byPath.get(route.path);
       if (seen === undefined) {
         byPath.set(route.path, {
           path: route.path,
           methods: route.methods,
-          file: relative(appDir, file).split(sep).join("/"),
+          file: relative(appDir, path).split(sep).join("/"),
           confidence: "pattern",
         });
       } else {
