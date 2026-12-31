@@ -1,5 +1,6 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
+import { readTextFile } from "../read-text.js";
 import type { ServerFunction } from "../types/app-model.js";
 
 // TanStack Start server functions (what newer Lovable apps use for server
@@ -59,16 +60,8 @@ export function discoverServerFunctions(appDir: string): ServerFunction[] {
     const files: string[] = [];
     walk(root, files);
     for (const file of files) {
-      let source: string;
-      try {
-        if (statSync(file).size > MAX_BYTES) {
-          continue;
-        }
-        source = readFileSync(file, "utf-8");
-      } catch {
-        continue;
-      }
-      if (!source.includes("createServerFn")) {
+      const source = readTextFile(file, MAX_BYTES);
+      if (source === undefined || !source.includes("createServerFn")) {
         continue;
       }
       for (const fn of serverFunctionsIn(source)) {

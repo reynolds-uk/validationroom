@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync, type Dirent } from "node:fs";
+import { existsSync, readdirSync, statSync, type Dirent } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
+import { readTextFile } from "../read-text.js";
 import type { AppModel } from "../types/app-model.js";
 import type { Rule } from "../types/contract.js";
 import { failedObservation, makeObservation } from "./observation.js";
@@ -208,14 +209,7 @@ function walk(dir: string, out: string[], skip: (name: string, parent: string) =
 }
 
 function readText(path: string): string | undefined {
-  try {
-    if (statSync(path).size > MAX_FILE_BYTES) {
-      return undefined;
-    }
-    return readFileSync(path, "utf-8");
-  } catch {
-    return undefined;
-  }
+  return readTextFile(path, MAX_FILE_BYTES);
 }
 
 function lineAt(text: string, index: number): number {

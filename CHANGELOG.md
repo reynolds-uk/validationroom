@@ -5,6 +5,9 @@ Each version is on npm as `validationroom`, with the matching `@validationroom/*
 ## 0.25.1
 
 - ValidationRoom no longer calls itself a developer preview. It is live and free to use. Before 1.0 a command or a file it writes may still change, and this page will say so.
+- A source file made up mostly of comments could keep a run waiting for a very long time. It no longer does.
+- `start` keeps its working copy in a folder only you can open, and stops if somebody else on a shared computer made that folder first.
+- Files are measured and read in one go, and a pipe in the project is skipped.
 
 ## 0.25.0
 

@@ -17,3 +17,4 @@ export * from "./contract-routes.js";
 export * from "./access.js";
 export * from "./teams.js";
 export { createRowRepair, type RowRepair } from "./seed/repair.js";
+export { readTextFile } from "./read-text.js";

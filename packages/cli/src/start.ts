@@ -1,6 +1,6 @@
 import { dockerFix } from "./setup-advice.js";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, relative, sep } from "node:path";
 import {
@@ -84,8 +84,25 @@ function copySupabaseFolder(folder: string, work: string): void {
   // in. Name the copy's project after the app's folder, so `supabase status`
   // there finds what starts here.
   const config = join(work, "supabase", "config.toml");
-  if (!existsSync(config)) {
-    writeFileSync(config, `project_id = "${defaultProjectId(folder)}"\n`, "utf-8");
+  try {
+    writeFileSync(config, `project_id = "${defaultProjectId(folder)}"\n`, { flag: "wx" });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
+      throw error;
+    }
+  }
+}
+
+/**
+ * Makes the folder the copies go in, for this user alone. Everybody on a
+ * computer can write to a shared temporary folder, so one that somebody else
+ * made first, or that points elsewhere, isn't used.
+ */
+export function ownFolder(path: string): void {
+  mkdirSync(path, { recursive: true, mode: 0o700 });
+  const stats = lstatSync(path);
+  if (!stats.isDirectory() || (process.getuid !== undefined && stats.uid !== process.getuid())) {
+    throw new Error(`${path} belongs to somebody else, so ValidationRoom won't use it. Remove it, or set TMPDIR to a folder of your own.`);
   }
 }
 
@@ -252,6 +269,9 @@ export async function startLocalCopy(
     write(`Heads up: ${item.file} ${item.problem}. ValidationRoom works round this locally; to fix it for good: ${item.fix}`);
   }
 
+  if (deps.workRoot === undefined) {
+    ownFolder(join(tmpdir(), "validationroom"));
+  }
   const work = workFolder(folder, deps.workRoot);
   copySupabaseFolder(folder, work);
   write("Starting a local Supabase for this app (the first time takes a minute or two)…");
