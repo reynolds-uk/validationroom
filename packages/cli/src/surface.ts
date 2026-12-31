@@ -1,6 +1,6 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { routeKey, type AppModel, type Contract, type Rule } from "@validationroom/core";
+import { readTextFile, routeKey, type AppModel, type Contract, type Rule } from "@validationroom/core";
 import { coverage } from "./results.js";
 import { SYMBOLS, type Style } from "./style.js";
 
@@ -79,7 +79,20 @@ function requests(rule: Rule): string[] {
 
 const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/;
 const SKIP = new Set(["node_modules", ".git", ".next", ".output", "dist", "build", "out", "coverage", ".validationroom", ".vercel"]);
-const USE_SERVER = /^\s*(?:\/\/[^\n]*\n|\/\*[\s\S]*?\*\/\s*)*["']use server["']/;
+/** One comment, or the space between two. */
+const COMMENT = /\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\//y;
+
+/** Whether "use server" is the first thing in a file, after any comments. */
+export function startsWithUseServer(source: string): boolean {
+  let at = 0;
+  for (;;) {
+    COMMENT.lastIndex = at;
+    if (!COMMENT.test(source)) {
+      return /^(["'])use server\1/.test(source.slice(at, at + 12));
+    }
+    at = COMMENT.lastIndex;
+  }
+}
 
 /** Source files that start with "use server": Next.js server actions. */
 export function serverActionFiles(root: string): string[] {
@@ -97,14 +110,16 @@ export function serverActionFiles(root: string): string[] {
     for (const name of names) {
       const path = join(dir, name);
       try {
-        const stats = statSync(path);
-        if (stats.isDirectory()) {
+        if (statSync(path).isDirectory()) {
           if (!SKIP.has(name)) {
             pending.push(path);
           }
-        } else if (CODE_FILE.test(name) && stats.size <= 400_000) {
+          continue;
+        }
+        const source = CODE_FILE.test(name) ? readTextFile(path, 400_000) : undefined;
+        if (source !== undefined) {
           seen += 1;
-          if (USE_SERVER.test(readFileSync(path, "utf-8").slice(0, 2000))) {
+          if (startsWithUseServer(source)) {
             hits.push(path.slice(root.length + 1));
           }
         }
@@ -339,7 +354,7 @@ export function surfaceMarkdown(ways: WayIn[]): string {
       untested.length === 0
         ? ""
         : (way.testable ? "" : "ValidationRoom doesn't test these yet: ") +
-          untested.join(", ").replace(/\|/g, "\\|") +
+          untested.join(", ").replace(/[\\|]/g, "\\$&") +
           (way.hint === undefined ? "" : `. To test: ${way.hint}`);
     const open = way.open === undefined ? "" : `${way.open} listed as public, so not tested`;
     const said = [note, open].filter((part) => part.length > 0).join(". ");

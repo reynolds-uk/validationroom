@@ -1,6 +1,6 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import type { AppModel, Rule } from "@validationroom/core";
+import { readTextFile, type AppModel, type Rule } from "@validationroom/core";
 
 // Models draft rules about signed-in users whenever the owner's description
 // mentions members or accounts. Some apps have neither: readers are anonymous
@@ -45,24 +45,18 @@ function codeSignsIn(root: string): boolean {
     }
     for (const name of names) {
       const path = join(dir, name);
-      let stats;
-      try {
-        stats = statSync(path);
-      } catch {
-        continue;
-      }
-      if (stats.isDirectory()) {
+      if (statSync(path, { throwIfNoEntry: false })?.isDirectory() === true) {
         if (!SKIP_DIRS.has(name)) {
           pending.push(path);
         }
-      } else if (CODE_FILE.test(name) && stats.size <= MAX_BYTES) {
+        continue;
+      }
+      // An unreadable file is no evidence either way.
+      const source = CODE_FILE.test(name) ? readTextFile(path, MAX_BYTES) : undefined;
+      if (source !== undefined) {
         seen += 1;
-        try {
-          if (AUTH_IN_CODE.test(readFileSync(path, "utf-8"))) {
-            return true;
-          }
-        } catch {
-          // An unreadable file is no evidence either way.
+        if (AUTH_IN_CODE.test(source)) {
+          return true;
         }
       }
     }

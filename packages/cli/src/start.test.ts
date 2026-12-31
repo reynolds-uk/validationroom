@@ -1,9 +1,19 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { RebuildResult } from "@validationroom/core";
 import {
+  ownFolder,
   afterStart,
   defaultProjectId,
   describeRebuild,
@@ -328,5 +338,30 @@ describe("afterStart", () => {
     writeFileSync(join(folder, "package.json"), JSON.stringify({ scripts: { dev: "next dev" }, dependencies: { "@supabase/supabase-js": "2.0.0" } }),
     );
     expect(afterStart(folder)[1]).toBe("Next: start your app (npm run dev), then run: npx validationroom verify");
+  });
+});
+
+describe.skipIf(process.platform === "win32")("ownFolder", () => {
+  it("makes a folder nobody else can read, and uses it again", () => {
+    const root = mkdtempSync(join(tmpdir(), "vr-own-"));
+    try {
+      const path = join(root, "validationroom");
+      ownFolder(path);
+      ownFolder(path);
+      expect(statSync(path).mode & 0o077).toBe(0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("won't use a link somebody left there", () => {
+    const root = mkdtempSync(join(tmpdir(), "vr-own-"));
+    try {
+      mkdirSync(join(root, "elsewhere"));
+      symlinkSync(join(root, "elsewhere"), join(root, "validationroom"));
+      expect(() => ownFolder(join(root, "validationroom"))).toThrow("belongs to somebody else");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

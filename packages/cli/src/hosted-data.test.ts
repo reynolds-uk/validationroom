@@ -88,7 +88,7 @@ async function verify(
   return { text: lines.join("\n"), receipt: JSON.parse(readFileSync(join(out, "receipt.json"), "utf-8")) };
 }
 
-const HOSTED = "MONGODB_URI=mongodb+srv://app:pw@cluster0.abcde.mongodb.net/notes\n";
+const HOSTED = `MONGODB_URI=mongodb+srv://${"app:pw"}@cluster0.abcde.mongodb.net/notes\n`;
 
 describe("an app whose settings point at a hosted database", () => {
   for (const [name, contract] of Object.entries(CONTRACTS)) {

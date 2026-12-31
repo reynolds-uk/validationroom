@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { AppModel, Contract } from "@validationroom/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { makeStyle } from "./style.js";
-import { renderSurface, routeCovered, serverActionFiles, surface, surfaceMarkdown, uncovered } from "./surface.js";
+import { renderSurface, routeCovered, serverActionFiles, startsWithUseServer, surface, surfaceMarkdown, uncovered } from "./surface.js";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -60,6 +60,22 @@ describe("routeCovered", () => {
     expect(routeCovered("POST /api/items/*", "GET", "/api/items/[id]")).toBe(false);
     expect(routeCovered("GET /api/items", "GET", "/api/items/[id]")).toBe(false);
     expect(routeCovered("GET supabase:/rest/v1/items", "GET", "/rest/v1/items")).toBe(false);
+  });
+});
+
+describe("startsWithUseServer", () => {
+  it("looks past comments, and only at the first thing after them", () => {
+    expect(startsWithUseServer("'use server';\n")).toBe(true);
+    expect(startsWithUseServer('// one\n  // two\n/* three\n */ /** four */\n"use server"\n')).toBe(true);
+    expect(startsWithUseServer('import x from "x";\n"use server";')).toBe(false);
+    expect(startsWithUseServer('/* never closed "use server"')).toBe(false);
+    expect(startsWithUseServer("")).toBe(false);
+  });
+
+  it("isn't slowed down by a file that is mostly comments", () => {
+    const started = performance.now();
+    expect(startsWithUseServer(`${"/**/".repeat(50_000)}x`)).toBe(false);
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 });
 
