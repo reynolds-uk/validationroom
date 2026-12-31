@@ -7,6 +7,7 @@ Each version is on npm as `validationroom`, with the matching `@validationroom/*
 - `npx validationroom setup` does everything that has to be done once. It makes the first map, asks what is meant to be open, asks which coding agents you use, and turns the check on in each one, so nobody has to remember to run it. `setup --remove` takes it out again. In the session it is `/setup`.
 - A check can start your app when it isn't running, ask it and stop it again, if you say it may. The answer is kept on your machine, not in the project, and only for the start script you agreed to.
 - An app that prints only a port, or nothing at all, is now found when ValidationRoom starts it. It used to need an address in what the app prints.
+- The line shown when nothing opened up now names anything that was open before and that nobody has agreed to.
 - Pressing Ctrl-C while ValidationRoom is running your app now stops the app too.
 - The homepage starts with why this matters and is much shorter. The recording and the full list of questions have their own pages in the docs.
 
