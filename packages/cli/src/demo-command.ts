@@ -54,29 +54,34 @@ export async function runDemo(options: DemoOptions): Promise<number> {
   const code = join(folder, "server.js");
   let app: ChildProcess | undefined;
 
+  const stopApp = async (): Promise<void> => {
+    const old = app;
+    if (old !== undefined && old.exitCode === null && old.signalCode === null) {
+      const gone = new Promise((resolve) => old.once("exit", resolve));
+      old.kill();
+      await gone;
+    }
+  };
   const cleanUp = (): void => {
     app?.kill();
-    rmSync(folder, { recursive: true, force: true });
+    // Windows can hold on to a folder for a moment after the app in it stops.
+    rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   };
   process.once("exit", cleanUp);
 
   try {
-    copyFileSync(appFile("server.js"), code);
+    // One kind of line ending, whichever the copy came with.
+    const right = readFileSync(appFile("server.js"), "utf-8").replaceAll("\r\n", "\n");
+    writeFileSync(code, right);
     copyFileSync(appFile(MAP_FILE), join(folder, MAP_FILE));
     writeFileSync(join(folder, "package.json"), '{ "name": "notes", "private": true, "type": "module" }\n');
-    const right = readFileSync(code, "utf-8");
     const wrong = right.replace(`${CHECK.join("\n")}\n`, "");
     const port = await freePort();
     const url = `http://127.0.0.1:${port}`;
 
     /** Runs the app as its code now is. */
     const restart = async (): Promise<void> => {
-      const old = app;
-      if (old !== undefined && old.exitCode === null) {
-        const gone = new Promise((resolve) => old.once("exit", resolve));
-        old.kill();
-        await gone;
-      }
+      await stopApp();
       app = spawn(process.execPath, [code], { cwd: folder, env: { ...process.env, PORT: String(port), LEAVE_NOTES_OPEN: "" }, stdio: "ignore" });
       const until = Date.now() + 10_000;
       while (!(await answers(url, 1000))) {
@@ -148,6 +153,7 @@ export async function runDemo(options: DemoOptions): Promise<number> {
     return 0;
   } finally {
     process.removeListener("exit", cleanUp);
+    await stopApp();
     cleanUp();
   }
 }
