@@ -167,11 +167,26 @@ function setUpHooks(agent: "cursor" | "codex", root: string, options: SetupOptio
   };
 }
 
+/** A file's text, or undefined when there isn't one. Any other trouble is the caller's to hear about. */
+function textOf(path: string): string | undefined {
+  try {
+    return readFileSync(path, "utf-8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
 function setUpOther(root: string, write: Write): Done {
-  const files = INSTRUCTION_FILES.filter((file, index) => index === 0 || existsSync(join(root, file)));
-  for (const file of files) {
-    const path = join(root, file);
-    writeFileSync(path, withInstruction(existsSync(path) ? readFileSync(path, "utf-8") : ""), "utf-8");
+  const files: string[] = [];
+  for (const [index, file] of INSTRUCTION_FILES.entries()) {
+    const text = textOf(join(root, file));
+    if (text !== undefined || index === 0) {
+      writeFileSync(join(root, file), withInstruction(text ?? ""), "utf-8");
+      files.push(file);
+    }
   }
   write(`Told your agent to run the check, in ${files.join(" and ")}.`);
   return { worked: true, files, next: "An agent can forget what a file tells it, so have pull requests checked too (below)." };
@@ -188,11 +203,10 @@ function takeOut(folder: string, root: string, options: SetupOptions): number {
     }
   }
   for (const file of INSTRUCTION_FILES) {
-    const path = join(root, file);
-    const text = existsSync(path) ? readFileSync(path, "utf-8") : "";
+    const text = textOf(join(root, file)) ?? "";
     if (text.includes(BEGIN)) {
       found = true;
-      writeFileSync(path, withInstruction(text, true), "utf-8");
+      writeFileSync(join(root, file), withInstruction(text, true), "utf-8");
       write(`Taken out of ${file}.`);
     }
   }
