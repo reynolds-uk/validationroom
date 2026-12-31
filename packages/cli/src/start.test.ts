@@ -354,6 +354,18 @@ describe.skipIf(process.platform === "win32")("ownFolder", () => {
     }
   });
 
+  it("closes a folder that an earlier version left open", () => {
+    const root = mkdtempSync(join(tmpdir(), "vr-own-"));
+    try {
+      const path = join(root, "validationroom");
+      mkdirSync(path, { mode: 0o755 });
+      ownFolder(path);
+      expect(statSync(path).mode & 0o077).toBe(0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("won't use a link somebody left there", () => {
     const root = mkdtempSync(join(tmpdir(), "vr-own-"));
     try {

@@ -1,6 +1,6 @@
 import { dockerFix } from "./setup-advice.js";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, relative, sep } from "node:path";
 import {
@@ -104,6 +104,8 @@ export function ownFolder(path: string): void {
   if (!stats.isDirectory() || (process.getuid !== undefined && stats.uid !== process.getuid())) {
     throw new Error(`${path} belongs to somebody else, so ValidationRoom won't use it. Remove it, or set TMPDIR to a folder of your own.`);
   }
+  // One made by an earlier version could be read by everybody.
+  chmodSync(path, 0o700);
 }
 
 function plural(count: number, one: string, many: string): string {
