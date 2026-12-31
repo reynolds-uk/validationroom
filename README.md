@@ -113,7 +113,7 @@ Sample apps with planted flaws run on every push, to see that it finds what it s
 
 ## Status
 
-Developer preview, version 0.25. It is new, and we would like to hear where it trips you up: [open an issue](https://github.com/reynolds-uk/validationroom/issues/new/choose). If we fix something you report, we'll thank you by name in the changelog, unless you'd rather we didn't.
+ValidationRoom is live and free to use, at version 0.25. Before 1.0 a command or a file it writes may still change, and [the changelog](CHANGELOG.md) will say so. If it trips you up, we would like to hear about it: [open an issue](https://github.com/reynolds-uk/validationroom/issues/new/choose). If we fix something you report, we'll thank you by name in the changelog, unless you'd rather we didn't.
 
 ## More
 

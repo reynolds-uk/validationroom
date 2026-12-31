@@ -1,6 +1,6 @@
 # ValidationRoom specification
 
-**Status:** Developer preview, version 0.25 · **Owner:** David Reynolds · **Started:** 10th December 2026
+**Status:** Live, version 0.25 · **Owner:** David Reynolds · **Started:** 10th December 2026
 **Purpose:** The single source of truth for what ValidationRoom does and how it works. Build from this. Every change to scope goes in this file first. Planned work is in `ROADMAP.md`.
 
 ---

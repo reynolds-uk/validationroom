@@ -144,7 +144,7 @@ describe.skipIf(!enabled)("the terminal, as a person sees it", () => {
     show("full-100", transcript);
     const screen = transcript.replace(ANSI, "");
     expect(screen).toContain("█▀▀▄ ▄▀▀▄ ▄▀▀▄ █▄ ▄█");
-    expect(screen).toContain("developer preview");
+    expect(screen).toContain("free and open source");
     expect(transcript).toContain("\u001b[38;2;");
     expect(screen).toContain("Results: 2 failed");
     // Inside the session, advice names /commands, not shell commands.

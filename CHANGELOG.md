@@ -2,6 +2,10 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.25.1
+
+- ValidationRoom no longer calls itself a developer preview. It is live and free to use. Before 1.0 a command or a file it writes may still change, and this page will say so.
+
 ## 0.25.0
 
 - `npx validationroom demo` shows it working before you try it on anything of yours. It runs a small notes app in a temporary folder, takes its sign-in check out, says what a stranger can now reach, and puts the check back. It takes a few seconds and needs no app, account or AI key. In the session it is `/demo`.

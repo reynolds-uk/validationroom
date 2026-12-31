@@ -28,7 +28,7 @@ describe("banner", () => {
     expect(lines).toHaveLength(6);
     expect(lines[1]).toContain("▄█▀");
     expect(lines[1]).toMatch(/█ {3}█ ▄▀▀▄ █ {4}▀█▀/);
-    expect(lines[4]).toContain("0.11.0 · developer preview");
+    expect(lines[4]).toContain("0.11.0 · free and open source");
     expect(Math.max(...lines.map((line) => line.length))).toBeLessThan(100);
   });
 
