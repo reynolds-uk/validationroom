@@ -19,6 +19,7 @@ on:
       - "packages/core/src/discover/**"
       - "packages/cli/src/app-address.ts"
       - "packages/cli/src/demo-command.ts"
+      - "packages/cli/src/setup-command.ts"
       - "examples/release-gate/**"
 
 permissions:
@@ -45,7 +46,7 @@ jobs:
         with: { node-version: "22" }
       - if: github.event_name == 'pull_request'
         run: pnpm i --frozen-lockfile && pnpm --filter validationroom... build
-      - name: Make the app and run the map
+      - name: Make the app, run the map and set it up
         env:
           VERSION: ${{ github.event_name == 'pull_request' && 'packages/cli/dist/cli.js' || inputs.version || 'latest' }}
           FRAMEWORK: ${{ matrix.framework }}
