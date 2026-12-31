@@ -78,11 +78,19 @@ function portFromFiles(folder: string): string | undefined {
   if (inScript?.[1] !== undefined) {
     return inScript[1];
   }
+  // `node dev.mjs`, where that file says `process.env.PORT ?? 4173` or `listen(4173)`.
+  const inFile = [...script.matchAll(/(?:^|\s)([\w@./-]+\.[cm]?[jt]sx?)\b/g)]
+    .map((match) => /\bPORT\s*(?:\?\?|\|\|)\s*["']?(\d{2,5})\b|\.listen\(\s*(\d{2,5})\b|\bport\s*[:=]\s*(\d{2,5})\b/i.exec(read(join(folder, match[1] as string))))
+    .find((match) => match !== null);
   for (const file of [".env.development.local", ".env.local", ".env.development", ".env"]) {
     const inEnv = /^\s*PORT\s*=\s*["']?(\d{2,5})\b/m.exec(read(join(folder, file)));
     if (inEnv?.[1] !== undefined) {
       return inEnv[1];
     }
+  }
+  const named = inFile?.slice(1).find((port) => port !== undefined);
+  if (named !== undefined) {
+    return named;
   }
   let names: string[] = [];
   try {

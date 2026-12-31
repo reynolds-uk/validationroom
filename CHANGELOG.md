@@ -2,6 +2,12 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.26.1
+
+- Routes in Express, Hono, Fastify and Koa apps are now listed at the address they answer at. A router kept in a file of its own used to be listed without the prefix it was mounted under, so the map asked for the wrong address and said it couldn't tell. Routers with any name are read, and so are Fastify's autoload folders, `.tsx` files, and server code outside `src`, `server`, `api` and `backend`.
+- We found this by running `setup` on one of our own apps, a Hono server, where `map` had said there were no routes. It now finds 74 to ask for. We also compared the list with the code of six public projects laid out in different ways.
+- The app's port is read from the file its `dev` script runs, as in `process.env.PORT ?? 4173`.
+
 ## 0.26.0
 
 - `npx validationroom setup` does everything that has to be done once. It makes the first map, asks what is meant to be open, asks which coding agents you use, and turns the check on in each one, so nobody has to remember to run it. `setup --remove` takes it out again. In the session it is `/setup`.
