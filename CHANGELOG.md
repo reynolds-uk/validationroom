@@ -2,6 +2,11 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.26.2
+
+- When you press Enter with nothing ticked, `map` and `setup` ask whether you meant to, and go back to the list. It used to take that as your answer and print instructions for closing everything, including things that should be open.
+- Addresses that other programs read before anybody signs in, such as `/.well-known/`, `robots.txt` and `sitemap.xml`, are marked "usually public" in the list. Your AI is told to ask you before closing one.
+
 ## 0.26.1
 
 - Routes in Express, Hono, Fastify and Koa apps are now listed at the address they answer at. A router kept in a file of its own used to be listed without the prefix it was mounted under, so the map asked for the wrong address and said it couldn't tell. Routers with any name are read, and so are Fastify's autoload folders, `.tsx` files, and server code outside `src`, `server`, `api` and `backend`.

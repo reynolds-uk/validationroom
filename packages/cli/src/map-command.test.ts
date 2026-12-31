@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { addressIn, appCommand, portIn, startApp } from "./app-process.js";
-import { runMap, type MapPrompts } from "./map-command.js";
+import { fixPrompt, runMap, usuallyPublic, type MapPrompts } from "./map-command.js";
 import { allowStart } from "./start-consent.js";
 import { makeStyle } from "./style.js";
 
@@ -77,6 +77,26 @@ const tickAll = (ways: string[]): MapPrompts => ({
 const file = (dir: string): Record<string, Record<string, string>> =>
   JSON.parse(readFileSync(join(dir, "validationroom.map.json"), "utf-8"));
 
+describe("addresses that are usually public", () => {
+  const entry = (way: string) => ({ way, who: "a visitor" as const, state: "open" as const, detail: "answered with issuer" });
+
+  it("are told apart by published convention, and nothing else is", () => {
+    for (const way of ["GET /.well-known/oauth-authorization-server", "GET /robots.txt", "GET /sitemap.xml", "GET /site.webmanifest", "GET /llms.txt"]) {
+      expect(usuallyPublic(way)).toBe(true);
+    }
+    for (const way of ["GET /openapi.json", "GET /api/users", "GET /.well-known", "GET /api/.well-known/x", "table manifest"]) {
+      expect(usuallyPublic(way)).toBe(false);
+    }
+  });
+
+  it("are never in what an agent is told to close without asking", () => {
+    const lines = fixPrompt([entry("GET /.well-known/jwks.json"), entry("GET /api/users")]);
+    expect(lines[0]).toBe("These answer a request with no session: GET /api/users.");
+    expect(lines).toContain("Ask me before you close GET /.well-known/jwks.json.");
+    expect(fixPrompt([entry("GET /.well-known/jwks.json")]).join(" ")).not.toContain("Answer 401");
+  });
+});
+
 describe("validationroom map", () => {
   it("needs no contract, saves the answer, and shows one line changed when a route opens", async () => {
     const dir = folder();
@@ -123,6 +143,25 @@ describe("validationroom map", () => {
     expect(agreed.text).not.toContain("Leave those out");
     expect(file(dir)["what a visitor gets"]?.["GET /api/invoices"]).toBe("email, id, total");
     open = false;
+  });
+
+  it("asks again when nothing was ticked, and takes no for an answer", async () => {
+    const asked: string[] = [];
+    const person = (back: boolean[], ticks: number[][]): MapPrompts => ({
+      confirm: async (question) => (asked.push(question), back.shift() ?? false),
+      tick: async (question) => (asked.push(question), ticks.shift()),
+    });
+    const dir = folder();
+    const second = await map(dir, [], person([true], [[], [0]]));
+    expect(second.code).toBe(0);
+    expect(asked).toEqual([
+      "Which of these are meant to be open to everyone? Tick only those.",
+      "Nothing is ticked, which says it should be closed to strangers. Go back to the list?",
+      "Press Space on each one that is meant to be open to everyone, then Enter.",
+    ]);
+    const meantIt = await map(folder(), [], person([false], [[]]));
+    expect(meantIt.code).toBe(1);
+    expect(meantIt.text).toContain("1 way in needs closing.");
   });
 
   it("tells an agent what the person answered in the form it couldn't see", async () => {
