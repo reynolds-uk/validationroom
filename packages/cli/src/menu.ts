@@ -178,17 +178,19 @@ export const CHECKLIST_HINT = "↑ ↓ to move · Space to tick · Enter when do
 /**
  * A list with a box beside each line. Resolves with the ticked positions, or
  * undefined when the person left without deciding. Nothing is ticked to start
- * with, so saying "meant to be open" always takes a key press.
+ * with unless the caller says so, and the map never does: saying "meant to be
+ * open" always takes a key press.
  */
 export function runChecklist(
   terminal: MenuTerminal,
   prompt: string,
   choices: readonly string[],
   paint: MenuPaint = { current: (text) => text, other: (text) => text, dim: (text) => text },
+  initial: readonly number[] = [],
 ): Promise<number[] | undefined> {
   const columns = Math.max(20, (terminal.columns || 80) - 1);
   const size = Math.max(3, Math.min(choices.length, 14, (terminal.rows || 24) - 5));
-  const ticked = new Set<number>();
+  const ticked = new Set<number>(initial);
   let index = 0;
   let top = 0;
   const draw = (first: boolean): void => {

@@ -11,13 +11,13 @@ export const NPM_URL = "https://www.npmjs.com/package/validationroom";
 export const EXAMPLE_REPO_URL = "https://github.com/reynolds-uk/validationroom-example";
 export const MCP_NAME = "io.github.reynolds-uk/validationroom";
 
-export const VERSION = "0.25.1";
+export const VERSION = "0.26.0";
 
 export const SITE_TITLE = "ValidationRoom: find out when your AI leaves your data open";
 
 /** What shows under the title when somebody shares a link. Longer text is cut off in the middle. */
 export const SHARE_TEXT =
-  "One command asks your running app the way a stranger would, and shows what answers. Free, open source, and it runs on your own machine.";
+  "It asks your app for its data as a stranger would, each time your AI changes it. Free, open source, and it runs on your own machine.";
 
 /** One sentence that says what ValidationRoom is. Used as the site's description. */
 export const SUMMARY =
@@ -46,6 +46,11 @@ export const FAQS: Faq[] = [
       "A free, open-source tool that shows who can reach what in your web app, and what opened up since last time. It asks your running app for each route and page as a stranger would, and shows what answered. You say what is meant to be open, and it saves that in a file beside your code. It can also test rules you agree to, with test users who try to reach each other's data. It runs on your own machine, from any coding agent, and in GitHub Actions.",
   },
   {
+    question: "Do I have to remember to run it?",
+    answer:
+      "No. Run `npx validationroom setup` once in your app's folder. It makes the first map, asks what is meant to be open, asks which coding agent you use and turns the check on there. In Claude Code, Cursor and Codex it then runs by itself when the agent finishes a change to server code, sign-in, migrations or access rules. When something opened up, the agent is told and carries on. Claude Code and Codex show you a line when nothing did; Cursor has nowhere to show one. Other agents are told to run it by a few lines in AGENTS.md, which they can forget, so add the GitHub Action as well. The check needs your app running, and setup asks whether it may start the app when it isn't.",
+  },
+  {
     question: "What is the access map?",
     answer:
       "A list of who can reach what in your app, made by asking it. One command, npx validationroom map, sends your local app a request for each route and page it finds, as a stranger, and shows which answered. You say which are meant to be open and it saves that in a file you commit. After a change it tells you what opened up. It needs no AI key, no rules and no account.",
@@ -60,7 +65,7 @@ export const FAQS: Faq[] = [
     short:
       "Any that can run a command. In Claude Code, Cursor and Codex the check runs by itself when the agent finishes. Copilot, Gemini CLI and others are told to run it by a few lines in the file they read. If you build in the browser with Lovable or Bolt, GitHub can check each change.",
     answer:
-      "Any that can run a command: Cursor, Codex, GitHub Copilot, Gemini CLI, Windsurf, OpenCode, Claude Code and others. A paragraph in AGENTS.md, or the file your agent reads, tells it to run `npx validationroom map --check` after a change that matters. The command says what opened up and how to close it. Agents that support MCP can use the MCP server as well. In Claude Code a plugin runs the check by itself, and there are hooks for Cursor and Codex. If you build in the browser with Lovable, Bolt or similar, connect the project to GitHub and the GitHub Action checks each change. validationroom.com/docs/agents has the steps.",
+      "Any that can run a command: Cursor, Codex, GitHub Copilot, Gemini CLI, Windsurf, OpenCode, Claude Code and others. A paragraph in AGENTS.md, or the file your agent reads, tells it to run `npx validationroom map --check` after a change that matters. The command says what opened up and how to close it. Agents that support MCP can use the MCP server as well. In Claude Code, Cursor and Codex the check runs by itself after a change that matters, and `npx validationroom setup` turns it on. If you build in the browser with Lovable, Bolt or similar, connect the project to GitHub and the GitHub Action checks each change. validationroom.com/docs/agents has the steps.",
   },
   {
     question: "Does it work without Supabase?",

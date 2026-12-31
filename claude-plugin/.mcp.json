@@ -2,7 +2,7 @@
   "mcpServers": {
     "validationroom": {
       "command": "npx",
-      "args": ["-y", "validationroom@0.25.1", "mcp"]
+      "args": ["-y", "validationroom@0.26.0", "mcp"]
     }
   }
 }

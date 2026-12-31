@@ -181,7 +181,7 @@ describe("what it says", () => {
     expect(result?.systemMessage).toContain("GET /api/people is open on purpose and now also gives email, phone. If that's right, confirm with /validationroom:map.");
   });
 
-  it("mentions a new open route once, and never one that was already open in the map", () => {
+  it("stops Claude for a new open route once, and only names one that was already open in the map", () => {
     map();
     prompt();
     const fresh = { way: "GET /api/new", who: "a visitor", detail: "answered with id" };
@@ -190,7 +190,11 @@ describe("what it says", () => {
     change("a new route, again");
     expect(stop({ ...CLEAR, open_unconfirmed: [fresh] })?.decision).toBeUndefined();
     change("something else entirely");
-    expect(stop({ ...CLEAR, open_unconfirmed: [{ ...fresh, way: "GET /api/old", before: "open" }] })?.decision).toBeUndefined();
+    const old = stop({ ...CLEAR, open_unconfirmed: [{ ...fresh, way: "GET /api/old", before: "open" }] });
+    expect(old?.decision).toBeUndefined();
+    expect(old?.systemMessage).toContain(
+      "Still open from before, and you haven't said it should be: GET /api/old.",
+    );
   });
 
   it("says a change wasn't tested once, and tests it when the app is running", () => {

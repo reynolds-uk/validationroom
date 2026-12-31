@@ -1,13 +1,19 @@
 # With any coding agent
 
 ValidationRoom works with any agent that can run a command: Cursor, Codex, GitHub Copilot, Gemini CLI,
-Windsurf, OpenCode, Claude Code and others. There are two ways to set it up, and you can use both.
-
-First make a map yourself, with your app running, and commit the file it saves:
+Windsurf, OpenCode, Claude Code and others. One command sets it up. Run it in your app's folder, in a
+terminal of your own:
 
 ```sh
-npx validationroom map
+npx validationroom setup
 ```
+
+It makes the first [map](https://validationroom.com/docs/map), asks which coding agents you use, and turns the check on in each. The rest of
+this page is what it does, for anybody who would rather do it themselves. If you do, make a map first with
+`npx validationroom map` and commit the file it saves.
+
+An agent has no terminal to answer questions in, so if one runs setup for you it has to name itself, as in
+`npx validationroom setup --agent cursor`. You then say what is meant to be open with `npx validationroom map`.
 
 ## Tell it to check its changes
 
@@ -67,7 +73,11 @@ of the file alone. Make a map first, with `npx validationroom map`. To move to a
 command again. To take it out, add `--remove`.
 
 Cursor has no place for a hook to show you a line, so there you only hear from it when something opened up.
-If the app isn't running, the change is checked after a later turn, once it is.
+
+If the app isn't running, the change is checked after a later turn, once it is. `setup` asks whether
+ValidationRoom may start the app for a check and stop it again. Your answer is kept on your machine, in
+`~/.config/validationroom/may-start.json`, and not in the project. If the app's start script changes, it
+isn't started until you have agreed again.
 
 We built these from each company's documentation and tested them with the messages it describes. We haven't
 yet run a live session in either. If yours doesn't work, [tell us](https://github.com/reynolds-uk/validationroom/issues).

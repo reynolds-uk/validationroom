@@ -109,6 +109,20 @@ const sections: { id: string; title: string; body: React.ReactNode }[] = [
     ),
   },
   {
+    id: "setup",
+    title: "What setup changes",
+    body: (
+      <p>
+        <code>npx validationroom setup</code> writes only what you agree to: the map file, and for the
+        coding agents you tick, an entry in <code>.cursor/hooks.json</code> or{" "}
+        <code>.codex/hooks.json</code>, the Claude Code plugin, or a few lines in{" "}
+        <code>AGENTS.md</code>. If you let it start your app for a check, that answer is kept on your
+        machine and covers the start script as it is now.{" "}
+        <code>npx validationroom setup --remove</code> takes everything out except the map.
+      </p>
+    ),
+  },
+  {
     id: "published",
     title: "What gets published",
     body: (

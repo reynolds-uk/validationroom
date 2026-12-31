@@ -56,6 +56,8 @@ export interface ShellCommands {
   start?: (folder: string, write: Write, choose: Choose) => Promise<boolean>;
   /** Asks the app who can reach what (map-command.ts). */
   map?: (argv: string[], env: Env, write: Write, prompts: MapPrompts | undefined, onStarted: (app: RunningApp) => void) => Promise<number>;
+  /** Makes the map and has the person's coding agent keep checking it (setup-command.ts). */
+  setup?: (argv: string[], env: Env, write: Write, prompts: MapPrompts | undefined) => Promise<number>;
   /** Reads a contract file the same way the CLI does. */
   readContract: (path: string) => Contract;
 }
@@ -76,6 +78,7 @@ export interface ShellOptions {
 
 export const SHELL_COMMANDS: [string, string][] = [
   ["/demo", "see it catch a missing sign-in check in a small app of ours"],
+  ["/setup", "make the map, then have your coding agent check each change"],
   ["/map", "ask the app who can reach what, and what changed"],
   ["/doctor", "check your setup"],
   ["/start", "start a local copy of the app's database from its migrations"],
@@ -246,17 +249,17 @@ export async function runShell(options: ShellOptions): Promise<number> {
     }
     running = undefined;
   };
+  const prompts: MapPrompts | undefined = interactive
+    ? {
+        confirm: async (question) => (await choose(question, ["yes", "no"])) === 0,
+        tick: (question, choices, ticked) => quietly(() => runChecklist(menuTerminal, question, choices, paint, ticked)),
+      }
+    : undefined;
   const map = async (args: string[]): Promise<void> => {
     if (commands.map === undefined) {
       write("The map isn't available in this build.");
       return;
     }
-    const prompts: MapPrompts | undefined = interactive
-      ? {
-          confirm: async (question) => (await choose(question, ["yes", "no"])) === 0,
-          tick: (question, choices) => quietly(() => runChecklist(menuTerminal, question, choices, paint)),
-        }
-      : undefined;
     await commands.map(["map", ...args], settings(env), says, prompts, (app) => {
       stopApp();
       running = { app, folder: process.cwd() };
@@ -314,6 +317,12 @@ export async function runShell(options: ShellOptions): Promise<number> {
           style,
           ...(interactive ? { pause: async (question: string) => (await readLine(`${question} `, true)) !== undefined } : {}),
         });
+      } else if (name === "/setup") {
+        if (commands.setup === undefined) {
+          write("Setup isn't available in this build.");
+        } else {
+          await commands.setup(["setup", ...args], settings(env), says, prompts);
+        }
       } else if (name === "/map") {
         await map(args);
       } else if (name === "/start") {

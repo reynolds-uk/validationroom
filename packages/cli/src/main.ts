@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { appBlockedReason, contractCallsApp, remoteDataSettings, saysAppIsLocal } from "./app-env.js";
 import { loadMap, MAP_FILE } from "./access-map.js";
@@ -7,6 +8,7 @@ import { testUsersFrom } from "./test-users.js";
 import { runComment } from "./comment.js";
 import { runMap, type MapPrompts } from "./map-command.js";
 import { runChecklist, runMenu, withKeys } from "./menu.js";
+import type { SetupExec } from "./setup-command.js";
 import { askIntent, intentFromArgs } from "./intent.js";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -113,6 +115,8 @@ const USAGE = `Usage:
   validationroom shell        Interactive session with /commands (the default on a terminal)
   validationroom demo         See it catch a missing sign-in check in a small app of ours. Takes a
                               few seconds, and needs no app, account or AI key
+  validationroom setup [options] Do everything once: make the map, then have your coding agent run
+                              the check after each change
   validationroom map [options] Ask the running app who can reach what, save the answer, and say what
                               changed since last time. Needs no rules, AI key or account
   validationroom doctor       Check that everything a run needs is in place
@@ -130,6 +134,11 @@ const USAGE = `Usage:
                               (.validationroom/receipt.intoto.json), for tools that read that format
   validationroom publish --receipt <receipt.dsse.json> [options]
   validationroom mcp
+
+Setup options:
+  --agent <names>       claude, cursor, codex or other, with a comma between them. Without it, setup asks
+  --remove              Take out what setup added. The map stays
+  --app-dir <dir>, --app-url <url>, --start, --app-uses-local-data   As for map
 
 Map options:
   --start               Start the app with its own dev script if it isn't running, without asking
@@ -1271,6 +1280,7 @@ function isInteractive(env: CliEnv): boolean {
 const COMMANDS = [
   ["shell", "the interactive session (what you get with no command)"],
   ["demo", "see it catch a missing sign-in check in a small app of ours"],
+  ["setup", "do everything once: make the map, then have your coding agent check each change"],
   ["map", "ask your app who can reach what, and what changed since last time"],
   ["doctor", "check your setup"],
   ["start", "start a local copy of the app's database from its migrations"],
@@ -1397,7 +1407,7 @@ function terminalPrompts(env: CliEnv): MapPrompts | undefined {
   return {
     confirm: (question) =>
       withKeys(async (terminal) => (await runMenu(terminal, question, ["yes", "no"])) === 0),
-    tick: (question, choices) => withKeys((terminal) => runChecklist(terminal, question, choices)),
+    tick: (question, choices, ticked) => withKeys((terminal) => runChecklist(terminal, question, choices, undefined, ticked)),
   };
 }
 
@@ -1412,6 +1422,28 @@ function shouldOfferMap(env: CliEnv): boolean {
     !existsSync(join(folder, MAP_FILE)) &&
     remoteDataSettings(folder, env).length === 0 &&
     nestedAppsNote(folder) === undefined
+  );
+}
+
+/** Runs another program for setup, which only needs to know how it went. */
+const setupExec: SetupExec = (command, args, cwd) => {
+  const done = spawnSync(command, args, { cwd, encoding: "utf-8", timeout: 180_000, shell: process.platform === "win32" });
+  const missing = done.error !== undefined && (done.error as NodeJS.ErrnoException).code === "ENOENT";
+  return { code: missing ? undefined : (done.status ?? 1), output: `${done.stdout ?? ""}\n${done.stderr ?? ""}` };
+};
+
+async function setup(
+  argv: string[],
+  settings: CliEnv,
+  write: (line: string) => void,
+  prompts: MapPrompts | undefined,
+  style: Style,
+): Promise<number> {
+  const { runSetup } = await import("./setup-command.js");
+  return runSetup(
+    argv,
+    { env: settings, write, style, version: cliVersion(), exec: setupExec, ...(prompts === undefined ? {} : { prompts }) },
+    contractAt,
   );
 }
 
@@ -1430,6 +1462,7 @@ async function startShell(env: CliEnv): Promise<number> {
           { env: settings, write, style: styleFor(env), onStarted, ...(prompts === undefined ? {} : { prompts }) },
           contractAt,
         ),
+      setup: (argv, settings, write, prompts) => setup(argv, settings, write, prompts, styleFor(env)),
       init: (argv, settings, write, ask, prompt) =>
         runInitCommand(argv, settings, write, ask, prompt),
       verify: runVerify,
@@ -1514,7 +1547,7 @@ export async function main(
     }
     const appDir = projectDir(resolve(readFlag(argv, "app-dir") ?? process.cwd()));
     const settings =
-      command === "init" || command === "verify" || command === "map"
+      command === "init" || command === "verify" || command === "map" || command === "setup"
         ? withLocalDefaults(withCredentials(env).env, appDir).env
         : env;
     if (command === "map") {
@@ -1524,6 +1557,9 @@ export async function main(
         { env: settings, write, style: styleFor(env), ...(prompts === undefined ? {} : { prompts }) },
         contractAt,
       );
+    }
+    if (command === "setup") {
+      return await setup(argv, settings, write, terminalPrompts(env), styleFor(env));
     }
     if (command === "comment") {
       return runComment(argv, write);

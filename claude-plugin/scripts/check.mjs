@@ -173,7 +173,7 @@ const caller = (who) => (who === "another user" ? "a different signed-in user" :
 export function readResult(app, result, changed, told, mayBlock) {
   if (result.ran !== true) {
     if (result.why === "not-running") {
-      return { note: "the app isn't running, so this change wasn't tested. It will be once the app is up.", once: `${app}:not-running` };
+      return { note: "the app isn't running, so this change wasn't tested. It will be once the app is up. To let ValidationRoom start it for you: npx validationroom setup.", once: `${app}:not-running` };
     }
     return { note: `not tested. ${short(result.reason ?? "The check didn't run.", 300)}`, once: `${app}:${result.why ?? "failed"}` };
   }
@@ -195,7 +195,14 @@ export function readResult(app, result, changed, told, mayBlock) {
   ];
   const tellSecrets = secrets.filter((item) => (told[secretKey(item)] ?? 0) < 1);
   const untested = (result.unclear ?? []).length;
-  const tail = untested === 0 ? "" : ` ${many(untested, "way in", "ways in")} couldn't be told either way.`;
+  // Open since before this change, and never agreed to. "Nothing opened up" on its own would read as all clear.
+  const old = (result.open_unconfirmed ?? []).filter((item) => !fresh.includes(item));
+  const oldNames = old.slice(0, 3).map((item) => short(item.way, 80)).join(", ");
+  const tail =
+    (old.length === 0
+      ? ""
+      : ` Still open from before, and you haven't said ${old.length === 1 ? "it" : "they"} should be: ${oldNames}${old.length > 3 ? ` and ${old.length - 3} more` : ""}.`) +
+    (untested === 0 ? "" : ` ${many(untested, "way in", "ways in")} couldn't be told either way.`);
 
   // Open on purpose, and giving more than the user agreed to. Said, and never a reason to stop Claude by itself.
   const wider = (result.gives_more ?? []).slice(0, 3).map((item) => `${short(item.way, 80)} is open on purpose and now also gives ${short(item.added.slice(0, 8).join(", "))}`);

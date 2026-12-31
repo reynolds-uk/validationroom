@@ -13,20 +13,22 @@ npx validationroom demo
 Then on your own, in your app's folder:
 
 ```bash
-npx validationroom map
+npx validationroom setup
 ```
+
+It shows what a stranger can get now, and you tick what is meant to be open. Then it asks which coding agent you use and turns the check on there, so you don't have to remember to run it. To look without setting anything up, use `npx validationroom map`.
 
 It works with Next.js, React Router, SvelteKit, Nuxt, Astro, TanStack Start, NestJS, Express, Fastify and Hono, and needs no rules, AI key or account. Your answers are saved in `validationroom.map.json`, which you commit. On a Supabase app, run `npx validationroom start` first and it covers your tables too.
 
 ## With your coding agent
 
-It works with any agent that can run a command, such as Cursor, Codex, GitHub Copilot, Gemini CLI, Windsurf, OpenCode or Claude Code. Tell yours, in `AGENTS.md` or the file it reads, to run this after changing routes, sign-in or access rules:
+It works with any agent that can run a command, such as Cursor, Codex, GitHub Copilot, Gemini CLI, Windsurf, OpenCode or Claude Code. In Claude Code, Cursor and Codex the check runs by itself after a change that matters. Other agents are told, in `AGENTS.md`, to run this after changing routes, sign-in or access rules:
 
 ```bash
 npx -y validationroom map --check
 ```
 
-It exits with 1 when something is open that nobody agreed to, and says how to close it. There is an MCP server too, `npx -y validationroom mcp`, and in Claude Code a plugin runs the check by itself. [Setup for each agent](https://validationroom.com/docs/agents).
+It exits with 1 when something is open that nobody agreed to, and says how to close it. There is an MCP server too, `npx -y validationroom mcp`. [Setup for each agent](https://validationroom.com/docs/agents).
 
 ## On each pull request
 

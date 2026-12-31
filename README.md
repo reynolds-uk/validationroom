@@ -40,11 +40,13 @@ That is from [pull request 48](https://github.com/reynolds-uk/validationroom/pul
 
 ## Try it on your app
 
-Start your app, then in its folder:
+In its folder:
 
 ```bash
-npx validationroom map
+npx validationroom setup
 ```
+
+It asks your app for each route and page as a stranger, and you tick what is meant to be open. Then it asks which coding agent you use and turns the check on there, so you don't have to remember to run it. To look without setting anything up, use `npx validationroom map`.
 
 It works with Next.js, React Router, SvelteKit, Nuxt, Astro, TanStack Start, NestJS, Express, Fastify and Hono, and needs no rules, AI key or account. It is free, runs on your own machine and never contacts your live site. Your answers are saved in `validationroom.map.json`, which you commit. On a Supabase app, run `npx validationroom start` first and it covers your tables too. [More about the map](https://validationroom.com/docs/map).
 
@@ -52,7 +54,7 @@ You need Node 22 or later. To test a Supabase app's database you also need Docke
 
 ## With your coding agent
 
-It works with any agent that can run a command, such as Cursor, Codex, GitHub Copilot, Gemini CLI, Windsurf, OpenCode or Claude Code. Add this to `AGENTS.md`, or the file your agent reads:
+It works with any agent that can run a command, such as Cursor, Codex, GitHub Copilot, Gemini CLI, Windsurf, OpenCode or Claude Code. In Claude Code, Cursor and Codex the check runs by itself after a change that matters. `setup` tells any other agent to run it, by adding lines like these to `AGENTS.md`:
 
 ```text
 After changing routes, sign-in or access rules, with the app running, run
@@ -67,7 +69,7 @@ Or just ask it:
 - "Did that last change open anything up?"
 - "Can one user read or change what another user made? Test it with ValidationRoom."
 
-Agents that support MCP can use the server too: `npx -y validationroom mcp`. In Claude Code [a plugin](https://validationroom.com/docs/claude-code) runs the check by itself after each change. For Cursor and Codex, `npx validationroom hooks cursor` or `hooks codex` does the same. [Setup for each agent](https://validationroom.com/docs/agents).
+Agents that support MCP can use the server too: `npx -y validationroom mcp`. [Setup for each agent](https://validationroom.com/docs/agents).
 
 ## On each pull request
 
@@ -113,7 +115,7 @@ Sample apps with planted flaws run on every push, to see that it finds what it s
 
 ## Status
 
-ValidationRoom is live and free to use, at version 0.25. Before 1.0 a command or a file it writes may still change, and [the changelog](CHANGELOG.md) will say so. If it trips you up, we would like to hear about it: [open an issue](https://github.com/reynolds-uk/validationroom/issues/new/choose). If we fix something you report, we'll thank you by name in the changelog, unless you'd rather we didn't.
+ValidationRoom is live and free to use, at version 0.26. Before 1.0 a command or a file it writes may still change, and [the changelog](CHANGELOG.md) will say so. If it trips you up, we would like to hear about it: [open an issue](https://github.com/reynolds-uk/validationroom/issues/new/choose). If we fix something you report, we'll thank you by name in the changelog, unless you'd rather we didn't.
 
 ## More
 
