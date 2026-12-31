@@ -36,9 +36,12 @@ Who can reach what: shop
 
 ## What you do with it
 
-The first time, it lists what is open and asks which of those are meant to be. Tick only the ones a
-stranger should reach. Everything else needs closing, and it prints a prompt you can give the AI
-that builds your app.
+The first time, it lists what is open and asks which of those are meant to be. Press Space to tick
+each one a stranger should reach, then Enter. Everything else needs closing, and it prints a prompt
+you can give the AI that builds your app.
+
+Some addresses, such as those under `/.well-known/`, say "usually public", because other programs
+read them before anybody signs in. You still decide.
 
 Your answers are saved in `validationroom.map.json`, beside your code. Commit that file. Run the
 command again after a change and it tells you what opened up.

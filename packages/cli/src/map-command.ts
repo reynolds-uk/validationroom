@@ -313,10 +313,24 @@ export async function runMap(
     const caller = (who: string): string => (who === "a visitor" ? "" : `(${who}) `);
     if (asking.length > 0 && options.prompts !== undefined && !json) {
       write("");
-      const ticked = await options.prompts.tick(
-        "Which of these are meant to be open to everyone? Tick only those.",
-        asking.map((entry) => `${entry.way}  ${caller(entry.who)}${entry.detail}`),
-      );
+      const ask = async (question: string): Promise<number[] | undefined> =>
+        options.prompts?.tick(
+          question,
+          asking.map((entry) => `${entry.way}  ${usuallyPublic(entry.way) ? "(usually public) " : ""}${caller(entry.who)}${entry.detail}`),
+        );
+      let ticked = await ask("Which of these are meant to be open to everyone? Tick only those.");
+      // Enter before Space ticks nothing, and the advice that follows would close things that should be open.
+      // The first answer goes back to the list, so another Enter by habit does no harm.
+      while (
+        ticked?.length === 0 &&
+        options.agentLastLine === undefined &&
+        (await options.prompts.confirm(
+          `Nothing is ticked, which says ${asking.length === 1 ? "it" : `all ${asking.length}`} should be closed to strangers. Go back to the list?`,
+        ))
+      ) {
+        write("");
+        ticked = await ask("Press Space on each one that is meant to be open to everyone, then Enter.");
+      }
       decided = ticked !== undefined;
       for (const index of ticked ?? []) {
         const entry = asking[index];
@@ -407,9 +421,14 @@ function whatTheySaid(asking: readonly AccessEntry[], ticked: readonly number[] 
         (names.length === asking.length ? "That is all of them." : "Their answer is that the others should be closed.");
 }
 
+/** Addresses other programs read before anybody signs in, by published convention. The owner still decides. */
+const USUALLY_PUBLIC = /^GET \/(?:\.well-known\/.+|robots\.txt|sitemap[\w-]*\.xml|(?:site\.)?(?:web)?manifest(?:\.json|\.webmanifest)?|llms(?:-full)?\.txt|favicon\.ico)$/;
+export const usuallyPublic = (way: string): boolean => USUALLY_PUBLIC.test(way);
+
 /** What to tell a coding agent, built from what was asked and what came back. No model writes it. */
 export function fixPrompt(open: readonly AccessEntry[], lastLine: string = AGENT_LAST_LINE): string[] {
-  const routes = open.filter((entry) => entry.way.startsWith("GET "));
+  const routes = open.filter((entry) => entry.way.startsWith("GET ") && !usuallyPublic(entry.way));
+  const conventional = open.filter((entry) => usuallyPublic(entry.way));
   const tables = open.filter((entry) => entry.way.startsWith("table "));
   const lines: string[] = [];
   if (routes.length > 0) {
@@ -418,6 +437,12 @@ export function fixPrompt(open: readonly AccessEntry[], lastLine: string = AGENT
       "Make each one check for a signed-in user on the server before it reads any data.",
       "Answer 401 when there isn't one.",
       "Where the data belongs to a user, return only the caller's own.",
+    );
+  }
+  if (conventional.length > 0) {
+    lines.push(
+      `Ask ${lastLine === AGENT_LAST_LINE ? "me" : "the user"} before you close ${conventional.map((entry) => entry.way).join(", ")}.`,
+      "Other programs usually read these before anybody signs in, and closing them can break that.",
     );
   }
   if (tables.length > 0) {
