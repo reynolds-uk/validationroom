@@ -3,6 +3,8 @@
 // them here means they can't drift apart. fixtures/registry.test.ts checks the
 // version against the published CLI.
 
+import { REAL_APPS } from "./accuracy";
+
 export const SITE_URL = "https://validationroom.com";
 export const GITHUB_URL = "https://github.com/reynolds-uk/validationroom";
 export const NPM_URL = "https://www.npmjs.com/package/validationroom";
@@ -10,10 +12,8 @@ export const EXAMPLE_REPO_URL = "https://github.com/reynolds-uk/validationroom-e
 export const MCP_NAME = "io.github.reynolds-uk/validationroom";
 
 export const VERSION = "0.25.1";
-/** The version as the site prints it in running text. */
-export const SHORT_VERSION = VERSION.split(".").slice(0, 2).join(".");
 
-export const SITE_TITLE = "ValidationRoom: see who can reach what in your app";
+export const SITE_TITLE = "ValidationRoom: find out when your AI leaves your data open";
 
 /** What shows under the title when somebody shares a link. Longer text is cut off in the middle. */
 export const SHARE_TEXT =
@@ -34,6 +34,13 @@ export type Faq = {
 
 export const FAQS: Faq[] = [
   {
+    question: "Do I need it?",
+    short:
+      "If other people can reach your app and it holds anything they shouldn't all see, yes. An app that only runs on your own computer, where nobody else can reach it, can wait until you put it online.",
+    answer:
+      "If other people can reach your app and it holds anything they shouldn't all see, yes. That could be customers' details, a private page or your own notes. AI coding tools can take out a check while changing something else, and you won't notice by using the app, because you're signed in. An app that only runs on your own computer, where nobody else can reach it, can wait until you put it online or share it.",
+  },
+  {
     question: "What is ValidationRoom?",
     answer:
       "A free, open-source tool that shows who can reach what in your web app, and what opened up since last time. It asks your running app for each route and page as a stranger would, and shows what answered. You say what is meant to be open, and it saves that in a file beside your code. It can also test rules you agree to, with test users who try to reach each other's data. It runs on your own machine, from any coding agent, and in GitHub Actions.",
@@ -44,7 +51,14 @@ export const FAQS: Faq[] = [
       "A list of who can reach what in your app, made by asking it. One command, npx validationroom map, sends your local app a request for each route and page it finds, as a stranger, and shows which answered. You say which are meant to be open and it saves that in a file you commit. After a change it tells you what opened up. It needs no AI key, no rules and no account.",
   },
   {
+    question: "Does this really happen?",
+    short: `Yes. We ran it on ${REAL_APPS.tried} public apps, ${REAL_APPS.builtWithLovable} of them built with Lovable, and ${REAL_APPS.ranEndToEnd} ran from start to finish. In those, ${REAL_APPS.failed - REAL_APPS.secretKeys} rules let a request through that they said shouldn't get through. Some may be what the owner meant, and we name no app.`,
+    answer: `Yes. We ran it on ${REAL_APPS.tried} public apps, ${REAL_APPS.builtWithLovable} of them built with Lovable, with rules drafted from each app's database. ${REAL_APPS.ranEndToEnd} ran from start to finish. Of the ${REAL_APPS.rules} rules tested in them, ${REAL_APPS.held} held, ${REAL_APPS.notTested} couldn't be tested and ${REAL_APPS.failed} failed. For ${REAL_APPS.failed - REAL_APPS.secretKeys} of those a request got through that the rule said shouldn't, and the other was a secret key in an app's public repo. Some may be what the owner meant, because we haven't asked them, and we name no app. validationroom.com/accuracy says how the numbers were counted.`,
+  },
+  {
     question: "Which coding agents does it work with?",
+    short:
+      "Any that can run a command. In Claude Code, Cursor and Codex the check runs by itself when the agent finishes. Copilot, Gemini CLI and others are told to run it by a few lines in the file they read. If you build in the browser with Lovable or Bolt, GitHub can check each change.",
     answer:
       "Any that can run a command: Cursor, Codex, GitHub Copilot, Gemini CLI, Windsurf, OpenCode, Claude Code and others. A paragraph in AGENTS.md, or the file your agent reads, tells it to run `npx validationroom map --check` after a change that matters. The command says what opened up and how to close it. Agents that support MCP can use the MCP server as well. In Claude Code a plugin runs the check by itself, and there are hooks for Cursor and Codex. If you build in the browser with Lovable, Bolt or similar, connect the project to GitHub and the GitHub Action checks each change. validationroom.com/docs/agents has the steps.",
   },
@@ -110,6 +124,13 @@ export const FAQS: Faq[] = [
     question: "How is it different from Supabase's Security Advisor?",
     answer:
       "The Security Advisor reads your database settings and warns about patterns, such as a table with Row Level Security turned off. ValidationRoom makes real requests as test users and shows which ones got through, which also catches policies that are switched on but written too loosely. Its report includes the Advisor's notes as advice, never as failures, and shows the ones the Advisor calls errors up front.",
+  },
+  {
+    question: "What doesn't it check?",
+    short:
+      "Your live site, Next.js server actions, Supabase edge functions, and other kinds of fault such as code injection or out-of-date packages. To test one signed-in user against another it needs rules you agree to. When it can't tell, it says not tested.",
+    answer:
+      "It never tests your live site, only a copy on your machine or in GitHub Actions. It doesn't test Next.js server actions or Supabase edge functions yet, and it doesn't look for other kinds of fault, such as code injection or out-of-date packages. The map asks as a stranger; to test one signed-in user against another you agree rules first. Sign-in with a captcha or through another company needs two test sessions from you. When it can't tell, it says not tested and never shows a pass. validationroom.com/plugins lists what it tests and what it doesn't yet.",
   },
   {
     question: "What does a passing run mean?",

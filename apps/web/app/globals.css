@@ -351,26 +351,6 @@
   background: var(--hover);
 }
 
-.vr-covers {
-  display: grid;
-  gap: 2rem;
-}
-
-.vr-covers h3 {
-  font-weight: 600;
-}
-
-.vr-covers ul {
-  margin-top: 0.5rem;
-  padding-left: 1.25rem;
-  color: var(--muted);
-  list-style: disc;
-}
-
-.vr-covers li + li {
-  margin-top: 0.375rem;
-}
-
 .vr-tested li {
   max-width: 42rem;
   padding: 0.875rem 0;
@@ -413,42 +393,6 @@
   text-align: right;
 }
 
-.vr-counts {
-  width: 100%;
-  margin-top: 1.25rem;
-  text-align: left;
-}
-
-.vr-counts th,
-.vr-counts td {
-  padding: 0.5rem 0;
-  line-height: 1.6rem;
-  vertical-align: top;
-}
-
-.vr-counts th {
-  width: 4rem;
-  font-size: 1.1875rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-
-.vr-counts td {
-  color: var(--muted);
-}
-
-.vr-counts tr:nth-child(1) th {
-  color: var(--not-reproduced);
-}
-
-.vr-counts tr:nth-child(2) th {
-  color: var(--proven-fail);
-}
-
-.vr-counts tr:nth-child(3) th {
-  color: var(--subtle);
-}
-
 .vr-questions {
   display: grid;
   gap: 1.75rem 3rem;
@@ -467,27 +411,6 @@
   .vr-questions {
     grid-template-columns: 1fr 1fr;
   }
-}
-
-/* How the rules in the real-apps run came out, as one bar. */
-.vr-bar {
-  display: flex;
-  gap: 2px;
-  height: 0.625rem;
-  overflow: hidden;
-  border-radius: 2px;
-}
-
-.vr-bar span {
-  background: var(--not-reproduced);
-}
-
-.vr-bar span[data-kind="failed"] {
-  background: var(--proven-fail);
-}
-
-.vr-bar span[data-kind="untested"] {
-  background: var(--subtle);
 }
 
 /* Long-form text for docs and the spec. Rendered from trusted repository files. */
