@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { registry } from "@/lib/registry";
+import { curly } from "@/lib/typography";
 import { NOT_TESTED, WHAT_IT_TESTS } from "@/lib/what-it-tests";
 
 export const metadata: Metadata = {
@@ -35,13 +36,13 @@ export default function WhatItTestsPage() {
       {WHAT_IT_TESTS.map((group) => (
         <section key={group.title} className="vr-row" aria-label={group.title}>
           <div className="vr-side">
-            <h2>{group.title}</h2>
-            <p>{group.intro}</p>
+            <h2>{curly(group.title)}</h2>
+            <p>{curly(group.intro)}</p>
           </div>
           <ul className="vr-tested">
             {group.items.map((item) => (
               <li key={`${item.plugin} ${item.rule ?? ""}`}>
-                <p>{item.says}</p>
+                <p>{curly(item.says)}</p>
                 <p>
                   {item.worksOn}
                   {item.rule === undefined ? null : (
@@ -66,7 +67,7 @@ export default function WhatItTestsPage() {
         <ul className="vr-tested">
           {NOT_TESTED.map((line) => (
             <li key={line}>
-              <p>{line}</p>
+              <p>{curly(line)}</p>
             </li>
           ))}
         </ul>

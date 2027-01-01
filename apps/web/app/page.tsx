@@ -5,7 +5,9 @@ import { CaughtExample } from "@/components/caught-example";
 import { CodeBlock } from "@/components/code-block";
 import { JsonLd } from "@/components/json-ld";
 import { SetupOutput } from "@/components/setup-output";
+import { StrangerView } from "@/components/stranger-view";
 import { FAQS, GITHUB_URL, NPM_URL, SITE_TITLE, SITE_URL, SUMMARY, VERSION } from "@/lib/site";
+import { curly } from "@/lib/typography";
 
 export const metadata: Metadata = {
   title: { absolute: SITE_TITLE },
@@ -66,18 +68,15 @@ export default function HomePage() {
     <>
       <JsonLd data={structuredData} />
 
-      <section className="vr-container pb-14 pt-12 sm:pb-20 sm:pt-20">
-        <h1 className="vr-title max-w-[16em]">
-          Find out when your AI leaves your data open to strangers.
-        </h1>
-        <div className="mt-7 max-w-[40rem]">
-          <p className="text-[1.1875rem] leading-8 text-[var(--muted)]">
-            AI coding tools can take out a sign-in check while they change something else. The app
-            still looks right to you, because you&rsquo;re signed in. ValidationRoom asks your app for
-            its data the way a stranger would, each time your AI changes it, and tells your coding
-            agent what to close.
+      <section className="vr-container vr-first">
+        <div>
+          <h1 className="vr-title">Find out when your AI leaves your data open to strangers</h1>
+          <p className="mt-6 text-[1.1875rem] leading-8 text-[var(--muted)]">
+            AI coding tools can take out a sign-in check while they change something else. You
+            won&rsquo;t notice, because you&rsquo;re signed in. ValidationRoom asks your app the way a
+            stranger would, each time your AI changes it, and tells your coding agent what to close.
           </p>
-          <div className="mt-7 max-w-[28rem]">
+          <div className="mt-8 max-w-[28rem]">
             <CodeBlock code="npx validationroom setup" label="the command that sets it up" prompt />
           </div>
           <p className="mt-4 text-[var(--muted)]">
@@ -85,6 +84,7 @@ export default function HomePage() {
             machine, and needs no account or AI key.
           </p>
         </div>
+        <StrangerView />
       </section>
 
       <section className="vr-container" aria-label="An example">
@@ -94,7 +94,7 @@ export default function HomePage() {
       <section id="start" className="vr-container scroll-mt-8" aria-labelledby="start-heading">
         <div className="vr-row">
           <div className="vr-side">
-            <h2 id="start-heading">Set it up once</h2>
+            <h2 id="start-heading">Set it up once, and it keeps checking</h2>
             <p>
               Run <code>npx validationroom setup</code> in your app&rsquo;s folder. It shows what a
               stranger can get now, and you tick what is meant to be open.
@@ -126,8 +126,8 @@ export default function HomePage() {
           <dl className="vr-questions">
             {HOME_FAQS.map((faq) => (
               <div key={faq.question}>
-                <dt>{faq.question}</dt>
-                <dd>{faq.answer}</dd>
+                <dt>{curly(faq.question)}</dt>
+                <dd>{curly(faq.answer)}</dd>
               </div>
             ))}
           </dl>
