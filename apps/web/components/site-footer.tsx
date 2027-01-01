@@ -42,7 +42,15 @@ export function SiteFooter() {
     <footer className="mt-10 border-t border-[var(--border)]">
       <div className="vr-container grid gap-10 py-12 text-[15px] sm:grid-cols-3 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <p className="max-w-[18rem] leading-6 text-[var(--muted)] sm:col-span-3 lg:col-span-1">
-          ValidationRoom is open source under the{" "}
+          Created by{" "}
+          <a
+            className="underline underline-offset-4 hover:text-[var(--fg)]"
+            href="https://www.valuecreator.io"
+            rel="author noopener"
+          >
+            David Reynolds
+          </a>
+          . ValidationRoom is open source under the{" "}
           <a
             className="underline underline-offset-4 hover:text-[var(--fg)]"
             href="https://www.apache.org/licenses/LICENSE-2.0"

@@ -1,6 +1,6 @@
 # Governance
 
-ValidationRoom is open source under the Apache License 2.0. It is run by GIE Capital Limited, a company registered in England and Wales (number 16746326), which holds the rights to the name, the domain, the npm packages and this repository.
+ValidationRoom was created by David Reynolds and is open source under the Apache License 2.0. It is run by GIE Capital Limited, a company registered in England and Wales (number 16746326), which holds the rights to the name, the domain, the npm packages and this repository.
 
 ## Roles
 

@@ -218,8 +218,9 @@ const sections: { id: string; title: string; body: React.ReactNode }[] = [
     title: "Who runs it",
     body: (
       <p>
-        ValidationRoom is built and run by GIE Capital Limited, a company registered in England and
-        Wales (number 16746326). The registered office and ICO registration are on the{" "}
+        ValidationRoom was created by David Reynolds. It is run by GIE Capital Limited, a company
+        registered in England and Wales (number 16746326). The registered office and ICO
+        registration are on the{" "}
         <Link className={linkClass} href="/legal">
           legal page
         </Link>

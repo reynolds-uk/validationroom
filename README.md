@@ -13,6 +13,8 @@ AI coding tools can take out a sign-in check while they change something else. T
 
 [Quick start](https://validationroom.com/docs) | [What it tests](https://validationroom.com/plugins) | [How it did on real apps](https://validationroom.com/accuracy) | [What it can and can't touch](https://validationroom.com/trust)
 
+Created by [David Reynolds](https://www.valuecreator.io).
+
 ## See it work
 
 ```bash
@@ -121,4 +123,4 @@ ValidationRoom is live and free to use, at version 0.26. Before 1.0 a command or
 
 [Docs](https://validationroom.com/docs) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Design](SPEC.md) · [Contributing](CONTRIBUTING.md) · [Governance](GOVERNANCE.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Architecture](docs/architecture.md) · [Assurance case](docs/assurance-case.md) · [Example app with a planted flaw](https://github.com/reynolds-uk/validationroom-example)
 
-Apache-2.0. Company details are on the [legal page](https://validationroom.com/legal).
+Created by [David Reynolds](https://www.valuecreator.io) and run by GIE Capital Limited. Apache-2.0. If you use it in your work, [CITATION.cff](CITATION.cff) says how to credit it. Company details are on the [legal page](https://validationroom.com/legal).
