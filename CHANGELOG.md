@@ -2,6 +2,11 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.26.3
+
+- `map` no longer says that an OpenAPI document such as `/openapi.json` "gives more than before" each time the API gains a route. It still says when one opens up.
+- ValidationRoom is a personal project by David Reynolds, and the site, the plugin and the documents now say so.
+
 ## 0.26.2
 
 - When you press Enter with nothing ticked, `map` and `setup` ask whether you meant to, and go back to the list. It used to take that as your answer and print instructions for closing everything, including things that should be open.

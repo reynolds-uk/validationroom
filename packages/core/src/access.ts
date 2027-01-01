@@ -147,7 +147,14 @@ export function fieldPaths(body: unknown): string[] {
   return found.size > MOST_FIELDS ? [] : [...found].sort();
 }
 
+/** An OpenAPI document describes an API. Its fields change with every new route, and none of them is anybody's data. */
+const describesAnApi = (body: unknown): boolean =>
+  typeof body === "object" && body !== null && ("openapi" in body || "swagger" in body) && "paths" in body;
+
 function withFields(body: unknown): { fields?: string[] } {
+  if (describesAnApi(body)) {
+    return {};
+  }
   const fields = fieldPaths(body);
   return fields.length === 0 ? {} : { fields };
 }

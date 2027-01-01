@@ -16,10 +16,16 @@ export default function LegalPage() {
 
         <h2 className="mt-10 text-lg font-semibold text-[var(--fg)]">Who runs this site</h2>
         <p className="mt-3">
-          validationroom.com is run by GIE Capital Limited, a company registered in England and
-          Wales with company number 16746326. Registered office: Unit A, 82 James Carter Road, Bury
-          St. Edmunds, Suffolk, IP28 7DE. GIE Capital Limited is registered with the Information
-          Commissioner&apos;s Office under reference ZC121402.
+          ValidationRoom and validationroom.com are a personal project, built and run by David
+          Reynolds in the United Kingdom. He is{" "}
+          <a
+            className="underline hover:text-[var(--fg)]"
+            href="https://github.com/reynolds-uk"
+            rel="noreferrer noopener"
+          >
+            reynolds-uk
+          </a>{" "}
+          on GitHub.
         </p>
 
         <h2 className="mt-10 text-lg font-semibold text-[var(--fg)]">The code</h2>
@@ -33,7 +39,7 @@ export default function LegalPage() {
             Apache License 2.0
           </a>
           . It is provided as is, without warranty of any kind, as that licence sets out.
-          &quot;ValidationRoom&quot; is a trademark of GIE Capital Limited.
+          The licence doesn&apos;t cover the name &quot;ValidationRoom&quot;.
         </p>
 
         <h2 className="mt-10 text-lg font-semibold text-[var(--fg)]">What a receipt means</h2>
