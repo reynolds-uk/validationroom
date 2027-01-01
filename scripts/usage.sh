@@ -4,7 +4,7 @@
 # owner, for the traffic numbers) and curl. Run: pnpm usage
 set -uo pipefail
 REPO="reynolds-uk/validationroom"
-SITE="https://www.validationroom.com"
+SITE="https://validationroom.com"
 
 say() { printf '\n%s\n' "$1"; }
 
