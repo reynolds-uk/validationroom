@@ -39,22 +39,24 @@ export default function OpenGraphImage() {
           </svg>
           ValidationRoom
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
-          <div style={{ fontSize: 64, fontWeight: 700, lineHeight: 1.08, letterSpacing: -1.5 }}>
-            Find out when your AI leaves your data open to strangers.
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <div style={{ display: "flex", width: 560, fontSize: 64, fontWeight: 700, lineHeight: 1.1, letterSpacing: -1.5 }}>
+            Find out when your AI leaves your data open to strangers
           </div>
-          <div style={{ fontSize: 30, color: "#5f5f5f" }}>
-            Free and open source. Runs on your own machine. validationroom.com
+          {/* What the example app answers a stranger, as on the homepage. */}
+          <div style={{ display: "flex", flexDirection: "column", width: 420, border: "2px solid #c7c7c7", borderRadius: 12, overflow: "hidden" }}>
+            <div style={{ display: "flex", flexDirection: "column", padding: "26px 30px" }}>
+              <div style={{ display: "flex", fontSize: 24 }}>A stranger, before the change</div>
+              <div style={{ display: "flex", fontSize: 46, fontWeight: 700 }}>Refused</div>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", padding: "26px 30px", background: "#c92a2f", color: "#ffffff" }}>
+              <div style={{ display: "flex", fontSize: 24 }}>After the change</div>
+              <div style={{ display: "flex", fontSize: 46, fontWeight: 700 }}>Gets the notes</div>
+            </div>
           </div>
         </div>
-        {/* From the example pull request on the homepage: the check that went, and what was said. */}
-        <div style={{ display: "flex", flexDirection: "column", border: "2px solid #c7c7c7", borderRadius: 10, fontSize: 28 }}>
-          <div style={{ display: "flex", padding: "14px 26px", background: "#ffebe9" }}>
-            {'-  return send(res, 401, { error: "sign in first" });'}
-          </div>
-          <div style={{ display: "flex", padding: "14px 26px", fontWeight: 600 }}>
-            GET /api/notes now answers a stranger. It was closed before.
-          </div>
+        <div style={{ display: "flex", fontSize: 28, color: "#5f5f5f" }}>
+          Free and open source. Runs on your own machine. validationroom.com
         </div>
       </div>
     ),

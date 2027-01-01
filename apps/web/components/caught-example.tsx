@@ -25,14 +25,14 @@ export function CaughtExample() {
   return (
     <div className="vr-row">
       <div className="vr-side">
-        <h2>What it looks like</h2>
+        <h2>Four lines went missing</h2>
         <p>
-          Four lines come out of a small notes app. They were what stopped a stranger reading the
-          notes. Nothing looks different when you use it.
+          They were the check that stopped a stranger reading the notes. The rest of the app works as
+          it did before.
         </p>
         <p>
-          ValidationRoom asks for the notes without signing in, and gets them. It says which way in
-          opened, and what to do about it.
+          ValidationRoom asked for the notes without signing in, got them, and left this comment. It
+          names the way in that opened and says what to do about it.
         </p>
         <p>
           This is a{" "}

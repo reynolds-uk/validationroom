@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { FAQS } from "@/lib/site";
+import { curly } from "@/lib/typography";
 
 export const metadata: Metadata = {
   title: "Questions",
@@ -15,8 +16,8 @@ export default function QuestionsPage() {
       <h1>Questions</h1>
       {FAQS.map((faq) => (
         <section key={faq.question}>
-          <h2>{faq.question}</h2>
-          <p>{faq.answer}</p>
+          <h2>{curly(faq.question)}</h2>
+          <p>{curly(faq.answer)}</p>
         </section>
       ))}
     </>

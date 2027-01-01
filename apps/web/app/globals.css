@@ -23,6 +23,7 @@
   --neutral: #7d7d7d;
   --focus: #8f8f8f;
   --gone-bg: rgba(229, 72, 77, 0.18);
+  --alarm-bg: #bd2f34;
 }
 
 :root[data-theme="light"] {
@@ -44,6 +45,7 @@
   --neutral: #6f6f6f;
   --focus: #555555;
   --gone-bg: #ffebe9;
+  --alarm-bg: #c92a2f;
 }
 
 @layer base {
@@ -164,8 +166,75 @@
 
 /* The homepage. Every part is a row: what is going on in plain words on the
    left, and the thing itself on the right. */
+.vr-first {
+  display: grid;
+  gap: 3rem;
+  padding-top: 3rem;
+  padding-bottom: 4rem;
+}
+
+.vr-first > * {
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .vr-first {
+    grid-template-columns: minmax(0, 1fr) 27rem;
+    gap: 5rem;
+    align-items: center;
+    padding-top: 5rem;
+    padding-bottom: 6rem;
+  }
+}
+
+/* One request, twice. The second answer is the one strong colour on the page. */
+.vr-stranger {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+}
+
+.vr-stranger figcaption,
+.vr-stranger > div {
+  padding: 1rem 1.25rem;
+}
+
+.vr-stranger figcaption {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.vr-stranger > div {
+  padding-top: 1.25rem;
+  padding-bottom: 1.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.vr-stranger > [data-state="open"] {
+  border-top-color: var(--alarm-bg);
+  background: var(--alarm-bg);
+  color: #ffffff;
+}
+
+.vr-stranger-verdict {
+  margin-top: 0.25rem;
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.vr-stranger pre {
+  margin-top: 1rem;
+  overflow-x: auto;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.7;
+}
+
 .vr-title {
-  font-size: clamp(2.125rem, 4.6vw, 3.5rem);
+  font-size: clamp(2.125rem, 4.4vw, 3.25rem);
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.1;
@@ -317,6 +386,11 @@
     white-space: pre-wrap;
   }
 
+  .vr-stranger pre {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
   .vr-out,
   .vr-diff {
     width: auto;
@@ -332,7 +406,7 @@
 }
 
 .vr-comment-title {
-  padding-bottom: 0.625rem;
+  padding-bottom: 0.75rem;
   border-bottom: 1px solid var(--border);
   font-size: 1.1875rem;
   font-weight: 600;
@@ -340,7 +414,7 @@
 }
 
 .vr-comment ul {
-  margin: 0.875rem 0;
+  margin: 1rem 0;
   padding-left: 1.25rem;
   list-style: disc;
 }
@@ -353,7 +427,7 @@
 
 .vr-tested li {
   max-width: 42rem;
-  padding: 0.875rem 0;
+  padding: 1rem 0;
   border-top: 1px solid var(--border);
 }
 
@@ -384,7 +458,7 @@
 
 .vr-versions th,
 .vr-versions td {
-  padding: 0.3125rem 0;
+  padding: 0.25rem 0;
 }
 
 .vr-versions td {
