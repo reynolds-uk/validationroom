@@ -27,7 +27,8 @@ export function CaughtExample() {
       <div className="vr-side">
         <h2>Four lines went missing</h2>
         <p>
-          They were what stopped a stranger reading the notes. Nothing else in the app changed.
+          They were the check that stopped a stranger reading the notes. The rest of the app works as
+          it did before.
         </p>
         <p>
           ValidationRoom asked for the notes without signing in, got them, and left this comment. It
