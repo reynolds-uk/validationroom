@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 
+import { OUTCOME_WORDS } from "@/lib/outcome-words";
 import { formatOrdinalDate } from "@/lib/format";
 import { receiptIdFrom, type Level, type VerifyExplanation } from "@/lib/verify-explain";
 
@@ -22,14 +23,6 @@ const MARK: Record<Level, { symbol: string; className: string }> = {
   pass: { symbol: "✓", className: "text-[var(--not-reproduced)]" },
   note: { symbol: "!", className: "text-[var(--advisory)]" },
   fail: { symbol: "✗", className: "text-[var(--proven-fail)]" },
-};
-
-const OUTCOME_WORDS: Record<string, string> = {
-  proven_fail: "failed",
-  not_reproduced: "held",
-  advisory: "advisory",
-  not_tested: "not tested",
-  not_applicable: "not applicable",
 };
 
 export function ReceiptChecker() {

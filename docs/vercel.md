@@ -22,7 +22,7 @@ The workflow's job is named `ValidationRoom`, and GitHub uses the job's name as 
 
 ## What happens when a rule breaks
 
-The job fails and the check is red. The comment on the pull request, and the job's summary page, name what opened up or the request that got through, with a prompt you can give your AI builder. Fix it, push, and the next run decides again.
+The job fails and the check is red. It is red too when something is open that nobody has agreed to, or when the saved map couldn't be checked. The comment on the pull request, and the job's summary page, name what opened up or the request that got through, with a prompt you can give your AI builder. Fix it, push, and the next run decides again.
 
 Vercel lets a person release a held build anyway, from the deployment's page. That is their decision to make. ValidationRoom's receipt for that commit still records the failure.
 

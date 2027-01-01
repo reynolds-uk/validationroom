@@ -80,7 +80,7 @@ const sections: { id: string; title: string; body: React.ReactNode }[] = [
           model involved. With one, the models are sent your database&rsquo;s structure (tables,
           columns, access policies, storage buckets and API routes), your contract, your answers
           about what the app is for, and, for the summary, the results. They never get rows, keys or
-          passwords, and they never decide whether a rule passed: only a real request does.
+          passwords, and they never decide whether a rule passed. Fixed code does that, from what came back.
         </p>
         <p>
           <code>npx validationroom prompts</code> prints every prompt for your app, word for word,

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -62,6 +62,10 @@ export function withHooks(agent: HookAgent, before: Json, version: string, remov
   return { ...before, hooks };
 }
 
+/** No hooks, and no setting of the person's own. */
+const holdsNothing = (file: Json): boolean =>
+  Object.keys(file).every((key) => key === "version" || key === "hooks") && Object.keys(isObject(file["hooks"]) ? file["hooks"] : {}).length === 0;
+
 /** `validationroom hooks cursor`: adds the check to the project, or takes it out with --remove. */
 export function installHooks(agent: HookAgent, folder: string, version: string, remove: boolean, write: (line: string) => void): number {
   const path = join(folder, HOOKS_FILE[agent]);
@@ -87,8 +91,14 @@ export function installHooks(agent: HookAgent, folder: string, version: string, 
     write(`${HOOKS_FILE[agent]} isn't valid JSON, so it has been left alone. Put it right and run this again.`);
     return 1;
   }
+  const after = withHooks(agent, before, version, remove);
+  if (remove && holdsNothing(after) && !holdsNothing(before)) {
+    rmSync(path);
+    write(`${HOOKS_FILE[agent]} held nothing else, so it has been deleted. ${NAME[agent]} no longer runs the check by itself.`);
+    return 0;
+  }
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, `${JSON.stringify(withHooks(agent, before, version, remove), null, 2)}\n`, "utf-8");
+  writeFileSync(path, `${JSON.stringify(after, null, 2)}\n`, "utf-8");
   if (remove) {
     write(`Taken out of ${HOOKS_FILE[agent]}. ${NAME[agent]} no longer runs the check by itself.`);
     return 0;

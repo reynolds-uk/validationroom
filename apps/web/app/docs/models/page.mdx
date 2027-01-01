@@ -15,8 +15,8 @@ what you asked for. ValidationRoom is built so that something else chooses what 
 AI models have two jobs. They draft the rules, from what you say the app is for and what must
 never happen. And they suggest extra test cases for those rules.
 
-That is all. A model never decides a result. Every result comes from a real request to your app,
-judged by fixed code. A suggested test case is only accepted when it fits a test that already
+That is all. A model never decides a result. Fixed code does, from what came back when your app or
+its local database was asked, or from a secret key found in a file. A suggested test case is only accepted when it fits a test that already
 exists.
 
 ## Your coding agent

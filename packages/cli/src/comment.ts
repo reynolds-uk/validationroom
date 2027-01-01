@@ -2,11 +2,12 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseExplanation } from "@validationroom/mcp";
 import { addedFields, fieldList, loadFields, loadMap, type SavedFields, type SavedMap } from "./access-map.js";
+import { mapExit, type MapExit } from "./map-verdict.js";
 
 // The comment the GitHub Action leaves on a pull request. It leads with what
-// opened up in this pull request and with what somebody newly marked as meant
-// to be open, because those are what a reviewer has to agree to. Rules that
-// broke come next, and the full report is folded away underneath. One comment
+// opened up in this pull request, then what was open already and nobody has
+// agreed to, then what somebody newly marked as meant to be open, because those
+// are what a reviewer has to agree to. Rules that broke come next, and the full report is folded away underneath. One comment
 // is kept up to date for each pull request, found again by its first line.
 
 type Write = (line: string) => void;
@@ -98,18 +99,25 @@ export function newlyGiven(base: SavedFields | undefined, head: SavedFields | un
   );
 }
 
-/** What nobody has agreed to: closed before and open now, or new and open. */
-function needsSomeone(map: MapResult | undefined): Way[] {
+/** What opened up: closed before and open now, or new and open. */
+function openedUp(map: MapResult | undefined): Way[] {
   return map?.ran !== true ? [] : [...(map.opened ?? []), ...(map.open_unconfirmed ?? []).filter((item) => item.before === undefined)];
+}
+
+/** On the saved map as open, and nobody has said it should be. Not this pull request's doing, and still open. */
+function openAlready(map: MapResult | undefined): Way[] {
+  return map?.ran !== true ? [] : (map.open_unconfirmed ?? []).filter((item) => item.before !== undefined);
 }
 
 function listed(lines: string[]): string[] {
   return lines.length <= MOST_LISTED ? lines : [...lines.slice(0, MOST_LISTED), `- and ${lines.length - MOST_LISTED} more`];
 }
 
-export function prComment(input: CommentInput): { text: string; failed: boolean } {
+/** The comment, and what the check comes to: the same answer `map --check` gives. */
+export function prComment(input: CommentInput): { text: string; exit: MapExit } {
   const { map, receipt } = input;
-  const open = needsSomeone(map);
+  const open = openedUp(map);
+  const already = openAlready(map);
   const secrets = map?.ran === true ? (map.secrets ?? []) : [];
   const approved = newlyApproved(input.baseMap, input.headMap);
   const given = newlyGiven(input.baseFields, input.headFields);
@@ -120,6 +128,7 @@ export function prComment(input: CommentInput): { text: string; failed: boolean 
 
   const said = [
     ...(open.length === 0 ? [] : [`${count(open.length, "way in", "ways in")} opened up`]),
+    ...(already.length === 0 ? [] : [`${count(already.length, "way in", "ways in")} already open that nobody has agreed to`]),
     ...(broken.length === 0 ? [] : [`${count(broken.length, "rule", "rules")} broke`]),
     ...(secrets.length === 0 ? [] : [`${count(secrets.length, "secret key", "secret keys")} where a stranger could read ${secrets.length === 1 ? "it" : "them"}`]),
   ];
@@ -138,6 +147,14 @@ export function prComment(input: CommentInput): { text: string; failed: boolean 
 
   const name = input.app === undefined || input.app === "." ? "" : `, ${plain(input.app)}`;
   const lines: string[] = [commentMark(input.app), `### ValidationRoom${name}: ${title}`, ""];
+  if (map !== undefined && !map.ran) {
+    lines.push(
+      `**The access map couldn't be checked, so this check fails.** ${plain(map.reason ?? "It didn't run.", 400)}`,
+      "",
+      "A way in may have opened up without being seen. Put that right and run the job again.",
+      "",
+    );
+  }
   if (open.length > 0) {
     lines.push(
       ...listed(
@@ -150,6 +167,16 @@ export function prComment(input: CommentInput): { text: string; failed: boolean 
       open.length === 1
         ? "Close it. If it's meant to be open, run `npx validationroom map`, tick it and commit `validationroom.map.json`."
         : "Close them. If any are meant to be open, run `npx validationroom map`, tick those and commit `validationroom.map.json`.",
+      "",
+    );
+  }
+  if (already.length > 0) {
+    lines.push(
+      "**Open since before this pull request, and nobody has agreed to it**",
+      "",
+      ...listed(already.map((item) => `- ${code(item.way)} answers ${who(item.who)} ${plain(item.detail).replace(/^answered /, "")}.`)),
+      "",
+      "Run `npx validationroom map`, tick what is meant to be open and commit `validationroom.map.json`. Close the rest. The check fails until then.",
       "",
     );
   }
@@ -181,7 +208,7 @@ export function prComment(input: CommentInput): { text: string; failed: boolean 
     lines.push("**Rules that broke**", "", ...listed(broken.map((result) => `- ${code(result.rule)} ${plain(result.detail ?? "", 400).replace(/\banon\b/g, "a stranger")}`)), "");
   }
   const fixes = [
-    ...(open.length > 0 && map?.fix !== undefined && map.fix.length > 0 ? [map.fix.join("\n")] : []),
+    ...(open.length + already.length > 0 && map?.fix !== undefined && map.fix.length > 0 ? [map.fix.join("\n")] : []),
     ...(more.length > 0 && map?.leave_out !== undefined && map.leave_out.length > 0 ? [map.leave_out.join("\n")] : []),
     ...(broken.length > 0 ? (parseExplanation(input.report ?? "")?.fixes ?? []).map((fix) => fix.prompt) : []),
   ];
@@ -200,9 +227,7 @@ export function prComment(input: CommentInput): { text: string; failed: boolean 
           `Access map: ${map.closed ?? 0} closed, ${map.open_on_purpose ?? 0} open on purpose` +
             `${(map.unclear ?? []).length === 0 ? "" : `, ${(map.unclear ?? []).length} couldn't be told either way`}.`,
         ]
-      : map === undefined
-        ? []
-        : [`The access map wasn't checked: ${plain(map.reason ?? "it didn't run", 400)}`]),
+      : []),
     ...(receipt?.summary === undefined
       ? []
       : [
@@ -241,12 +266,16 @@ export function prComment(input: CommentInput): { text: string; failed: boolean 
       "",
     );
   }
-  lines.push("Every result comes from a real request to a copy of the app in this job. The full report is in the job's files.");
+  lines.push(
+    nothingRan
+      ? "The job's log says more."
+      : "Access was tested with requests to a copy of the app in this job. Secret keys are looked for in its code and its scripts. The full report is in the job's files.",
+  );
 
   const text = lines.join("\n");
   return {
     text: `${text.length > MOST ? `${text.slice(0, MOST)}\n\nThe rest is in the job's files.` : text}\n`,
-    failed: open.length > 0 || secrets.length > 0,
+    exit: map === undefined ? 0 : mapExit(map),
   };
 }
 
@@ -264,6 +293,15 @@ function readJson<T>(path: string | undefined): T | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** No file means there was no saved map to check. A file that can't be read means the check didn't work. */
+function mapResultAt(path: string | undefined): MapResult | undefined {
+  if (path === undefined || !existsSync(path)) {
+    return undefined;
+  }
+  const result = readJson<MapResult>(path);
+  return typeof result?.ran === "boolean" ? result : { ran: false, reason: "Its answer couldn't be read." };
 }
 
 function mapAt(path: string | undefined): SavedMap | undefined {
@@ -284,14 +322,15 @@ function fieldsAt(path: string | undefined): SavedFields | undefined {
 
 /**
  * `validationroom comment`: writes the pull request comment from what the job
- * left behind. Exit code 1 means the map shows something nobody has agreed to.
+ * left behind. It exits as `map --check` does: 1 when something is open that
+ * nobody has agreed to, 2 when the map couldn't be checked.
  */
 export function runComment(argv: string[], write: Write): number {
   const out = resolve(flag(argv, "out") ?? ".validationroom");
   const mapFile = flag(argv, "map-file");
   const report = join(out, "report.md");
-  const map = readJson<MapResult>(flag(argv, "map"));
-  const { text, failed } = prComment({
+  const map = mapResultAt(flag(argv, "map"));
+  const { text, exit } = prComment({
     app: flag(argv, "app") ?? ".",
     ...(map === undefined ? {} : { map }),
     ...pick("baseMap", mapAt(flag(argv, "base-map"))),
@@ -304,7 +343,7 @@ export function runComment(argv: string[], write: Write): number {
   const path = join(out, "comment.md");
   writeFileSync(path, text, "utf-8");
   write(`Wrote ${path}`);
-  return failed ? 1 : 0;
+  return exit;
 }
 
 function pick<K extends string, V>(key: K, value: V | undefined): { [P in K]?: V } {

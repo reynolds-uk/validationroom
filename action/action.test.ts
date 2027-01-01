@@ -93,10 +93,11 @@ describe("action.yml", () => {
     expect(show.run).toContain("badge.svg");
   });
 
-  it("fails the job when verify failed", () => {
-    const fail = step("Fail on a proven failure, or on something open that nobody agreed to");
+  it("fails the job when verify failed, and on any answer about the map but a clean one", () => {
+    const fail = step("Fail on a proven failure, on something open that nobody agreed to, or when the map couldn't be checked");
     expect(fail.if).toContain("steps.verify.outcome == 'failure'");
-    expect(fail.if).toContain("steps.comment.outputs.opened == 'true'");
+    expect(fail.if).toContain("steps.comment.outputs.agreed == 'false'");
+    expect(step("Write the comment").run).toContain('agreed=$([ "$code" = "0" ] && echo true || echo false)');
     expect(fail.run).toContain("exit 1");
   });
 
@@ -133,6 +134,13 @@ describe("action.yml", () => {
     expect(summary.if).toContain("always()");
     expect(summary.run).toContain("GITHUB_STEP_SUMMARY");
     expect(summary.run).toContain("App-only run");
+  });
+
+  it("keeps two apps in one job apart", () => {
+    const detect = step("See whether the app uses Supabase").run ?? "";
+    expect(detect).toContain("rm -f map.json");
+    expect(detect).toContain("files=validationroom-receipt${app:+-$app}");
+    expect(JSON.stringify(step("Upload the receipt"))).toContain("steps.detect.outputs.files");
   });
 
   it("writes the in-toto statement for a run that finished, and uploads it", () => {

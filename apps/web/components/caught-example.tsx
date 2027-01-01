@@ -39,8 +39,8 @@ export function CaughtExample() {
           <a href={PR_URL} rel="noreferrer noopener">
             real pull request
           </a>{" "}
-          on our own code. To see the same thing happen on your machine in a few seconds, run{" "}
-          <code>npx validationroom demo</code>, or <Link href="/docs/demo">watch a recording</Link>.
+          on our own code. The demo makes the same change to a small app on your machine, or you can{" "}
+          <Link href="/docs/demo">watch a recording</Link>.
         </p>
       </div>
       <div className="grid min-w-0 gap-5">

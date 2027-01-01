@@ -15,8 +15,8 @@ const RAN = { ran: true, closed: 3, open_on_purpose: 1 };
 
 describe("prComment", () => {
   it("leads with what opened up, says how to agree to it, and fails", () => {
-    const { text, failed } = prComment({ map: { ...RAN, opened: [way("GET /api/invoices", "closed")], open_unconfirmed: [way("GET /api/new"), way("GET /api/old", "open")] } });
-    expect(failed).toBe(true);
+    const { text, exit } = prComment({ map: { ...RAN, opened: [way("GET /api/invoices", "closed")], open_unconfirmed: [way("GET /api/new")] } });
+    expect(exit).toBe(1);
     expect(text.startsWith(`${commentMark()}\n### ValidationRoom: 2 ways in opened up`)).toBe(true);
     expect(text).toContain("- `GET /api/invoices` now answers a stranger with 2 items: email, id. It was closed before.");
     expect(text).toContain("- `GET /api/new` now answers a stranger");
@@ -26,8 +26,21 @@ describe("prComment", () => {
     expect(one).toContain("Close it. If it's meant to be open");
     // The words for an agent come with the map, whether or not there are any rules.
     expect(one).toContain("```text\nThese answer a request with no session: GET /api/a.\nThen check.\n```");
-    // Known and unconfirmed before this pull request, so not this pull request's news.
-    expect(text).not.toContain("/api/old");
+  });
+
+  it("fails on what was open already and nobody agreed to, and never calls that nothing", () => {
+    const notes = way("GET /api/notes", "open", "answered with 1 item: id, text");
+    const { text, exit } = prComment({ map: { ...RAN, open_unconfirmed: [notes], fix: ["Make each one check for a signed-in user."] } });
+    expect(exit).toBe(1);
+    expect(text).toContain("### ValidationRoom: 1 way in already open that nobody has agreed to\n");
+    expect(text).not.toContain("nothing opened up");
+    expect(text).not.toContain("now answers");
+    expect(text).toContain("- `GET /api/notes` answers a stranger with 1 item: id, text.");
+    expect(text).toContain("```text\nMake each one check");
+    const both = prComment({ map: { ...RAN, opened: [way("GET /api/a", "closed")], open_unconfirmed: [notes] } }).text;
+    expect(both).toContain("### ValidationRoom: 1 way in opened up, 1 way in already open that nobody has agreed to\n");
+    // Once the owner has agreed, it's only counted.
+    expect(prComment({ map: { ...RAN, open_on_purpose: 2 } }).exit).toBe(0);
   });
 
   it("keeps a comment for each app in a repository", () => {
@@ -39,12 +52,19 @@ describe("prComment", () => {
     expect(prComment({ map: RAN }).text).toContain("### ValidationRoom: nothing opened up");
     const off = prComment({ map: { ran: false, reason: "Nothing answers at http://127.0.0.1:3000." } });
     expect(off.text).toContain("### ValidationRoom: nothing was tested");
-    expect(off.text).toContain("The access map wasn't checked: Nothing answers");
-    expect(off.failed).toBe(false);
+    expect(off.text).toContain("**The access map couldn't be checked, so this check fails.** Nothing answers");
+    expect(off.text).not.toContain("tested with requests");
+    expect(off.exit).toBe(2);
+    // Rules that held don't make up for a map that wasn't checked.
+    const rules = prComment({ map: { ran: false }, receipt: { summary: { not_reproduced: 2 }, results: [] } });
+    expect(rules.text).toContain("### ValidationRoom: no rule broke, the access map wasn't checked\n");
+    expect(rules.exit).toBe(2);
+    // No saved map is a job that only has rules, and those decide it.
+    expect(prComment({ receipt: { summary: { not_reproduced: 2 }, results: [] } }).exit).toBe(0);
   });
 
   it("puts what couldn't be told in the title, and names what the map had an answer for", () => {
-    const { text, failed } = prComment({
+    const { text, exit } = prComment({
       map: {
         ...RAN,
         unclear: [
@@ -57,7 +77,7 @@ describe("prComment", () => {
     expect(text).not.toContain("nothing opened up");
     expect(text).toContain("- `GET /api/orders`, closed on the map: answered 500");
     expect(text).toMatch(/<summary>Ways in that gave no clear answer<\/summary>\n\n- `GET \/api\/new`: answered 404/);
-    expect(failed).toBe(false);
+    expect(exit).toBe(0);
   });
 
   it("warns, without failing, when an open route gives more than was agreed", () => {
@@ -66,13 +86,13 @@ describe("prComment", () => {
       gives_more: [{ way: "GET /api/people", who: "a visitor", added: ["email", "phone"] }],
       leave_out: ["GET /api/people is open to anyone and now also gives email, phone. Leave those out."],
     };
-    const { text, failed } = prComment({ map });
-    expect(failed).toBe(false);
+    const { text, exit } = prComment({ map });
+    expect(exit).toBe(0);
     expect(text).toContain("### ValidationRoom: 1 open route gives more than before\n");
     expect(text).toContain("- `GET /api/people` now also gives a stranger email, phone.");
     expect(text).toContain("```text\nGET /api/people is open to anyone");
     const both = prComment({ map: { ...map, opened: [way("GET /api/a", "closed")] } });
-    expect(both.failed).toBe(true);
+    expect(both.exit).toBe(1);
     expect(both.text).toContain("### ValidationRoom: 1 way in opened up, 1 open route gives more than before\n");
   });
 
@@ -92,10 +112,10 @@ describe("prComment", () => {
       ["GET /c", "closed"],
       ["GET /d", "new"],
     ]);
-    const { text, failed } = prComment({ map: RAN, baseMap: base, headMap: head });
+    const { text, exit } = prComment({ map: RAN, baseMap: base, headMap: head });
     expect(text).toContain("Marked as meant to be open in this pull request.");
     expect(text).toContain("- `GET /a`, for a stranger (closed before)");
-    expect(failed).toBe(false);
+    expect(exit).toBe(0);
   });
 
   it("shows broken rules, their fix and what wasn't tested", () => {
@@ -132,6 +152,12 @@ describe("validationroom comment", () => {
       expect(runComment(["comment", "--out", dir, "--map", join(dir, "map.json")], (line) => lines.push(line))).toBe(1);
       expect(readFileSync(join(dir, "comment.md"), "utf-8")).toContain("GET /api/a");
       expect(runComment(["comment", "--out", dir], () => undefined)).toBe(0);
+      const mapped = ["comment", "--out", dir, "--map", join(dir, "map.json")];
+      for (const broken of ["", "npm error", "{}", "null"]) {
+        writeFileSync(join(dir, "map.json"), broken);
+        expect(runComment(mapped, () => undefined)).toBe(2);
+        expect(readFileSync(join(dir, "comment.md"), "utf-8")).toContain("Its answer couldn't be read.");
+      }
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
