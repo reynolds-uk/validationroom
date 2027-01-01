@@ -57,9 +57,8 @@ come from `apps/web/lib/site.ts`, which also feeds `/llms.txt`.
 
 Owner steps, each done once:
 
-1. In Vercel, under the project's Domains, make `validationroom.com` the primary
-   domain and have `www.validationroom.com` redirect to it. Today it is the other
-   way round, while every link, badge and canonical URL uses `validationroom.com`.
+1. Done: in Vercel, `validationroom.com` is the main domain and
+   `www.validationroom.com` redirects to it, as every link, badge and canonical URL expects.
 2. In Vercel's Firewall, check that no rule blocks AI crawlers or bots.
 3. Add the site to Google Search Console and Bing Webmaster Tools, verify it with a
    DNS record, and submit `https://validationroom.com/sitemap.xml` in both. Bing's
