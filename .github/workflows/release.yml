@@ -117,9 +117,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          notes="$RUNNER_TEMP/notes.md"
+          awk -v head="## ${TAG#v}" '$0 == head { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > "$notes"
+          [ -s "$notes" ] || echo "[The changelog](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/CHANGELOG.md) says what changed." > "$notes"
+          printf '\n---\n\n%s\n' "Packages built from the $TAG tag. validationroom-$TAG.intoto.jsonl is a Sigstore-signed SLSA provenance statement naming every tarball by its SHA-256, signed by this repository's release workflow; SHA256SUMS lists the same digests." >> "$notes"
           gh release create "$TAG" "$RUNNER_TEMP"/release/* \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" \
-            --notes "Packages built from the $TAG tag. See CHANGELOG.md for what changed. validationroom-$TAG.intoto.jsonl is a Sigstore-signed SLSA provenance statement naming every tarball by its SHA-256, signed by this repository's release workflow; SHA256SUMS lists the same digests."
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes-file "$notes"
       # npm takes a few minutes to serve a new version, and serves the ten
       # packages one by one. The release isn't done until a person can install
       # it, so wait for every tarball (up to 20 minutes) and then install it.

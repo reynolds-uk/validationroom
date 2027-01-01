@@ -117,6 +117,8 @@ Sample apps with planted flaws run on every push, to see that it finds what it s
 
 ValidationRoom is live and free to use, at version 0.26. Before 1.0 a command or a file it writes may still change, and [the changelog](CHANGELOG.md) will say so. If it trips you up, we would like to hear about it: [open an issue](https://github.com/reynolds-uk/validationroom/issues/new/choose). If we fix something you report, we'll thank you by name in the changelog, unless you'd rather we didn't.
 
+Would you like to help? [These are good places to start](https://github.com/reynolds-uk/validationroom/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). To hear when a new version is out, press **Watch** at the top of this page on GitHub, then **Custom**, then **Releases**.
+
 ## More
 
 [Docs](https://validationroom.com/docs) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Design](SPEC.md) · [Contributing](CONTRIBUTING.md) · [Governance](GOVERNANCE.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Architecture](docs/architecture.md) · [Assurance case](docs/assurance-case.md) · [Example app with a planted flaw](https://github.com/reynolds-uk/validationroom-example)
