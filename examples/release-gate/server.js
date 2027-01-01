@@ -7,7 +7,6 @@
 import { createServer } from "node:http";
 
 const port = Number(process.env.PORT ?? 3000);
-const open = process.env.LEAVE_NOTES_OPEN === "1";
 
 function send(res, status, body) {
   res.writeHead(status, { "content-type": "application/json" });
@@ -25,10 +24,6 @@ const server = createServer((req, res) => {
     return send(res, 200, { ok: true });
   }
   if (req.method === "GET" && url.pathname === "/api/notes") {
-    // The check this example is about: notes are for a signed-in user.
-    if (!signedIn && !open) {
-      return send(res, 401, { error: "sign in first" });
-    }
     return send(res, 200, [{ id: 1, text: "a made-up note" }]);
   }
   if (req.method === "POST" && url.pathname === "/api/notes") {
