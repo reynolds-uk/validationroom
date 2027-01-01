@@ -50,7 +50,7 @@ export function SiteFooter() {
           >
             Apache 2.0 licence
           </a>{" "}
-          and run by GIE Capital Limited.
+          and made by David Reynolds.
         </p>
         {groups.map((group) => (
           <nav key={group.title} aria-label={group.title}>

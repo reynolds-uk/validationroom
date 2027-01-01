@@ -1,9 +1,9 @@
 {
   "name": "validationroom",
   "displayName": "ValidationRoom",
-  "version": "0.26.2",
+  "version": "0.26.3",
   "description": "After Claude changes your app, asks the running app who can reach what, and tells Claude when something opened up.",
-  "author": { "name": "GIE Capital Limited", "url": "https://validationroom.com" },
+  "author": { "name": "David Reynolds", "url": "https://github.com/reynolds-uk" },
   "homepage": "https://validationroom.com/docs/claude-code",
   "repository": "https://github.com/reynolds-uk/validationroom",
   "license": "Apache-2.0",

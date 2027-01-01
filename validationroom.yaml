@@ -10,7 +10,7 @@ version: "0.1"
 app:
   name: validationroom
   url: https://validationroom.com
-  owner: GIE Capital Limited
+  owner: David Reynolds
   data: none
 
 rules:

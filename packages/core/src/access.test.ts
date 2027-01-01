@@ -148,6 +148,18 @@ describe("fieldPaths", () => {
       ["GET /api/people", ["id", "name"]],
     ]);
   });
+
+  it("doesn't list the fields of an OpenAPI document, which change with every new route", async () => {
+    const document = { openapi: "3.1.0", info: { title: "Notes" }, paths: { "/notes": { get: {} } } };
+    const entries = await askRoutes(
+      client({ "/openapi.json": answer(200, document), "/api/trips": answer(200, { paths: ["a"], id: 1 }) }),
+      ["/openapi.json", "/api/trips"],
+    );
+    expect(entries.map(({ way, fields }) => [way, fields])).toEqual([
+      ["GET /api/trips", ["id", "paths"]],
+      ["GET /openapi.json", undefined],
+    ]);
+  });
 });
 
 describe("accessRoutes", () => {

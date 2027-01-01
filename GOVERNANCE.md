@@ -1,10 +1,10 @@
 # Governance
 
-ValidationRoom is open source under the Apache License 2.0. It is run by GIE Capital Limited, a company registered in England and Wales (number 16746326), which holds the rights to the name, the domain, the npm packages and this repository.
+ValidationRoom is open source under the Apache License 2.0. It is a personal project by David Reynolds ([@reynolds-uk](https://github.com/reynolds-uk)), who looks after this repository, the npm packages and the domain.
 
 ## Roles
 
-**Maintainer.** Reviews and merges changes, decides what goes into each release, publishes releases, answers bug reports and handles security reports under [SECURITY.md](SECURITY.md). The maintainer today is the GitHub account `reynolds-uk`, for GIE Capital Limited.
+**Maintainer.** Reviews and merges changes, decides what goes into each release, publishes releases, answers bug reports and handles security reports under [SECURITY.md](SECURITY.md). The maintainer today is David Reynolds, as `reynolds-uk`.
 
 **Contributors.** Anyone who opens an issue or a pull request. Contributors don't need permission to propose a change; [CONTRIBUTING.md](CONTRIBUTING.md) says what a change needs before it can be merged.
 
@@ -18,4 +18,4 @@ Releases follow [docs/release.md](docs/release.md). Security reports are handled
 
 ## If the maintainer is unavailable
 
-The project has one maintainer today, so it does not yet meet the "bus factor of two" that larger projects aim for. GIE Capital Limited owns the repository, the npm packages and the domain, so access can be passed on through the company. Naming a second person with admin access to GitHub and npm is on the [roadmap](ROADMAP.md). If you'd like to help maintain ValidationRoom, open an issue.
+The project has one maintainer today, so it does not yet meet the "bus factor of two" that larger projects aim for. Nobody else can publish a release. The licence lets anybody carry on from the code. Naming a second person with admin access to GitHub and npm is on the [roadmap](ROADMAP.md). If you'd like to help maintain ValidationRoom, open an issue.

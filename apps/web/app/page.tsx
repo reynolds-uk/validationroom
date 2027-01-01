@@ -50,7 +50,7 @@ const structuredData = [
     sameAs: [GITHUB_URL, NPM_URL],
     keywords:
       "access map, coding agents, AGENTS.md, MCP server, Supabase, Row Level Security, RLS testing, Next.js, Express, Node.js, access control, IDOR, broken access control, Cursor, Codex, GitHub Copilot, Gemini CLI, Claude Code, Lovable, Bolt, vibe coding",
-    publisher: { "@type": "Organization", name: "GIE Capital Limited", url: SITE_URL },
+    author: { "@type": "Person", name: "David Reynolds", url: "https://github.com/reynolds-uk" },
   },
   {
     "@context": "https://schema.org",

@@ -1,7 +1,7 @@
 {
   "name": "validationroom",
   "description": "ValidationRoom tests that an AI-built app's private things stay private.",
-  "owner": { "name": "GIE Capital Limited", "url": "https://validationroom.com" },
+  "owner": { "name": "David Reynolds", "url": "https://github.com/reynolds-uk" },
   "plugins": [
     {
       "name": "validationroom",

@@ -11,7 +11,7 @@ export const NPM_URL = "https://www.npmjs.com/package/validationroom";
 export const EXAMPLE_REPO_URL = "https://github.com/reynolds-uk/validationroom-example";
 export const MCP_NAME = "io.github.reynolds-uk/validationroom";
 
-export const VERSION = "0.26.2";
+export const VERSION = "0.26.3";
 
 export const SITE_TITLE = "ValidationRoom: find out when your AI leaves your data open";
 
