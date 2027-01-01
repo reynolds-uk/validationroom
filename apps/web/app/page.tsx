@@ -81,8 +81,10 @@ export default function HomePage() {
           </div>
           <p className="mt-4 text-[var(--muted)]">
             Run it in your app&rsquo;s folder. It&rsquo;s free and open source, runs on your own
-            machine, and needs Node 22 or later but no account or AI key. To see it work first, run{" "}
-            <code>npx validationroom demo</code>.
+            machine, and needs Node 22 or later but no account or AI key.
+          </p>
+          <p className="mt-3 text-[var(--muted)]">
+            To see it work first: <code className="whitespace-nowrap">npx validationroom demo</code>
           </p>
         </div>
         <StrangerView />

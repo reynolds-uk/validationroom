@@ -72,6 +72,11 @@ runs:
       # An app with no Supabase project has no database to start. Its routes,
       # pages, keys and webhooks are still tested (an app-only run).
       run: |
+        # What an earlier app in this job left behind isn't this one's result.
+        (cd .validationroom 2> /dev/null && rm -f map.json map.base.json comment.md report.md receipt.json receipt.dsse.json receipt.intoto.json) || true
+        # Files uploaded twice under one name in a job are refused, so each app has its own.
+        app="$(printf '%s' "$APP_DIR" | sed 's|^\./||; s|[^A-Za-z0-9._-]\{1,\}|-|g; s|^[-.]*||; s|-*$||')"
+        echo "files=validationroom-receipt${app:+-$app}" >> "$GITHUB_OUTPUT"
         uses=false
         if [ "$SETTING" = "true" ]; then
           uses=true
@@ -288,7 +293,7 @@ runs:
     - name: Upload the receipt
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: validationroom-receipt
+        name: ${{ steps.detect.outputs.files }}
         path: |
           .validationroom/receipt.json
           .validationroom/receipt.dsse.json

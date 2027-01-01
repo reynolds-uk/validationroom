@@ -69,7 +69,7 @@ GitHub names the check after the job. To stop a merge, make that check required 
 
 With a `validationroom.yaml`, each run makes a receipt tied to the commit and signed in the job. On a push to `main`, a public repository's receipt is published to the public log, passed or failed, so its [passport](https://validationroom.com/docs/passport) is an honest history. The published receipt names the rules that broke and not the request that got through. A private repository's is not published. `publish: "true"` or `"false"` decides it yourself.
 
-Every run uploads its files as `validationroom-receipt`: the comment, the full report, the map's result and the receipt.
+Every run uploads its files as `validationroom-receipt`, with the folder's name on the end when `app-dir` is set (`validationroom-receipt-apps-web`): the comment, the full report, the map's result and the receipt.
 
 ## Inputs
 

@@ -6,6 +6,7 @@ Each version is on npm as `validationroom`, with the matching `@validationroom/*
 
 - The GitHub check no longer passes when it couldn't check the saved map. It said "nothing was tested" and went green. It now fails and says why.
 - The GitHub check no longer passes when something on the saved map is open and nobody has agreed to it. `map` already failed on that, and the comment left it out. It now lists those ways in apart from what opened up, and fails until somebody ticks or closes them. **This can turn a green check red.** To put it right, run `npx validationroom map`, tick what is meant to be open and commit the file.
+- The GitHub Action can check two apps in one job. The second was mixed up with the first one's results, and the job failed when it uploaded them. With `app-dir` set, the uploaded files have the folder's name on the end.
 - A pull request comment says how each thing was found, and no longer says that every result came from a request.
 - A receipt page says "Replaced" when there is a newer receipt, where part of it still said "Current". Outcomes are in plain words.
 - `setup --remove` deletes a Cursor or Codex hooks file that held nothing but ValidationRoom's hooks, where it used to leave an empty one.
