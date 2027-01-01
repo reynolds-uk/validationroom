@@ -40,7 +40,7 @@ That is from [pull request 48](https://github.com/reynolds-uk/validationroom/pul
 
 ## Try it on your app
 
-In its folder:
+On a Supabase app, run `npx validationroom start` first. It makes a local copy of your database from your migrations, so your tables are covered too, and needs Docker and the Supabase CLI. Then, in your app's folder:
 
 ```bash
 npx validationroom setup
@@ -48,9 +48,9 @@ npx validationroom setup
 
 It asks your app for each route and page as a stranger, and you tick what is meant to be open. Then it asks which coding agent you use and turns the check on there, so you don't have to remember to run it. To look without setting anything up, use `npx validationroom map`.
 
-It works with Next.js, React Router, SvelteKit, Nuxt, Astro, TanStack Start, NestJS, Express, Fastify and Hono, and needs no rules, AI key or account. It is free, runs on your own machine and never contacts your live site. Your answers are saved in `validationroom.map.json`, which you commit. On a Supabase app, run `npx validationroom start` first and it covers your tables too. [More about the map](https://validationroom.com/docs/map).
+It works with Next.js, React Router, SvelteKit, Nuxt, Astro, TanStack Start, NestJS, Express, Fastify and Hono, and needs no rules, AI key or account. It is free, runs on your own machine and never contacts your live site. Your answers are saved in `validationroom.map.json`, which you commit. [More about the map](https://validationroom.com/docs/map).
 
-You need Node 22 or later. To test a Supabase app's database you also need Docker and the Supabase CLI.
+You need Node 22 or later.
 
 ## With your coding agent
 

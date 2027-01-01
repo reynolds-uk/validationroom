@@ -253,7 +253,8 @@ runs:
         if [ -f .validationroom/receipt.json ] && grep -q '"mode": *"app-only"' .validationroom/receipt.json; then
           printf '\nApp-only run: the app has no Supabase project, so no database tests were run.\n' >> "$GITHUB_STEP_SUMMARY"
         fi
-        echo "opened=$([ "$code" = "1" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+        # 1: something is open that nobody agreed to. 2: the saved map couldn't be checked. Anything but 0 fails the job.
+        echo "agreed=$([ "$code" = "0" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
     - name: Write the result as an in-toto statement
       if: steps.verify.outputs.exit-code == '0' || steps.verify.outputs.exit-code == '1'
@@ -277,7 +278,7 @@ runs:
         fi
         export MARK="$(head -1 "$file")"
         old="$(gh api --paginate "repos/$REPO/issues/$NUMBER/comments" \
-          --jq '.[] | select(.user.type == "Bot") | select(.body | startswith(env.MARK)) | .id' 2> /dev/null | tail -1)"
+          --jq '.[] | select(.user.type == "Bot") | select(.body | startswith(env.MARK)) | .id' 2> /dev/null | tail -1 || true)"
         if [ -n "$old" ]; then
           gh api -X PATCH "repos/$REPO/issues/comments/$old" -F body=@"$file" > /dev/null || echo "Couldn't update the comment."
         else
@@ -330,7 +331,7 @@ runs:
         } >> "$GITHUB_STEP_SUMMARY"
         echo "Passport: $page"
 
-    - name: Fail on a proven failure, or on something open that nobody agreed to
-      if: always() && (steps.verify.outcome == 'failure' || steps.comment.outputs.opened == 'true')
+    - name: Fail on a proven failure, on something open that nobody agreed to, or when the map couldn't be checked
+      if: always() && (steps.verify.outcome == 'failure' || steps.comment.outputs.agreed == 'false')
       shell: bash
       run: exit 1

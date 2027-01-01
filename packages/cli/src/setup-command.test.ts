@@ -87,7 +87,8 @@ describe("validationroom setup", () => {
 
     expect((await setup(["--remove"])).code).toBe(0);
     expect(read("AGENTS.md")).toBe("# Ours\n\nUse tabs.\n");
-    expect(read(".cursor/hooks.json")).not.toContain("validationroom");
+    // They held only ours, so no empty file is left behind.
+    expect([".cursor/hooks.json", ".codex/hooks.json"].map((file) => existsSync(join(root, file)))).toEqual([false, false]);
     expect(mayStart(root, env)).toBe("no");
     expect(existsSync(join(root, "validationroom.map.json"))).toBe(true);
     expect((await setup(["--remove"])).code).toBe(0);

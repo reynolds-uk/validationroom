@@ -62,3 +62,81 @@ jobs:
           install-command: "true"
           app-start-command: node examples/release-gate/server.js
           cli-command: node packages/cli/dist/cli.js
+
+  # A green check that should be red is the worst thing the action can do, so
+  # this asks GitHub itself what each run came to. Only the saved map decides
+  # here: there are no rules. It may not comment, as on a pull request from a fork.
+  check-goes-red:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "22", cache: "pnpm" }
+      - run: pnpm i --frozen-lockfile && pnpm --filter validationroom... build
+      - name: Make three apps whose notes are open to anyone
+        run: |
+          for app in undecided agreed hosted; do
+            mkdir -p "red/$app"
+            cp examples/release-gate/server.js examples/release-gate/package.json "red/$app/"
+          done
+          map=examples/release-gate/validationroom.map.json
+          sed 's|"GET /api/notes": "closed"|"GET /api/notes": "open"|' $map > red/undecided/validationroom.map.json
+          sed 's|"GET /api/notes": "closed"|"GET /api/notes": "open on purpose"|' $map > red/agreed/validationroom.map.json
+          cp red/agreed/validationroom.map.json red/hosted/
+          echo "DATABASE_URL=postgres://app:made-up@db.example.com/app" > red/hosted/.env
+
+      - name: Open, and nobody has agreed to it
+        id: undecided
+        continue-on-error: true
+        uses: ./action
+        with:
+          contract: red/none.yaml
+          app-dir: red/undecided
+          app-url: http://127.0.0.1:3001
+          supabase: "false"
+          publish: "false"
+          install-command: "true"
+          app-start-command: env PORT=3001 LEAVE_NOTES_OPEN=1 node red/undecided/server.js
+          cli-command: node packages/cli/dist/cli.js
+      - run: grep "already open that nobody has agreed to" .validationroom/comment.md
+
+      - name: Open, and agreed to
+        id: agreed
+        continue-on-error: true
+        uses: ./action
+        with:
+          contract: red/none.yaml
+          app-dir: red/agreed
+          app-url: http://127.0.0.1:3002
+          supabase: "false"
+          publish: "false"
+          install-command: "true"
+          app-start-command: env PORT=3002 LEAVE_NOTES_OPEN=1 node red/agreed/server.js
+          cli-command: node packages/cli/dist/cli.js
+      - run: grep "nothing opened up" .validationroom/comment.md
+
+      - name: A map that couldn't be checked
+        id: hosted
+        continue-on-error: true
+        uses: ./action
+        with:
+          contract: red/none.yaml
+          app-dir: red/hosted
+          app-url: http://127.0.0.1:3003
+          supabase: "false"
+          publish: "false"
+          install-command: "true"
+          app-start-command: env PORT=3003 LEAVE_NOTES_OPEN=1 node red/hosted/server.js
+          cli-command: node packages/cli/dist/cli.js
+      - run: grep "nothing was tested" .validationroom/comment.md
+
+      - name: See what each came to
+        env:
+          CAME_TO: ${{ steps.undecided.outcome }} ${{ steps.agreed.outcome }} ${{ steps.hosted.outcome }}
+        run: |
+          echo "$CAME_TO"
+          test "$CAME_TO" = "failure success failure"

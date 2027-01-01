@@ -14,7 +14,7 @@ import type { LogEntry } from "@/lib/log/chain";
 import type { ChainState, LogReader, NewestReceipt } from "@/lib/log/reader";
 import { LogNotConfiguredError } from "@/lib/log/supabase";
 import { verifyLogEntry } from "@/lib/log/verify";
-import { explainVerify, type Level, type VerifyExplanation } from "@/lib/verify-explain";
+import { explainVerify, type Level, type VerifyExplanation, type VerifyStatus } from "@/lib/verify-explain";
 
 // The receipt and the state of the log come from the cache. The page itself is
 // drawn for each visit, so a receipt shows as expired from the moment it is.
@@ -33,7 +33,7 @@ async function checkEntry(
   entry: LogEntry,
   chain: ChainState,
   newest: NewestReceipt | undefined,
-): Promise<VerifyExplanation | undefined> {
+): Promise<(VerifyExplanation & { status: VerifyStatus }) | undefined> {
   try {
     const result = await verifyLogEntry({
       entry,
@@ -41,7 +41,7 @@ async function checkEntry(
       ...(newest === undefined ? {} : { newest }),
       verifier,
     });
-    return explainVerify({
+    const explained = explainVerify({
       status: result.status,
       signed: result.signature.ok,
       hasBundle: true,
@@ -51,6 +51,7 @@ async function checkEntry(
       problems: result.problems,
       notes: result.notes,
     });
+    return { ...explained, status: result.status };
   } catch (error) {
     console.error("Checking receipt failed:", error);
     return undefined;
@@ -156,7 +157,10 @@ export default async function ReceiptPage({ params }: PageProps) {
         )}
 
         <div className="mt-8">
-          <ReceiptView receipt={entry.receipt} />
+          <ReceiptView
+            receipt={entry.receipt}
+            {...(checked === undefined ? {} : { checked: checked.status })}
+          />
         </div>
 
         <Limits publicLog />

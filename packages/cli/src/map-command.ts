@@ -35,6 +35,7 @@ import {
   type GivesMore,
 } from "./access-map.js";
 import { remoteDataSettings, saysAppIsLocal } from "./app-env.js";
+import { mapExit } from "./map-verdict.js";
 import { likelyAddresses, rememberAddress } from "./app-address.js";
 import { answers, appCommand, startApp, type RunningApp } from "./app-process.js";
 import type { Env } from "./local-env.js";
@@ -225,7 +226,7 @@ export async function runMap(
   /** Why nothing was asked, as words for a person or as JSON for a script. */
   const stop = (why: NotRun, reason: string): number => {
     write(json ? JSON.stringify({ ran: false, why, reason }) : reason);
-    return 2;
+    return mapExit({ ran: false });
   };
   const project = describeProject(folder);
   if (!project.hasPackageJson && !project.hasSupabaseFolder) {
@@ -394,7 +395,7 @@ export async function runMap(
       say("");
       leaveOutPrompt(tooMuch).forEach((line) => say(`  ${line}`));
     }
-    return open.length > 0 || secrets.length > 0 ? 1 : 0;
+    return mapExit({ ran: true, open_unconfirmed: open, secrets });
   } finally {
     if (app.started !== undefined) {
       if (options.onStarted === undefined) {

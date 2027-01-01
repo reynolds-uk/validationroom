@@ -22,7 +22,17 @@ ValidationRoom says, and puts the check back. It takes a few seconds. You can al
 
 ## 1. Set it up
 
-In your app's folder:
+You need Node 22 or later, and your app's code on your machine. If you build in the browser, with
+Lovable or something like it, connect the project to GitHub and clone it first.
+
+On a Supabase app, start with a local copy of your database, so that your tables are covered too. It
+needs Docker and the Supabase CLI, and it is built [from your migrations](/docs/supabase):
+
+```bash
+npx validationroom start
+```
+
+Then, or first if you don't use Supabase, in your app's folder:
 
 ```bash
 npx validationroom setup
@@ -34,22 +44,20 @@ It does what has to be done once:
    isn't running. You tick what is meant to be open. Your answers are saved in
    `validationroom.map.json`. [More about the map](/docs/map).
 2. It asks which coding agent you use, and has that agent run the check when it finishes a change. In
-   Claude Code, Cursor and Codex the check runs by itself. [Any other agent](/docs/agents) is told to
+   Claude Code, Cursor and Codex the check runs by itself. Codex asks you to approve it once. [Any other agent](/docs/agents) is told to
    run it by a few lines in `AGENTS.md`.
 3. It asks whether it may start your app for a check when the app isn't running.
 
 Commit the files it names. After that, when a change opens something up, your agent is told which
 request got through and how to close it. To take it all out, run `npx validationroom setup --remove`.
 
-On a Supabase app, run `npx validationroom start` first. It makes a local copy of your database from
-your migrations, so the map covers your tables too.
-
 To look without setting anything up, run `npx validationroom map`.
 
 ## 2. Check each pull request
 
-The [GitHub Action](/docs/github-actions) comments with what opened up, and its check goes red until
-somebody agrees to it or closes it. It also covers changes made without a coding agent.
+The [GitHub Action](/docs/github-actions) is set up separately. It comments with what is open that
+nobody has agreed to, and its check stays red until somebody agrees to it or closes it. It is red too
+when the app couldn't be asked. It also covers changes made without a coding agent.
 
 ## 3. Test one user against another
 

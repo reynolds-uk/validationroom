@@ -11,7 +11,7 @@ export const NPM_URL = "https://www.npmjs.com/package/validationroom";
 export const EXAMPLE_REPO_URL = "https://github.com/reynolds-uk/validationroom-example";
 export const MCP_NAME = "io.github.reynolds-uk/validationroom";
 
-export const VERSION = "0.26.3";
+export const VERSION = "0.26.4";
 
 export const SITE_TITLE = "ValidationRoom: find out when your AI leaves your data open";
 
@@ -121,9 +121,9 @@ export const FAQS: Faq[] = [
   {
     question: "How is it different from the tests my coding agent writes?",
     short:
-      "An agent that writes your app and then tests it is checking its own reading of what you asked for. ValidationRoom is a separate tool that tries what people shouldn't be able to do, and every result comes from a real request.",
+      "An agent that writes your app and then tests it is checking its own reading of what you asked for. ValidationRoom is a separate tool that tries what people shouldn't be able to do, and goes by what came back.",
     answer:
-      "An agent that writes your app and then tests it is checking its own reading of what you asked for, and its tests mostly check that the intended journey works. ValidationRoom is a separate tool whose test users try what they shouldn't: reading another user's rows, calling a route with someone else's id, making themselves admin. Every result comes from a real request, and each run leaves a record tied to the commit that someone else can check.",
+      "An agent that writes your app and then tests it is checking its own reading of what you asked for, and its tests mostly check that the intended journey works. ValidationRoom is a separate tool whose test users try what they shouldn't: reading another user's rows, calling a route with someone else's id, making themselves admin. It goes by what came back, and each run leaves a record tied to the commit that someone else can check.",
   },
   {
     question: "How is it different from Supabase's Security Advisor?",

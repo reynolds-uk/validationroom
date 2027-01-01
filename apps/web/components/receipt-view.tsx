@@ -1,6 +1,8 @@
 import type { Outcome, Receipt } from "@validationroom/core/types";
 
 import { daysUntil, formatOrdinalDate, shortCommit } from "@/lib/format";
+import { OUTCOME_WORDS } from "@/lib/outcome-words";
+import type { VerifyStatus } from "@/lib/verify-explain";
 
 const PILL_CLASS: Record<Outcome, string> = {
   proven_fail: "vr-pill vr-pill-proven_fail",
@@ -19,16 +21,35 @@ const SUMMARY_ORDER: Outcome[] = [
 ];
 
 function OutcomePill({ outcome }: { outcome: Outcome }) {
-  return <span className={PILL_CLASS[outcome]}>{outcome}</span>;
+  return (
+    <span className={PILL_CLASS[outcome]} title={outcome}>
+      {OUTCOME_WORDS[outcome]}
+    </span>
+  );
 }
 
-function statusOf(expiresAt: string, now: Date) {
+/** `checked` is what the check of the log entry came to, which knows of a newer receipt or a bad signature. */
+function statusOf(expiresAt: string, now: Date, checked?: VerifyStatus) {
+  if (checked === "invalid") {
+    return {
+      valid: false,
+      label: "Doesn’t check out",
+      detail: "Something about this receipt is wrong. Don’t rely on it.",
+    };
+  }
   const days = daysUntil(expiresAt, now);
   if (days <= 0) {
     return {
       valid: false,
       label: "Expired",
       detail: `Expired on ${formatOrdinalDate(expiresAt)}.`,
+    };
+  }
+  if (checked === "stale") {
+    return {
+      valid: false,
+      label: "Replaced",
+      detail: "There is a newer receipt for a later version of the code. This one is the record of the older version.",
     };
   }
   return {
@@ -45,6 +66,8 @@ type ReceiptViewProps = {
   /** Plain-English rule text, keyed by rule id. Receipts only carry ids. */
   ruleText?: Record<string, string>;
   example?: boolean;
+  /** What checking it against the log came to, when that was done. */
+  checked?: VerifyStatus;
   now?: Date;
 };
 
@@ -52,9 +75,10 @@ export function ReceiptView({
   receipt,
   ruleText = {},
   example = false,
+  checked,
   now = new Date(),
 }: ReceiptViewProps) {
-  const status = statusOf(receipt.expires_at, now);
+  const status = statusOf(receipt.expires_at, now, checked);
 
   return (
     <section className="vr-card p-5 sm:p-6" aria-label={example ? "Example receipt" : "Receipt"}>
@@ -97,8 +121,8 @@ export function ReceiptView({
 
       <div className="mt-4 flex flex-wrap gap-2" aria-label="Outcome counts">
         {SUMMARY_ORDER.map((outcome) => (
-          <span key={outcome} className={PILL_CLASS[outcome]}>
-            {outcome} {receipt.summary[outcome]}
+          <span key={outcome} className={PILL_CLASS[outcome]} title={outcome}>
+            {receipt.summary[outcome]} {OUTCOME_WORDS[outcome]}
           </span>
         ))}
       </div>

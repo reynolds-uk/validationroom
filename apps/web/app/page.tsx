@@ -81,7 +81,8 @@ export default function HomePage() {
           </div>
           <p className="mt-4 text-[var(--muted)]">
             Run it in your app&rsquo;s folder. It&rsquo;s free and open source, runs on your own
-            machine, and needs no account or AI key.
+            machine, and needs Node 22 or later but no account or AI key. To see it work first, run{" "}
+            <code>npx validationroom demo</code>.
           </p>
         </div>
         <StrangerView />
@@ -108,7 +109,7 @@ export default function HomePage() {
               <Link href="/docs/github-actions">Pull requests</Link> can be checked too.
             </p>
             <p>
-              You need Node 22 or later. <Link href="/docs">Read the quick start</Link>.
+              <Link href="/docs">Read the quick start</Link>.
             </p>
           </div>
           <SetupOutput />
