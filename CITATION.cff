@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use ValidationRoom in your work, please credit it like this."
+title: "ValidationRoom"
+type: software
+authors:
+  - given-names: David
+    family-names: Reynolds
+    website: https://www.valuecreator.io
+url: https://validationroom.com
+repository-code: https://github.com/reynolds-uk/validationroom
+license: Apache-2.0
+abstract: >-
+  Asks a running app for its data the way a stranger would, and shows what
+  answers. You say what is meant to be open, and after that it tells you when a
+  change opens something up. It runs on your own machine.
+keywords:
+  - access control
+  - application security
+  - coding agents
+  - testing
