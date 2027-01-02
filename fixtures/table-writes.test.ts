@@ -62,4 +62,50 @@ describe.skipIf(!enabled)("changes to the tables of a Supabase app", () => {
     expect(found).toEqual(EXPECTED);
     expect(await contents()).toBe(before);
   }, 60_000);
+
+  it("says what the API itself says, for a visitor", async () => {
+    // Asked for real this time, so nothing is undone. Adding goes first and deleting last.
+    await client.query("notify pgrst, 'reload schema'");
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const headers = { apikey: supabase.anonKey, Authorization: `Bearer ${supabase.anonKey}`, "Content-Type": "application/json", Prefer: "return=minimal,count=exact" };
+    const touched = async (method: string, table: string, query: string, body?: unknown): Promise<string> => {
+      const response = await fetch(`${supabase.apiUrl}/rest/v1/${encodeURIComponent(table)}${query}`, {
+        method,
+        headers,
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      await response.text();
+      const count = Number((response.headers.get("content-range") ?? "").split("/")[1] ?? 0);
+      return response.ok && (method === "POST" || count > 0) ? "o" : "-";
+    };
+    const CHANGE: Record<string, [string, unknown]> = {
+      vw_messages: ["body", "x"],
+      vw_orders: ["total", 6],
+      vw_notes: ["body", "x"],
+      vw_takeover: ["body", "x"],
+      vw_stamped: ["body", "x"],
+      "vw Odd": ["Likes", 1],
+    };
+    const ADD: Record<string, unknown> = {
+      vw_messages: { email: "new@example.test" },
+      vw_orders: { total: 3 },
+      vw_notes: { user_id: A },
+      vw_takeover: { user_id: A },
+      vw_stamped: { body: "x" },
+      vw_products: { name: "New", price: 1 },
+      vw_products_closed: { name: "New", price: 1 },
+    };
+    for (const row of ROWS) {
+      const table = row.table.slice("public.".length);
+      if (table === "vw_trigger") {
+        continue;
+      }
+      const [column, value] = CHANGE[table] ?? ["name", "x"];
+      const one = `?${row.column}=eq.${row.value}`;
+      const added = await touched("POST", table, "", ADD[table] ?? { id: "20000000-0000-4000-8000-000000000001" });
+      const changed = await touched("PATCH", table, one, { [column]: value });
+      const deleted = await touched("DELETE", table, one);
+      expect([table, `${added}${changed}${deleted}`]).toEqual([table, EXPECTED[table]?.["a visitor"]]);
+    }
+  }, 60_000);
 });
