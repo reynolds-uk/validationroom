@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseExplanation } from "@validationroom/mcp";
-import { addedFields, fieldList, loadFields, loadMap, type SavedFields, type SavedMap } from "./access-map.js";
+import { addedFields, fieldList, gathered, loadFields, loadMap, type SavedFields, type SavedMap } from "./access-map.js";
 import { mapExit, type MapExit } from "./map-verdict.js";
 
 // The comment the GitHub Action leaves on a pull request. It leads with what
@@ -106,7 +106,25 @@ function openedUp(map: MapResult | undefined): Way[] {
 
 /** On the saved map as open, and nobody has said it should be. Not this pull request's doing, and still open. */
 function openAlready(map: MapResult | undefined): Way[] {
-  return map?.ran !== true ? [] : (map.open_unconfirmed ?? []).filter((item) => item.before !== undefined);
+  return map?.ran !== true ? [] : (map.open_unconfirmed ?? []).filter((item) => item.before !== undefined && item.before !== NOT_ASKED);
+}
+
+/** Changes to a table whose map was made before those were tried, so nobody knows whose doing it is. */
+const NOT_ASKED = "not asked";
+function askedFirstNow(map: MapResult | undefined): Way[] {
+  return map?.ran !== true ? [] : (map.open_unconfirmed ?? []).filter((item) => item.before === NOT_ASKED);
+}
+
+/** "`GET /api/notes` now answers a stranger with 1 item", or what they can do to a table. */
+function saidOf(items: readonly Way[], now: boolean, end: (item: Way) => string = () => ""): string[] {
+  return gathered(items).map((line) => {
+    const first = line.items[0] as Way;
+    const does =
+      line.can === undefined
+        ? ` ${now ? "now " : ""}answers ${who(line.who)} ${plain(first.detail).replace(/^answered /, "")}`
+        : `: ${who(line.who)} can ${now ? "now " : ""}${line.can}`;
+    return `- ${code(line.way)}${does}.${end(first)}`;
+  });
 }
 
 function listed(lines: string[]): string[] {
@@ -118,6 +136,7 @@ export function prComment(input: CommentInput): { text: string; exit: MapExit } 
   const { map, receipt } = input;
   const open = openedUp(map);
   const already = openAlready(map);
+  const firstAsked = askedFirstNow(map);
   const secrets = map?.ran === true ? (map.secrets ?? []) : [];
   const approved = newlyApproved(input.baseMap, input.headMap);
   const given = newlyGiven(input.baseFields, input.headFields);
@@ -129,6 +148,7 @@ export function prComment(input: CommentInput): { text: string; exit: MapExit } 
   const said = [
     ...(open.length === 0 ? [] : [`${count(open.length, "way in", "ways in")} opened up`]),
     ...(already.length === 0 ? [] : [`${count(already.length, "way in", "ways in")} already open that nobody has agreed to`]),
+    ...(firstAsked.length === 0 ? [] : [`${count(firstAsked.length, "way", "ways")} to change a table that nobody has agreed to`]),
     ...(broken.length === 0 ? [] : [`${count(broken.length, "rule", "rules")} broke`]),
     ...(secrets.length === 0 ? [] : [`${count(secrets.length, "secret key", "secret keys")} where a stranger could read ${secrets.length === 1 ? "it" : "them"}`]),
   ];
@@ -157,12 +177,7 @@ export function prComment(input: CommentInput): { text: string; exit: MapExit } 
   }
   if (open.length > 0) {
     lines.push(
-      ...listed(
-        open.map((item) => {
-          const was = item.before === "closed" ? "It was closed before." : "It is new.";
-          return `- ${code(item.way)} now answers ${who(item.who)} ${plain(item.detail).replace(/^answered /, "")}. ${was}`;
-        }),
-      ),
+      ...listed(saidOf(open, true, (item) => (item.before === "closed" ? " It was closed before." : " It is new."))),
       "",
       open.length === 1
         ? "Close it. If it's meant to be open, run `npx validationroom map`, tick it and commit `validationroom.map.json`."
@@ -174,9 +189,19 @@ export function prComment(input: CommentInput): { text: string; exit: MapExit } 
     lines.push(
       "**Open since before this pull request, and nobody has agreed to it**",
       "",
-      ...listed(already.map((item) => `- ${code(item.way)} answers ${who(item.who)} ${plain(item.detail).replace(/^answered /, "")}.`)),
+      ...listed(saidOf(already, false)),
       "",
       "Run `npx validationroom map`, tick what is meant to be open and commit `validationroom.map.json`. Close the rest. The check fails until then.",
+      "",
+    );
+  }
+  if (firstAsked.length > 0) {
+    lines.push(
+      "**Tables people can change, asked about for the first time**",
+      "",
+      ...listed(saidOf(firstAsked, false)),
+      "",
+      "The saved map was made before ValidationRoom tried this, so it may have been open for a while. Run `npx validationroom map`, tick what is meant to be open and commit `validationroom.map.json`. Close the rest. The check fails until then.",
       "",
     );
   }
@@ -208,7 +233,7 @@ export function prComment(input: CommentInput): { text: string; exit: MapExit } 
     lines.push("**Rules that broke**", "", ...listed(broken.map((result) => `- ${code(result.rule)} ${plain(result.detail ?? "", 400).replace(/\banon\b/g, "a stranger")}`)), "");
   }
   const fixes = [
-    ...(open.length + already.length > 0 && map?.fix !== undefined && map.fix.length > 0 ? [map.fix.join("\n")] : []),
+    ...(open.length + already.length + firstAsked.length > 0 && map?.fix !== undefined && map.fix.length > 0 ? [map.fix.join("\n")] : []),
     ...(more.length > 0 && map?.leave_out !== undefined && map.leave_out.length > 0 ? [map.leave_out.join("\n")] : []),
     ...(broken.length > 0 ? (parseExplanation(input.report ?? "")?.fixes ?? []).map((fix) => fix.prompt) : []),
   ];
@@ -269,7 +294,7 @@ export function prComment(input: CommentInput): { text: string; exit: MapExit } 
   lines.push(
     nothingRan
       ? "The job's log says more."
-      : "Access was tested with requests to a copy of the app in this job. Secret keys are looked for in its code and its scripts. The full report is in the job's files.",
+      : "Access was tested on a copy of the app in this job. Secret keys are looked for in its code and its scripts. The full report is in the job's files.",
   );
 
   const text = lines.join("\n");

@@ -162,3 +162,47 @@ describe("renderMap", () => {
     expect(text).not.toMatch(/secure|safe\b/i);
   });
 });
+
+describe("changes to a table", () => {
+  const can = (way: string, who: AccessEntry["who"] = "a visitor", detail = "changed a test row"): AccessEntry => ({ way, who, state: "open", detail });
+  const shut = (way: string): AccessEntry => ({ way, who: "a visitor", state: "closed", detail: "refused" });
+  const show = (entries: AccessEntry[], map?: ReturnType<typeof emptyMap>): string =>
+    renderMap("shop", compareMap(entries, map), { style: makeStyle(false), first: map === undefined }).join("\n");
+
+  it("puts everything one caller can do to a table on one line", () => {
+    const text = show([
+      { way: "table public.products", who: "a visitor", state: "open", detail: "gave a test user's row: id, name" },
+      can("change table public.products"),
+      can("delete from table public.products", "a visitor", "deleted a test row"),
+      can("change table public.posts", "another user", "took a test user's row as their own"),
+      shut("add to table public.products"),
+      ...["table public.notes", "add to table public.notes", "change table public.notes", "delete from table public.notes"].map(shut),
+    ]);
+    expect(text).toContain("table public.products  anyone can read, change and delete rows: id, name");
+    expect(text).toContain("table public.posts     any signed-in user can take other users' rows as their own");
+    expect(text).toContain("Closed (5)  table public.products (add), table public.notes");
+  });
+
+  it("says the saved map never asked, and keeps saying so until the owner has looked", () => {
+    const before = saved({ "table public.products": "open on purpose" });
+    const entries = [can("change table public.products"), can("change table public.fresh")];
+    const comparison = compareMap(entries, before);
+    expect(comparison.unconfirmed.map((change) => change.before)).toEqual([undefined, "not asked"]);
+    const text = show(entries, before);
+    expect(text).toContain("anyone can change rows. Not asked about until now");
+    expect(text).toContain("anyone can change rows. New since the last map");
+    expect(nextMap(entries, before)["a visitor"]["change table public.products"]).toBe("open");
+    // From then on it is compared like anything else.
+    const after = saved({ "table public.products": "open on purpose", "change table public.products": "closed" });
+    expect(compareMap(entries, after).opened.map((change) => change.way)).toEqual(["change table public.products"]);
+  });
+
+  it("gives one line for a table it couldn't tell anything about", () => {
+    const text = show(
+      (["a visitor", "another user"] as const).flatMap((who) =>
+        ["table public.odd", "add to table public.odd", "change table public.odd"].map((way) => ({ way, who, state: "unclear" as const, detail: "no test row could be made" })),
+      ),
+    );
+    expect(text.split("\n").filter((line) => line.includes("public.odd"))).toEqual(["    table public.odd  no test row could be made"]);
+  });
+});

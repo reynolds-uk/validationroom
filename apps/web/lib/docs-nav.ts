@@ -37,6 +37,7 @@ export const DOCS_NAV: DocsGroup[] = [
     title: "Your app",
     links: [
       { href: "/docs/supabase", label: "Supabase apps", source: mdx("supabase") },
+      { href: "/docs/test-rls", label: "Test Row Level Security", source: mdx("test-rls") },
       { href: "/docs/without-supabase", label: "Apps without Supabase", source: mdx("without-supabase") },
       { href: "/docs/own-sign-in", label: "Apps with their own sign-in", source: mdx("own-sign-in") },
     ],

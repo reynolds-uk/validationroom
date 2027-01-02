@@ -66,13 +66,39 @@ An empty list counts as open because nobody was refused. Your local database may
   NestJS, Express, Fastify, Hono, Koa and plain Node servers. It follows a router to the prefix it is
   mounted under. A route or a prefix that is only worked out when the app runs can be missed. On anything else it
   says that it found no routes, and never that nothing is open.
-- On a Supabase app with local Supabase running, a test user's row in each table, first as a visitor
-  and then as a different signed-in user. It makes the rows and removes them afterwards.
+- On a Supabase app with local Supabase running, whether a test user's row in each table can be read,
+  added to, changed or deleted, first as a visitor and then as a different signed-in user. It makes the
+  rows and removes them afterwards.
 - The scripts your front page loads and the files git tracks, for secret keys.
 
 Where a path has a variable part, such as `/api/orders/*`, it asks for an id that doesn't exist.
 
 It shows the names of the fields that came back. It doesn't show or save any value from them.
+
+## Who can change your tables
+
+A table can be meant for everybody to read, such as a list of products, and still let everybody change
+it. So each table has four lines in the map: one for reading it, and one each for adding to it, changing
+it and deleting from it. They are shown together:
+
+```text
+  ! Open, and nobody has said it should be (3)
+    table public.products  anyone can read, change and delete rows: id, name, price
+```
+
+You tick each of the four by itself, because a contact form may be open for adding and for nothing else.
+
+The changes are tried in your local database, with the same role and the same user details the Supabase
+API would use. Each one is undone straight away, so your rows stay as they were. Only the next number
+in a counting column may have moved on. It's closed when the database refuses or touches nothing. Any
+other error is "couldn't tell".
+
+Adding a row of your own doesn't count, because most apps are for that. Adding one in somebody else's
+name does.
+
+A map saved before 0.27 has no lines for changes. What is open then shows as "not asked about until
+now", and the check fails until you've said which are meant to be: run `npx validationroom map` once.
+To see how to try this in SQL yourself, read [How to test Row Level Security](/docs/test-rls).
 
 ## When an open route gives more
 
@@ -100,8 +126,8 @@ an empty list, there was nothing to record until it gives something.
 
 - Whether one signed-in user can reach another's data through your app's routes. Rules do that: see
   [Apps with their own sign-in](/docs/own-sign-in) and [Supabase apps](/docs/supabase).
-- Whether a stranger can change something. Those requests aren't sent. Rules test them, and `init`
-  drafts the rules from the map.
+- Whether a stranger can change something through your app's routes. Those requests aren't sent. Rules
+  test them, and `init` drafts the rules from the map.
 - Anything about your live site. It only talks to the copy on your machine, and it sends nothing
   when the app's settings [point at a hosted database](/docs/verify).
 

@@ -43,6 +43,18 @@ describe("prComment", () => {
     expect(prComment({ map: { ...RAN, open_on_purpose: 2 } }).exit).toBe(0);
   });
 
+  it("says what people can do to a table, and when that was never asked about before", () => {
+    const change = (item: string, before?: string) => way(`${item} table public.products`, before, "changed a test row");
+    const opened = prComment({ map: { ...RAN, opened: [change("change", "closed"), change("delete from", "closed")] } });
+    expect(opened.text).toContain("- `table public.products`: a stranger can now change and delete rows. It was closed before.");
+    const first = prComment({ map: { ...RAN, open_unconfirmed: [change("change", "not asked"), change("add to", "not asked")] } });
+    expect(first.exit).toBe(1);
+    expect(first.text).toContain("### ValidationRoom: 2 ways to change a table that nobody has agreed to\n");
+    expect(first.text).toContain("- `table public.products`: a stranger can add and change rows.\n");
+    expect(first.text).not.toContain("opened up");
+    expect(first.text).not.toContain("Open since before");
+  });
+
   it("keeps a comment for each app in a repository", () => {
     expect(prComment({ app: "apps/web", map: RAN }).text).toMatch(/^<!-- validationroom apps\/web -->\n### ValidationRoom, apps\/web: nothing opened up/);
     expect(commentMark("a --> b")).toBe("<!-- validationroom a--b -->");

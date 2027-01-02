@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { isPersonal, type AccessCaller, type AccessEntry } from "@validationroom/core";
+import { isPersonal, readWriteWay, type AccessCaller, type AccessEntry } from "@validationroom/core";
 import { SYMBOLS, type Style } from "./style.js";
 
 // The saved access map, and what changed since it was saved. The file sits in
@@ -127,8 +127,11 @@ export function saveMap(path: string, map: SavedMap, fields: SavedFields = empty
 }
 
 export interface MapChange extends AccessEntry {
-  /** What the saved map says. Undefined when the way in is new. */
-  before?: SavedState;
+  /**
+   * What the saved map says. Undefined when the way in is new. "not asked" when the
+   * map has the table and was made before changes to tables were tried (0.27).
+   */
+  before?: SavedState | "not asked";
 }
 
 /** Something open on purpose that now gives fields the owner hasn't agreed to. */
@@ -156,6 +159,12 @@ export interface Comparison {
   gone: { way: string; who: AccessCaller }[];
 }
 
+/** True for a change to a table the saved map only ever asked to read. Nobody knows how long that has been open. */
+function neverAsked(entry: AccessEntry, saved: SavedMap | undefined): boolean {
+  const write = readWriteWay(entry.way);
+  return write !== undefined && saved?.[entry.who][`table ${write.table}`] !== undefined;
+}
+
 /**
  * Compares what was found with the saved map. `publicRoutes` are those the
  * contract lists as public: the owner has already said they're meant to be open.
@@ -181,7 +190,8 @@ export function compareMap(
   for (const entry of entries) {
     seen.add(`${entry.who} ${entry.way}`);
     const before = saved?.[entry.who][entry.way];
-    const change: MapChange = before === undefined ? { ...entry } : { ...entry, before };
+    const known = before ?? (neverAsked(entry, saved) ? "not asked" : undefined);
+    const change: MapChange = known === undefined ? { ...entry } : { ...entry, before: known };
     const meant = before === "open on purpose" || (entry.who === "a visitor" && publicRoutes.has(entry.way));
     if (entry.state === "unclear") {
       result.unclear.push(change);
@@ -325,16 +335,89 @@ function soundsPrivate(way: string): boolean {
     );
 }
 
+const VERBS = { "add to": "add", change: "change", "delete from": "delete" } as const;
+const ORDER = ["read", "add", "change", "delete"];
+
+export const inWords = (items: readonly string[]): string =>
+  items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items.at(-1) ?? ""}`;
+
+/** One line for a person: a route, or everything one caller can do to one table. */
+export interface Line<T> {
+  way: string;
+  who: string;
+  /** "change and delete rows". Left out when there is only reading or a route, and `items[0].detail` says it. */
+  can?: string;
+  verbs: string[];
+  items: T[];
+}
+
+/** Puts what one caller can do to one table together, so a table that is wide open is one line and not four. */
+export function gathered<T extends { way: string; who: string; detail: string; before?: string }>(entries: readonly T[]): Line<T>[] {
+  const lines = new Map<string, Line<T>>();
+  for (const entry of entries) {
+    const write = readWriteWay(entry.way);
+    const way = write === undefined ? entry.way : `table ${write.table}`;
+    const isTable = way.startsWith("table ");
+    const key = `${entry.who}|${way}|${isTable ? (entry.before ?? "") : ""}`;
+    const line = lines.get(key) ?? { way, who: entry.who, verbs: [], items: [] };
+    line.items.push(entry);
+    if (isTable) {
+      line.verbs.push(write === undefined ? "read" : VERBS[write.write]);
+    }
+    lines.set(key, line);
+  }
+  for (const line of lines.values()) {
+    line.verbs.sort((left, right) => ORDER.indexOf(left) - ORDER.indexOf(right));
+    if (line.verbs.some((verb) => verb !== "read")) {
+      const said = (words: string): boolean => line.items.some((item) => item.detail.includes(words));
+      const special = [
+        ...(said("in a test user's name") ? [["add", "add rows in another user's name"]] : []),
+        ...(said("took a test user's row") ? [["change", "take other users' rows as their own"]] : []),
+      ];
+      const simple = line.verbs.filter((verb) => !special.some(([name]) => name === verb));
+      line.can = inWords([...(simple.length === 0 ? [] : [`${inWords(simple)} rows`]), ...special.map(([, words]) => words ?? "")]);
+    }
+  }
+  return [...lines.values()];
+}
+
 function list(entries: readonly AccessEntry[], limit: number): string {
-  const names = entries.map((entry) => (entry.who === "a visitor" ? entry.way : `${entry.way} (${entry.who})`));
+  const names = gathered(entries).map(({ way, who, verbs }) => {
+    const notes = [
+      ...(verbs.length === 0 || verbs.length === ORDER.length || (verbs.length === 1 && verbs[0] === "read") ? [] : [verbs.join(", ")]),
+      ...(who === "a visitor" ? [] : [who]),
+    ];
+    return notes.length === 0 ? way : `${way} (${notes.join("; ")})`;
+  });
   return names.length <= limit
     ? names.join(", ")
     : `${names.slice(0, limit).join(", ")} and ${names.length - limit} more`;
 }
 
-function row(entry: MapChange, width: number): string {
-  const who = entry.who === "a visitor" ? "" : `${entry.who}: `;
-  return `${entry.way.padEnd(width)}  ${who}${entry.detail}`;
+function row({ way, who, can, items }: Line<AccessEntry>, width: number): string {
+  const first = items[0];
+  const fields = items.find((item) => item.way === way)?.detail.split(": ")[1];
+  const said =
+    can === undefined
+      ? `${who === "a visitor" ? "" : `${who}: `}${first?.detail ?? ""}`
+      : `${who === "a visitor" ? "anyone" : "any signed-in user"} can ${can}${fields === undefined ? "" : `: ${fields}`}`;
+  return `${way.padEnd(width)}  ${said}`;
+}
+
+/** What couldn't be told, with a table that gave the same reason every time on one line. */
+function unclearRows(entries: readonly AccessEntry[], width: number): string[] {
+  const rows = new Map<string, Set<string>>();
+  for (const entry of entries) {
+    const write = readWriteWay(entry.way);
+    const way = write === undefined ? entry.way : `table ${write.table}`;
+    const text = `${way.padEnd(width)}|${entry.detail}`;
+    rows.set(text, (rows.get(text) ?? new Set()).add(entry.who));
+  }
+  return [...rows].map(([text, callers]) => {
+    const at = text.indexOf("|");
+    const only = callers.size === 1 && callers.has("another user") ? "another user: " : "";
+    return `${text.slice(0, at)}  ${only}${text.slice(at + 1)}`;
+  });
 }
 
 /** The map as a person reads it: what changed first, then what needs a look, then the rest in a line each. */
@@ -346,21 +429,22 @@ export function renderMap(
   const { style } = options;
   const { opened, unconfirmed, onPurpose, givesMore, closed, nowClosed, pages, unclear, gone } = comparison;
   const all = [...opened, ...unconfirmed, ...givesMore, ...unclear];
-  const width = Math.min(44, Math.max(0, ...all.map((entry) => entry.way.length)));
+  const width = Math.min(44, Math.max(0, ...all.map((entry) => entry.way.replace(/^(?:add to|change|delete from) (?=table )/, "").length)));
   const lines = [style.bold(`Who can reach what: ${name}`), ""];
 
   if (opened.length > 0) {
     lines.push(style.red(`  ${SYMBOLS.fail} Opened up since the last map (${opened.length})`));
-    for (const entry of opened) {
-      lines.push(`    ${row(entry, width)}. It was closed before`);
+    for (const line of gathered(opened)) {
+      lines.push(`    ${row(line, width)}. It was closed before`);
     }
     lines.push("");
   }
   if (unconfirmed.length > 0) {
     lines.push(style.amber(`  ${SYMBOLS.warn} Open, and nobody has said it should be (${unconfirmed.length})`));
-    for (const entry of unconfirmed) {
-      const fresh = !options.first && entry.before === undefined ? ". New since the last map" : "";
-      lines.push(`    ${row(entry, width)}${fresh}`);
+    for (const line of gathered(unconfirmed)) {
+      const before = line.items[0]?.before;
+      const fresh = options.first ? "" : before === undefined ? ". New since the last map" : before === "not asked" ? ". Not asked about until now" : "";
+      lines.push(`    ${row(line, width)}${fresh}`);
     }
     lines.push("");
   }
@@ -393,11 +477,10 @@ export function renderMap(
   }
   if (unclear.length > 0) {
     lines.push(`  ${style.grey(SYMBOLS.skip)} Couldn't tell (${unclear.length})`);
-    for (const entry of unclear.slice(0, 8)) {
-      lines.push(style.dim(`    ${row(entry, width)}`));
-    }
-    if (unclear.length > 8) {
-      lines.push(style.dim(`    and ${unclear.length - 8} more`));
+    const rows = unclearRows(unclear, width);
+    rows.slice(0, 8).forEach((text) => lines.push(style.dim(`    ${text}`)));
+    if (rows.length > 8) {
+      lines.push(style.dim(`    and ${rows.length - 8} more`));
     }
   }
   const left = options.left ?? [];

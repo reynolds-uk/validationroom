@@ -40,7 +40,7 @@ That is from [pull request 48](https://github.com/reynolds-uk/validationroom/pul
 
 ## Try it on your app
 
-On a Supabase app, run `npx validationroom start` first. It makes a local copy of your database from your migrations, so your tables are covered too, and needs Docker and the Supabase CLI. Then, in your app's folder:
+On a Supabase app, run `npx validationroom start` first. It makes a local copy of your database from your migrations, so it can find out who can read, add, change and delete in each table, and needs Docker and the Supabase CLI. Then, in your app's folder:
 
 ```bash
 npx validationroom setup

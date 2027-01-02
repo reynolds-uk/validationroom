@@ -1,0 +1,106 @@
+export const metadata = {
+  title: "How to test Supabase Row Level Security",
+  description:
+    "Test your RLS policies in SQL as a visitor and as a signed-in user, then have every table tested for reading, adding, changing and deleting.",
+  alternates: { canonical: "/docs/test-rls" },
+};
+
+# How to test Supabase Row Level Security
+
+Become the visitor or the user inside a transaction, try the request, then undo it. Reading the
+policies tells you what they say. This tells you what they do.
+
+## Test one table in SQL
+
+Use a local copy of your database, where nothing you try can reach real people. Run it in `psql`,
+which says how many rows each statement touched:
+
+```bash
+psql postgresql://postgres:postgres@127.0.0.1:54322/postgres
+```
+
+This asks what a visitor who isn't signed in can do to a table called `products`:
+
+```sql
+begin;
+set local role anon;
+
+select * from public.products limit 1;
+update public.products set name = name where id is not null;
+delete from public.products where id is not null;
+
+rollback;
+```
+
+`rollback` undoes everything since `begin`. If the `update` or the `delete` says it touched a row,
+anybody with your app's address could have done the same. Keep the `where`: the Supabase API always
+needs one, and it brings the policies for reading into play.
+
+A statement that is refused stops the rest, so run them one at a time if you see
+`current transaction is aborted`.
+
+To be a signed-in user, say who it is. Put in the id of one user and try another user's row:
+
+```sql
+begin;
+set local role authenticated;
+select set_config('request.jwt.claims',
+  '{"sub": "the-first-user-id", "role": "authenticated"}', true);
+
+select * from public.notes where user_id = 'the-second-user-id';
+update public.notes set body = body where user_id = 'the-second-user-id';
+
+rollback;
+```
+
+The id has to be a real UUID. With anything else, `auth.uid()` fails, and the error isn't an
+answer about who may do what.
+
+## What each result means
+
+| What you see | What it means |
+| --- | --- |
+| `UPDATE 1` or `DELETE 1` | It worked. That caller can change the row. |
+| `UPDATE 0` or `DELETE 0` | The policies hid the row, or there is no row. Check as yourself that one exists. |
+| `new row violates row-level security policy` | Refused. |
+| `permission denied for table` | Refused before any policy was read: the role has no right to the table. |
+| Any other error | It doesn't tell you either way. |
+
+An empty table passes every test, so put a row in first.
+
+## Mistakes that are easy to miss
+
+- **Anyone can read it, so nobody looked further.** A product list is meant to be read by everybody.
+  With Row Level Security off, or with a policy `for all using (true)`, everybody can change the prices too.
+- **The update policy checks the row afterwards and not before.** With `using (true) with check
+  (auth.uid() = user_id)`, a signed-in user can put their own id on somebody else's row and take it.
+- **Two policies, one of them too open.** Policies for the same action add up. A strict one
+  doesn't narrow a loose one: either of them is enough to let a row through.
+- **The policies are right and a route goes round them.** A server route that uses the service-role
+  key isn't held back by any policy. The database can't show you that. Asking the app can.
+
+## Test every table at once
+
+In your app's folder, with Docker and the Supabase CLI installed:
+
+```bash
+npx validationroom start
+npx validationroom map
+```
+
+`start` builds a local copy from your migrations. `map` then tries to read, add, change and delete a
+test row in each table, as a visitor and as a different signed-in user, and undoes every change. It
+asks your app's own routes as well.
+
+```text
+  ! Open, and nobody has said it should be (4)
+    table public.products  anyone can read, change and delete rows: id, name, price
+    table public.posts     any signed-in user can take other users' rows as their own
+```
+
+You say what is meant to be open. Your answers are saved with your code, and
+[the access map](/docs/map) tells you when one of them changes.
+
+Supabase's own [Security Advisor](https://supabase.com/docs/guides/observability/advisors) reads
+your settings and warns about policies that are off or always true. It's worth running as well: it
+covers things that asking can't show.

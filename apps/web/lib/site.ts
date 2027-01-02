@@ -11,7 +11,7 @@ export const NPM_URL = "https://www.npmjs.com/package/validationroom";
 export const EXAMPLE_REPO_URL = "https://github.com/reynolds-uk/validationroom-example";
 export const MCP_NAME = "io.github.reynolds-uk/validationroom";
 
-export const VERSION = "0.26.4";
+export const VERSION = "0.27.0";
 
 export const SITE_TITLE = "ValidationRoom: find out when your AI leaves your data open";
 
@@ -109,7 +109,7 @@ export const FAQS: Faq[] = [
     short:
       "No. It asks a copy of your app on your own machine or in GitHub Actions, and refuses any address that isn't local. If your app's settings point at a hosted database, it sends the app nothing and tells you how to switch. It keeps the names of the fields that come back, never what was in them.",
     answer:
-      "No. It runs against your app, and Supabase if the app uses it, on your own machine or in GitHub Actions, refuses any address that isn't local, and its tests act only on what they created. The access map sends your local app GET requests and keeps the names of the fields that come back, never a value. On a Supabase app it deletes its test users and rows at the end. On an app with its own sign-in, the test users it signs up, and any record a test couldn't delete, stay in your local copy, because it has no access to that database to remove them. Your app has to use the local copy too: if its settings point at your hosted database, the tests that go through the app don't run, and it tells you how to switch. The one exception is the encryption check, which makes ordinary TLS handshakes with the public address you give it. The trust page (validationroom.com/trust) sets out everything it touches, and `npx validationroom prompts` shows word for word what would be sent to an AI model.",
+      "No. It runs against your app, and Supabase if the app uses it, on your own machine or in GitHub Actions, refuses any address that isn't local, and its tests act only on what they created. The access map sends your local app GET requests and keeps the names of the fields that come back, never a value. On a Supabase app it tries changes on a test row and undoes each one, and deletes its test users and rows at the end. On an app with its own sign-in, the test users it signs up, and any record a test couldn't delete, stay in your local copy, because it has no access to that database to remove them. Your app has to use the local copy too: if its settings point at your hosted database, the tests that go through the app don't run, and it tells you how to switch. The one exception is the encryption check, which makes ordinary TLS handshakes with the public address you give it. The trust page (validationroom.com/trust) sets out everything it touches, and `npx validationroom prompts` shows word for word what would be sent to an AI model.",
   },
   {
     question: "Do I need an AI key?",
@@ -133,9 +133,9 @@ export const FAQS: Faq[] = [
   {
     question: "What doesn't it check?",
     short:
-      "Your live site, Next.js server actions, Supabase edge functions, and other kinds of fault such as code injection or out-of-date packages. To test one signed-in user against another it needs rules you agree to. When it can't tell, it says not tested.",
+      "Your live site, Next.js server actions, Supabase edge functions, and other kinds of fault such as code injection or out-of-date packages. To test one signed-in user against another through your app's routes it needs rules you agree to. When it can't tell, it says not tested.",
     answer:
-      "It never tests your live site, only a copy on your machine or in GitHub Actions. It doesn't test Next.js server actions or Supabase edge functions yet, and it doesn't look for other kinds of fault, such as code injection or out-of-date packages. The map asks as a stranger; to test one signed-in user against another you agree rules first. Sign-in with a captcha or through another company needs two test sessions from you. When it can't tell, it says not tested and never shows a pass. validationroom.com/plugins lists what it tests and what it doesn't yet.",
+      "It never tests your live site, only a copy on your machine or in GitHub Actions. It doesn't test Next.js server actions or Supabase edge functions yet, and it doesn't look for other kinds of fault, such as code injection or out-of-date packages. The map asks your routes as a stranger, and on a Supabase app it also tries your tables as a second user; to test one signed-in user against another through your app you agree rules first. Sign-in with a captcha or through another company needs two test sessions from you. When it can't tell, it says not tested and never shows a pass. validationroom.com/plugins lists what it tests and what it doesn't yet.",
   },
   {
     question: "What does a passing run mean?",

@@ -18,7 +18,7 @@ npx validationroom setup
 
 It shows what a stranger can get now, and you tick what is meant to be open. Then it asks which coding agent you use and turns the check on there, so you don't have to remember to run it. To look without setting anything up, use `npx validationroom map`.
 
-It works with Next.js, React Router, SvelteKit, Nuxt, Astro, TanStack Start, NestJS, Express, Fastify and Hono, and needs no rules, AI key or account. Your answers are saved in `validationroom.map.json`, which you commit. On a Supabase app, run `npx validationroom start` first and it covers your tables too.
+It works with Next.js, React Router, SvelteKit, Nuxt, Astro, TanStack Start, NestJS, Express, Fastify and Hono, and needs no rules, AI key or account. Your answers are saved in `validationroom.map.json`, which you commit. On a Supabase app, run `npx validationroom start` first and it also finds out who can read, add, change and delete in each table.
 
 ## With your coding agent
 

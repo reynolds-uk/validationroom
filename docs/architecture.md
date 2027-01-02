@@ -22,7 +22,7 @@ The repository is a pnpm workspace of TypeScript packages.
 ## What happens when you make a map
 
 1. `map` finds the running app and refuses any address that isn't this machine. If the app's settings point at a hosted database it stops there.
-2. `access.ts` in `packages/core` sends one `GET` request for each route and page found, with no session, and reads the answer as closed, open or unclear. On a Supabase app it also seeds a row in each table and asks for it as a visitor and as another user.
+2. `access.ts` in `packages/core` sends one `GET` request for each route and page found, with no session, and reads the answer as closed, open or unclear. On a Supabase app it also seeds a row in each table and asks for it as a visitor and as another user. `table-writes.ts` then tries to add, change and delete, and rolls every try back.
 3. The answers are compared with `validationroom.map.json`. What nobody has agreed to is listed, and the owner says what is meant to be open.
 
 The Claude Code plugin and the GitHub Action run the same command with `--check`, which leaves the file alone.

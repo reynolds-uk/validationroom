@@ -29,6 +29,16 @@ a plugin or a model.
 Running `supabase start` yourself also works. ValidationRoom then uses that database as it is.
 Coding agents can do this step with the MCP server's `vr_start` tool.
 
+## See who can reach each table
+
+```bash
+npx validationroom map
+```
+
+[The map](/docs/map) tries to read, add, change and delete a test row in each table, as a visitor and
+as a different signed-in user, and undoes every change. [Rules](/docs/contract) go further: files, columns
+such as `role` or `plan`, and one team or company against another.
+
 ## When migrations don't replay
 
 Many apps built with AI tools have migrations that fail on a fresh database, so `supabase start`

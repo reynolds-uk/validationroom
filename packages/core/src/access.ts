@@ -5,8 +5,9 @@ import type { AppModel } from "./types/app-model.js";
 
 // The access map: who can reach what, found out by asking. Every entry comes
 // from a request and the fixed code below, never from a model and never from
-// reading the app's source. Only requests that read are sent. What an answer
-// held is described by its field names; no value from it is kept.
+// reading the app's source. Only requests that read are sent. table-writes.ts
+// tries changes to a Supabase table, and undoes them. What an answer held is
+// described by its field names; no value from it is kept.
 
 /**
  * - closed: refused, or sent somewhere else.
@@ -17,7 +18,7 @@ import type { AppModel } from "./types/app-model.js";
 export type AccessState = "closed" | "open" | "page" | "unclear";
 
 export interface AccessEntry {
-  /** "GET /api/notes" or "table public.notes". */
+  /** "GET /api/notes", "table public.notes" for reading it, or "change table public.notes". */
   way: string;
   /** "a visitor" or "another user". */
   who: AccessCaller;
