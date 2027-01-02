@@ -2,6 +2,15 @@
 
 Each version is on npm as `validationroom`, with the matching `@validationroom/*` packages. From 0.7.1, each version also has a GitHub release with the package tarballs and a Sigstore-signed provenance statement.
 
+## 0.27.0
+
+- On a Supabase app, `map` now finds out who can change your tables, as well as who can read them. It tries to add, change and delete a test row in each table, as a visitor and as a different signed-in user, in your local database. Every try is undone. A list of products that anybody can read, and anybody can reprice, used to look fine.
+- It finds an update policy that lets a user take somebody else's row by putting their own id on it.
+- Everything one caller can do to a table is on one line, in the terminal and in the pull request comment.
+- **This can turn a green check red.** A map saved by an older version has no answer about changes, so what is open shows as "not asked about until now". Run `npx validationroom map` once, tick what is meant to be open and commit the file.
+- The docs said that rules test whether a stranger can change something. The rules drafted for a Supabase table didn't. The map does now, and the docs say which does what.
+- A new page, [How to test Supabase Row Level Security](https://validationroom.com/docs/test-rls), shows how to do it in SQL.
+
 ## 0.26.4
 
 - The GitHub check no longer passes when it couldn't check the saved map. It said "nothing was tested" and went green. It now fails and says why.

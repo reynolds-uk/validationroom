@@ -4,12 +4,14 @@ import {
   accessRoutes,
   askRoutes,
   askTables,
+  askTableWrites,
   createProbeContext,
   discoverApp,
   discoverAppFromSource,
   discoverPages,
   isExposed,
   newRunId,
+  readWriteWay,
   routeKey,
   scanClientSecrets,
   scanServedScripts,
@@ -22,6 +24,7 @@ import {
 import {
   compareMap,
   fieldList,
+  gathered,
   loadFields,
   loadMap,
   MAP_FILE,
@@ -176,8 +179,8 @@ async function askDatabase(
       contract: contractFor(name, tables),
       model,
     },
-    (seed) =>
-      askTables(
+    async (seed) => {
+      const read = await askTables(
         createProbeContext({
           supabaseUrl: settings.supabaseUrl,
           anonKey: settings.anonKey,
@@ -187,7 +190,11 @@ async function askDatabase(
         }),
         seed,
         tables,
-      ),
+      );
+      // A table the API doesn't serve can't be changed through it either.
+      const served = tables.filter((table) => !read.some((entry) => entry.way === `table ${table}` && entry.detail === "answered 404"));
+      return [...read, ...(await askTableWrites(settings.dbUrl, seed, served))];
+    },
     (error) => write(`Note: ${error.message}. The leftover test rows are only in your local Supabase.`),
   );
 }
@@ -280,7 +287,7 @@ export async function runMap(
       say("Note: local Supabase isn't running, so tables aren't in this map. Run npx validationroom start to add them.");
     }
     if (settings !== undefined) {
-      say("Asking the local database for a test user's rows, as a visitor and as another user…");
+      say("Asking the local database who can read, add, change and delete a test row. Every change is undone…");
     }
     const tables = settings === undefined ? [] : await askDatabase(name, model, settings, app.url, say);
     const entries = [...tables, ...routes];
@@ -450,6 +457,15 @@ export function fixPrompt(open: readonly AccessEntry[], lastLine: string = AGENT
     lines.push(
       `These tables give a user's row to someone else: ${tables.map((entry) => `${entry.way.slice(6)} (to ${entry.who})`).join(", ")}.`,
       "Add a migration that turns on row level security for each and lets a user read only their own rows.",
+    );
+  }
+  const changes = gathered(open.filter((entry) => readWriteWay(entry.way) !== undefined));
+  if (changes.length > 0) {
+    lines.push(
+      `These tables can be changed by people who shouldn't: ${changes.map((line) => `${line.way.slice(6)} (${line.who === "a visitor" ? "anyone" : "any signed-in user"} can ${line.can ?? "change rows"})`).join(", ")}.`,
+      "Add a migration that turns on row level security for each, and replace any insert, update or delete policy that lets everybody through, such as `using (true)`.",
+      "Where a row belongs to a user, check `auth.uid()` against its owner in both `using` and `with check`.",
+      `Where it doesn't, such as a list of products, ask ${lastLine === AGENT_LAST_LINE ? "me" : "the user"} who should be able to change it.`,
     );
   }
   lines.push(

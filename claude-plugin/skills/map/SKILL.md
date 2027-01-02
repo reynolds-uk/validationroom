@@ -5,7 +5,7 @@ description: Shows who can reach what in the user's web app by asking the runnin
 
 # See who can reach what
 
-ValidationRoom asks the running app for each route and page as a stranger, and on a Supabase app asks the local database for a test user's rows as someone else. It sends only GET requests to the app, only on this machine, and needs no rules, AI key or account.
+ValidationRoom asks the running app for each route and page as a stranger, and on a Supabase app asks the local database whether someone else can read, add, change or delete a test user's row. Every change is undone. It sends only GET requests to the app, only on this machine, and needs no rules, AI key or account.
 
 1. Make sure the app is running. If it isn't, start it with its own dev script in the background.
 2. Call the `vr_map` tool, with `app_dir` when the app isn't in the current folder. If that tool isn't available, run `npx validationroom@latest map --json` in the app's folder.

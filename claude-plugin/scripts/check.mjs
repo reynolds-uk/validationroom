@@ -213,7 +213,10 @@ export function readResult(app, result, changed, told, mayBlock) {
     tellSecrets.forEach((item) => { told[secretKey(item)] = 1; });
     const lines = tell.slice(0, 10).map((item) => {
       const was = opened.includes(item) ? "It was closed before." : "It is new, and nobody has said it should be open.";
-      return `- ${short(item.way)} gives data to ${caller(item.who)}: ${short(item.detail)}. ${was}`;
+      const change = /^(add to|change|delete from) (table .+)$/.exec(String(item.way));
+      return change === null
+        ? `- ${short(item.way)} gives data to ${caller(item.who)}: ${short(item.detail)}. ${was}`
+        : `- ${caller(item.who)} can ${change[1]} ${short(change[2])}: the test ${short(item.detail)}. ${was}`;
     });
     if (tell.length > 10) {
       lines.push(`- and ${tell.length - 10} more. Run the map to see them.`);
@@ -223,7 +226,7 @@ export function readResult(app, result, changed, told, mayBlock) {
     }
     return {
       block: [
-        `ValidationRoom asked the running app (${short(result.app)}) who can reach what after your changes. These came from real requests:`,
+        `ValidationRoom asked the running app (${short(result.app)}) who can reach what after your changes. This is what came back:`,
         ...lines,
         ...(tell.length === 0
           ? []

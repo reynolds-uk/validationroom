@@ -42,7 +42,8 @@ Don't edit validationroom.map.json. I decide what is meant
 to be open.
 ```
 
-The check sends `GET` requests to your app on this machine and saves nothing. It needs no AI key.
+The check sends `GET` requests to your app on this machine and saves nothing. On a Supabase app it also
+tries changes to a test row in your local database, and undoes them. It needs no AI key.
 An agent can forget an instruction, so add the [GitHub Action](https://validationroom.com/docs/github-actions)
 as well: it checks every pull request, whoever wrote it.
 
